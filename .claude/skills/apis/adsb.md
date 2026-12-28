@@ -268,7 +268,7 @@ name, a line about it and its English Wikipedia article.
   filter and rows are big enough to tap and the place box is 16px. The
   chosen plane is a strip along the bottom of a small window, a fuller sheet
   in a tall one, and beside the map in a wide one (`Planes.css`, by the
-  window's size). Planes is the last of the phone Dock's five (Safari gave
+  window's size). Planes is one of the phone Dock's five (Safari gave
   up its place, 2026-11-16).
 - **The Filter button hides kinds of aircraft** (the six of `shapes.ts`), with a
   count of each in view. It only hides markers: the same planes are asked

@@ -197,14 +197,14 @@
    formatting bar. NASA News too: its list of past days
    and its picture each scroll on their own. System Preferences keeps its
    toolbar still while the pane under it scrolls, and under the Wii its
-   title band and Back (OS/Wii/WiiSettings.css). 3D Viewer's scene takes
+   title band and Back (OS/Wii/WiiSettings.css). Computer's scene takes
    all the room its toolbar leaves */
 .window-content:has(.music-app),
 .window-content:has(.finder-app),
 .window-content:has(.finder-doc-window),
 .window-content:has(.nasa-app),
 .window-content:has(.preferences-app),
-.window-content:has(.viewer-app),
+.window-content:has(.computer-app),
 .window-content:has(.wii-settings) {
   padding: 0;
   overflow: hidden;

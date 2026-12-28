@@ -1,0 +1,249 @@
+# Computer
+
+A late-90s all-in-one in 3D, with its keyboard and round mouse, that a
+visitor can sit down at and use: it runs a small desktop of its own. Built
+2026-12-28 on top of the keyboard that was called 3D Viewer. On the Wii it is
+a channel like any other.
+
+## Contents
+
+1. [What it does](#1-what-it-does)
+2. [The files](#2-the-files)
+3. [How the 3D part works](#3-how-the-3d-part-works)
+4. [The small desktop](#4-the-small-desktop)
+5. [Adding a program](#5-adding-a-program)
+6. [Rules to keep](#6-rules-to-keep)
+7. [Checks](#7-checks)
+8. [Decisions](#8-decisions)
+9. [Ideas not done yet](#9-ideas-not-done-yet)
+
+## 1. What it does
+
+- It opens switched on, seen from the front and a little to one side. Drag to
+  turn it, wheel or pinch to zoom; the toolbar turns, tilts, zooms and resets.
+- **Sit Down** (or a click on the screen) moves in until the screen fills the
+  window, and the mouse becomes the small desktop's. **Step Back**, the
+  wheel, or a drag on the front goes back.
+- Typing on the real keyboard presses the matching 3D keys and types on its
+  screen, sitting or not. Clicking a 3D key types too. A clicked Shift stays
+  down for the next key.
+- The mouse on the desk works: hold it and slide, and the arrow on the screen
+  goes with it. A tap on it clicks; hold its button (the front half, by the cord)
+  while sliding to draw or drag.
+- The power button on the front, the one on the keyboard and Shut Down turn
+  it off; a click on the dark screen or a power button turns it on.
+- **Games pause** with P, the button in their title, the toolbar's, or by
+  themselves when you go to another app, tab or window. They make sounds;
+  M, the title's other button or the toolbar's turns those off.
+- **On a phone**, sitting down puts the screen at the top and shows the
+  keyboard and mouse under it, both working; for Note Pad it comes in close on
+  the letters. A game has thumb-sized buttons, and where the phone is too short
+  for both, they take the keyboard's place. Sideways, they are either side.
+- The note, the painting, the best scores and the sound being off are kept in
+  the browser between visits.
+- Five case colours: Teal, Grape, Strawberry, Tangerine and Graphite. The
+  choice isn't saved.
+- With reduced motion the view jumps instead of gliding.
+
+It is on the Mac's Dock, last in the phone's, and a channel on the Wii.
+
+## 2. The files
+
+In `src/components/Apps/Computer/`:
+
+| File | Holds |
+|---|---|
+| `Computer.tsx`, `Computer.css` | The light part: the toolbar, loading, the messages, when to run. It gets the WebGL2 context itself, so a browser without 3D never downloads three |
+| `scene.ts` | Camera, lamps, the drawing loop, the picture on the screen, and what each control does. Loaded with `import()` |
+| `studio.ts` | The lamps, and the room every shiny surface reflects |
+| `machine.ts` | The computer: front, chin, white cap, see-through shell with its vents and handle, frosted belly, the door over the sockets, foot |
+| `crt.ts` | Its glass: the picture's glow, lines and fading corners, the window reflected in it, and the collapse to a dot |
+| `insides.ts` | What shows through the shell: the paints, the tube, its coil and labels, the board on its neck, the cables |
+| `works.ts` | The steel box under the tube and what stands on it: the disk, the green board, the brown power board, the fan |
+| `keyboard.ts` | The keyboard: case, ribbed strip, power button, keys and their print |
+| `desk.ts` | The mouse and the two cords |
+| `shapes.ts` | Shared by those: skins stretched over slices (`loft`, `patch`), drawn textures and circuit boards, joining parts (`createBatch`), see-through plastic |
+| `layout.ts` | Which keys there are, where each sits, and what a clicked one types. Pure, with tests |
+| `motion.ts` | A key's spring and the view's easing. Pure, with tests |
+| `input.ts` | Mouse, touch and the real keyboard. Its rules are tested |
+| `speaker.ts` | Plays the small desktop's sounds with the browser's own synthesiser |
+| `palette.ts` | The case colours, and the screen's sixteen. The toolbar's swatches in `Computer.css` mirror the first |
+| `desktop/` | The small desktop (section 4) |
+
+`public/computer-icon.png` is a picture of our own model.
+
+## 3. How the 3D part works
+
+- **Units are key widths** (19 mm), and the table is y = 0. The sizes follow
+  the real things, from photos.
+- **Drawing.** `wake()` asks for one frame; `tick` asks for another only
+  while something still has to move, and draws only if something changed.
+  `setRunning(false)` (minimized, behind the Wii Menu, or the browser tab
+  hidden) stops it, games included.
+- **The screen** is a 320×240 canvas, copied two to six times bigger onto a
+  second one (`createPicture`), which is the glass's picture. The size is
+  chosen to match the window, so the dots stay sharp close up.
+- **The glass is one shader** (`crt.ts`). Its fine lines show only where a dot
+  is several window pixels big, or they would beat against the window's own
+  pixels (moiré). The glow is the picture's own smaller copies (mipmaps), so
+  it costs almost nothing. The reflected window goes when you sit down. Its
+  four panes look like the Windows logo on purpose (Alex, 2026-12-28).
+- **The picture's light on the plastic round it** is added to the front's
+  material (`SPILL`), and follows whatever is on the screen.
+- **The insides are hundreds of parts but one mesh per paint** (`createBatch`),
+  so they cost a couple of dozen draws. Add a part with `put(geometry, paint,
+  place, turn)`; a new paint goes in `createPaints`.
+- **The front throws no shadow**, or everything behind it would stand in its
+  shade and look flat.
+- **Off and on** run `tube.power` between 1 and 0. The last picture is kept
+  while it collapses. With reduced motion it is at once.
+- **The mouse on the screen** is a ray from the camera to the bulging glass
+  (`onGlass` and `sag`). Change the bulge in `sag` only, and both follow.
+- **Plastic looks real because it reflects something.** The room in
+  `studio.ts` is turned into one small picture when the app opens
+  (`scene.environment`); without it every surface is flat.
+- **The view moves, not the desk**, so the shadows are redrawn only when a
+  key moves or the colour changes (`shadowMap.needsUpdate`).
+- **The body** is a skin over a few slices from front to back (`SLICES`), each
+  between an ellipse and a rectangle (`square`). Change the shape there. The
+  dip under the handle is pushed into it (`dipAt`), and `warp` narrows and
+  arches the top. Anything lying on it is placed with `onTop` and `onSide`,
+  which follow the skin.
+- **The arrow and the desk's mouse are one thing** (`point` in `scene.ts`): the
+  mouse stands where the arrow is, however it was moved. It is put there at
+  most once a picture, and not while the screen hides the desk.
+- **Sitting down, the arrow is the visitor's own pointer** (`arrowPointer`, a
+  CSS cursor drawn from the same dots), because anything drawn in the scene is
+  a frame or more behind the hand. A move over things that take no notice
+  draws nothing. The scene draws an arrow only for the desk's mouse.
+- **The desk under the screen on a phone is a second camera** (`deskCamera`),
+  drawn into the bottom of the same canvas. One camera can't show a screen big
+  enough to play on and the whole keyboard at phone width. `split()` decides
+  from the stage's shape alone, so a tall narrow window on a laptop gets it too.
+  `aim` picks the camera for a press. There the keyboard has no number pad
+  (`SHORT` in `layout.ts`) and the mouse stands closer, so its keys are a third
+  bigger; `layShort` swaps the two, and the short one is built the first time. While it shows, a drag doesn't stand up:
+  a finger slips too easily.
+- **The page's own game buttons** (`GamePad`) press real 3D keys through
+  `hold`. Each program lists its own in `pad`; only a finger sees them
+  (`pointer: coarse`).
+- **Sound waits for a press**: a browser allows none before, and for a finger
+  that is as it lifts. `play` with nothing awake is kept for a moment and played
+  by the `wake` that follows. Nothing is set up until a sound is wanted.
+- **What the pointer is over is worked out on every move**, so keep `targets`
+  simple: the shell is tested as `solid`, a coarse copy that is never drawn.
+  With the real skins a move took 12 ms, and the mouse lagged.
+- **A press on a key goes down at once** and is let go if the pointer moves
+  far enough to be a drag. A tap in the crack between two caps counts for the
+  key whose place it is (`keyAt`).
+- The stage's `data-keys-down`, `data-showing`, `data-seated`, `data-over`,
+  `data-arrow` and `data-desk` are for the check and the pointer's look.
+
+## 4. The small desktop
+
+It looks like an early Mac's. `desktop/desktop.ts` is the menu bar, icons,
+windows and power; it knows nothing of 3D. Its About window says only what is
+true of it (Alex, 2026-12-28).
+
+| File in `desktop/` | Holds |
+|---|---|
+| `desktop.ts` | The menu bar, icons, windows, starting and shutting down |
+| `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores and whether the sound is off |
+| `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
+| `sounds.ts` | Every sound, as lists of notes |
+| `pen.ts` | Drawing: boxes, buttons, small pictures, text |
+| `wallpaper.ts` | The marble behind the icons, worked out once |
+| `font.ts` | The pixel letters, drawn for it, and breaking lines |
+| `notepad.ts`, `paint.ts`, `snake.ts`, `bricks.ts`, `mines.ts`, `pacman.ts`, `tetris.ts` | The programs. Each keeps its rules in plain functions, apart from its drawing |
+
+- **The `Disk` is saved** by `scene.ts` a second after a change, and as the
+  window closes or hides. Two tabs keep the better of their scores; the note and
+  painting are the last one changed.
+- **A held key**: `key` comes once for each press, and `held` in the `Host` says
+  what is down now, so a game slides at its own pace instead of the keyboard's
+  repeat. A program for writing sets `repeats` to get the repeats.
+- **A program is moved on only while its window is in front** and the app has
+  the keyboard focus, so a game waits while you use another app.
+- Nothing blinks, and the clock draws only as the minute changes: anything
+  that moved by itself would keep the 3D scene drawing for ever.
+
+## 5. Adding a program
+
+1. Write `desktop/<name>.ts` with a `create…` function returning a `Program`
+   (`program.ts` says what each part is for). Rules in plain functions, with
+   tests in `programs.test.ts`.
+2. Add it to `PROGRAMS` in `desktop.ts`, with an icon in `icons`, and to
+   `DESKTOP_ICONS`: five to a column, from the right. An open window can cover
+   the second column; the apple menu lists them all.
+3. A game also gives `playing` (it can be paused), `loud` (it has sounds, from
+   `sounds.ts`) and `pad` (its buttons on a phone, six at most to fit a row). P
+   and M are taken by then. Anything else should work with a mouse alone.
+4. Add its title to the list in `computer-check.mjs`.
+
+## 6. Rules to keep
+
+- **Only `scene.ts` and the parts it imports touch three** (their first lines
+  say so), by name, and nothing else imports those except as types. Otherwise it lands
+  in the main chunk (`npm run build` shows both). After a new import from
+  three's examples, the dev server's first load can stall while it prepares it:
+  load again.
+- **Listen on the app's own element**, never `window`: typing in another
+  app must move nothing here. Tab, Escape and anything with ⌘, Ctrl or Alt
+  are left alone.
+- **Give everything back on close**: geometries, materials, textures and the
+  WebGL context (`forceContextLoss`). Browsers allow only a few.
+- **Real names and logos are Alex's choice** (section 8, decision 10), but
+  everything is drawn here: copy in no one's pictures, sounds or fonts.
+
+## 7. Checks
+
+`know-how/computer-check.mjs` (`npm run check -- computer`; know-how,
+`feature-checks.md`), and unit tests beside the code. Touch and speed on a
+real phone, Safari, and how the sounds sound can't be proved there: ask Alex to
+try them.
+
+## 8. Decisions
+
+1. **Plain `three`, no React Three Fiber**: it is one canvas.
+2. **Built in code, not a downloaded model**: no licence to check, and every
+   key is its own part.
+3. **Modelled on the first translucent all-in-ones, with the keyboard and
+   round mouse they came with** (Alex, 2026-12-28, from photos). So the cases
+   are those colours: the beige one is gone.
+4. **Its own desktop, not the real site** (Alex, 2026-12-28). The site in a
+   frame lined up over the scene was the other plan; a drawn screen always
+   lines up, works in every browser, and has a character of its own.
+5. **Opens sat in front of it, not turning by itself** (Alex, 2026-12-28).
+6. **Named Computer, and last in the phone's Dock**, where Finder gave up its
+   place (Alex, 2026-12-28).
+7. **A long cord, wound up neatly** (Alex, 2026-12-28): the first one was a
+   short stub and looked too small.
+
+8. **Detailed, with a glass CRT** (Alex, 2026-12-28): the first model "looked
+   like a placeholder" and its screen was flat.
+
+9. **Measured against photos of the real one** (Alex asked, 2026-12-28; Wikimedia
+   Commons, Category:IMac G3, has every side): it leans back 15°, narrows to an
+   arched top, has upright pinstripes, a white cap with three vents and a white
+   handle behind it, a smooth chin, and a door with a round hole on its right.
+   Different on purpose: a shell clear enough to show the insides, where the
+   real one was cloudy and hid them behind steel.
+10. **Apple's name and logo, and Pac-Man and Tetris by name** (Alex, 2026-12-28).
+   It began with a made-up brand, Marble. Told that not selling the site doesn't
+   make it exempt from copyright or trademark, and that a takedown request is
+   the likeliest trouble, Alex chose the real ones for a small portfolio. The
+   code, the pixel pictures and Pac-Man's maze are our own. To undo it: `SYSTEM`
+   and `APPLE` in `desktop.ts`, the nameplate and `appleShapes` in the 3D parts,
+   and the two titles in `PROGRAMS`.
+11. **Pause and mute in the title and the toolbar, and the keyboard and mouse in
+   view on a phone** (Alex, 2026-12-28, who uses the site on a phone a few times
+   a week). The number pad goes in that view only: standing back it is still
+   the real one's keyboard.
+
+## 9. Ideas not done yet
+
+- A clack for each key.
+- Falling power-ups in Bricks.
+- **A Wii banner of its own** (`themes.md`, section 3): a picture or short
+  loop, not live 3D, or the Wii Menu would load three for everyone.
+- Remembering the case colour.

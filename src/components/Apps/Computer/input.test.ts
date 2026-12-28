@@ -10,7 +10,7 @@ describe('typing on the real keyboard', () => {
   });
 
   it('leaves Tab, Escape and unknown keys alone', () => {
-    for (const code of ['Tab', 'Escape', 'Numpad5', 'AudioVolumeUp', '']) expect(typedKey(key(code)), code).toBeUndefined();
+    for (const code of ['Tab', 'Escape', 'ContextMenu', 'AudioVolumeUp', '']) expect(typedKey(key(code)), code).toBeUndefined();
   });
 
   it('leaves shortcuts alone', () => {

@@ -360,7 +360,7 @@ try {
   };
   const fit0 = await dockFits();
   t.check('the five-app Dock fits a 390px screen', fit0.ok, fit0.detail);
-  for (const app of ['Finder', 'Planes', 'Nasa News']) await t.openApp(app);
+  for (const app of ['Computer', 'Planes', 'Nasa News']) await t.openApp(app);
 
   // The buttons on a touch screen
   const front = `document.querySelector('.window.window-active')`;
@@ -374,7 +374,7 @@ try {
   })()`);
   t.check('the buttons sit as on a desktop, and each hit box fills its gaps, the title bar and the outer margin', m.cx - c.cx === 21 && hits.join() === 'window-close,window-minimize,window-minimize,window-close,window-close', hits.join(', '));
 
-  for (const app of ['Finder', 'Planes', 'Nasa News']) await minimize(t, app === 'Nasa News' ? 'Nasa News' : app);
+  for (const app of ['Computer', 'Planes', 'Nasa News']) await minimize(t, app === 'Nasa News' ? 'Nasa News' : app);
   const folded = `document.querySelector('.dock .minimized-window')`;
   const fold = async () => t.ev(`(() => { const f = document.querySelectorAll('.dock .minimized-window'); return { tiles: f.length, count: f[0]?.querySelector('.dock-thumb-count')?.textContent ?? '', icon: f[0]?.querySelector('img')?.getAttribute('src'), label: f[0]?.querySelector('.dock-label')?.textContent }; })()`);
   const f3 = await fold();
@@ -384,7 +384,7 @@ try {
   t.check('the Dock still fits the screen with three minimized', fit3.ok, fit3.detail);
   const scale = await t.ev(`+getComputedStyle(document.querySelector('.dock')).getPropertyValue('--dock-fit')`);
   t.check('it shrank no more than it had to (icons at least 40px)', (await box(t, `document.querySelector('.dock-icon')`)).w >= 40, `scale ${scale}`);
-  t.check('triangles under the three open apps', (await t.ev(`[...document.querySelectorAll('.dock-item:not(.minimized-window)')].filter(d => d.querySelector('.dock-running')).map(d => d.querySelector('.dock-label').textContent).join()`)) === 'Finder,Nasa News,Planes');
+  t.check('triangles under the three open apps', (await t.ev(`[...document.querySelectorAll('.dock-item:not(.minimized-window)')].filter(d => d.querySelector('.dock-running')).map(d => d.querySelector('.dock-label').textContent).join()`)) === 'Nasa News,Planes,Computer');
 
   const tap = async (expr) => {
     const b = await box(t, expr);
@@ -395,9 +395,9 @@ try {
   await tap(folded);
   const f2 = await fold();
   t.check('a tap on it restores the newest, and it then shows 2 and the one before', !(await isMinimized(t, 'Nasa News')) && f2.count === '2' && f2.icon === '/planes-icon.png', JSON.stringify(f2));
-  await tap(dockItem('Finder'));
+  await tap(dockItem('Computer'));
   const f1 = await fold();
-  t.check('Finder\'s own icon restores Finder from the fold, leaving one plain tile', !(await isMinimized(t, 'Finder')) && (await count(t, 'Finder')) === 1 && f1.tiles === 1 && f1.count === '' && f1.label === 'Planes', JSON.stringify(f1));
+  t.check('Computer\'s own icon restores Computer from the fold, leaving one plain tile', !(await isMinimized(t, 'Computer')) && (await count(t, 'Computer')) === 1 && f1.tiles === 1 && f1.count === '' && f1.label === 'Planes', JSON.stringify(f1));
   t.check('the restored windows are on screen', await t.ev(`[...document.querySelectorAll('.window:not(.window-minimized)')].every(w => { const r = w.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })`));
 } catch (e) {
   t.check('phone script', false, e.message);

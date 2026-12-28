@@ -29,8 +29,8 @@ short however much the list grows.
 | Check dark mode: System following the computer live, Light and Dark, the first paint, reloads, the Appearance tiles | [Does dark mode still work?](shell-checks.md#does-dark-mode-still-work) |
 | Check the Apple menu: opening and closing, the keyboard, every row, Sleep, Restart, the phone | [Does the Apple menu still work?](shell-checks.md#does-the-apple-menu-still-work) |
 | Check Planes: the map, the chosen plane's panel, Follow, What's overhead?, the Spotter's Log, refreshing, place search, Find a Plane | [Does Planes still work?](feature-checks.md#does-planes-still-work) |
-| Check 3D Viewer: typing, clicking and dragging, drawing only when needed, closing cleanly, no 3D, a phone, the Wii | [Does 3D Viewer still work?](feature-checks.md#does-3d-viewer-still-work) |
-| Two screenshots of the same thing differ by a few pixels along a window's bottom edge | [Does 3D Viewer still work?](feature-checks.md#does-3d-viewer-still-work), lessons |
+| Check Computer: turning it, sitting down, its programs, typing, pausing, sound, saving, the power, drawing only when needed, closing cleanly, no 3D, a phone, the Wii | [Does Computer still work?](feature-checks.md#does-computer-still-work) |
+| Two screenshots of the same thing differ by a few pixels along a window's bottom edge, or by one shade over a gradient | [Does Computer still work?](feature-checks.md#does-computer-still-work), lessons |
 | Check minimize: apps keep their state, the Dock's tiles and triangles, Dock clicks, the Scale effect, the window buttons, the phone | [Does minimize still work?](shell-checks.md#does-minimize-still-work) |
 | A playing `<audio>` barely moves in headless Chrome, Music has no `<audio>`, a check comes out dark, or a double-click never arrives | [Does minimize still work?](shell-checks.md#does-minimize-still-work), lessons |
 | Check the Wii theme: choosing it, the HOME Menu, the grid with mouse, keys and touch, channels full screen, state kept, back to the Mac, reloads, dark, the phone | [Does the Wii theme still work?](shell-checks.md#does-the-wii-theme-still-work) |
@@ -111,7 +111,7 @@ picked from what changed. Run one by hand with
 | `finder-check.mjs` | Finder at three sizes: folders, Back and Forward, the info pane, documents, projects opening their apps, as List (`feature-checks.md`) |
 | `new-species-check.mjs` | Field Guide's New Species (📅 Newly named) in the window, maximized, on a phone, in dark and under the Wii: order, tab counts, Named in, the toggle, contrast, the inspector and Back (`feature-checks.md`) |
 | `pokemon-forms-check.mjs` | Pokémon's Megas, Gigantamax and Other forms at three sizes, with spot-checks (`feature-checks.md`) |
-| `viewer-check.mjs` | 3D Viewer: typing, mouse, touch, drawing only when needed, ten opens and closes, no 3D, its code missing, every size, dark, the Wii (`feature-checks.md`) |
+| `computer-check.mjs` | Computer: turning it, sitting down, its programs, typing, pausing, sound, saving, the power, drawing only when needed, ten opens and closes, no 3D, its code missing, every size, dark, the Wii (`feature-checks.md`) |
 | `style-diff.mjs` | Snapshots every button's computed style, to diff before and after a CSS change (`maps-and-layout.md`) |
 | `app-shots.mjs` | Before-and-after screenshots of every app on a laptop and a phone, with a pixel diff; `--settings` shoots with a setting on (`{"os":"wii"}`: every channel full screen), `--scheme dark` fakes a dark computer (`design` skill, section 4) |
 | `preferences-check.mjs` | System Preferences: every setting, reloads, the early script, uploads, Restore Defaults, blocked storage, sizes (`shell-checks.md`) |

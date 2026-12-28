@@ -18,8 +18,9 @@ section in the same piece of work.
    - OS themes (the Mac and the Wii): their own file,
      [`themes.md`](themes.md) (the shell, the frames, the Wii Menu and
      HOME button, adding a theme)
-   - 3D Viewer: its own file, [`3d-viewer.md`](3d-viewer.md) (the 3D
-     keyboard, loading three.js on demand, what could come next)
+   - Computer: its own file, [`computer.md`](computer.md) (the 3D
+     computer, its small desktop, adding a program, loading three.js on
+     demand)
 2. [The window manager](#2-the-window-manager): its own file,
    [`windows.md`](windows.md) (`useWindows`, a window and its buttons,
    full screen, minimize and the Scale effect, the Dock)
@@ -177,7 +178,7 @@ and on a phone. `Apps/launch.tsx` says what each draws.
 
 | Dock name | Folder | What it is | Calls out to | Phone |
 |---|---|---|---|---|
-| Finder | `Finder` | About Alex, as a small pretend disk (`finderFiles.ts`): the home folder (About Me, Skills and Interests as documents, LinkedIn and GitHub as links) and Projects, one item per app on the site with a note on what it is and how it's built; the smaller apps are in Projects ▸ Utilities. A click shows an item in the info pane; a double-click or Return opens it: a folder here, a document in its own window (one each, found by title), a project as the real app (`showApp`), a link in a new tab. Back, Forward, the path, icons or list (remembered). [`finder.md`](finder.md) | none | ✓ |
+| Finder | `Finder` | About Alex, as a small pretend disk (`finderFiles.ts`): the home folder (About Me, Skills and Interests as documents, LinkedIn and GitHub as links) and Projects, one item per app on the site with a note on what it is and how it's built; the smaller apps are in Projects ▸ Utilities. A click shows an item in the info pane; a double-click or Return opens it: a folder here, a document in its own window (one each, found by title), a project as the real app (`showApp`), a link in a new tab. Back, Forward, the path, icons or list (remembered). [`finder.md`](finder.md) | none | from the menu bar |
 | Safari | `Safari` | Web search with results listed. Snippets show as text with the matched words bold, never as outside HTML; only http(s) results are links | Brave Search through Alex's own Cloudflare Worker, `brave-search-worker.ahamelin9.workers.dev` (its code is not in this repo) | |
 | Nasa News | `NasaNews` | NASA's Astronomy Picture of the Day. The round ☰ at the right of the heading opens a sidebar of past days on the right (20 at a time as it scrolls), with a search box and a date box; a picked day shows in the same layout. Wide windows put the list beside the picture, narrow ones slide it over | science.nasa.gov's WordPress API (no key; `apis` skill, nasa.md) | ✓ |
 | Pokemon | `PokemonSearch` | Pokédex: fuzzy search (`fuzzysort`), stats in US units, a clickable evolution chain with each stage's Megas and Gigantamax hanging off it, an "Other forms" row (regional forms, caps; `forms.ts`), shiny toggle, type chart | PokeAPI only (the two mirror APIs it used to try were dead); sprites from the PokeAPI GitHub | ✓ |
@@ -185,7 +186,7 @@ and on a phone. `Apps/launch.tsx` says what each draws.
 | Planes | `Planes` | The planes in the sky over a place, live on a map that opens over your own location (the crosshair button goes back there): each drawn in the shape of its kind, with a Filter by kind; click one for its photo, airline, aircraft, altitude and speed, its usual route drawn with the miles to go, and a trail of where it has been since; **Follow** keeps the map on it. **What's overhead?** says which plane the visitor just saw or heard and where to look; "I saw it" puts its kind in the **Log** tab, the Spotter's Log. Search a place or use Near Me; **Find a Plane** looks up a flight, tail number or aircraft type anywhere in the world, says what it is over, and opens on Spotter's Picks, cards of remarkable aircraft; a card opens that aircraft's page (its story, picture and facts) over a world map of where each one is right now. Asks again every 20 s, and not while minimized. The chosen plane is a strip along the bottom in a small window, a fuller sheet in a tall one (a phone), and beside the map in a wide one | adsb.lol through the site's `/api/planes`, adsbdb, planespotters.net, Wikipedia, Wikidata, Photon, Nominatim, OSM tiles (`apis` skill, adsb.md); the log in localStorage | ✓ |
 | Music | `Music` | Spotify player with Alex's playlists (`PLAYLISTS`). Playback needs Spotify Premium. A volume slider shows when the window is wider than 620px | Spotify Web API and Web Playback SDK, through `SpotifyContext` | |
 | Camera | `Camera` | Webcam preview and snapshot; Save downloads a JPEG. The webcam is off while the window is minimized and once it closes | `getUserMedia` | |
-| 3D Viewer | `Viewer` | A late-90s keyboard in 3D: drag to turn, wheel or pinch to zoom, click its keys or type on the real one; three case colours. three.js loads only when it opens. [`3d-viewer.md`](3d-viewer.md) | none | from Finder (the phone Dock leaves it out) |
+| Computer | `Computer` | A late-90s all-in-one in 3D, with its keyboard and round mouse: drag to turn, Sit Down (or click its screen) to use its small desktop, by typing, or by clicking the 3D keys. Note Pad, Paint, Snake, Bricks, Mines, Pac-Man and Tetris; five case colours. three.js loads only when it opens. [`computer.md`](computer.md) | none | ✓ |
 | Calculator | `Calculator` | Calculator | none | |
 | Terminal | `Terminal` | Fake shell: `help clear echo date ls cd cat pwd whoami theme history`. It follows the site's light or dark; `theme dark/light` darkens or lightens this one terminal (`--term-bg`/`--term-text`) | none | |
 | System Preferences | `Preferences` | Themes (Mac OS or Wii: [`themes.md`](themes.md)), Desktop (seven CSS wallpapers, the photo, or your own picture), Appearance (System, Light or Dark; text size; Blue or Graphite), Dock (size, magnification), Date & Time (12/24-hour, seconds), and Restore Defaults. Its `pane` prop opens it at a pane. Under the Wii it is the console's Settings instead: big buttons four to a page ([`themes.md`](themes.md)). [Section 3](#3-settings-system-preferences) | none; IndexedDB and localStorage only | from the Apple menu (the phone Dock leaves it out); the Wii button on the Wii |
@@ -296,8 +297,10 @@ when it gets in the way.
 - All CSS is global; the `design` skill says how the shared styles and the
   design check keep apps from restyling each other.
 - Trash is a placeholder.
-- Safari is no longer in the phone Dock (Planes took its place,
-  2026-11-16), and nothing else opens it on a phone.
+- Finder is no longer in the phone Dock (Computer took its place, 2026-12-28,
+  as Alex asked). Under 800px the menu bar's Finder is a button that opens it, and
+  through it a phone reaches every app its Dock leaves out. Safari went the same way
+  (Planes took its place, 2026-11-16).
 - Skeleton loaders are in Planes only so far; Alex wants them in every app
   (the `design` skill, **Show a skeleton while something loads**).
 - At Larger text, Dock labels are cut short ("Nasa N…"), and Pokémon's
@@ -306,7 +309,7 @@ when it gets in the way.
   in a narrow window, like its phone rule, would fix both sizes.
 - `npm run build` warns that the main JavaScript chunk is over 500 kB (632 kB,
   196 kB gzipped, on 2026-12-05, after the Wii theme). It's a warning, not an
-  error; lazy-loading the apps (as 3D Viewer's scene is) and each theme's chrome would clear it (for
+  error; lazy-loading the apps (as Computer's scene is) and each theme's chrome would clear it (for
   themes, wait for the next one: `themes.md`, **Loading themes on demand**).
 - The local Spotify backend listens on `0.0.0.0:8000` (`backend/main.py`), so
   other devices on the same network can reach it while it runs. `127.0.0.1`

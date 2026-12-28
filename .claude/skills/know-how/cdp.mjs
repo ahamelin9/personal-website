@@ -374,7 +374,8 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
    * Open an app by name ("Field Guide", "Pokemon"...) and wait for its window.
    * On the Mac it clicks the dock icon and waits for a new window, so only for
    * an app with no window yet: a click on an open app brings its window back
-   * (showApp). Under the Wii it goes to the Wii Menu, then the channel's tile
+   * (showApp). On a phone Finder isn't in the Dock but in the menu
+   * bar. Under the Wii it goes to the Wii Menu, then the channel's tile
    * and Start (System Preferences: its round button), and waits for the app
    * full screen.
    */
@@ -397,7 +398,14 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
       return;
     }
     const item = `[...document.querySelectorAll('.dock-item')].find(d => d.textContent.trim() === ${JSON.stringify(dockLabel)})`;
-    await waitFor(item, `dock item "${dockLabel}"`, 15000);
+    await waitFor(dockLabel === 'Finder' ? `document.querySelector('.dock-item')` : item, `dock item "${dockLabel}"`, 15000);
+    if (dockLabel === 'Finder' && !(await ev(`!!(${item})`))) {
+      // The phone's Dock has none: there it is a button in the menu bar
+      await ev(`document.querySelector('.mac-menu-bar-finder').click()`);
+      await waitFor(`[...document.querySelectorAll('.window-title')].some(e => e.textContent === 'Finder')`, 'Finder', 10000);
+      await settle();
+      return;
+    }
     const before = await ev(`document.querySelectorAll('.window').length`);
     await ev(`${item}.click()`);
     await waitFor(`document.querySelectorAll('.window').length > ${before}`, `window for "${dockLabel}"`, 10000);

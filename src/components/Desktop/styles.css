@@ -118,6 +118,44 @@
   filter: grayscale(100%);
 }
 
+/* Finder, on a phone: a button as tall as the bar, like the 🍎 */
+.mac-menu-bar .mac-menu-bar-finder {
+  display: none;
+  align-self: stretch;
+  align-items: center;
+  margin: 0 7px 0 -7px;
+  padding: 0 12px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+  color: inherit;
+  font: inherit;
+  cursor: var(--cursor-default);
+}
+
+.mac-menu-bar .mac-menu-bar-finder:active {
+  background: var(--gradient-highlight);
+  color: var(--color-text-on-accent);
+}
+
+.mac-menu-bar .mac-menu-bar-finder:focus-visible {
+  outline: 2px solid var(--color-accent-light);
+  outline-offset: -2px;
+}
+
+/* As wide as the phone's Dock goes (Dock.tsx) */
+@media (max-width: 799px) {
+  .mac-menu-bar .mac-menu-bar-finder {
+    display: flex;
+  }
+
+  .mac-menu-bar .menu-item-finder {
+    display: none;
+  }
+}
+
 @media (max-width: 600px) {
   .mac-menu-bar .menu-item {
     display: none;

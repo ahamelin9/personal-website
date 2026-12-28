@@ -16,7 +16,7 @@ app a channel.
 | Music | Spotify playlists: 30-second previews, or full songs with Spotify Premium |
 | Camera | Webcam snapshots you can download |
 | System Preferences | The theme, wallpaper, text size, light or dark, the Dock and the clock |
-| 3D Viewer | A late-90s keyboard in 3D to turn round and type on (three.js) |
+| Computer | A late-90s all-in-one in 3D with a small desktop you can use: a notepad, a paint app and five games (three.js) |
 | Calculator, Terminal | Toys |
 
 Built with React 19, TypeScript and Vite. Hosted on Cloudflare Pages, with

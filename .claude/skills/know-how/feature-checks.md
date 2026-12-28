@@ -191,16 +191,17 @@ Lessons from writing it:
   (`apis` skill, adsb.md). After a change to what the panel
   shows, open the app against the real services once and read a few planes.
 
-## Does 3D Viewer still work?
+## Does Computer still work?
 
 *2026-12-28*
 
 ```bash
-node .claude/skills/know-how/viewer-check.mjs http://127.0.0.1:5199 <outDir>
+node .claude/skills/know-how/computer-check.mjs http://127.0.0.1:5199 <outDir>
 ```
 
-It drives the 3D keyboard with real mouse, key and touch events, in two
-browsers at once (a laptop; a phone and the Wii). Its header lists every
+It drives the 3D computer with real mouse, key and touch events, in six
+browsers at once (the outside; sitting at it; the desk's mouse; the games; a
+phone; the Wii). Its header lists every
 check. It calls no outside service.
 
 Lessons from writing it:
@@ -214,5 +215,16 @@ Lessons from writing it:
 - **Leave out a window's rounded corners when comparing pictures.** Chrome
   smooths them a hair differently from one shot to the next: 24 values were
   out by up to 6 in 255 along the last rows, and nothing in the scene.
-- **The phone's Dock leaves this app out**, so the check opens it wide, then
-  shrinks the screen.
+- **…and put plain white behind it.** Chrome draws a CSS gradient one shade in
+  255 lighter or darker from one shot to the next, over the whole picture.
+  This made "Reset puts it back exactly" fail now and then (2026-12-28).
+- **Wait for stillness in frames, not milliseconds.** With other checks
+  running, 250 ms can pass without a single frame, which looks like rest.
+- **A clock in the picture is stopped** (`getMinutes` answers 41), or a new
+  minute between two shots looks like a change.
+- **"It is still there" compares with the picture from before**, then changes
+  it to show there was something: only looking for a change passes on an
+  empty page too.
+- **The phone part opens the app wide, then shrinks the screen**, because the
+  checks of its missing code come first. `smoke-check.mjs` opens it from the
+  phone's Dock.

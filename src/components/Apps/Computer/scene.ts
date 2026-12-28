@@ -1,0 +1,744 @@
+// The 3D scene: the camera, the lamps, the drawing loop, and what each
+// control does. Everything that touches three is imported from here, and
+// Computer.tsx loads this one with import(), so three comes down only when
+// the app is opened. Import three from nothing outside, or it lands in the
+// main chunk.
+import {
+  CanvasTexture, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry,
+  Raycaster, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderer
+} from 'three';
+import { PICTURE, sag } from './crt';
+import { COIL, MOUSE, buildDesk } from './desk';
+import { ARROW_SIZE, SCREEN, createDesktop, drawArrow, type Front } from './desktop/desktop';
+import { createPen } from './desktop/pen';
+import { DISK_KEY, keepBest, packDisk, unpackDisk } from './desktop/save';
+import { listen, type Controls, type Spot } from './input';
+import { TRAVEL, buildKeyboard, layoutPoint } from './keyboard';
+import { FULL, SHORT, keyAt, typedBy } from './layout';
+import { buildMachine } from './machine';
+import { ease, nearestTurn, stepKey, type KeyMotion } from './motion';
+import { CASE_COLOURS, SCENE_COLOURS, type CaseColourId } from './palette';
+import { createSpeaker } from './speaker';
+import { lightScene } from './studio';
+import { readStored, writeStored } from '../../../contexts/storage';
+
+/** What the buttons round the picture need to know */
+export interface Now extends Front { seated: boolean }
+
+export interface ComputerScene {
+  setColour: (id: CaseColourId) => void;
+  /** Turns the computer by angles, in radians, the way a drag right and a drag down do */
+  turn: (right: number, down: number) => void;
+  /** Closer (under 1) or further (over 1) */
+  zoom: (factor: number) => void;
+  /** In until the screen fills the window, or back to the whole computer */
+  sit: (down: boolean) => void;
+  reset: () => void;
+  /** Pauses the game in front, or goes on with it */
+  pause: () => void;
+  mute: () => void;
+  /** A button on the page that stands for a key: ' ', a letter or an arrow's name */
+  hold: (key: string, down: boolean) => void;
+  /** Off while the window or the browser tab is hidden: nothing is drawn, and a game waits */
+  setRunning: (running: boolean) => void;
+  /** Reduced motion: the view and the keys never glide or bounce */
+  setCalm: (calm: boolean) => void;
+  dispose: () => void;
+}
+
+/** The view it opens on and goes back to: from the front, a little to one side and above */
+const HOME = { round: -0.5, over: 0.3, zoom: 1, sit: 0 };
+/** Sitting down in a tall window (a phone), what is left under the screen shows the desk, unless it is under `min` pixels; `most` is a share of the width */
+const DESK = { min: 84, most: 0.45, edge: 10, field: 24, over: 1.08 };
+/** What shows there, in the world's units: the keyboard and the mouse, or just the letters while writing */
+const WHOLE = { x: 1.2, z: -0.3, wide: 11.9, deep: 4.4 }, LETTERS = { x: -2.3, z: 0.1, wide: 7.9, deep: 3.3 };
+/** Nearly straight down to nearly straight up, short of where the picture would flip */
+const OVER = { min: -1.45, max: 1.5 };
+const ZOOM = { min: 0.42, max: 1.7 };
+const TURN_PER_PIXEL = 0.009;
+const FIELD_OF_VIEW = 32;
+/** Easing, per second: the buttons and Reset are brisk, a flung turn glides, sitting down takes a moment */
+const BRISK = 11, GLIDE = 4.5, SITTING = 7;
+/** How long the picture takes to come up, and to collapse to a dot, in seconds */
+const WARMING = 0.7, FADING = 0.45;
+
+/** What the view turns about: the middle of everything on the desk */
+const MIDDLE = new Vector3(1.6, 7.5, -9);
+/** Half of what has to show, across and up */
+const ROOM = { wide: 17.2, tall: 14.8 };
+/** The front of the computer, behind the keyboard */
+const MACHINE_Z = -6.6;
+
+/** How far the mouse on the desk travels as its arrow crosses the screen: as far as it can without touching the keyboard, to keep up with the hand */
+const MOUSE_ROOM = { x: 3.6, z: 4 };
+/** On a phone the keyboard has no number pad, and the mouse is this much closer to it, with this much less room across */
+const CLOSER = 6.4, LESS_ROOM = 1.4;
+
+/** The desktop's dots are drawn this many times bigger, or as near as can be to their size close up, so they stay square and sharp */
+const DOTS = { min: 2, max: 6 };
+
+/** What was written, painted and scored, from last time too */
+const disk = unpackDisk(readStored(DISK_KEY));
+let saved = packDisk(disk);
+const save = () => {
+  if (packDisk(disk) === saved) return;
+  // Another tab may have a better score by now
+  keepBest(disk, unpackDisk(readStored(DISK_KEY)));
+  saved = packDisk(disk);
+  writeStored(DISK_KEY, saved);
+};
+/** How long after a change it is saved, in milliseconds, so a game doesn't save at every step */
+const SAVE_AFTER = 1000;
+
+/** The key on the keyboard that types this */
+const codeOf = (key: string) => (key === ' ' ? 'Space' : key.length === 1 ? `Key${key.toUpperCase()}` : key);
+
+const clamp = (v: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, v));
+
+/** The soft shadow under things: a picture, as there is no table to catch a real one */
+const shadowPicture = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext('2d');
+  if (c) {
+    const image = c.createImageData(128, 128);
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+      const edge = Math.max(Math.abs(x - 63.5), Math.abs(y - 63.5)) / 64, round = Math.hypot(x - 63.5, y - 63.5) / 64;
+      const fade = Math.max(0, 1 - (edge * 0.2 + round * 0.8));
+      image.data[(y * 128 + x) * 4 + 3] = 255 * Math.min(1, fade * 2.2) ** 2 * 0.42;
+    }
+    c.putImageData(image, 0, 0);
+  }
+  return new CanvasTexture(canvas);
+};
+
+/** The small desktop's canvas, and the bigger copy of it that is the picture on the glass */
+const createPicture = () => {
+  const small = document.createElement('canvas'), big = document.createElement('canvas');
+  small.width = SCREEN.w;
+  small.height = SCREEN.h;
+  const pen = createPen(small.getContext('2d')!), c = big.getContext('2d')!;
+  const texture = new CanvasTexture(big);
+  texture.colorSpace = SRGBColorSpace;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.anisotropy = 8;
+  return {
+    pen,
+    texture,
+    /** Makes the big copy fit dots of this many pixels; true if it has to be drawn again */
+    fit: (pixels: number) => {
+      const dot = Math.ceil(clamp(pixels, DOTS));
+      if (big.width === SCREEN.w * dot) return false;
+      big.width = SCREEN.w * dot;
+      big.height = SCREEN.h * dot;
+      // The card's copy is the old size
+      texture.dispose();
+      return true;
+    },
+    refresh: () => {
+      c.imageSmoothingEnabled = false;
+      c.drawImage(small, 0, 0, big.width, big.height);
+      texture.needsUpdate = true;
+    }
+  };
+};
+
+/**
+ * The small desktop's arrow as the visitor's own pointer, `dot` page pixels to
+ * a dot. The computer moves that one itself, so unlike anything drawn in the
+ * scene it is never a frame behind the hand. Browsers take none over 128 pixels
+ */
+const arrowPointer = (dot: number) => {
+  const sharp = CSS.supports('cursor', 'image-set(url("data:,") 2x) 0 0, default') ? Math.min(2, window.devicePixelRatio || 1) : 1;
+  const size = Math.max(1, Math.round(Math.min(dot, 120 / ARROW_SIZE.h) * sharp));
+  const canvas = document.createElement('canvas');
+  canvas.width = ARROW_SIZE.w * size;
+  canvas.height = ARROW_SIZE.h * size;
+  const c = canvas.getContext('2d')!;
+  c.scale(size, size);
+  drawArrow(createPen(c), 0, 0);
+  const url = `url("${canvas.toDataURL()}")`;
+  return `${sharp === 1 ? url : `image-set(${url} ${sharp}x)`} 0 0, default`;
+};
+
+/**
+ * Draws into `canvas`, whose WebGL context the caller has already got (so a
+ * browser without 3D never downloads this file), and listens on `stage`,
+ * which it fills. On the stage, for the checks and the stylesheet:
+ * `data-keys-down` names the keys held down, `data-showing` what is on the
+ * screen, `data-seated` is there while it fills the window, and `data-over`
+ * says what the mouse is over, and `data-arrow` where the small desktop's
+ * arrow is, and `data-desk` how many pixels of the desk show under it.
+ */
+export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, context: WebGL2RenderingContext, onChange: (now: Now) => void): ComputerScene => {
+  const renderer = new WebGLRenderer({ canvas, context, antialias: true, alpha: true });
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  // The lamp and the desk keep still (the view moves), so the shadows only change with a key
+  renderer.shadowMap.autoUpdate = false;
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 1, 300), deskCamera = new PerspectiveCamera(DESK.field, 1, 1, 300);
+  const speaker = createSpeaker();
+  const picture = createPicture(), desktop = createDesktop(disk, speaker.play);
+  const machine = buildMachine(picture.texture);
+  machine.object.position.z = MACHINE_Z;
+  scene.add(machine.object);
+  /** The keyboard, and the mouse and cords that go with it */
+  const setOut = (short: boolean) => {
+    const keyboard = buildKeyboard(short ? SHORT : FULL);
+    const desk = buildDesk(keyboard.socket(-1), keyboard.socket(1), machine.socket.clone().add(machine.object.position), short ? CLOSER : 0);
+    scene.add(keyboard.object, desk.object);
+    return { short, keyboard, desk, onDesk: [...keyboard.targets, ...desk.targets] };
+  };
+  const full = setOut(false);
+  /** Built the first time a phone wants it. `here` is the one on the desk now */
+  let short: typeof full | undefined, here = full;
+  const both = () => (short ? [full, short] : [full]);
+
+  const lights = lightScene(scene, renderer);
+
+  const shadowMap = shadowPicture();
+  const shadowFace = new MeshBasicMaterial({ map: shadowMap, color: SCENE_COLOURS.shadow, transparent: true, depthWrite: false });
+  const faintFace = shadowFace.clone();
+  faintFace.opacity = 0.35;
+  const soft: Mesh[] = [];
+  const shadowShape = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  // Under the keyboard, the computer, the mouse and the wound cord
+  [[0, -0.6, 26, 11], [0, MACHINE_Z - 11, 26, 30], [MOUSE.x, MOUSE.z, 5.6, 5.6], [COIL.x, COIL.z, 8, 5.4]].forEach(([x, z, w, d], i) => {
+    const mesh = new Mesh(shadowShape, i === 3 ? faintFace : shadowFace);
+    mesh.scale.set(w, 1, d);
+    mesh.position.set(x, i * 0.004, z);
+    // Under everything see-through, whatever the angle
+    mesh.renderOrder = -1;
+    scene.add(mesh);
+    soft[i] = mesh;
+  });
+  scene.updateMatrixWorld(true);
+
+  // ---- What is moving
+  const view = { ...HOME }, goal = { ...HOME };
+  let rate = BRISK;
+  let calm = false, running = false, listening = false;
+  const moving = new Map<string, KeyMotion>();
+  const showKeysDown = () => {
+    stage.dataset.keysDown = [...moving].filter(([, k]) => k.held).map(([code]) => code).join(' ');
+  };
+  showKeysDown();
+
+  // ---- The small desktop
+  /** Its arrow, in dots, wherever it was last put: the mouse on the desk stands where that is, so the two always agree */
+  const arrow = { x: SCREEN.w / 2, y: SCREEN.h / 2 };
+  let button = false, mouseBehind = false;
+  /** `drawn`: by the mouse on the desk, which needs an arrow drawn on the screen; over the screen itself there is a pointer already */
+  const point = (kind: 'down' | 'move' | 'up', x: number, y: number, drawn: boolean, second = false) => {
+    arrow.x = clamp(x, { min: 0, max: SCREEN.w - 1 });
+    arrow.y = clamp(y, { min: 0, max: SCREEN.h - 1 });
+    mouseBehind = true;
+    showArrow();
+    desktop.showArrow(drawn ? arrow : undefined);
+    if (desktop.pointer(kind, x, y, second) || drawn) changed();
+  };
+  const showArrow = () => { stage.dataset.arrow = `${Math.round(arrow.x)} ${Math.round(arrow.y)}`; };
+  showArrow();
+  /** Puts the mouse on the desk where the arrow says: once a picture at most, and not while the screen hides it */
+  const moveMouse = () => {
+    const x = (arrow.x / SCREEN.w - 0.5) * MOUSE_ROOM.x, z = (arrow.y / SCREEN.h - 0.5) * MOUSE_ROOM.z;
+    const across = here.short ? x * (1 - LESS_ROOM / MOUSE_ROOM.x) : x;
+    here.desk.moveMouse(across, z, button);
+    soft[2].position.setX(MOUSE.x - (here.short ? CLOSER : 0) + across).setZ(MOUSE.z + z);
+    mouseBehind = false;
+  };
+  /** Its picture is out of date */
+  let stale = true;
+  const seated = () => goal.sit === 1;
+  const { tube } = machine;
+  let told: Now | undefined, saving = 0;
+  /** Says what is showing, if that is new, and saves what there is to save in a moment */
+  const tell = () => {
+    if (stage.dataset.showing !== desktop.showing()) stage.dataset.showing = desktop.showing();
+    const now: Now = { ...desktop.about(), seated: seated() };
+    if (!told || (Object.keys(now) as (keyof Now)[]).some(k => now[k] !== told![k])) onChange((told = now));
+    saving ||= window.setTimeout(() => {
+      saving = 0;
+      save();
+    }, SAVE_AFTER);
+  };
+  let capsLight = false, colour = CASE_COLOURS[0] as (typeof CASE_COLOURS)[number];
+  /** Puts the short keyboard on the desk, or the full one back */
+  const layShort = (on: boolean) => {
+    if (on === here.short) return;
+    if (on && !short) {
+      short = setOut(true);
+      for (const part of [short.keyboard, short.desk]) part.setColour(colour);
+      short.keyboard.setCapsLight(capsLight);
+    }
+    here = on ? short! : full;
+    for (const one of both()) one.keyboard.object.visible = one.desk.object.visible = one === here;
+    // The shadows under the keyboard and the wound cord go with them
+    soft[0].position.x = on ? -2.3 : 0;
+    soft[0].scale.x = on ? 20.5 : 26;
+    soft[3].position.x = COIL.x - (on ? CLOSER : 0);
+    for (const [code, key] of moving) here.keyboard.keys.get(code)?.position.setY(-TRAVEL * key.down);
+    mouseBehind = renderer.shadowMap.needsUpdate = true;
+  };
+  /** After anything that may have changed what is on the screen */
+  const changed = () => {
+    stale = true;
+    tell();
+    machine.setPower(desktop.isOn());
+    if (calm) tube.power.value = desktop.isOn() ? 1 : 0;
+    wake();
+  };
+
+  // ---- Drawing, only while something changes
+  let frame = 0, last = 0;
+  let width = 0, height = 0;
+  /** Something other than the desktop has changed since the last picture */
+  let fresh = true;
+
+  const glass = { middle: new Vector3(), facing: new Vector3() };
+  machine.screen.getWorldPosition(glass.middle);
+  machine.screen.getWorldDirection(glass.facing);
+  const from = new Vector3(), towards = new Vector3();
+  const slopes = () => {
+    const tall = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+    return { tall, wide: tall * (width / Math.max(1, height)) };
+  };
+  /** Sitting at it: how far away, for a little of the front round the picture, and how much of the window's height the picture takes */
+  const near = () => {
+    const { tall, wide } = slopes();
+    const distance = Math.max((PICTURE.w / 2) * 1.03 / wide, (PICTURE.h / 2) * 1.04 / tall);
+    return { distance, share: PICTURE.h / 2 / (distance * tall) };
+  };
+  /** How closely the desk is seen, sitting in a tall window: 0 is all of it, 1 just the letters */
+  let reach = 0;
+  const wantedReach = () => (desktop.about().typing ? 1 : 0);
+  /** How much of a tall window the screen needs, across the whole width at the top, and how much of the desk shows under it */
+  const split = () => {
+    const screen = Math.min(height, (width / 1.03) * (PICTURE.h / PICTURE.w) + DESK.edge * 2), left = height - screen;
+    return { screen, desk: left < DESK.min ? 0 : Math.round(Math.min(left, width * DESK.most)) };
+  };
+  /** The desk comes up from below in the last half of sitting down */
+  const deskShowing = () => Math.round(split().desk * clamp(view.sit * 2 - 1, { min: 0, max: 1 }));
+  const placeDeskCamera = () => {
+    const { desk: deep } = split(), part = (k: keyof typeof WHOLE) => WHOLE[k] + (LETTERS[k] - WHOLE[k]) * reach;
+    const tall = Math.tan((DESK.field * Math.PI) / 360), wide = tall * (width / Math.max(1, deep));
+    // The near edge is the widest, so it is what has to fit
+    const distance = Math.max(part('wide') / wide, (part('deep') * Math.sin(DESK.over)) / tall) + part('deep') * Math.cos(DESK.over);
+    deskCamera.aspect = width / Math.max(1, deep);
+    deskCamera.position.set(part('x'), Math.sin(DESK.over) * distance, part('z') + Math.cos(DESK.over) * distance);
+    deskCamera.lookAt(part('x'), 0, part('z'));
+    deskCamera.updateProjectionMatrix();
+    deskCamera.updateMatrixWorld();
+  };
+  const placeCamera = () => {
+    const { tall, wide } = slopes();
+    // Far enough for the whole width to show in a narrow window, or the whole height in a wide one
+    const distance = (Math.max(ROOM.wide / wide, ROOM.tall / tall) + 6) * view.zoom;
+    from.set(
+      Math.sin(view.round) * Math.cos(view.over) * distance,
+      Math.sin(view.over) * distance,
+      Math.cos(view.round) * Math.cos(view.over) * distance
+    ).add(MIDDLE);
+    towards.copy(glass.middle).addScaledVector(glass.facing, near().distance);
+    camera.position.lerpVectors(from, towards, view.sit);
+    camera.lookAt(towards.lerpVectors(MIDDLE, glass.middle, view.sit));
+    // With the desk under it, the screen goes to the top
+    const { screen, desk } = split();
+    camera.setViewOffset(width, height, 0, desk ? ((height - screen) / 2) * view.sit : 0, width, height);
+    camera.updateMatrixWorld();
+  };
+
+  /** Moves everything on by dt; true while anything still has to move */
+  const step = (dt: number) => {
+    let more = false;
+    for (const part of ['round', 'over', 'zoom', 'sit'] as const) {
+      if (view[part] === goal[part]) continue;
+      view[part] = ease(view[part], goal[part], rate, dt);
+      more = fresh = true;
+    }
+    if (reach !== wantedReach()) {
+      reach = calm ? wantedReach() : ease(reach, wantedReach(), BRISK, dt);
+      if (split().desk) more = fresh = true;
+    }
+    for (const [code, key] of moving) {
+      const still = stepKey(key, dt, calm);
+      for (const { keyboard } of both()) keyboard.keys.get(code)?.position.setY(-TRAVEL * key.down);
+      renderer.shadowMap.needsUpdate = fresh = true;
+      if (still) more = true;
+      else if (!key.held) moving.delete(code);
+    }
+    const lit = desktop.isOn() ? 1 : 0;
+    if (tube.power.value !== lit) {
+      const by = lit ? dt / WARMING : -dt / FADING;
+      tube.power.value = clamp(tube.power.value + by, { min: 0, max: 1 });
+      more = fresh = true;
+    }
+    // A game waits while you type somewhere else
+    const did = listening || desktop.showing() === 'starting' ? desktop.step(dt) : 'rest';
+    if (did === 'changed') {
+      stale = true;
+      tell();
+    }
+    return more || did !== 'rest';
+  };
+
+  const draw = () => {
+    if (!width || !height) return;
+    if (picture.fit((near().share * height * renderer.getPixelRatio()) / SCREEN.h)) stale = true;
+    // Its last picture is what collapses as it goes off
+    if (stale && desktop.isOn()) {
+      desktop.draw(picture.pen);
+      picture.refresh();
+    }
+    const desk = deskShowing();
+    if (String(desk || '') !== (stage.dataset.desk ?? '')) {
+      if (desk) stage.dataset.desk = `${desk}`;
+      else delete stage.dataset.desk;
+    }
+    layShort(desk > 0);
+    if (mouseBehind && (view.sit < 1 || desk)) moveMouse();
+    tube.seated.value = view.sit;
+    tube.glare.value = 1 - view.sit * 0.8;
+    placeCamera();
+    renderer.setViewport(0, 0, width, height);
+    renderer.setScissorTest(desk > 0);
+    if (desk) renderer.setScissor(0, desk, width, height - desk);
+    renderer.render(scene, camera);
+    if (desk) {
+      const deep = split().desk;
+      placeDeskCamera();
+      renderer.setViewport(0, desk - deep, width, deep);
+      renderer.setScissor(0, 0, width, desk);
+      // Its front is in the picture above already
+      machine.object.visible = false;
+      renderer.render(scene, deskCamera);
+      machine.object.visible = true;
+    }
+    stale = fresh = false;
+  };
+
+  const tick = (now: number) => {
+    frame = 0;
+    // The first picture after a rest has no picture before it to measure from
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
+    const more = step(dt);
+    if (stale || fresh) draw();
+    last = more ? now : 0;
+    if (more) next();
+  };
+  const next = () => {
+    if (running && !frame) frame = requestAnimationFrame(tick);
+  };
+  const wake = () => {
+    fresh = true;
+    next();
+  };
+  const rest = () => {
+    cancelAnimationFrame(frame);
+    frame = last = 0;
+  };
+
+  // The clock in the menu bar: looked at as each second starts, so it changes
+  // on the minute, even after the visitor's computer has been asleep
+  let minute = new Date().getMinutes(), clock = 0;
+  const lookAtClock = () => {
+    clock = window.setTimeout(lookAtClock, 1010 - (Date.now() % 1000));
+    if (!running || minute === new Date().getMinutes()) return;
+    minute = new Date().getMinutes();
+    changed();
+  };
+  lookAtClock();
+
+  const resize = () => {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    width = w;
+    height = h;
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    stage.style.setProperty('--computer-arrow', arrowPointer((near().share * h) / SCREEN.h));
+    // A resized canvas is empty until drawn on, so draw now rather than flicker
+    if (running) draw();
+  };
+  const watcher = new ResizeObserver(resize);
+  watcher.observe(stage);
+  resize();
+
+  // ---- What the visitor does
+  const moveTo = (to: Partial<typeof HOME>, how = BRISK) => {
+    rate = how;
+    const was = seated();
+    Object.assign(goal, to);
+    if (calm) Object.assign(view, goal);
+    if (seated() !== was) {
+      if (seated()) stage.dataset.seated = '';
+      else {
+        delete stage.dataset.seated;
+        desktop.showArrow();
+        controls.releaseAll();
+        stale = true;
+      }
+      tell();
+    }
+    wake();
+  };
+  /** The front, the short way round from wherever it is now */
+  const facing = () => ({ ...HOME, round: nearestTurn(HOME.round, view.round) });
+  const sit = (down: boolean) => moveTo(down ? { ...facing(), sit: 1 } : facing(), SITTING);
+
+  const raycaster = new Raycaster(), pointer = new Vector2();
+  /** Points the ray through a place on the page; true if that is in the picture of the desk under the screen */
+  const aim = (clientX: number, clientY: number) => {
+    const box = canvas.getBoundingClientRect(), desk = deskShowing(), up = box.bottom - clientY;
+    if (desk && up < desk) {
+      const deep = split().desk;
+      placeDeskCamera();
+      raycaster.setFromCamera(pointer.set(((clientX - box.left) / box.width) * 2 - 1, ((up - desk + deep) / deep) * 2 - 1), deskCamera);
+      return true;
+    }
+    placeCamera();
+    raycaster.setFromCamera(pointer.set(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), camera);
+    return false;
+  };
+  /**
+   * Where the pointer is on the glass, which bulges: the flat plane first, then closer to the curve each time.
+   * Off the glass while something is held it carries on in the same direction, so a stroke or a drag keeps going
+   */
+  const onGlass = () => {
+    const eye = machine.screen.worldToLocal(from.copy(raycaster.ray.origin)), far = towards.copy(raycaster.ray.origin).add(raycaster.ray.direction);
+    const way = machine.screen.worldToLocal(far).sub(eye), spot = new Vector3();
+    let back = 0;
+    for (let i = 0; i < 4; i++) {
+      spot.copy(eye).addScaledVector(way, (-back - eye.z) / (way.z || -1e-6));
+      back = sag(clamp(spot.x, { min: -8, max: 8 }), clamp(spot.y, { min: -6, max: 6 }));
+    }
+    return spot;
+  };
+  const setCapsLight = (on: boolean) => {
+    if (on === capsLight) return;
+    capsLight = on;
+    for (const { keyboard } of both()) keyboard.setCapsLight(on);
+    wake();
+  };
+  /** What each key that is down typed, to say when that comes up */
+  const typed = new Map<string, string>();
+  const type = (key: string, code?: string, repeat = false) => {
+    if (code && !repeat) typed.set(code, key);
+    desktop.key(key, repeat);
+    // Nothing will say when this one comes up
+    if (!code) desktop.keyUp(key);
+    changed();
+  };
+  const letGo = (code: string) => {
+    const key = typed.get(code);
+    if (key !== undefined) desktop.keyUp(key);
+    typed.delete(code);
+  };
+  // A browser allows sound only from a press (for a finger, as it lifts)
+  const WAKING = ['pointerdown', 'pointerup', 'keydown'] as const;
+  const wakeSpeaker = () => speaker.wake();
+
+  const controls: Controls = {
+    spotAt: (clientX, clientY): Spot => {
+      const below = aim(clientX, clientY);
+      if (view.sit === 1 && !below) {
+        // Nothing can be in front of the glass, so there is no need to ask everything else
+        const { x, y } = onGlass();
+        if (Math.abs(x) < PICTURE.w / 2 && Math.abs(y) < PICTURE.h / 2) return { kind: 'screen' };
+      }
+      const hit = raycaster.intersectObjects(below ? here.onDesk : [...machine.targets, ...here.onDesk], false)[0];
+      if (!hit) return undefined;
+      const { object } = hit;
+      if (object === machine.screen) return { kind: 'screen' };
+      if (object.name === 'power') return { kind: 'power' };
+      if (object.name === 'mouse') return { kind: 'mouse', button: here.desk.onButton(hit.point) };
+      // Between two caps: whichever key's place it is
+      const p = object === here.keyboard.board ? layoutPoint(here.keyboard.board.parent!.worldToLocal(hit.point)) : undefined;
+      const code = p ? keyAt(p.x, p.y)?.code : object.name;
+      return code ? { kind: 'key', code } : undefined;
+    },
+    press: code => {
+      const key = moving.get(code) ?? { down: 0, speed: 0, held: true, since: 0 };
+      key.held = true;
+      key.since = 0;
+      moving.set(code, key);
+      showKeysDown();
+      wake();
+    },
+    release: code => {
+      letGo(code);
+      const key = moving.get(code);
+      if (!key?.held) return;
+      key.held = false;
+      showKeysDown();
+      wake();
+    },
+    releaseAll: () => {
+      typed.clear();
+      desktop.keysUp();
+      for (const key of moving.values()) key.held = false;
+      showKeysDown();
+      wake();
+    },
+    type,
+    typeCode: (code, shift) => type(typedBy(code, shift, capsLight), code),
+    isSeated: seated,
+    sit: () => sit(true),
+    togglePower: () => {
+      desktop.setPower(!desktop.isOn());
+      changed();
+    },
+    screen: (kind, clientX, clientY, second) => {
+      if (kind === 'down' && !desktop.isOn()) {
+        controls.togglePower();
+        return;
+      }
+      aim(clientX, clientY);
+      const spot = onGlass();
+      point(kind, (spot.x / PICTURE.w + 0.5) * SCREEN.w, (0.5 - spot.y / PICTURE.h) * SCREEN.h, false, second);
+    },
+    leaveScreen: cancel => {
+      // A press given up counts for nothing: it is let go of far away
+      if (cancel) desktop.pointer('up', -999, -999);
+      desktop.showArrow();
+      changed();
+    },
+    mouseButton: (down, cancel) => {
+      button = down;
+      // A press given up counts for nothing: it is let go of far away
+      if (cancel) desktop.pointer('up', -999, -999);
+      point(cancel ? 'move' : down ? 'down' : 'up', arrow.x, arrow.y, true);
+    },
+    slideMouse: (dx, dy) => {
+      // The arrow goes as far across the glass as the hand does across the page, and a little more
+      const dots = (2 * slopes().tall * camera.position.distanceTo(glass.middle)) / Math.max(1, height) * (SCREEN.w / PICTURE.w) * 1.2;
+      // It stops at the edges
+      point('move', clamp(arrow.x + dx * dots, { min: 0, max: SCREEN.w - 1 }), clamp(arrow.y + dy * dots, { min: 0, max: SCREEN.h - 1 }), true);
+    },
+    drag: (dx, dy) => {
+      // On a phone a finger slips too easily for that to be standing up
+      if (goal.sit && split().desk) return;
+      if (goal.sit) moveTo({ sit: 0 }, SITTING);
+      goal.round = view.round -= dx * TURN_PER_PIXEL;
+      goal.over = view.over = clamp(view.over + dy * TURN_PER_PIXEL, OVER);
+      wake();
+    },
+    fling: (vx, vy) => {
+      if (calm || goal.sit) return;
+      // Eased at GLIDE, this far ahead, it starts off exactly as fast as the hand was going
+      const ahead = TURN_PER_PIXEL / GLIDE;
+      const spin = clamp(vx * ahead, { min: -4, max: 4 });
+      moveTo({ round: view.round - spin, over: clamp(view.over + vy * ahead, OVER) }, GLIDE);
+    },
+    zoomBy: factor => {
+      if (seated()) {
+        // Out from the screen is standing up again
+        if (factor > 1) sit(false);
+        return;
+      }
+      goal.zoom = clamp(goal.zoom * factor, ZOOM);
+      if (calm) view.zoom = goal.zoom;
+      wake();
+    },
+    touched: () => {
+      // Catches a glide or an eased turn under the finger, but not on the way to or from the chair
+      if (view.sit !== goal.sit) return;
+      goal.round = view.round;
+      goal.over = view.over;
+    },
+    setCapsLight,
+    toggleCapsLight: () => setCapsLight(!capsLight),
+    listen: on => {
+      listening = on;
+      if (!on && desktop.about().canPause) {
+        desktop.pause(true);
+        changed();
+      }
+      // A frame, so a game that was waiting goes on
+      next();
+    }
+  };
+  const stopListening = listen(stage, controls);
+  // After its own listeners, so a sound that press asked for is waiting
+  for (const kind of WAKING) stage.addEventListener(kind, wakeSpeaker);
+  window.addEventListener('pagehide', save);
+  changed();
+
+  return {
+    setColour: id => {
+      colour = CASE_COLOURS.find(c => c.id === id)!;
+      for (const part of [machine, ...both().flatMap(one => [one.keyboard, one.desk])]) part.setColour(colour);
+      renderer.shadowMap.needsUpdate = true;
+      wake();
+    },
+    turn: (right, down) => moveTo({ round: goal.round - right, over: clamp(goal.over + down, OVER), sit: 0 }),
+    zoom: factor => {
+      if (seated()) controls.zoomBy(factor);
+      else moveTo({ zoom: clamp(goal.zoom * factor, ZOOM) });
+    },
+    sit,
+    reset: () => moveTo(facing()),
+    pause: () => {
+      desktop.pause();
+      changed();
+    },
+    mute: () => {
+      desktop.mute();
+      changed();
+    },
+    hold: (key, down) => {
+      stage.focus({ preventScroll: true });
+      const code = codeOf(key);
+      if (down) {
+        controls.press(code);
+        type(key, code);
+      } else controls.release(code);
+      speaker.wake();
+    },
+    setRunning: on => {
+      if (on === running) return;
+      running = on;
+      speaker.rest(!on);
+      if (on) changed();
+      else {
+        desktop.pause(true);
+        tell();
+        save();
+        controls.releaseAll();
+        rest();
+      }
+    },
+    setCalm: on => {
+      calm = on;
+      wake();
+    },
+    dispose: () => {
+      running = false;
+      rest();
+      window.clearTimeout(clock);
+      window.clearTimeout(saving);
+      save();
+      window.removeEventListener('pagehide', save);
+      for (const kind of WAKING) stage.removeEventListener(kind, wakeSpeaker);
+      speaker.dispose();
+      watcher.disconnect();
+      stopListening();
+      for (const name of ['keysDown', 'showing', 'seated', 'over', 'arrow', 'desk']) delete stage.dataset[name];
+      for (const part of [machine, ...both().flatMap(one => [one.keyboard, one.desk])]) part.dispose();
+      picture.texture.dispose();
+      shadowShape.dispose();
+      shadowMap.dispose();
+      shadowFace.dispose();
+      faintFace.dispose();
+      lights.dispose();
+      renderer.dispose();
+      // Hands the browser its 3D context back now, not whenever it tidies up: it allows only a few
+      renderer.forceContextLoss();
+    }
+  };
+};

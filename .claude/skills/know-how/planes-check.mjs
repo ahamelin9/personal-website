@@ -516,7 +516,7 @@ try {
   const t = phone;
   await t.ev(FAKE_SKY);
   const dock = await t.ev(`[...document.querySelectorAll('.dock-item')].map(d => d.textContent.trim()).join(', ')`);
-  t.check('the phone Dock ends with Planes, and has no Safari', dock === 'Finder, Nasa News, Pokemon, Field Guide, Planes', dock);
+  t.check('the phone Dock has Planes, and Computer in Finder\'s place', dock === 'Nasa News, Pokemon, Field Guide, Planes, Computer', dock);
   await t.openApp('Planes');
   await t.waitFor(`/3 planes in view/.test(${text('.planes-status')})`, 'three planes on the phone map', 15000);
   await t.ev(press('.planes-filter-button'));

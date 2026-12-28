@@ -2,8 +2,7 @@
 
 Alex's personal site, built to look like a late-90s Mac desktop. It has a menu
 bar, windows you can drag and resize, and a dock of small apps: Field Guide,
-Pokémon, NASA, Music (Spotify), Planes (live aircraft), Safari search, 3D
-Viewer, Finder (about me) and a few toys. System Preferences' Themes pane can turn the whole
+Pokémon, NASA, Music (Spotify), Planes (live aircraft), Safari search, Computer (a late-90s one in 3D that works), Finder (about me) and a few toys. System Preferences' Themes pane can turn the whole
 site into a 2006 Wii instead, with every app a channel. It's built with React 19, TypeScript and Vite, and deployed on Cloudflare
 Pages (project `old-macos`). Cloudflare Pages Functions handle the Spotify
 login and pass Planes' data through. The repo is `github.com/ahamelin9/personal-website`
@@ -20,7 +19,7 @@ file first.
 | Planes: where the positions, routes and photos come from, the `/api/planes` proxy, when a route is shown, the map's shapes, What's overhead?, Follow, the Spotter's Log, Spotter's Picks | the `apis` skill, `adsb.md` |
 | Finder (the "about me"): the pretend disk, each project's note, opening documents and apps | the `system-map` skill, `finder.md` |
 | Adding a new app to the dock | the `system-map` skill, **Adding an app** |
-| 3D Viewer: the 3D keyboard, how three.js is loaded only when it opens, what could come next | the `system-map` skill, `3d-viewer.md` |
+| Computer: the 3D late-90s computer you can sit down at, its small desktop (Note Pad, Paint, Snake, Bricks, Mines, Pac-Man, Tetris), adding a program to it, how three.js is loaded only when it opens | the `system-map` skill, `computer.md` |
 | System Preferences and its settings: the store, the early script in `index.html`, the desktop picture, the theme, adding a setting | the `system-map` skill, **Settings** |
 | OS themes (Mac OS and the Wii): the shell, full-screen windows, the Wii Menu, channels and banners, the HOME button, each theme's Settings screen, adding a theme | the `system-map` skill, `themes.md` |
 | Anything in the Field Guide: places, species, tabs, native/endemic/introduced, maps, Back, the inspector | the `field-guide` skill |

@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 // Components
 import { useSpotify } from '../../contexts/useSpotify';
 import { useSettings } from '../../contexts/useSettings';
+import { useWindows } from '../../contexts/useWindows';
 import { clockPattern } from '../../contexts/settings';
 import Dock from '../Dock/Dock';
 import AppleMenu from './AppleMenu';
@@ -22,6 +23,7 @@ import './styles.css';
 const Desktop = () => {
   const { accessToken, logout } = useSpotify();
   const { settings } = useSettings();
+  const { showApp } = useWindows();
   const [currentTime, setCurrentTime] = useState(new Date());
   // The Apple menu's Sleep and Restart…
   const [asleep, setAsleep] = useState(false);
@@ -41,7 +43,9 @@ const Desktop = () => {
       <div className="mac-menu-bar">
         <div className="apple-menu">
           <AppleMenu onSleep={() => setAsleep(true)} onRestart={() => setAskingRestart(true)} />
-          <span className="menu-item">Finder</span>
+          {/* The phone's Dock has no Finder, so there the word opens it (styles.css shows one or the other) */}
+          <button className="mac-menu-bar-finder" onClick={() => showApp('finder')}>Finder</button>
+          <span className="menu-item menu-item-finder">Finder</span>
           <span className="menu-item">File</span>
           <span className="menu-item">Edit</span>
           <span className="menu-item">View</span>

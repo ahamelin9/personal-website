@@ -16,7 +16,7 @@ describe('dockApps', () => {
 
   it('shows only the five phone apps, and no Trash, on a phone', () => {
     const { apps, trash } = dockApps(true);
-    expect(apps.map(a => a.id)).toEqual(['finder', 'nasa', 'pokemon', 'fieldguide', 'planes']);
+    expect(apps.map(a => a.id)).toEqual(['nasa', 'pokemon', 'fieldguide', 'planes', 'computer']);
     expect(trash).toBeUndefined();
   });
 

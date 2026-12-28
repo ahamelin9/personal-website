@@ -21,7 +21,7 @@ export interface AppInfo {
 
 /** In Dock order. About This Mac and Force Quit open from the Apple menu only. */
 export const APPS = [
-  { id: 'finder', name: 'Finder', title: 'Finder', icon: '/finder-icon.webp', inDock: true, onPhone: true },
+  { id: 'finder', name: 'Finder', title: 'Finder', icon: '/finder-icon.webp', inDock: true, onPhone: false },
   { id: 'safari', name: 'Safari', title: 'Safari', icon: '/safari-icon.png', inDock: true, onPhone: false },
   { id: 'nasa', name: 'Nasa News', title: 'Nasa News', icon: '/nasa-icon.png', inDock: true, onPhone: true },
   { id: 'pokemon', name: 'Pokemon', title: 'Pokemon Search', icon: '/pokemon-icon.png', inDock: true, onPhone: true },
@@ -29,7 +29,7 @@ export const APPS = [
   { id: 'planes', name: 'Planes', title: 'Planes', icon: '/planes-icon.png', inDock: true, onPhone: true },
   { id: 'music', name: 'Music', title: 'Music', icon: '/music-icon.png', inDock: true, onPhone: false },
   { id: 'camera', name: 'Camera', title: 'Camera', icon: '/camera-icon.png', inDock: true, onPhone: false },
-  { id: 'viewer', name: '3D Viewer', title: '3D Viewer', icon: '/viewer-icon.png', inDock: true, onPhone: false },
+  { id: 'computer', name: 'Computer', title: 'Computer', icon: '/computer-icon.png', inDock: true, onPhone: true },
   { id: 'calculator', name: 'Calculator', title: 'Calculator', icon: '/calculator-icon.png', inDock: true, onPhone: false },
   { id: 'terminal', name: 'Terminal', title: 'Terminal', icon: '/terminal-icon.png', inDock: true, onPhone: false },
   { id: 'preferences', name: 'System Preferences', title: 'Preferences', icon: '/preferences-icon.png', inDock: true, onPhone: false },

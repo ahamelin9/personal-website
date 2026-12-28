@@ -1,0 +1,315 @@
+// The mouse, touch and the real keyboard, turned into what the scene does.
+// Sitting at the computer, the mouse on its screen belongs to the small
+// desktop; anywhere else it presses 3D keys and buttons, or turns the view.
+// Everything listens on the app's own element, never on window, so typing in
+// another app never moves these keys, and dragging here never moves the
+// window or scrolls the page.
+import { hasKey } from './layout';
+
+/** What is drawn at a point: a key, the computer's screen, a power button, or the mouse on the desk (its button, or the rest of it) */
+export type Spot = { kind: 'key'; code: string } | { kind: 'screen' } | { kind: 'power' } | { kind: 'mouse'; button: boolean } | undefined;
+
+export interface Controls {
+  spotAt: (clientX: number, clientY: number) => Spot;
+  /** A 3D key goes down, or comes back up */
+  press: (code: string) => void;
+  release: (code: string) => void;
+  releaseAll: () => void;
+  /** Types on the small desktop: what a real key says it is (KeyboardEvent.key)… */
+  type: (key: string, code?: string, repeat?: boolean) => void;
+  /** …or what is printed on a 3D key */
+  typeCode: (code: string, shift: boolean) => void;
+  /** Whether the screen fills the window, so the mouse is the small desktop's */
+  isSeated: () => boolean;
+  sit: () => void;
+  togglePower: () => void;
+  /** The mouse on the small desktop, in the page's pixels */
+  screen: (kind: 'down' | 'move' | 'up', clientX: number, clientY: number, second: boolean) => void;
+  /** The mouse is off the screen; `cancel` gives up a press without it counting */
+  leaveScreen: (cancel: boolean) => void;
+  /** The mouse on the desk: its button (`cancel` gives up a press without it counting), and sliding it by the page's pixels, which moves the arrow on the screen */
+  mouseButton: (down: boolean, cancel?: boolean) => void;
+  slideMouse: (dx: number, dy: number) => void;
+  /** Turns the view with the pointer, by pixels */
+  drag: (dx: number, dy: number) => void;
+  /** The pointer let go while moving, in pixels a second: the view glides on */
+  fling: (vx: number, vy: number) => void;
+  /** Closer (under 1) or further (over 1) */
+  zoomBy: (factor: number) => void;
+  /** Any press: stop gliding */
+  touched: () => void;
+  setCapsLight: (on: boolean) => void;
+  toggleCapsLight: () => void;
+  /** Whether typing goes to this app */
+  listen: (on: boolean) => void;
+}
+
+/** What the keyboard rules read of a KeyboardEvent */
+type Typed = Pick<KeyboardEvent, 'code' | 'metaKey' | 'ctrlKey' | 'altKey'>;
+
+/**
+ * The 3D key a real key moves, if any. Tab and Escape keep their jobs
+ * (moving the focus, closing things), and so does anything with ⌘, Ctrl or
+ * Alt: those are the browser's shortcuts.
+ */
+export const typedKey = (e: Typed): string | undefined =>
+  e.metaKey || e.ctrlKey || e.altKey || e.code === 'Tab' || e.code === 'Escape' || !hasKey(e.code) ? undefined : e.code;
+
+/** F5, F11 and F12 belong to the browser: the key moves, and the browser still does its part */
+export const browserKeeps = (code: string) => /^F\d+$/.test(code);
+
+/** A press that moves further than this is a drag, not a tap: more for a finger, which rolls */
+export const dragStart = (pointerType: string) => (pointerType === 'mouse' ? 4 : 9);
+
+/** How far a turn of the wheel zooms, whether it counts in pixels, lines or pages */
+export const wheelZoom = (e: Pick<WheelEvent, 'deltaY' | 'deltaMode' | 'ctrlKey'>) => {
+  const pixels = e.deltaY * [1, 16, 200][e.deltaMode];
+  // A trackpad pinch arrives as a wheel with ctrlKey, in much smaller steps
+  const zoom = Math.exp(pixels * (e.ctrlKey ? 0.01 : 0.0015));
+  return Math.min(1.25, Math.max(0.8, zoom));
+};
+
+interface Pointer { x: number; y: number; startX: number; startY: number }
+
+/** Starts listening on the element; call what it returns to stop */
+export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
+  const stop = new AbortController();
+  const on = <K extends keyof HTMLElementEventMap>(type: K, handler: (e: HTMLElementEventMap[K]) => void) =>
+    el.addEventListener(type, handler, { signal: stop.signal, passive: false });
+
+  // ---- Mouse and touch
+  const pointers = new Map<number, Pointer>();
+  let spot: Spot;                      // what the press landed on
+  let pressed: string | undefined;     // the key under the pointer, down until it lifts or drags
+  let shift: string | undefined;       // a clicked Shift stays down for the next key, as there is one mouse
+  let using = false;                   // the press belongs to the small desktop
+  let second = false;                  // …and is the other mouse button
+  let holding: 'body' | 'button' | undefined; // a hand on the desk's mouse, or on its button
+  let slid = false;                    // …which has moved it
+  let turning = false;
+  let trail: { x: number; y: number; t: number }[] = [];
+
+  const letGoOfKey = () => {
+    if (pressed && pressed !== shift) controls.release(pressed);
+    pressed = undefined;
+  };
+  const letGoOfShift = () => {
+    if (shift) controls.release(shift);
+    shift = undefined;
+  };
+  const stopUsing = () => {
+    if (using) controls.leaveScreen(true);
+    using = false;
+  };
+  /** By its body the mouse only slides, and a tap clicks; by its button it is held down as it slides, to draw or drag */
+  const letGoOfMouse = (tapped: boolean) => {
+    if (holding === 'button') controls.mouseButton(false, !tapped);
+    else if (holding && tapped && !slid) {
+      controls.mouseButton(true);
+      controls.mouseButton(false);
+    }
+    holding = undefined;
+    delete el.dataset.holding;
+  };
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const clickKey = (code: string) => {
+    pressed = code;
+    controls.press(code);
+    if (code === 'CapsLock') controls.toggleCapsLight();
+    else if (code.startsWith('Shift')) {
+      if (shift) letGoOfShift();
+      else shift = code;
+    } else {
+      controls.typeCode(code, !!shift);
+      letGoOfShift();
+    }
+  };
+
+  on('pointerdown', e => {
+    const first = pointers.size === 1 && spot?.kind === 'key' && controls.isSeated() ? [...pointers.keys()][0] : undefined;
+    if (first !== undefined && !turning && controls.spotAt(e.clientX, e.clientY)?.kind === 'key') {
+      // Typing with two thumbs: the next key is often down before the last is up
+      letGoOfKey();
+      pointers.delete(first);
+    }
+    if (pointers.size >= 2 || (e.button !== 0 && e.button !== 2)) return;
+    const landed = pointers.size ? undefined : controls.spotAt(e.clientX, e.clientY);
+    // The other button is only for the small desktop
+    if (e.button === 2 && !(landed?.kind === 'screen' && controls.isSeated())) return;
+    el.focus({ preventScroll: true });
+    el.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY });
+    if (pointers.size === 2) {
+      // A second finger: a pinch, not a key or a click
+      letGoOfKey();
+      stopUsing();
+      letGoOfMouse(false);
+      spot = undefined;
+      turning = false;
+      return;
+    }
+    spot = landed;
+    trail = [];
+    if (spot?.kind === 'screen' && controls.isSeated()) {
+      using = true;
+      second = e.button === 2 || e.ctrlKey;
+      controls.screen('down', e.clientX, e.clientY, second);
+      return;
+    }
+    controls.touched();
+    if (spot?.kind === 'mouse') {
+      holding = spot.button ? 'button' : 'body';
+      slid = false;
+      el.dataset.holding = '';
+      if (spot.button) controls.mouseButton(true);
+      return;
+    }
+    // Down at once, so it feels like a key; a drag lets go of it below
+    if (spot?.kind === 'key') clickKey(spot.code);
+  });
+
+  on('pointermove', e => {
+    const p = pointers.get(e.pointerId);
+    if (!p) {
+      if (e.pointerType === 'touch') return;
+      const under = controls.spotAt(e.clientX, e.clientY);
+      const over = under?.kind === 'mouse' && under.button ? 'button' : under?.kind;
+      if (over === 'screen' && controls.isSeated()) controls.screen('move', e.clientX, e.clientY, false);
+      else if (el.dataset.over === 'screen' && controls.isSeated()) controls.leaveScreen(false);
+      if (over) el.dataset.over = over;
+      else delete el.dataset.over;
+      return;
+    }
+    if (using) {
+      controls.screen('move', e.clientX, e.clientY, second);
+      return;
+    }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (pointers.size === 2) {
+      const before = spread();
+      p.x = e.clientX;
+      p.y = e.clientY;
+      const after = spread();
+      if (before > 0 && after > 0) controls.zoomBy(before / after);
+      return;
+    }
+    if (holding) {
+      // A mouse slides at once; a finger that only rolls doesn't. Either way a small slide is still a tap
+      if (!slid && Math.hypot(e.clientX - p.startX, e.clientY - p.startY) >= dragStart(e.pointerType)) slid = true;
+      if (!slid && e.pointerType === 'touch') return;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      controls.slideMouse(dx, dy);
+      return;
+    }
+    if (!turning) {
+      if (Math.hypot(e.clientX - p.startX, e.clientY - p.startY) < dragStart(e.pointerType)) return;
+      turning = true;
+      el.dataset.turning = '';
+      letGoOfKey();
+    }
+    p.x = e.clientX;
+    p.y = e.clientY;
+    controls.drag(dx, dy);
+    trail = [...trail, { x: e.clientX, y: e.clientY, t: e.timeStamp }].filter(q => e.timeStamp - q.t < 80);
+  });
+  on('pointerleave', () => {
+    if (using) return;
+    if (el.dataset.over === 'screen' && controls.isSeated()) controls.leaveScreen(false);
+    delete el.dataset.over;
+  });
+
+  const lift = (e: PointerEvent) => {
+    if (!pointers.delete(e.pointerId)) return;
+    if (using) {
+      if (e.type === 'pointerup') {
+        using = false;
+        controls.screen('up', e.clientX, e.clientY, second);
+        // A finger leaves no arrow behind
+        if (e.pointerType === 'touch') controls.leaveScreen(false);
+      } else stopUsing();
+      return;
+    }
+    if (holding) {
+      letGoOfMouse(e.type === 'pointerup');
+      spot = undefined;
+      return;
+    }
+    letGoOfKey();
+    if (!turning && pointers.size === 0 && e.type === 'pointerup') {
+      if (spot?.kind === 'screen') controls.sit();
+      if (spot?.kind === 'power') controls.togglePower();
+    }
+    spot = undefined;
+    const first = trail[0], last = trail.at(-1);
+    // Only if it was still moving when let go
+    if (turning && pointers.size === 0 && e.type === 'pointerup' && first && last && last.t > first.t && e.timeStamp - last.t < 50) {
+      const seconds = (last.t - first.t) / 1000;
+      controls.fling((last.x - first.x) / seconds, (last.y - first.y) / seconds);
+    }
+    trail = [];
+    // After a pinch, the finger still down turns it from where it is
+    turning = pointers.size > 0;
+    if (!turning) delete el.dataset.turning;
+  };
+  on('pointerup', lift);
+  on('pointercancel', lift);
+  on('lostpointercapture', lift);
+  on('contextmenu', e => e.preventDefault());
+
+  on('wheel', e => {
+    e.preventDefault();
+    controls.touched();
+    controls.zoomBy(wheelZoom(e));
+  });
+
+  // ---- The real keyboard
+  on('keydown', e => {
+    // With ⌘ down a Mac never says when the other keys come up, so let go of them all now
+    if (e.key === 'Meta') controls.releaseAll();
+    const code = typedKey(e);
+    if (!code) {
+      // A key this keyboard hasn't got still types, if it is a letter of some kind
+      if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        controls.type(e.key);
+      }
+      return;
+    }
+    letGoOfShift();
+    // Space and the arrows would scroll, ' and / open Firefox's find bar
+    if (!browserKeeps(code)) e.preventDefault();
+    controls.type(e.key, code, e.repeat);
+    if (e.repeat) return;
+    controls.press(code);
+    // A Mac sends Caps Lock's keydown when it goes on and its keyup when it
+    // goes off, so its key is always a tap; the light follows the real one
+    if (code === 'CapsLock') controls.release(code);
+    controls.setCapsLight(e.getModifierState('CapsLock'));
+  });
+  on('keyup', e => {
+    if (e.code === 'CapsLock') {
+      if (!e.getModifierState('CapsLock')) controls.setCapsLight(false);
+      return;
+    }
+    controls.release(e.code);
+    // Windows can miss one keyup when both Shifts are down
+    if (e.key === 'Shift' && !e.shiftKey) for (const side of ['ShiftLeft', 'ShiftRight']) controls.release(side);
+  });
+  on('focus', () => controls.listen(true));
+  on('blur', () => {
+    shift = undefined;
+    controls.releaseAll();
+    controls.listen(false);
+  });
+  controls.listen(document.activeElement === el);
+
+  return () => {
+    stop.abort();
+    delete el.dataset.turning;
+    delete el.dataset.holding;
+  };
+};

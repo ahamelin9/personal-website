@@ -1,0 +1,40 @@
+// The small desktop's sounds, as short lists of notes: beeps and sweeps like
+// the ones games of the time made, all made up for it. Pure: speaker.ts
+// plays them.
+
+/** One note: when it starts and how long it lasts, in seconds, and its pitch, sliding to `to` if there is one */
+export interface Note { at: number; long: number; from: number; to?: number; wave: 'square' | 'triangle' | 'sine' | 'noise'; loud: number }
+
+const beep = (from: number, long: number, loud = 0.5, at = 0, to?: number, wave: Note['wave'] = 'square'): Note => ({ at, long, from, to, wave, loud });
+/** Notes one after another, each so long */
+const tune = (pitches: number[], each: number, loud = 0.5, wave: Note['wave'] = 'square') => pitches.map((p, i) => beep(p, each * 0.9, loud, i * each, undefined, wave));
+
+export const SOUNDS = {
+  // Starting up: a soft chord that opens out from the bottom
+  chime: [147, 220, 294, 440, 587].map((p, i) => beep(p, 2 - i * 0.12, 0.42, i * 0.05, undefined, i % 2 ? 'triangle' : 'sine')),
+  over: tune([392, 330, 262, 196], 0.13, 0.45),
+  level: tune([392, 494, 587, 784], 0.08, 0.45),
+  // Snake
+  bite: [beep(330, 0.07, 0.45, 0, 660)],
+  // Bricks
+  bat: [beep(220, 0.05, 0.4)],
+  brick: [beep(523, 0.05, 0.4), beep(784, 0.05, 0.3, 0.03)],
+  miss: [beep(240, 0.3, 0.45, 0, 90)],
+  // Mines
+  click: [beep(900, 0.02, 0.25)],
+  boom: [beep(0, 0.7, 0.9, 0, undefined, 'noise'), beep(110, 0.5, 0.6, 0, 35, 'triangle')],
+  // Pac-Man: the two halves of a munch, by turns
+  munch: [beep(250, 0.055, 0.55, 0, 420, 'triangle')],
+  crunch: [beep(420, 0.055, 0.55, 0, 250, 'triangle')],
+  power: [0, 1, 2].map(i => beep(180, 0.1, 0.4, i * 0.11, 420)),
+  gulp: [beep(200, 0.26, 0.45, 0, 1300)],
+  cherry: tune([660, 880, 1175], 0.06, 0.4),
+  ready: tune([330, 415, 494, 415, 554, 659], 0.15, 0.35),
+  caught: [0, 1, 2, 3, 4].map(i => beep(700 - i * 110, 0.17, 0.42, 0.3 + i * 0.18, 380 - i * 70)),
+  // Tetris
+  turn: [beep(480, 0.03, 0.25)],
+  land: [beep(130, 0.08, 0.6, 0, 60, 'triangle')],
+  row: tune([523, 659, 784], 0.07, 0.45),
+  four: tune([523, 659, 784, 1047, 784, 1047], 0.07, 0.5)
+} as const satisfies Record<string, Note[]>;
+export type SoundName = keyof typeof SOUNDS;

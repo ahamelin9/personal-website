@@ -23,7 +23,8 @@
 //     the Dock under it) and on a key, and is instant with reduced motion;
 //   - Restart… asks first: Cancel and Escape leave the page alone, Restart
 //     reloads it;
-//   - on a 390px phone with touch, a tap opens the menu and Dock ▸, the
+//   - under 800px, where the Dock has no Finder, the menu bar has a button
+//     for it; on a 390px phone with touch, a tap opens the menu and Dock ▸, the
 //     menu and submenu stay on screen (also at Larger text), System
 //     Preferences… and Dock Preferences… open Preferences, and a tap wakes
 //     Sleep;
@@ -391,6 +392,22 @@ t = await launch(appUrl, outDir, { width: 390, height: 844 });
 try {
   await t.s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await seed(t, THEMES.light);
+
+  // Finder has a button here, as the phone's Dock leaves it out
+  const FINDER = `document.querySelector('.mac-menu-bar-finder')`;
+  await tapOn(t, FINDER);
+  await tapOn(t, FINDER);
+  t.check('phone: Finder in the menu bar opens Finder, once', (await count(t, 'Finder')) === 1 && (await frontTitle(t)) === 'Finder');
+  const finders = () => t.ev(`['.mac-menu-bar-finder', '.menu-item-finder', '.dock-item'].map(q => [...document.querySelectorAll(q)].filter(e => e.offsetWidth && e.textContent.trim() === 'Finder').length).join()`);
+  const seen = [];
+  for (const width of [390, 700, 799, 800, 1400]) {
+    await t.s('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: false });
+    await sleep(200);
+    seen.push(await finders());
+  }
+  t.check('Finder is a button in the menu bar, or in the Dock, at every width', seen.join(' ') === '1,0,0 1,0,0 1,0,0 0,1,1 0,1,1', seen.join(' '));
+  await t.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await closeAll(t);
 
   await tapOn(t, APPLE);
   t.check('phone: a tap on the 🍎 opens the menu', await isOpen(t));

@@ -179,15 +179,16 @@ const PROJECTS: AppNode[] = [
 
 const UTILITIES: AppNode[] = [
   {
-    id: 'project-viewer',
+    id: 'project-computer',
     kind: 'app',
-    app: 'viewer',
-    name: '3D Viewer',
-    summary: 'A keyboard in 3D that you can type on',
+    app: 'computer',
+    name: 'Computer',
+    summary: 'A late-90s computer in 3D that works',
     about:
-      'A late-90s keyboard in 3D. Drag to turn it, scroll or pinch to zoom, and click a key to press it, or type on your own keyboard and watch the same keys go down. The case comes in beige, graphite and a see-through blue.',
+      'A see-through all-in-one from the late 90s, with its keyboard and round mouse. Drag to look round it, then sit down and use it: it has a small desktop of its own with a notepad, a paint app, Snake, Bricks, Mines, Pac-Man and Tetris. Type on your own keyboard and the same keys go down, or click the 3D ones. The case comes in teal, grape, strawberry, tangerine and graphite.',
     built: [
-      'Built in code with three.js from rounded boxes, not downloaded as a model, so every key is its own part',
+      'Built in code with three.js, not downloaded as a model, so every key is its own part',
+      'Its desktop is drawn dot by dot on a 320 by 240 canvas, pixel lettering included, and that canvas is the picture on the 3D glass',
       'The 3D code loads only when the app opens, so the rest of the site stays as quick',
       'Draws only when something moves, and not at all while the window is minimized'
     ],
