@@ -1,7 +1,9 @@
 # Alex Hamelin's personal website
 
-Alex's personal site, made to look like a late-90s Mac desktop: a menu bar,
-windows you can drag, resize, minimize and maximize, and a dock of small apps.
+The site is <https://alex-hamelin.com>. It looks like a late-90s Mac desktop: a
+menu bar, windows you can drag, resize, minimize and maximize, and a dock of
+small apps. System Preferences can turn it into a 2006 Wii instead, with every
+app a channel.
 
 | App | What it does |
 |---|---|
@@ -10,15 +12,18 @@ windows you can drag, resize, minimize and maximize, and a dock of small apps.
 | Nasa News | NASA's Astronomy Picture of the Day |
 | Pokemon | A Pokédex with evolution chains and a type chart (PokeAPI) |
 | Field Guide | What lives near a place, and where a species lives (iNaturalist, Wikipedia) |
+| Planes | Live aircraft on a map, what's overhead, and a log of the kinds you've spotted (adsb.lol) |
 | Music | Spotify playlists: 30-second previews, or full songs with Spotify Premium |
-| Notes | A note that's kept in your browser |
 | Camera | Webcam snapshots you can download |
+| System Preferences | The theme, wallpaper, text size, light or dark, the Dock and the clock |
 | Calculator, Terminal | Toys |
 
 Built with React 19, TypeScript and Vite. Hosted on Cloudflare Pages, with
-Pages Functions (`functions/api/`) for the Spotify login.
+Pages Functions (`functions/api/`) for the Spotify login and Planes' live data.
 
 ## Running it
+
+It needs the Node version in `.nvmrc`, or newer.
 
 ```bash
 npm install

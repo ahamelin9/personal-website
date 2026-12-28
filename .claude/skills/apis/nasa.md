@@ -121,7 +121,7 @@ https://science.nasa.gov/wp-json/wp/v2/image-article?categories=22766&per_page=2
   No key, retry or "try yesterday" gets around that.
 - **Fix:** NASA News reads science.nasa.gov's WordPress API instead (above),
   with a 10 s timeout and honest messages. `VITE_NASA_API_KEY` is no longer
-  used, so it can be deleted from the Cloudflare Pages settings and `.env`.
+  used, so it can be deleted from the Cloudflare Pages settings (it is gone from `.env`).
 - **Check:** `apod.test.ts` (shaped like real posts). On 2026-11-15
   `readApodPost` read all 40 posts from 2026-10-07 to 2026-11-15, with the
   explanation and credit for each and all 3 videos.

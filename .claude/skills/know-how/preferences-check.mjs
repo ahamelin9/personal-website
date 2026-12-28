@@ -20,7 +20,7 @@ import { launch, sleep } from './cdp.mjs';
 
 const [appUrl = 'http://127.0.0.1:5199', outDir] = process.argv.slice(2);
 const KEY = 'site-settings-v1';
-const PHOTO = resolve('public/wallpaper-photo.jpg'); // 6016x3760
+const PHOTO = resolve('public/wallpaper-photo.jpg'); // 2880x1800
 
 const DEFAULT_ATTRS = {
   'data-os': 'mac', 'data-wallpaper': 'photo', 'data-theme': 'system', 'data-text-size': 'medium', 'data-highlight': 'blue', 'data-dock-size': 'medium',
