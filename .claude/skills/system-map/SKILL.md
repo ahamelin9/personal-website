@@ -18,7 +18,8 @@ section in the same piece of work.
    - OS themes (the Mac and the Wii): their own file,
      [`themes.md`](themes.md) (the shell, the frames, the Wii Menu and
      HOME button, adding a theme)
-   - 3D Viewer: the plan for an app not built yet, [`3d-viewer.md`](3d-viewer.md)
+   - 3D Viewer: its own file, [`3d-viewer.md`](3d-viewer.md) (the 3D
+     keyboard, loading three.js on demand, what could come next)
 2. [The window manager](#2-the-window-manager): its own file,
    [`windows.md`](windows.md) (`useWindows`, a window and its buttons,
    full screen, minimize and the Scale effect, the Dock)
@@ -184,6 +185,7 @@ and on a phone. `Apps/launch.tsx` says what each draws.
 | Planes | `Planes` | The planes in the sky over a place, live on a map that opens over your own location (the crosshair button goes back there): each drawn in the shape of its kind, with a Filter by kind; click one for its photo, airline, aircraft, altitude and speed, its usual route drawn with the miles to go, and a trail of where it has been since; **Follow** keeps the map on it. **What's overhead?** says which plane the visitor just saw or heard and where to look; "I saw it" puts its kind in the **Log** tab, the Spotter's Log. Search a place or use Near Me; **Find a Plane** looks up a flight, tail number or aircraft type anywhere in the world, says what it is over, and opens on Spotter's Picks, cards of remarkable aircraft; a card opens that aircraft's page (its story, picture and facts) over a world map of where each one is right now. Asks again every 20 s, and not while minimized. The chosen plane is a strip along the bottom in a small window, a fuller sheet in a tall one (a phone), and beside the map in a wide one | adsb.lol through the site's `/api/planes`, adsbdb, planespotters.net, Wikipedia, Wikidata, Photon, Nominatim, OSM tiles (`apis` skill, adsb.md); the log in localStorage | ✓ |
 | Music | `Music` | Spotify player with Alex's playlists (`PLAYLISTS`). Playback needs Spotify Premium. A volume slider shows when the window is wider than 620px | Spotify Web API and Web Playback SDK, through `SpotifyContext` | |
 | Camera | `Camera` | Webcam preview and snapshot; Save downloads a JPEG. The webcam is off while the window is minimized and once it closes | `getUserMedia` | |
+| 3D Viewer | `Viewer` | A late-90s keyboard in 3D: drag to turn, wheel or pinch to zoom, click its keys or type on the real one; three case colours. three.js loads only when it opens. [`3d-viewer.md`](3d-viewer.md) | none | from Finder (the phone Dock leaves it out) |
 | Calculator | `Calculator` | Calculator | none | |
 | Terminal | `Terminal` | Fake shell: `help clear echo date ls cd cat pwd whoami theme history`. It follows the site's light or dark; `theme dark/light` darkens or lightens this one terminal (`--term-bg`/`--term-text`) | none | |
 | System Preferences | `Preferences` | Themes (Mac OS or Wii: [`themes.md`](themes.md)), Desktop (seven CSS wallpapers, the photo, or your own picture), Appearance (System, Light or Dark; text size; Blue or Graphite), Dock (size, magnification), Date & Time (12/24-hour, seconds), and Restore Defaults. Its `pane` prop opens it at a pane. Under the Wii it is the console's Settings instead: big buttons four to a page ([`themes.md`](themes.md)). [Section 3](#3-settings-system-preferences) | none; IndexedDB and localStorage only | from the Apple menu (the phone Dock leaves it out); the Wii button on the Wii |
@@ -304,7 +306,7 @@ when it gets in the way.
   in a narrow window, like its phone rule, would fix both sizes.
 - `npm run build` warns that the main JavaScript chunk is over 500 kB (632 kB,
   196 kB gzipped, on 2026-12-05, after the Wii theme). It's a warning, not an
-  error; lazy-loading the apps and each theme's chrome would clear it (for
+  error; lazy-loading the apps (as 3D Viewer's scene is) and each theme's chrome would clear it (for
   themes, wait for the next one: `themes.md`, **Loading themes on demand**).
 - The local Spotify backend listens on `0.0.0.0:8000` (`backend/main.py`), so
   other devices on the same network can reach it while it runs. `127.0.0.1`

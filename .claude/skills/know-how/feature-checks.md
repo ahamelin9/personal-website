@@ -190,3 +190,29 @@ Lessons from writing it:
   a real flight, and a military aircraft whose callsign was `@@@@@@@@`
   (`apis` skill, adsb.md). After a change to what the panel
   shows, open the app against the real services once and read a few planes.
+
+## Does 3D Viewer still work?
+
+*2026-12-28*
+
+```bash
+node .claude/skills/know-how/viewer-check.mjs http://127.0.0.1:5199 <outDir>
+```
+
+It drives the 3D keyboard with real mouse, key and touch events, in two
+browsers at once (a laptop; a phone and the Wii). Its header lists every
+check. It calls no outside service.
+
+Lessons from writing it:
+
+- **Headless Chrome draws WebGL**, in software where there is no graphics
+  card (`--enable-unsafe-swiftshader`), so a screenshot shows the real
+  scene. That is slow, and says nothing about speed on a phone.
+- **"Is it drawing?" is counted**, by wrapping `drawElements` and
+  `drawArrays` before the app opens. "Did it move?" is two screenshots
+  compared, once the counting says it is still.
+- **Leave out a window's rounded corners when comparing pictures.** Chrome
+  smooths them a hair differently from one shot to the next: 24 values were
+  out by up to 6 in 255 along the last rows, and nothing in the scene.
+- **The phone's Dock leaves this app out**, so the check opens it wide, then
+  shrinks the screen.

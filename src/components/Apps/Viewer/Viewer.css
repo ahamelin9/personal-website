@@ -1,0 +1,145 @@
+.viewer-app {
+  /* The cases' colours, the same in both themes: palette.ts has them for the scene */
+  --viewer-beige: #d6cbb0;
+  --viewer-graphite: #6d727b;
+  --viewer-blue: #1f9fd0;
+
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-body);
+}
+
+.viewer-toolbar {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.viewer-group {
+  display: flex;
+  gap: 3px;
+}
+
+.viewer-tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 5px;
+}
+
+.viewer-reset {
+  padding: 0 10px;
+}
+
+.viewer-icon {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.viewer-colours {
+  margin-left: auto;
+  align-items: center;
+  gap: 6px;
+  padding-right: 4px;
+}
+
+/* A gel dot of the case's colour, ringed when it is the one shown */
+.viewer-swatch,
+.viewer-swatch:hover,
+.viewer-swatch:active {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: var(--radius-round);
+  background: radial-gradient(ellipse 60% 42% at 50% 24%, var(--white-a80), transparent), var(--viewer-swatch);
+}
+
+.viewer-swatch[aria-pressed="true"] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.viewer-swatch:disabled {
+  opacity: 0.5;
+}
+
+.viewer-swatch-beige { --viewer-swatch: var(--viewer-beige); }
+.viewer-swatch-graphite { --viewer-swatch: var(--viewer-graphite); }
+.viewer-swatch-blue { --viewer-swatch: var(--viewer-blue); }
+
+.viewer-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.viewer-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, var(--tone-100), var(--tone-84));
+  cursor: var(--cursor-grab);
+  /* A finger here turns the keyboard; it never scrolls or zooms the page */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.viewer-stage[data-turning] {
+  cursor: var(--cursor-grabbing);
+}
+
+/* It has the focus nearly always, so the ring is for whoever tabs to it */
+.viewer-stage:focus {
+  outline: none;
+}
+
+.viewer-stage:focus-visible {
+  outline: 2px solid var(--color-accent-light);
+  outline-offset: -2px;
+}
+
+.viewer-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.viewer-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.viewer-message-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* Bigger buttons for a finger */
+@media (pointer: coarse) {
+  .viewer-tool {
+    min-width: 36px;
+    height: 34px;
+  }
+
+  .viewer-swatch,
+  .viewer-swatch:hover,
+  .viewer-swatch:active {
+    width: 30px;
+    height: 30px;
+  }
+
+  .viewer-colours {
+    gap: 10px;
+  }
+}

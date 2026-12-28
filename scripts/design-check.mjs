@@ -78,6 +78,7 @@ export const PREFIXES = {
   'src/components/Apps/Safari/Safari.css': ['safari'],
   'src/components/Apps/Terminal/Terminal.css': ['terminal', 'term'],
   'src/components/Apps/Trash/Trash.css': ['trash'],
+  'src/components/Apps/Viewer/Viewer.css': ['viewer'],
 };
 
 const NAMED_COLOURS = 'white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|silver|gold|brown|navy|teal|maroon|olive|lime|aqua|fuchsia|cyan|magenta|lightgray|lightgrey|darkgray|darkgrey|whitesmoke|gainsboro|crimson|tomato|coral|salmon|khaki|beige|ivory|indigo|violet';

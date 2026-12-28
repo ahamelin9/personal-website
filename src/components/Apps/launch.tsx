@@ -10,6 +10,7 @@ import FieldGuide from './FieldGuide/FieldGuide';
 import Music from './Music/Music';
 import Planes from './Planes/Planes';
 import Camera from './Camera/Camera';
+import Viewer from './Viewer/Viewer';
 import Calculator from './Calculator/Calculator';
 import Terminal from './Terminal/Terminal';
 import Preferences from './Preferences/Preferences';
@@ -32,6 +33,7 @@ export const launchApp = (id: AppId, request?: AppRequest, requestNumber?: numbe
     case 'music': return <Music />;
     case 'planes': return <Planes />;
     case 'camera': return <Camera />;
+    case 'viewer': return <Viewer />;
     case 'calculator': return <Calculator />;
     case 'terminal': return <Terminal />;
     case 'preferences': return <Preferences pane={request?.pane} request={requestNumber} />;

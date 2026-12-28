@@ -1,138 +1,133 @@
-# 3D Viewer: the plan
+# 3D Viewer
 
-**Not built yet** (planned 2026-12-28). A new app: a window where a visitor
-spins 3D objects that suit the site. Once it is built, turn this file into
-notes on how it works and drop the steps.
+A window with a late-90s keyboard in 3D that a visitor can turn round and
+type on. Built 2026-12-28 as stage 1 of a plan: one object, to find out
+whether it is fun to play with. On the Wii it is a channel like any other.
 
 ## Contents
 
-1. [What it is](#1-what-it-is)
-2. [Stage 1: a keyboard, in code](#2-stage-1-a-keyboard-in-code)
-3. [How to build it](#3-how-to-build-it)
-4. [Checks](#4-checks)
-5. [Stages 2 and 3](#5-stages-2-and-3)
-6. [Ask Alex](#6-ask-alex)
+1. [What it does](#1-what-it-does)
+2. [The files](#2-the-files)
+3. [How it works](#3-how-it-works)
+4. [Rules to keep](#4-rules-to-keep)
+5. [Checks](#5-checks)
+6. [Decisions](#6-decisions)
+7. [Next: a computer you can use](#7-next-a-computer-you-can-use)
+8. [Ideas not done yet](#8-ideas-not-done-yet)
 
-## 1. What it is
+## 1. What it does
 
-On the Mac it is like the 3D demos of the late 90s; on the Wii it is a
-channel like any other app. Alex once started a page to learn 3D models on
-the web, with a keyboard in it. That code was thrown away on purpose: start
-fresh.
+- Drag to turn it (let go while moving and it glides), wheel or pinch to
+  zoom. The toolbar's buttons turn, tilt, zoom and Reset.
+- Click or tap a key and it goes down and springs back. Typing on the real
+  keyboard presses the matching keys, and the caps lock light follows the
+  real one.
+- It turns slowly by itself until first touched. If the first touch is a
+  typed key, it comes round to face the typist.
+- The case is beige, graphite or a see-through blue. The choice isn't saved.
+- With reduced motion it never moves by itself, glides or bounces.
 
-**One object first, then stop and show Alex.** The question stage 1 answers
-is whether it is fun to play with. Only then add more.
+It is on the Mac's Dock but not the phone's. On a phone it opens from
+Finder (Projects ▸ Utilities), or from its channel on the Wii.
 
-## 2. Stage 1: a keyboard, in code
+## 2. The files
 
-A compact late-90s keyboard, built from rounded boxes in code, not
-downloaded as a model. That means no licence to check, no model file to
-load, and every key is already its own part, so each can move.
+In `src/components/Apps/Viewer/`:
 
-- Drag to turn it, scroll or pinch to zoom, a button to put it back.
-- Click or tap a key and it goes down and springs back.
-- **Typing on the real keyboard presses the matching keys.** This is the
-  fun part; get it feeling right before polishing the rest.
-- It turns slowly until first touched. With reduced motion it never moves
-  by itself.
-- A small choice of case colours (beige, graphite, a see-through blue).
+| File | Holds |
+|---|---|
+| `Viewer.tsx`, `Viewer.css` | The light part: the toolbar, loading, the messages, when to run. It gets the WebGL2 context itself, so a browser without 3D never downloads three |
+| `scene.ts` | Camera, lamps, the drawing loop, and what each control does. Loaded with `import()` |
+| `keyboard.ts` | The model: case, keys and their print, cord, feet |
+| `layout.ts` | Which keys there are and where each sits. Pure, with tests |
+| `motion.ts` | A key's spring and the view's easing. Pure, with tests |
+| `input.ts` | Mouse, touch and the real keyboard. Its rules are tested |
+| `palette.ts` | The case colours. The toolbar's swatches in `Viewer.css` mirror them |
 
-Not in stage 1: sound, other objects, downloaded models, a Wii banner of
-its own, saved choices.
+`public/viewer-icon.png` is our own drawing.
 
-## 3. How to build it
+## 3. How it works
 
-Follow **Adding an app** (`SKILL.md`, section 8) for the icon, `apps.ts`,
-`launch.tsx`, Finder's note and the docs. What is particular to this app:
+- **Loading.** The first app on the site loaded on demand. On 2026-12-28 the
+  3D chunk was 150 kB gzipped, and the main chunk grew by 2 kB (`npm run build`
+  shows both).
+- **Drawing.** `wake()` asks for one frame; `tick` draws it and asks for
+  another only while something still has to move. `setRunning(false)`
+  (minimized, behind the Wii Menu, or the browser tab hidden) stops it.
+- **The view moves, not the keyboard**, so the shadows are redrawn only when
+  a key moves (`shadowMap.needsUpdate`).
+- **A press goes down at once** and is let go if the pointer moves far
+  enough to be a drag. A tap in the crack between two caps lands on the
+  board and counts for the key whose place it is (`keyAt` in `layout.ts`).
+- **The cord** is one long tube along a path: out of the back, four turns
+  inwards, then over them to the plug. It lies flat on the table
+  (`GROUND`), outside the group that slopes (`deck`).
+- `data-keys-down` on the stage names the keys held, for the check.
 
-**Library: plain `three`** (MIT), with `@types/three` as a dev dependency.
-React Three Fiber adds a second library for what is one canvas. Import by
-name, never `import * as THREE`.
+## 4. Rules to keep
 
-**Load it only when the app opens.** On 2026-12-28 the parts needed came to
-about 145 kB gzipped, against about 200 kB for the whole site's code. No
-app is loaded on demand yet, so this is the first:
+- **Only `scene.ts` and `keyboard.ts` import three**, by name, and nothing
+  else imports those two except as types. Otherwise it lands in the main chunk.
+- **Listen on the app's own element**, never `window`: typing in another
+  app must move nothing here. Tab, Escape and anything with ⌘, Ctrl or Alt
+  are left alone.
+- **Give everything back on close**: geometries, materials, textures and the
+  WebGL context (`forceContextLoss`). Browsers allow only a few.
+- No real brand's name or logo on an object.
 
-- `Viewer.tsx` is the light part `launch.tsx` imports: the toolbar, the
-  loading state, the error message. It loads `scene.ts` with `import()`.
-- `scene.ts` holds everything that touches three. Nothing else may import
-  three, or it lands in the main chunk. Compare the main chunk's size in
-  `npm run build` before and after: it should barely move.
-- If the chunk fails to load (offline, or a tab left open across a deploy),
-  say so with a Try Again button, never a blank window.
+## 5. Checks
 
-**Draw only when something changes**: a drag, a key, the idle turn. Stop
-completely while minimized (`useOwnWindow`, as Camera and Planes do; it
-also covers apps hidden under the Wii) or while the browser tab is hidden.
-Cap the pixel ratio at 2.
+`know-how/viewer-check.mjs` (`npm run check -- viewer`; know-how,
+`feature-checks.md`). Touch and speed on a real phone can't be proved
+there: ask Alex to try it.
 
-**Clean up on close.** Dispose the renderer, geometries, materials and
-textures, and remove listeners. React's strict mode mounts twice in dev, so
-opening once must leave one canvas. Browsers allow only a few 3D contexts.
+## 6. Decisions
 
-**Size from the window** with a `ResizeObserver` on the canvas's box, never
-`window.innerWidth`. It has to work at 400×300, maximized, on a phone and
-full screen under the Wii.
+1. **Plain `three`, no React Three Fiber**: it is one canvas.
+2. **Built in code, not a downloaded model**: no licence to check, and every
+   key is its own part.
+3. **Named 3D Viewer, on the Mac's Dock only** (Alex, 2026-12-28): the
+   phone's Dock is full.
+4. **A long cord, wound up neatly behind it** (Alex, 2026-12-28): the first
+   one was a short stub and looked too small.
 
-**The keyboard and the mouse must not get in the site's way:**
+## 7. Next: a computer you can use
 
-- Listen on the app's own element while it has focus, not on `window`, so
-  typing in Safari or Terminal never moves these keys.
-- Match on `event.code`. Leave Tab, Escape and anything with ⌘, Ctrl or Alt
-  alone, and release every key on blur.
-- Tell a click on a key from a drag by how far the pointer moved.
-- Dragging inside the canvas must not move the window, and on a phone must
-  not scroll the page.
+**Not built yet** (Alex, 2026-12-28). A 3D all-in-one in the spirit of the
+late-90s translucent ones, with this keyboard plugged into it, that feels
+like sitting at a real computer.
 
-**Accessible:** the canvas has a label saying what it shows, and turning,
-zooming and resetting also work from real buttons.
+What Alex asked for:
 
-**No 3D available:** show a short message in the window; never throw.
+- It works like a real computer: used with the visitor's own keyboard, or by
+  clicking the keys of the 3D one.
+- The case colour buttons colour the computer as well as the keyboard.
+- Under the Wii it is the same view. Only the theme's tokens differ.
 
-**Style:** the kit's toolbar and buttons, and a `viewer-…` class prefix in
-`PREFIXES` (`scripts/design-check.mjs`). Colours the scene needs go in one
-palette file with a `design-exception` comment, as Field Guide's does. The
-background follows light and dark. No real brand's logo or name on the
-object.
+Suggested, and to be proved before building on it:
 
-Suggested files, in `src/components/Apps/Viewer/`: `Viewer.tsx`,
-`Viewer.css`, `scene.ts`, `keyboard.ts` (the model), `layout.ts` (which keys
-sit where; pure, with tests), `palette.ts`.
+- **Try the real site on the screen first.** A same-origin `<iframe>` of the
+  site, placed with CSS 3D (`matrix3d`, from the same camera) behind a
+  see-through hole in the WebGL canvas, would make every app work with
+  little new code. To prove: it lines up while turning, the mouse lands
+  where it should (Safari too), typing gets through both ways, it is quick
+  enough, and 3D Viewer can't be opened inside itself.
+- **If that fails**, a small desktop of its own drawn on a canvas texture:
+  a menu bar, windows, and a few apps.
+- **A "sit down" view**: click the screen and the camera moves in until it
+  fills the window, or its text is too small to read at 400×300. A button
+  goes back to the whole computer.
+- Stop after the computer, the screen and the typing work, and show Alex.
+- Our own shape and names: no Apple logo, no product name, none of Apple's
+  pictures.
 
-## 4. Checks
+## 8. Ideas not done yet
 
-- **Unit tests** for `layout.ts`: every key has a unique code, none
-  overlap, all fit the case.
-- **`viewer-check.mjs`** in `know-how`, with a row in `scripts/check.mjs`
-  (`BROWSER_CHECKS` and `RULES`). First confirm headless Chrome can draw
-  WebGL on this Mac; nothing here has needed it before. Cover:
-  - three is not requested until the app opens;
-  - a typed letter moves its key, and letting go brings it back;
-  - typing in another app moves nothing;
-  - drawing stops when minimized and starts again after;
-  - opening and closing ten times leaves no canvas and no errors;
-  - 400×300, maximized, a phone, light and dark, and under the Wii;
-  - 3D switched off shows the message.
-- **`npm run check -- --all`** before a push.
-- **Ask Alex to try it on a real phone.** Touch and speed can't be proved
-  in headless Chrome.
+Each only if Alex likes the stage before.
 
-## 5. Stages 2 and 3
-
-Each only if Alex likes the one before.
-
-2. **More objects**, with a way to pick one: an all-in-one computer, then a
-   game remote. In code again if they are simple enough. A downloaded model
-   needs a licence that allows it, its credit shown in the app, and a file
-   under about 1 MB. Loading models adds about 20 kB gzipped.
-3. **A Wii banner of its own** (`themes.md`, section 3). Make it a picture
-   or short loop, not live 3D, or the Wii Menu would load three for
-   everyone.
-
-## 6. Ask Alex
-
-Settle these before building; the first answer is the suggestion.
-
-- **Name:** "3D Viewer"?
-- **Dock:** on the Mac's Dock, but not the phone's, which has room for only
-  five apps and is full?
+- **More objects**, with a way to pick one: a game remote. In code again if they are simple enough. A downloaded model
+  needs a licence that allows it, its credit shown in the app, and a file
+  under about 1 MB; loading models adds about 20 kB gzipped.
+- **A Wii banner of its own** (`themes.md`, section 3): a picture or short
+  loop, not live 3D, or the Wii Menu would load three for everyone.
+- Sound (a clack for each key), and remembering the case colour.

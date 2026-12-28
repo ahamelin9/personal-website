@@ -38,7 +38,7 @@ Alex                  the home folder
   Projects/           one item per app on the site, with its note
     Personal Website  the site itself; opens About This Mac
     Field Guide, Planes, Pokémon, NASA News, Music, System Preferences
-    Utilities/        the smaller apps: Safari, Camera, Calculator, Terminal
+    Utilities/        the smaller apps: 3D Viewer, Safari, Camera, Calculator, Terminal
   Skills.txt
   Interests.txt
   LinkedIn, GitHub    internet locations

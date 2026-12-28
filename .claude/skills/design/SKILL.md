@@ -108,7 +108,7 @@ header says exactly what each rule matches.
    zone circle), and HTML handed to Leaflet takes classes too. A colour that
    must reach another service as a value (iNaturalist's tile colours) lives
    in one palette file, each line marked as an exception (rule 8):
-   `FieldGuide/palette.ts`.
+   `FieldGuide/palette.ts`, and `Viewer/palette.ts` for the 3D scene.
 6. **The pointer comes from a token**: `cursor: var(--cursor-pointer)`,
    never the bare `pointer`, `default`, `grab` or `grabbing`, so an OS
    theme's own pointer reaches every app ([`os-themes.md`](os-themes.md)).

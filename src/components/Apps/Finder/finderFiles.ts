@@ -179,6 +179,21 @@ const PROJECTS: AppNode[] = [
 
 const UTILITIES: AppNode[] = [
   {
+    id: 'project-viewer',
+    kind: 'app',
+    app: 'viewer',
+    name: '3D Viewer',
+    summary: 'A keyboard in 3D that you can type on',
+    about:
+      'A late-90s keyboard in 3D. Drag to turn it, scroll or pinch to zoom, and click a key to press it, or type on your own keyboard and watch the same keys go down. The case comes in beige, graphite and a see-through blue.',
+    built: [
+      'Built in code with three.js from rounded boxes, not downloaded as a model, so every key is its own part',
+      'The 3D code loads only when the app opens, so the rest of the site stays as quick',
+      'Draws only when something moves, and not at all while the window is minimized'
+    ],
+    services: []
+  },
+  {
     id: 'project-safari',
     kind: 'app',
     app: 'safari',
