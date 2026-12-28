@@ -2,10 +2,10 @@
 //
 // Live aircraft positions for the Planes app, passed through from adsb.lol.
 // adsb.lol sends no CORS header, so a browser on this site can't call it
-// directly; there is no key and no secret. Only the six lookups the app
-// uses get through, so this can't be used as an open relay. In dev, Vite
-// proxies the same path straight to adsb.lol (vite.config.ts). The `apis`
-// skill, adsb.md.
+// directly; there is no key and no secret. Only the six lookups the app uses
+// get through, so this can't be used as an open relay. In dev, Vite proxies
+// the same path straight to adsb.lol (vite.config.ts). The `apis` skill,
+// adsb.md.
 const UPSTREAM = 'https://api.adsb.lol/';
 const NUMBER = '-?\\d{1,3}(?:\\.\\d{1,4})?';
 const ALLOWED = new RegExp(`^v2/(?:point/${NUMBER}/${NUMBER}/\\d{1,3}|(?:callsign|reg|type|hex)/[A-Za-z0-9-]{2,10}|mil)$`);

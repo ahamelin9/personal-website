@@ -94,6 +94,9 @@ export class PlanesError extends Error {}
 
 const TIMEOUT_MS = 10000;
 
+/** The service's daily allowance is used up (429): worth asking again only now and then */
+export class BusyError extends PlanesError {}
+
 /** One call to /api/planes. Throws a PlanesError that says what happened; an abort passes through. */
 const ask = async (path: string, signal?: AbortSignal): Promise<Plane[]> => {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
@@ -104,7 +107,7 @@ const ask = async (path: string, signal?: AbortSignal): Promise<Plane[]> => {
     if (signal?.aborted) throw error;
     throw new PlanesError(timeout.aborted ? 'The plane data took too long to arrive.' : 'Couldn’t reach the plane data. Check your connection.');
   }
-  if (res.status === 429) throw new PlanesError('The plane data service is busy. It will try again shortly.');
+  if (res.status === 429) throw new BusyError('The free plane data service has reached its limit for now. Planes will keep trying.');
   if (!res.ok) throw new PlanesError('The plane data service isn’t answering right now.');
   try {
     return toPlanes(await res.json());
@@ -122,6 +125,10 @@ export const nearPath = (lat: number, lon: number, radiusNm: number): string => 
 
 export const planesNear = (lat: number, lon: number, radiusNm: number, signal?: AbortSignal) =>
   ask(nearPath(lat, lon, radiusNm), signal);
+
+/** One airframe, wherever it is: for keeping up with a chosen plane that has left the map. null when it isn't being picked up. */
+export const planeByHex = async (hex: string, signal?: AbortSignal): Promise<Plane | null> =>
+  (await ask(`hex/${encodeURIComponent(hex)}`, signal)).find(p => p.hex === hex) ?? null;
 
 // ---- Looking a plane up
 
@@ -205,7 +212,7 @@ export const MAX_COAST_SECONDS = 30;
 /**
  * Where a plane has got to `seconds` after its position was heard, if it kept
  * its speed and track. Between updates the map moves each plane this way, so
- * it glides instead of jumping every ten seconds. Never more than
+ * it glides instead of jumping at each one. Never more than
  * MAX_COAST_SECONDS, and never for a plane on the ground.
  */
 export const coast = (plane: Plane, seconds: number): { lat: number; lon: number } => {
@@ -225,7 +232,7 @@ export interface TrailPoint {
 
 /** A trail starts again after a silence this long, so a gap is never drawn as a straight line the plane didn't fly */
 export const TRAIL_GAP_MS = 45000;
-/** The most points a trail keeps: at one every ten seconds, the last twenty minutes */
+/** The most points a trail keeps: at one every twenty seconds, the last forty minutes */
 export const TRAIL_POINTS = 120;
 
 /**
@@ -282,6 +289,9 @@ const whole = (n: number) => Math.round(n).toLocaleString('en-US');
 export const altitudeText = (plane: Plane): string =>
   plane.onGround ? 'On the ground' : plane.altitudeFt === null ? 'Unknown' : `${whole(plane.altitudeFt)} ft`;
 
+export const mphText = (plane: Plane): string =>
+  plane.speedKt === null ? '' : `${whole(plane.speedKt * 1.15078)} mph`;
+
 /** US units first, as Pokémon's stats are, then what pilots use */
 export const speedText = (plane: Plane): string =>
   plane.speedKt === null ? 'Unknown' : `${whole(plane.speedKt * 1.15078)} mph (${whole(plane.speedKt)} kt)`;
@@ -301,6 +311,16 @@ export const climbText = (plane: Plane): string => {
   if (Math.abs(plane.climbFpm) < 300) return 'Level';
   return `${plane.climbFpm > 0 ? 'Climbing' : 'Descending'} ${whole(Math.abs(plane.climbFpm))} ft/min`;
 };
+
+/**
+ * A warning for the two transponder codes that mean trouble; null for any
+ * other. 7500 (unlawful interference) is left out on purpose: it is far more
+ * often a slip of the dial, and no place for a guess.
+ */
+export const emergencyText = (squawk: string): string | null =>
+  squawk === '7700' ? 'Sending 7700, the emergency code'
+    : squawk === '7600' ? 'Sending 7600, the radio failure code'
+      : null;
 
 /** What to call a plane: its flight, else its tail number, else its address */
 export const planeLabel = (plane: Plane): string => plane.flight || plane.registration || plane.hex.toUpperCase();

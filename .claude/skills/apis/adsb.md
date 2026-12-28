@@ -17,10 +17,11 @@ Nominatim's reverse lookup for the place a found plane is over.
 4. [planespotters.net: a photo of the airframe](#planespottersnet-a-photo-of-the-airframe)
 5. [Shapes on the map](#shapes-on-the-map)
 6. [Spotter's Picks](#spotters-picks)
-7. [How the app keeps it right](#how-the-app-keeps-it-right)
-8. [Known issues](#known-issues)
-9. [Ideas not done yet](#ideas-not-done-yet)
-10. [Probe](#probe)
+7. [What's overhead?, and the Spotter's Log](#whats-overhead-and-the-spotters-log)
+8. [How the app keeps it right](#how-the-app-keeps-it-right)
+9. [Known issues](#known-issues)
+10. [Ideas not done yet](#ideas-not-done-yet)
+11. [Probe](#probe)
 
 ## adsb.lol: where the planes are
 
@@ -33,7 +34,7 @@ old. No key. `https://api.adsb.lol/v2/…`:
 | `callsign/{UAL188}` | Aircraft sending that callsign (the airline's three-letter ICAO code and the number, not the ticket's "UA188") |
 | `reg/{N24979}` | The aircraft with that tail number (hyphens as painted: `G-XLEA`) |
 | `type/{A388}` | Every aircraft of that ICAO type heard right now, anywhere. A common type (B738) is thousands of rows and over a megabyte |
-| `hex/{a254dd}` | One airframe by its 24-bit address (not used yet) |
+| `hex/{a254dd}` | One airframe by its 24-bit address: how a chosen plane that is off the map is kept up with |
 | `mil` | Every military aircraft heard right now, anywhere, in one call (62 to 109 on the days tried) |
 
 Each reply is `{ ac: [...] }`; nothing found is an empty `ac`, with status
@@ -47,11 +48,11 @@ A7 rotorcraft, B1 glider; often missing). A `flight` of filler
 leaves it out. There is no aircraft name, only the type code.
 
 - **Usage:** free and open data (ODbL), so the map's credit line says
-  "Planes: adsb.lol". The app asks once every 10 seconds while its map is
+  "Planes: adsb.lol". The app asks once every 20 seconds while its map is
   showing, and never while minimized, behind Find a Plane, or in a hidden
   browser tab.
 - **It rate-limits bursts, and says so with a 429.** No limit is
-  published. On 2026-11-15, nine `type/` lookups 1.1 s apart from a script
+  published for bursts. On 2026-11-15, nine `type/` lookups 1.1 s apart from a script
   were answered, then twelve in a row got 429; a later run 4 s apart still
   got three 429s in fourteen (the app's own checks were running too). So:
   never loop over types or planes, in the app or in a script. Spotter's
@@ -67,6 +68,28 @@ leaves it out. There is no aircraft name, only the type code.
 `functions/api/planes/[[path]].js` (a Cloudflare Pages Function) passes
 `/api/planes/v2/…` to `api.adsb.lol/v2/…`. It holds no key or secret.
 
+- **adsb.lol allows 500 calls a day for each address without a key**, and
+  answers 429 past that (its own docs, `api.adsb.lol/api/openapi.json`, read
+  2026-12-23; `x-ratelimit-remaining` shows what is left). The Function's
+  calls leave from Cloudflare addresses shared with other sites, so theirs is
+  often gone already, on the live site and on previews. **A quick retry
+  doesn't help**: single `curl`s seemed to get through on a second try (each
+  opens a new connection, which can land on another address), but a real
+  browser keeps one connection, and mostly keeps its answer, good or bad.
+- **There is no key yet** (2026-12-28; Alex means to ask for one again).
+  Without one it is luck, by which shared address a connection lands on: in
+  held browser connections that day the preview got 1 reply in 21, then 10 in
+  10 while the live site got 0 in 10, on the same proxy code. A key goes in
+  `x-api-key` (free: 1,000 calls a day by a request form; the verification
+  email has to be sent within 24 hours); commit 99ca6a9 has the code.
+- So the app asks every 20 seconds, not 10 (planes glide in between), and once
+  a minute after a 429. One person watching for an hour is about 180 calls.
+- **adsb.fi can't stand in**: it answers a script, and refuses
+  Cloudflare with a 403. It was built, tested on a preview and taken out
+  (2026-12-23).
+- **Nor can these without a key** (2026-12-28): airplanes.live answers 403
+  "Missing or invalid API key" (it does send CORS headers); OpenSky reset
+  the connection from a cloud machine, so it is untested from Cloudflare.
 - Only the six paths above get through (a regular expression), so it is
   not an open relay. Anything else is a 404.
 - It answers 429 when adsb.lol does, 502 for any other refusal and 504 on
@@ -75,8 +98,8 @@ leaves it out. There is no aircraft name, only the type code.
   each good reply in Cloudflare's cache for those five seconds
   (`caches.default`), so several visitors over one city cost adsb.lol one
   call. Cloudflare's outgoing addresses are shared with other sites, so
-  adsb.lol's limit may bite the live site sooner than it does in dev: no
-  429 seen there yet (first deployed 2026-11-16).
+  adsb.lol's limit may bite the live site sooner than it does in dev: see
+  the refusals above.
 - **In dev, Vite proxies the same path straight to adsb.lol**
   (`vite.config.ts`; the `/api/planes` rule must stay above `/api`). So
   Planes needs only `npm run dev`, and **there is no twin route in
@@ -166,7 +189,43 @@ name, a line about it and its English Wikipedia article.
   SPIT, P51, DC3, CL2T, SHIP) had none in the air when tried and rest on
   ICAO's designator list.
 
+## What's overhead?, and the Spotter's Log
+
+*2026-12-23.* `overhead.ts` (sums and words, no calls), `log.ts`,
+`PlanePanel.tsx`, `SpottersLog.tsx`.
+
+- **One call:** `point/…/30` round the visitor, on the press of the button.
+- **Ranked by height in the sky, not distance**: a jet 3 miles off at 30,000
+  ft is easier to see than one 10 miles off at 2,000 ft. A plane counts at 15
+  degrees or more above the horizon, or within 2.5 nm at any height.
+- **The last minute counts too**: each plane is run back along its track, as
+  a high jet's sound takes half a minute to arrive. It assumes straight
+  flight, so a turning plane can be ranked wrong; the next three are offered
+  under "Not it?".
+- **Altitudes are above the sea.** The visitor's own height is taken off when
+  the browser gives it (phones do, computers mostly don't), so on high ground
+  a computer puts planes higher in the sky than they are.
+- A location good only to 3 km or worse gets a warning in the panel.
+- **Nothing enters the log by itself.** The app's answer is a guess, so the
+  visitor presses "I saw it". One entry a type code; the same airframe counts
+  once a day. Saved in localStorage (`planes-spotters-log-v1`), per
+  browser. Safari clears a site's storage after seven days of Safari use
+  without a visit.
+
 ## How the app keeps it right
+
+- **A chosen plane off the map is still asked for** (`keepUp` in
+  `Planes.tsx`): `hex/…` at most every 18 seconds, given up after three
+  blanks in a row. Before that, a plane that left the map froze.
+- **Follow asks no oftener.** It moves the map every second, and `nudge`
+  marks those moves so they don't set off a request; the regular round
+  carries on.
+- **The route line is the shortest way by way of the plane** (`routeLine.ts`),
+  not the path flown or filed, and is drawn only when `routeFits` passes. The
+  miles to go are in a straight line. No arrival time: it would be a guess.
+- **Emergency codes**: 7700 and 7600 are flagged, with a note that they can be
+  set by mistake. 7500 (hijack) is left out on purpose, as false alarms are
+  common.
 
 - **A route is checked against where the plane is** (`routeFits`). adsbdb
   lists what a flight number usually flies, and airlines reuse numbers. On
@@ -206,11 +265,12 @@ name, a line about it and its English Wikipedia article.
   first request until their position arrives, three seconds at most, so
   no call is spent on the wrong city.
 - **On a phone** (under 800px, or any touch screen) the tabs, buttons,
-  filter and rows are big enough to tap, the place box is 16px, the filter
-  lies in a row along the top of the map, and the chosen plane is a sheet
-  at the bottom. Planes is the last of the phone Dock's five (Safari gave
+  filter and rows are big enough to tap and the place box is 16px. The
+  chosen plane is a strip along the bottom of a small window, a fuller sheet
+  in a tall one, and beside the map in a wide one (`Planes.css`, by the
+  window's size). Planes is the last of the phone Dock's five (Safari gave
   up its place, 2026-11-16).
-- **A filter hides kinds of aircraft** (the six of `shapes.ts`), with a
+- **The Filter button hides kinds of aircraft** (the six of `shapes.ts`), with a
   count of each in view. It only hides markers: the same planes are asked
   for, and the chosen plane stays whatever its kind.
 - **The circle asked for is the map's**, middle to corner, with the spot
@@ -223,19 +283,19 @@ name, a line about it and its English Wikipedia article.
   calls took 9 to 10 seconds (two ran into its 10-second limit and answered
   504, "did not answer"); a minute later the same calls took about 2
   seconds, against 1 second direct. The app shows "took too long" and asks
-  again in 10 seconds, so it mends itself. If it turns out to happen often,
-  `opendata.adsb.fi` answered in 0.4 s and could stand in when adsb.lol is
-  slow (its paths differ: `v2/lat/…/lon/…/dist/…`, and its credit would
-  have to show). A new deploy serves the site's own page (HTML, status 200)
+  again in 20 seconds, so it mends itself. A new deploy serves the site's own page (HTML, status 200)
   for `/api/planes/…` until it is live: check the content type, not just
   the status.
 
 - *2026-11-15.* airplanes.live (the same API shape) answers 403 with a
   note to email them, and OpenSky allows only its own website (CORS) with a
-  small daily allowance. `opendata.adsb.fi/api/v2/…` has the same shape as
-  adsb.lol and answered; it is the stand-in if adsb.lol goes away.
+  small daily allowance. adsb.fi refuses
+  Cloudflare (section 2).
 
 ## Ideas not done yet
+
+- Carrying the Spotter's Log between a phone and a computer: it would need an
+  account or a file to move across.
 
 - The whole of a flight's path so far. The trail only knows what the app
   has heard; adsb.lol's map keeps full traces, but its API doesn't offer

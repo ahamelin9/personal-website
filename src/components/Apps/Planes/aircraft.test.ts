@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  altitudeText, cleanQuery, climbText, coast, distanceNm, extendTrail, findPlanes, headingText, lookupOrder, looksLikeTicketFlight,
+  altitudeText, BusyError, cleanQuery, climbText, coast, distanceNm, extendTrail, findPlanes, headingText, lookupOrder, looksLikeTicketFlight,
   nearPath, planeLabel, planesNear, PlanesError, positionText, routeFits, speedText, toPlanes, wrapLon, type Airport, type Plane,
 } from './aircraft';
 import { toAirframe, toRoute } from './adsbdb';
@@ -115,9 +115,9 @@ describe('looking a plane up', () => {
       expect(asked).toHaveLength(2);
     });
 
-    it('says the service is busy on a 429, and not answering on a 502', async () => {
+    it('says the allowance is used up on a 429, and not answering on a 502', async () => {
       vi.stubGlobal('fetch', vi.fn(async () => reply([], 429)));
-      await expect(planesNear(40, -74, 20)).rejects.toThrow(/busy/);
+      await expect(planesNear(40, -74, 20)).rejects.toThrow(BusyError);
       vi.stubGlobal('fetch', vi.fn(async () => reply([], 502)));
       await expect(planesNear(40, -74, 20)).rejects.toThrow(PlanesError);
     });
