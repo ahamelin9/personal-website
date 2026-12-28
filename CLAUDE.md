@@ -20,6 +20,7 @@ file first.
 | Planes: where the positions, routes and photos come from, the `/api/planes` proxy, when a route is shown, the map's shapes, What's overhead?, Follow, the Spotter's Log, Spotter's Picks | the `apis` skill, `adsb.md` |
 | Finder (the "about me"): the pretend disk, each project's note, opening documents and apps | the `system-map` skill, `finder.md` |
 | Adding a new app to the dock | the `system-map` skill, **Adding an app** |
+| 3D Viewer, an app planned but not built: spinning 3D objects, starting with a keyboard | the `system-map` skill, `3d-viewer.md` |
 | System Preferences and its settings: the store, the early script in `index.html`, the desktop picture, the theme, adding a setting | the `system-map` skill, **Settings** |
 | OS themes (Mac OS and the Wii): the shell, full-screen windows, the Wii Menu, channels and banners, the HOME button, each theme's Settings screen, adding a theme | the `system-map` skill, `themes.md` |
 | Anything in the Field Guide: places, species, tabs, native/endemic/introduced, maps, Back, the inspector | the `field-guide` skill |

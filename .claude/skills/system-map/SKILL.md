@@ -18,6 +18,7 @@ section in the same piece of work.
    - OS themes (the Mac and the Wii): their own file,
      [`themes.md`](themes.md) (the shell, the frames, the Wii Menu and
      HOME button, adding a theme)
+   - 3D Viewer: the plan for an app not built yet, [`3d-viewer.md`](3d-viewer.md)
 2. [The window manager](#2-the-window-manager): its own file,
    [`windows.md`](windows.md) (`useWindows`, a window and its buttons,
    full screen, minimize and the Scale effect, the Dock)
