@@ -75,11 +75,13 @@ leaves it out. There is no aircraft name, only the type code.
   often gone already, on the live site and on previews. **A quick retry
   doesn't help**: single `curl`s seemed to get through on a second try (each
   opens a new connection, which can land on another address), but a real
-  browser keeps one connection and was refused 13 times out of 13.
-- **There is no key, by choice** (Alex, 2026-12-28: no key to look after).
-  Without one Planes mostly shows its limit message on the live site: held
-  browser connections got 1 reply in 21 that day. A key goes in `x-api-key`
-  (free: 1,000 calls a day by a request form); commit 99ca6a9 had the code.
+  browser keeps one connection, and mostly keeps its answer, good or bad.
+- **There is no key yet** (2026-12-28; Alex means to ask for one again).
+  Without one it is luck, by which shared address a connection lands on: in
+  held browser connections that day the preview got 1 reply in 21, then 10 in
+  10 while the live site got 0 in 10, on the same proxy code. A key goes in
+  `x-api-key` (free: 1,000 calls a day by a request form; the verification
+  email has to be sent within 24 hours); commit 99ca6a9 has the code.
 - So the app asks every 20 seconds, not 10 (planes glide in between), and once
   a minute after a 429. One person watching for an hour is about 180 calls.
 - **adsb.fi can't stand in**: it answers a script, and refuses
