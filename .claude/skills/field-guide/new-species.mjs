@@ -34,7 +34,7 @@ const OUT = join(ROOT, 'src/components/Apps/FieldGuide/newSpecies.json');
 const CACHE = join(ROOT, 'node_modules/.cache/new-species/wikidata.json');
 const DAY = 24 * 60 * 60 * 1000;
 // A generic client name: never Alex's email (CLAUDE.md, guardrails)
-const UA = 'macos-1999-field-guide/1.0 (personal site; github.com/ahamelin9/old-macos)';
+const UA = 'macos-1999-field-guide/1.0 (personal site; github.com/ahamelin9/personal-website)';
 const HEADERS = { 'User-Agent': UA, Accept: 'application/json' };
 /** How many years back: this year and the five before it */
 const YEARS_BACK = 5;

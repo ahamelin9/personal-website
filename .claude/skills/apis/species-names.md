@@ -8,7 +8,7 @@ the list is and why it is built this way: the `field-guide` skill,
 `new-species.md`.
 
 Every request sends `macos-1999-field-guide/1.0 (personal site;
-github.com/ahamelin9/old-macos)` as its User-Agent, never Alex's email.
+github.com/ahamelin9/personal-website)` as its User-Agent, never Alex's email.
 
 ## What the build uses
 
