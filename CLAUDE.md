@@ -6,7 +6,8 @@ Pokémon, NASA, Music (Spotify), Planes (live aircraft), Safari search, Finder
 (about me) and a few toys. System Preferences' Themes pane can turn the whole
 site into a 2006 Wii instead, with every app a channel. It's built with React 19, TypeScript and Vite, and deployed on Cloudflare
 Pages (project `old-macos`). Cloudflare Pages Functions handle the Spotify
-login and pass Planes' data through. The repo is `github.com/ahamelin9/old-macos`. Every session reads this
+login and pass Planes' data through. The repo is `github.com/ahamelin9/personal-website`
+(named `old-macos` until 2026-12-28). Every session reads this
 file first.
 
 ## Table of contents: where things live

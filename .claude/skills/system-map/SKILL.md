@@ -232,6 +232,15 @@ Spotify doesn't accept `localhost` redirect URIs, which is why dev runs on
 - The live site is **`https://old-macos-2vr.pages.dev`** (Cloudflare added
   the `-2vr`; `old-macos.pages.dev` does not serve this site). Each deploy also gets
   its own preview address, listed on the commit's Cloudflare Pages check.
+  The project's custom domains, `alex-hamelin.com` and
+  `alejandrohamelin.com`, serve the same site.
+- **The repo and the Cloudflare project have different names.** The repo was
+  renamed from `old-macos` to `personal-website` on 2026-12-28; the
+  Cloudflare project kept its name, so its addresses did too. Never create
+  another GitHub repo called `old-macos`: that breaks GitHub's redirect from
+  the old address.
+- `npx wrangler pages deployment list --project-name old-macos` shows recent
+  deploys (Alex's Mac is signed in).
 - Pages appears to deploy on every push to `main`. The commit `c7960c8`
   ("retrigger Cloudflare Pages deploy") was an empty push made just to start
   a deploy.
