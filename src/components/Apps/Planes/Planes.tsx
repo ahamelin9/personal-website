@@ -251,7 +251,7 @@ const Planes: React.FC = () => {
     // The credits OpenStreetMap's tile policy and adsb.lol's licence ask for
     const credit = L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
     L.tileLayer(OSM_TILES, { maxZoom: 18, attribution: OSM_CREDIT }).addTo(map);
-    credit.addAttribution('Planes: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>');
+    credit.addAttribution('Planes: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)');
     // At the top, clear of the chosen plane's panel along the bottom
     L.control.zoom({ position: 'topright' }).addTo(map);
     // Taking hold of the map lets go of the plane

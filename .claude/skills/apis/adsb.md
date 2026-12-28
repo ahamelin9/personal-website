@@ -66,7 +66,7 @@ leaves it out. There is no aircraft name, only the type code.
 ## The proxy: `/api/planes`
 
 `functions/api/planes/[[path]].js` (a Cloudflare Pages Function) passes
-`/api/planes/v2/…` to `api.adsb.lol/v2/…`. Its one secret, a key, is optional.
+`/api/planes/v2/…` to `api.adsb.lol/v2/…`. It holds no key or secret.
 
 - **adsb.lol allows 500 calls a day for each address without a key**, and
   answers 429 past that (its own docs, `api.adsb.lol/api/openapi.json`, read
@@ -76,16 +76,18 @@ leaves it out. There is no aircraft name, only the type code.
   doesn't help**: single `curl`s seemed to get through on a second try (each
   opens a new connection, which can land on another address), but a real
   browser keeps one connection and was refused 13 times out of 13.
-- **`ADSBLOL_KEY`** (a secret in the Cloudflare Pages project, never in the
-  repo) is sent as `x-api-key` when it is set. Free keys: 1,000 calls a day by
-  a request form, 7,200 for feeding a receiver. A key adsb.lol turns down
-  (401, 403) is skipped, so one that expires can't take the app down.
+- **There is no key, by choice** (Alex, 2026-12-28: no key to look after).
+  Without one Planes mostly shows its limit message on the live site: held
+  browser connections got 1 reply in 21 that day. A key goes in `x-api-key`
+  (free: 1,000 calls a day by a request form); commit 99ca6a9 had the code.
 - So the app asks every 20 seconds, not 10 (planes glide in between), and once
   a minute after a 429. One person watching for an hour is about 180 calls.
 - **adsb.fi can't stand in**: it answers a script, and refuses
   Cloudflare with a 403. It was built, tested on a preview and taken out
   (2026-12-23).
-
+- **Nor can these without a key** (2026-12-28): airplanes.live answers 403
+  "Missing or invalid API key" (it does send CORS headers); OpenSky reset
+  the connection from a cloud machine, so it is untested from Cloudflare.
 - Only the six paths above get through (a regular expression), so it is
   not an open relay. Anything else is a 404.
 - It answers 429 when adsb.lol does, 502 for any other refusal and 504 on
