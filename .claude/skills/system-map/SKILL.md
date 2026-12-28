@@ -1,6 +1,6 @@
 ---
 name: system-map
-description: How the macOS 1999 site is put together. Covers the desktop shell (menu bar, windows, dock), the OS themes (Mac OS and the Wii: the Wii Menu, channels, full-screen windows, the HOME button), the window manager (useWindows), every app in the dock and which outside service each one calls, the Spotify login (local FastAPI and Cloudflare Pages Functions), and deploy (the live address). Read it before changing the desktop, windows, dock or a theme, before adding a new app or theme, before touching Spotify, NASA or Safari wiring, and when asked "how does X work?" or "where is X?".
+description: How Alex's personal site is put together. Covers the desktop shell (menu bar, windows, dock), the OS themes (Mac OS and the Wii: the Wii Menu, channels, full-screen windows, the HOME button), the window manager (useWindows), every app in the dock and which outside service each one calls, the Spotify login (local FastAPI and Cloudflare Pages Functions), and deploy (the live address). Read it before changing the desktop, windows, dock or a theme, before adding a new app or theme, before touching Spotify, NASA or Safari wiring, and when asked "how does X work?" or "where is X?".
 ---
 
 # How the site is put together
@@ -63,7 +63,7 @@ every app mounted as it was. Themes, the Wii, and adding one:
   `WindowLayer` draws every window, minimized ones too (hidden), and marks
   the front one; the Dock comes first. The desktop's background is the
   chosen wallpaper ([section 3](#3-settings-system-preferences)), set by
-  `Shell`; the default is `public/mac-os-background.jpg`.
+  `Shell`; the default is `public/wallpaper-photo.jpg`.
 - **The Apple menu** (`AppleMenu.tsx`, the 🍎): About This Mac, System
   Preferences…, Dock ▸, Force Quit…, Sleep and Restart…. How it works, row
   by row: its own file, [`apple-menu.md`](apple-menu.md).
@@ -105,7 +105,7 @@ browser and nowhere else (no cookies, no network).
 
 How a setting flows:
 
-1. **Saved** as one JSON object in localStorage under `macos-1999-settings-v1`,
+1. **Saved** as one JSON object in localStorage under `site-settings-v1`,
    only once something changes. Reading takes each known key with an allowed
    value and gives the default for anything else, one key at a time, so bad
    JSON, unknown keys, wrong types and storage that throws all end in the
@@ -123,8 +123,15 @@ How a setting flows:
 4. **At once, everywhere:** `change()` saves, and a layout effect re-sets
    the attributes before the browser paints, so open windows follow.
 
+**Renamed keys.** Until 2026-12-28 the settings, Finder's view and the
+picture's database had `macos-1999` in their names. A returning visitor's
+are moved to the new names on their first visit: `OLDER_FORMATS`
+(`settings.ts`, and the early script reads the old key too), `readRenamed`
+(`storage.ts`) and `moveOldPicture` (`desktopPicture.ts`). Name a new key
+for what it holds (`finder-view`), never for the site or a theme.
+
 The visitor's picture is shrunk with a canvas (longer side 2560px, JPEG at
-0.85) and kept as one record in IndexedDB (`macos-1999` → `desktop` →
+0.85) and kept as one record in IndexedDB (`site` → `desktop` →
 `picture`); localStorage is too small for it. It shows through an object
 URL. When IndexedDB is off (some private windows) it still shows for the
 visit, and the Desktop pane says so. Choosing `custom` with no picture shows
@@ -180,7 +187,7 @@ and on a phone. `Apps/launch.tsx` says what each draws.
 | Terminal | `Terminal` | Fake shell: `help clear echo date ls cd cat pwd whoami theme history`. It follows the site's light or dark; `theme dark/light` darkens or lightens this one terminal (`--term-bg`/`--term-text`) | none | |
 | System Preferences | `Preferences` | Themes (Mac OS or Wii: [`themes.md`](themes.md)), Desktop (seven CSS wallpapers, the photo, or your own picture), Appearance (System, Light or Dark; text size; Blue or Graphite), Dock (size, magnification), Date & Time (12/24-hour, seconds), and Restore Defaults. Its `pane` prop opens it at a pane. Under the Wii it is the console's Settings instead: big buttons four to a page ([`themes.md`](themes.md)). [Section 3](#3-settings-system-preferences) | none; IndexedDB and localStorage only | from the Apple menu (the phone Dock leaves it out); the Wii button on the Wii |
 | Trash | `Trash` | Placeholder text | none | |
-| (Apple menu) About This Mac | `AboutThisMac` | The logo (the 🍎 on an Aqua gel), "macOS 1999", a version line, and this browser's cores, memory and display. [`apple-menu.md`](apple-menu.md) | none | ✓ |
+| (Apple menu) About This Mac | `AboutThisMac` | The logo (the 🍎 on an Aqua gel), "Mac OS", a version line, and this browser's cores, memory and display. [`apple-menu.md`](apple-menu.md) | none | ✓ |
 | (Apple menu) Force Quit | `ForceQuit` | Every other open window, minimized ones too, with its app's icon; Force Quit closes the picked one | none | ✓ |
 
 `public/Music/i-love-you-forever.mp3` is a local track in the repo.

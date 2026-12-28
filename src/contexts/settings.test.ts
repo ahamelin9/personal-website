@@ -8,6 +8,7 @@ import {
   applySettings,
   attributeName,
   clockPattern,
+  forgetSettings,
   loadSettings,
   parseSettings,
   saveSettings,
@@ -197,7 +198,7 @@ describe('loadSettings and saveSettings', () => {
   it('saves one JSON value under the versioned key', () => {
     const store = fakeStorage();
     expect(saveSettings(CHANGED)).toBe(true);
-    expect([...store.keys()]).toEqual(['macos-1999-settings-v1']);
+    expect([...store.keys()]).toEqual(['site-settings-v1']);
     expect(JSON.parse(store.get(SETTINGS_KEY)!)).toEqual(CHANGED);
   });
 
@@ -206,25 +207,38 @@ describe('loadSettings and saveSettings', () => {
     expect(saveSettings(CHANGED)).toBe(false);
   });
 
-  // No older format exists yet; these prove the path the first one will take
-  const OLD = [{ key: 'macos-1999-settings-v0', upgrade: (old: unknown) => ({ textSize: (old as { fontSize: string }).fontSize }) }];
+  it('reads settings saved under the old key, and moves them once saved', () => {
+    const store = fakeStorage({ 'macos-1999-settings-v1': JSON.stringify(CHANGED) });
+    expect(loadSettings()).toEqual({ settings: CHANGED, upgraded: true });
+    saveSettings(CHANGED);
+    expect([...store.keys()]).toEqual([SETTINGS_KEY]);
+  });
+
+  it('forgets the old key too, so Restore Defaults lasts', () => {
+    const store = fakeStorage({ [SETTINGS_KEY]: '{}', 'macos-1999-settings-v1': JSON.stringify(CHANGED) });
+    forgetSettings();
+    expect(store.size).toBe(0);
+  });
+
+  // A made-up older format whose shape differs
+  const OLD = [{ key: 'site-settings-v0', upgrade: (old: unknown) => ({ textSize: (old as { fontSize: string }).fontSize }) }];
 
   it('upgrades an older format when that is all there is', () => {
-    fakeStorage({ 'macos-1999-settings-v0': JSON.stringify({ fontSize: 'large' }) });
+    fakeStorage({ 'site-settings-v0': JSON.stringify({ fontSize: 'large' }) });
     expect(loadSettings(OLD)).toEqual({ settings: { ...DEFAULTS, textSize: 'large' }, upgraded: true });
   });
 
   it('prefers the current key to an older one', () => {
-    fakeStorage({ [SETTINGS_KEY]: JSON.stringify({ textSize: 'small' }), 'macos-1999-settings-v0': JSON.stringify({ fontSize: 'large' }) });
+    fakeStorage({ [SETTINGS_KEY]: JSON.stringify({ textSize: 'small' }), 'site-settings-v0': JSON.stringify({ fontSize: 'large' }) });
     expect(loadSettings(OLD)).toEqual({ settings: { ...DEFAULTS, textSize: 'small' }, upgraded: false });
   });
 
   it('validates what an upgrade gives back, and survives a broken older value', () => {
-    fakeStorage({ 'macos-1999-settings-v0': JSON.stringify({ fontSize: 'enormous' }) });
+    fakeStorage({ 'site-settings-v0': JSON.stringify({ fontSize: 'enormous' }) });
     expect(loadSettings(OLD).settings).toEqual(DEFAULTS);
-    fakeStorage({ 'macos-1999-settings-v0': 'not json' });
+    fakeStorage({ 'site-settings-v0': 'not json' });
     expect(loadSettings(OLD)).toEqual({ settings: DEFAULTS, upgraded: false });
-    fakeStorage({ 'macos-1999-settings-v0': 'null' });
+    fakeStorage({ 'site-settings-v0': 'null' });
     expect(loadSettings(OLD).settings).toEqual(DEFAULTS);
   });
 });
@@ -260,15 +274,19 @@ describe('the early script in index.html', () => {
   const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
 
   /** Run the early script against a saved value (or a storage that throws) */
-  const runEarly = (saved: string | null | (() => never)) => {
+  const runEarly = (saved: string | null | (() => never), under = SETTINGS_KEY) => {
     const root = fakeRoot();
-    const localStorage = { getItem: (key: string) => (typeof saved === 'function' ? saved() : key === SETTINGS_KEY ? saved : null) };
+    const localStorage = { getItem: (key: string) => (typeof saved === 'function' ? saved() : key === under ? saved : null) };
     new Function('localStorage', 'document', script)(localStorage, { documentElement: root });
     return root.attributes;
   };
 
   it('is there, and reads the same key', () => {
     expect(script).toContain(`'${SETTINGS_KEY}'`);
+  });
+
+  it('reads the old key when the new one is not there yet', () => {
+    expect(runEarly('{"textSize":"larger"}', 'macos-1999-settings-v1')).toEqual({ 'data-text-size': 'larger' });
   });
 
   it('sets the same attributes as applySettings', () => {

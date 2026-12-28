@@ -19,7 +19,7 @@
 //  - the document's formatting bar fits the window, and Bold, Centre and
 //    Huge style the selected text; Revert puts it back;
 //  - as List shows each item's kind, and the choice is remembered;
-//  - opening macOS 1999 opens About This Mac, and Calculator (in Utilities)
+//  - opening Personal Website opens About This Mac, and Calculator (in Utilities)
 //    opens Calculator: the projects open the real apps;
 //  - a link opens its page in a new tab.
 // It needs no outside service: Finder calls none, and the two apps it opens
@@ -93,7 +93,7 @@ for (const size of sizes) {
     await t.settle();
     t.check(step('double-clicking Projects opens it here'),
       (await t.ev(path)) === 'Alex > Projects' && (await t.ev(status)) === '8 items' && !(await t.ev(`${tool('Back')}.disabled`)), await t.ev(path));
-    t.check(step('the sidebar marks Projects'), (await t.ev(`${app}.querySelector('.finder-place.mac-selected')?.textContent`)) === 'Projects');
+    t.check(step('the sidebar marks Projects'), (await t.ev(`${app}.querySelector('.finder-place.kit-selected')?.textContent`)) === 'Projects');
     await t.ev(`${tool('Back')}.click()`);
     await t.settle();
     t.check(step('Back goes home'), (await t.ev(path)) === 'Alex' && !(await t.ev(`${tool('Forward')}.disabled`)));
@@ -135,9 +135,9 @@ for (const size of sizes) {
     await t.shot(`${size.name}-projects.png`);
 
     // ---- A project opens the real app
-    await t.ev(dblclick('project-macos'));
+    await t.ev(dblclick('project-website'));
     await t.settle();
-    t.check(step('macOS 1999 opens About This Mac, in front'), (await t.ev(frontTitle)) === 'About This Mac');
+    t.check(step('Personal Website opens About This Mac, in front'), (await t.ev(frontTitle)) === 'About This Mac');
     await t.ev(focusFinder);
     await t.ev(dblclick('utilities'));
     await t.settle();
@@ -206,7 +206,7 @@ for (const size of sizes) {
         kinds: [...a.querySelectorAll('.finder-item-kind')].map(e => e.textContent),
         pressed: ${tool('as List')}.getAttribute('aria-pressed'),
         sideways: files.scrollWidth > files.clientWidth + 1,
-        saved: localStorage.getItem('macos-1999-finder-view')
+        saved: localStorage.getItem('finder-view')
       };
     })()`);
     t.check(step('as List shows each item\'s kind'), list.kinds.length === 6 && list.kinds[1] === 'Folder' && list.kinds[4] === 'Internet location', list.kinds.join());

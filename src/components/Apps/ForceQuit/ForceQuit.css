@@ -1,6 +1,6 @@
 /* Force Quit Applications: a line of help, the list of open windows filling
    the window, and Force Quit at the bottom right. The rows are the kit's
-   mac-list-row, picked with mac-selected. */
+   kit-list-row, picked with kit-selected. */
 .forcequit-app {
   height: 100%;
   min-height: 0;
@@ -63,7 +63,7 @@
 }
 
 /* On the selection colour the muted grey is too faint in dark */
-.forcequit-app .forcequit-row.mac-selected .forcequit-state {
+.forcequit-app .forcequit-row.kit-selected .forcequit-state {
   color: inherit;
 }
 

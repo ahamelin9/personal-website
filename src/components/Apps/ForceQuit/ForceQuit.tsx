@@ -7,7 +7,7 @@ import { appInfo } from '../apps';
 import './ForceQuit.css';
 
 /** For a window opened with openWindow, which has no app */
-const GENERIC_ICON = '/macintosh-favicon.png';
+const GENERIC_ICON = '/favicon.png';
 
 /**
  * Force Quit Applications, as in Mac OS X 10.0–10.2: every open window,
@@ -67,7 +67,7 @@ const ForceQuit: React.FC = () => {
             id={`${id}-${w.id}`}
             role="option"
             aria-selected={w.id === selected}
-            className={`forcequit-row mac-list-row${w.id === selected ? ' mac-selected' : ''}`}
+            className={`forcequit-row kit-list-row${w.id === selected ? ' kit-selected' : ''}`}
             onClick={() => setPicked(w.id)}
           >
             <img className="forcequit-icon" src={w.appId ? appInfo(w.appId).icon : GENERIC_ICON} alt="" />
@@ -75,10 +75,10 @@ const ForceQuit: React.FC = () => {
             {w.minimized && <span className="forcequit-state">Minimized</span>}
           </div>
         ))}
-        {!listed.length && <p className="mac-message">No other windows are open.</p>}
+        {!listed.length && <p className="kit-message">No other windows are open.</p>}
       </div>
       <div className="forcequit-buttons">
-        <button className="mac-button-primary" onClick={quit} disabled={selected === null}>
+        <button className="kit-button-primary" onClick={quit} disabled={selected === null}>
           Force Quit
         </button>
       </div>

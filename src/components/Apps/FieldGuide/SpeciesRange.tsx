@@ -172,7 +172,7 @@ const CountryRow: React.FC<{
           <button
             key={country.id}
             type="button"
-            className="retro-mini-button"
+            className="fieldguide-mini-button"
             title={`See what else lives near ${country.name}`}
             onClick={() => onExplorePlace(country.name)}
           >
@@ -183,7 +183,7 @@ const CountryRow: React.FC<{
       {overflowing && (
         <button
           type="button"
-          className="retro-mini-button range-expand-btn"
+          className="fieldguide-mini-button range-expand-btn"
           onClick={() => setExpanded(prev => !prev)}
         >
           {expanded ? '▲ Fewer' : `▼ All ${countries.length}`}
@@ -443,8 +443,8 @@ const SpeciesRange: React.FC<SpeciesRangeProps> = ({
   if (isLoading) {
     return (
       <div className="fieldguide-loading-box">
-        <div className="retro-progress-container">
-          <div className="retro-progress-bar-animated" />
+        <div className="fieldguide-progress-container">
+          <div className="fieldguide-progress-bar-animated" />
         </div>
         <p className="loading-caption">
           Plotting the range of {taxon.preferred_common_name || taxon.name}...
@@ -552,12 +552,12 @@ const SpeciesRange: React.FC<SpeciesRangeProps> = ({
         </div>
 
         {/* Classic Platinum list view, matching the iTunes track list */}
-        <div className="platinum-list">
-          <div className="platinum-list-header">
+        <div className="fieldguide-list">
+          <div className="fieldguide-list-header">
             <div>Region</div>
             <div>Establishment</div>
           </div>
-          <div className="platinum-list-body">
+          <div className="fieldguide-list-body">
             {CONTINENTS.map(continent => {
               const status = continentStatus[continent.id];
               const means = status?.means;
@@ -582,7 +582,7 @@ const SpeciesRange: React.FC<SpeciesRangeProps> = ({
               return (
                 <div
                   key={continent.id}
-                  className={`platinum-list-row ${key === 'absent' ? 'row-absent' : ''}`}
+                  className={`fieldguide-list-row ${key === 'absent' ? 'row-absent' : ''}`}
                   title={
                     key === 'present'
                       ? `${observations.toLocaleString()} verified sightings, but no checklist entry says whether it is native or introduced here`
@@ -719,7 +719,7 @@ const SpeciesRange: React.FC<SpeciesRangeProps> = ({
             href={detail.wikipedia_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="retro-button external-btn"
+            className="fieldguide-button external-btn"
           >
             🌐 View Wikipedia Article
           </a>
@@ -728,7 +728,7 @@ const SpeciesRange: React.FC<SpeciesRangeProps> = ({
           href={`https://www.inaturalist.org/taxa/${detail.id}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="retro-button external-btn"
+          className="fieldguide-button external-btn"
         >
           🌿 View on iNaturalist
         </a>

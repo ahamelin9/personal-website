@@ -12,7 +12,7 @@ Part of the `system-map` skill. The index is in `SKILL.md`.
 
 `src/components/Desktop/AppleMenu.tsx`, in the menu bar. The 🍎 is a real
 button (`role="menuitem"` in a `role="menubar"`, with `aria-haspopup` and
-`aria-expanded`); the menu is the kit's `mac-menu` (the `design` skill).
+`aria-expanded`); the menu is the kit's `kit-menu` (the `design` skill).
 
 - Click the 🍎, or press Enter, Space or Down on it. Click it again, click
   outside or press Escape to close.
@@ -50,7 +50,7 @@ Each row:
 | `Desktop/SleepScreen.tsx` | Sleep, and the fade before a restart |
 | `Desktop/RestartAlert.tsx` | The "Are you sure…" alert |
 | `Desktop/styles.css` | The 🍎 button, the alert, the black screen |
-| `src/styles/kit.css`, `mac-menu` | How any menu looks (the `design` skill) |
+| `src/styles/kit.css`, `kit-menu` | How any menu looks (the `design` skill) |
 | `Apps/AboutThisMac/` | About This Mac; `specs.ts` (+ test) words the specs |
 | `Apps/ForceQuit/` | Force Quit Applications |
 

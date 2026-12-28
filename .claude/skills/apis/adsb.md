@@ -244,8 +244,8 @@ name, a line about it and its English Wikipedia article.
 ## Probe
 
 ```bash
-curl -s -A "macos-1999-api-check/1.0" "https://api.adsb.lol/v2/point/51.47/-0.45/25" | python3 -c "import json,sys;a=json.load(sys.stdin)['ac'];print(len(a),'aircraft near Heathrow;',sum('lat' in x for x in a),'with a position')"; sleep 1
-curl -s -A "macos-1999-api-check/1.0" -o /dev/null -w "adsbdb %{http_code}\n" "https://api.adsbdb.com/v0/callsign/BAW117"
+curl -s -A "personal-website-api-check/1.0" "https://api.adsb.lol/v2/point/51.47/-0.45/25" | python3 -c "import json,sys;a=json.load(sys.stdin)['ac'];print(len(a),'aircraft near Heathrow;',sum('lat' in x for x in a),'with a position')"; sleep 1
+curl -s -A "personal-website-api-check/1.0" -o /dev/null -w "adsbdb %{http_code}\n" "https://api.adsbdb.com/v0/callsign/BAW117"
 curl -s -o /dev/null -w "live proxy %{http_code}\n" "https://old-macos-2vr.pages.dev/api/planes/v2/point/51.47/-0.45/25"
 ```
 

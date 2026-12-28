@@ -27,7 +27,7 @@ export async function onRequestGet({ params, request, waitUntil }) {
 
   try {
     const upstream = await fetch(UPSTREAM + path, {
-      headers: { 'User-Agent': 'macos-1999-planes/1.0', Accept: 'application/json' },
+      headers: { 'User-Agent': 'personal-website-planes/1.0', Accept: 'application/json' },
       signal: AbortSignal.timeout(10000),
     });
     if (!upstream.ok) return json('{"error":"The plane data service refused"}', upstream.status === 429 ? 429 : 502);

@@ -1,6 +1,6 @@
 ---
 name: apis
-description: Every outside API the macOS 1999 site calls (NASA APOD, PokeAPI, iNaturalist, Wikipedia and Wikidata, OpenStreetMap's Nominatim, Photon and map tiles, Brave Search through Alex's Cloudflare worker, Spotify, Apple's iTunes Search, adsb.lol, adsbdb and planespotters.net for live planes), plus the name sources Field Guide's New Species list is built from (QLever's Wikidata, Catalogue of Life, GBIF, IPNI, Crossref), with one file per service covering what the site uses, setup and keys, limits and usage rules, known issues and how to probe it live. Also the rules every API call follows, the env vars, and the latest API audit with its WSJF ranking. Read it before touching any fetch, adding a service, or troubleshooting an app that loads data.
+description: Every outside API Alex's personal site calls (NASA APOD, PokeAPI, iNaturalist, Wikipedia and Wikidata, OpenStreetMap's Nominatim, Photon and map tiles, Brave Search through Alex's Cloudflare worker, Spotify, Apple's iTunes Search, adsb.lol, adsbdb and planespotters.net for live planes), plus the name sources Field Guide's New Species list is built from (QLever's Wikidata, Catalogue of Life, GBIF, IPNI, Crossref), with one file per service covering what the site uses, setup and keys, limits and usage rules, known issues and how to probe it live. Also the rules every API call follows, the env vars, and the latest API audit with its WSJF ranking. Read it before touching any fetch, adding a service, or troubleshooting an app that loads data.
 ---
 
 # APIs: every outside service the site calls
@@ -51,7 +51,7 @@ in `system-map`, section 6. What iNaturalist's fields mean is in the
    loops, no type-ahead against a service that forbids it, cache what
    doesn't change.
 7. **Nothing personal goes out.** Never put Alex's email in a request,
-   header or `User-Agent`. Scripts send `macos-1999-<purpose>/1.0`.
+   header or `User-Agent`. Scripts send `personal-website-<purpose>/1.0`.
 8. **A `VITE_*` value is public.** It is baked into the JavaScript anyone
    can read. A secret goes in a Pages Function (`functions/api/`) and its
    twin route in `backend/main.py`.

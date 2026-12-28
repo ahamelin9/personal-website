@@ -36,7 +36,7 @@ const AboutThisMac: React.FC = () => {
       <div className="about-logo" aria-hidden="true">
         <span className="about-logo-apple">🍎</span>
       </div>
-      <h2 className="about-name">macOS 1999</h2>
+      <h2 className="about-name">Mac OS</h2>
       <p className="about-version">Version 10.1999 (Y2K ready)</p>
 
       <dl className="about-specs">

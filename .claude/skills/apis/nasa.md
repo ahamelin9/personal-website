@@ -129,7 +129,7 @@ https://science.nasa.gov/wp-json/wp/v2/image-article?categories=22766&per_page=2
 ## Probe
 
 ```bash
-curl -s -A "macos-1999-api-check/1.0" "https://science.nasa.gov/wp-json/wp/v2/image-article?categories=22766&per_page=1&_fields=date,title" | python3 -c "import json,sys;p=json.load(sys.stdin)[0];print(p['date'][:10], p['title']['rendered'])"
+curl -s -A "personal-website-api-check/1.0" "https://science.nasa.gov/wp-json/wp/v2/image-article?categories=22766&per_page=1&_fields=date,title" | python3 -c "import json,sys;p=json.load(sys.stdin)[0];print(p['date'][:10], p['title']['rendered'])"
 ```
 
 Should print today's date (Eastern time) and "APOD: …" with today's title.
@@ -137,7 +137,7 @@ Should print today's date (Eastern time) and "APOD: …" with today's title.
 The sidebar's list, with its page count:
 
 ```bash
-curl -s -D - -o /dev/null -A "macos-1999-apod-check/1.0" "https://science.nasa.gov/wp-json/wp/v2/image-article?categories=22766&per_page=20&page=1&_fields=id" | grep -i '^x-wp-total'
+curl -s -D - -o /dev/null -A "personal-website-apod-check/1.0" "https://science.nasa.gov/wp-json/wp/v2/image-article?categories=22766&per_page=20&page=1&_fields=id" | grep -i '^x-wp-total'
 ```
 
 Should print `x-wp-total` (about 11,500 and growing) and `x-wp-totalpages`.

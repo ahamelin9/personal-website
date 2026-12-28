@@ -60,7 +60,7 @@
 }
 
 /* Retro Buttons */
-.fieldguide-app .retro-button {
+.fieldguide-app .fieldguide-button {
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: bold;
@@ -78,16 +78,16 @@
   line-height: 1.2;
 }
 
-.fieldguide-app .retro-button:hover {
+.fieldguide-app .fieldguide-button:hover {
   background: linear-gradient(to bottom, var(--face-100) 0%, var(--face-84) 40%, var(--face-77) 100%);
 }
 
-.fieldguide-app .retro-button:active {
+.fieldguide-app .fieldguide-button:active {
   background: linear-gradient(to bottom, var(--face-69) 0%, var(--face-80) 100%);
   box-shadow: inset 1px 1px 2px var(--black-a40);
 }
 
-.fieldguide-app .retro-mini-button {
+.fieldguide-app .fieldguide-mini-button {
   font-family: var(--font-body);
   font-size: var(--text-xs);
   padding: 2px 7px;
@@ -98,13 +98,13 @@
   color: var(--color-text);
 }
 
-.fieldguide-app .retro-mini-button:hover {
+.fieldguide-app .fieldguide-mini-button:hover {
   background: var(--tint-100);
   border-color: var(--blue-600);
 }
 
-.fieldguide-app .retro-mini-button.active-location,
-.fieldguide-app .retro-mini-button.active-filter {
+.fieldguide-app .fieldguide-mini-button.active-location,
+.fieldguide-app .fieldguide-mini-button.active-filter {
   background: var(--blue-600);
   color: var(--color-text-on-accent);
   border-color: var(--blue-800);
@@ -423,7 +423,7 @@
   font-size: var(--text-sm);
 }
 
-.fieldguide-app .retro-select {
+.fieldguide-app .fieldguide-select {
   font-family: var(--font-body);
   font-size: var(--text-xs);
   background: var(--color-surface);
@@ -529,7 +529,7 @@
   font-size: var(--text-xs);
 }
 
-.fieldguide-app .retro-map-pin {
+.fieldguide-app .fieldguide-map-pin {
   font-size: var(--text-2xl);
   line-height: 1;
   text-shadow: 0 2px 4px var(--black-a50);
@@ -565,7 +565,7 @@
   bottom: -2px; /* Pulls active tab border directly over container line */
 }
 
-.fieldguide-app .retro-tab {
+.fieldguide-app .fieldguide-tab {
   all: unset;
   box-sizing: border-box;
   font-family: var(--font-body);
@@ -586,12 +586,12 @@
   line-height: 1.2;
 }
 
-.fieldguide-app .retro-tab:hover {
+.fieldguide-app .fieldguide-tab:hover {
   background: linear-gradient(to bottom, var(--face-94) 0%, var(--face-87) 100%);
   color: var(--tone-7);
 }
 
-.fieldguide-app .retro-tab.active {
+.fieldguide-app .fieldguide-tab.active {
   background: var(--color-chrome);
   border: 2px solid var(--tone-50);
   border-bottom: 2px solid var(--color-chrome);
@@ -725,7 +725,7 @@
   gap: 12px;
 }
 
-.fieldguide-app .retro-progress-container {
+.fieldguide-app .fieldguide-progress-container {
   width: 220px;
   height: 16px;
   background: var(--color-surface);
@@ -736,7 +736,7 @@
   padding: 1px;
 }
 
-.fieldguide-app .retro-progress-bar-animated {
+.fieldguide-app .fieldguide-progress-bar-animated {
   width: 100%;
   height: 100%;
   background: repeating-linear-gradient(
@@ -1053,7 +1053,7 @@
    Retro Mac OS Specimen Inspector Modal Dialog
    ========================================================= */
 
-.fieldguide-app .retro-modal-overlay {
+.fieldguide-app .fieldguide-modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
@@ -1072,7 +1072,7 @@
   box-sizing: border-box;
 }
 
-.fieldguide-app .retro-modal-window {
+.fieldguide-app .fieldguide-modal-window {
   width: 520px;
   max-width: 100%;
   max-height: 100%;
@@ -1085,7 +1085,7 @@
   overflow: hidden;
 }
 
-.fieldguide-app .retro-modal-header {
+.fieldguide-app .fieldguide-modal-header {
   background: linear-gradient(to bottom, var(--blue-500), var(--blue-600));
   color: var(--color-text-on-accent);
   padding: 4px 8px;
@@ -1095,11 +1095,11 @@
   user-select: none;
 }
 
-.fieldguide-app .retro-modal-controls {
+.fieldguide-app .fieldguide-modal-controls {
   display: flex;
 }
 
-.fieldguide-app .retro-modal-close {
+.fieldguide-app .fieldguide-modal-close {
   width: 13px;
   height: 13px;
   border-radius: var(--radius-round);
@@ -1115,11 +1115,11 @@
   line-height: 1;
 }
 
-.fieldguide-app .retro-modal-close:hover {
+.fieldguide-app .fieldguide-modal-close:hover {
   background: var(--red-500);
 }
 
-.fieldguide-app .retro-modal-title {
+.fieldguide-app .fieldguide-modal-title {
   font-size: var(--text-sm);
   font-weight: bold;
   white-space: nowrap;
@@ -1128,7 +1128,7 @@
   text-shadow: 0 1px 1px var(--black-a40);
 }
 
-.fieldguide-app .retro-modal-body {
+.fieldguide-app .fieldguide-modal-body {
   padding: 10px;
   overflow-y: auto;
   display: flex;
@@ -1442,7 +1442,7 @@
     padding-bottom: 2px;
   }
 
-  .fieldguide-app .retro-tab {
+  .fieldguide-app .fieldguide-tab {
     font-size: var(--text-xs);
     padding: 3px 6px;
     white-space: nowrap;
@@ -1471,7 +1471,7 @@
   margin-bottom: -2px;
 }
 
-/* The category row's notebook tabs (.retro-tab). The open one takes the
+/* The category row's notebook tabs (.fieldguide-tab). The open one takes the
    search panel's grey rather than the window's, so it runs into the panel. */
 .fieldguide-app .mode-switch-buttons {
   flex: none;
@@ -1988,14 +1988,14 @@
 }
 
 /* Classic Platinum list view -- same construction as the iTunes track list */
-.fieldguide-app .platinum-list {
+.fieldguide-app .fieldguide-list {
   border: 2px solid;
   border-color: var(--color-bevel-shadow) var(--color-bevel-light) var(--color-bevel-light) var(--color-bevel-shadow);
   background: var(--color-surface);
   overflow: hidden;
 }
 
-.fieldguide-app .platinum-list-header {
+.fieldguide-app .fieldguide-list-header {
   display: grid;
   grid-template-columns: 1fr 150px;
   background: linear-gradient(to bottom, var(--face-97) 0%, var(--face-87) 100%);
@@ -2005,16 +2005,16 @@
   color: var(--color-text);
 }
 
-.fieldguide-app .platinum-list-header > div {
+.fieldguide-app .fieldguide-list-header > div {
   padding: 3px 7px;
   border-right: 1px solid var(--tone-77);
 }
 
-.fieldguide-app .platinum-list-header > div:last-child {
+.fieldguide-app .fieldguide-list-header > div:last-child {
   border-right: none;
 }
 
-.fieldguide-app .platinum-list-row {
+.fieldguide-app .fieldguide-list-row {
   display: grid;
   grid-template-columns: 1fr 150px;
   align-items: center;
@@ -2023,19 +2023,19 @@
   border-bottom: 1px solid var(--tone-93);
 }
 
-.fieldguide-app .platinum-list-row:nth-child(even) {
+.fieldguide-app .fieldguide-list-row:nth-child(even) {
   background-color: var(--tint-50);
 }
 
-.fieldguide-app .platinum-list-row:last-child {
+.fieldguide-app .fieldguide-list-row:last-child {
   border-bottom: none;
 }
 
-.fieldguide-app .platinum-list-row > div {
+.fieldguide-app .fieldguide-list-row > div {
   padding: 3px 7px;
 }
 
-.fieldguide-app .platinum-list-row.row-absent {
+.fieldguide-app .fieldguide-list-row.row-absent {
   color: var(--tone-60);
 }
 

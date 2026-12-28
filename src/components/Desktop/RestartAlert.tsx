@@ -38,13 +38,13 @@ const RestartAlert: React.FC<{ onCancel: () => void; onRestart: () => void }> = 
         aria-describedby={`${id}-text`}
         onKeyDown={onKeyDown}
       >
-        <img className="desktop-alert-icon" src="/macintosh-favicon.png" alt="" />
+        <img className="desktop-alert-icon" src="/favicon.png" alt="" />
         <div className="desktop-alert-body">
           <p id={`${id}-title`} className="desktop-alert-title">Are you sure you want to restart your computer now?</p>
           <p id={`${id}-text`} className="desktop-alert-text">Open windows will close. Your settings stay.</p>
           <div className="desktop-alert-buttons">
             <button ref={cancel} onClick={onCancel}>Cancel</button>
-            <button ref={restart} className="mac-button-primary" onClick={onRestart}>Restart</button>
+            <button ref={restart} className="kit-button-primary" onClick={onRestart}>Restart</button>
           </div>
         </div>
       </div>

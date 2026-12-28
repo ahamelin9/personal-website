@@ -561,7 +561,7 @@
   height: 100%;
 }
 
-.wii-banner-poke-sprite.mac-skeleton {
+.wii-banner-poke-sprite.kit-skeleton {
   border-radius: var(--radius-round);
   transform: scale(0.42);
 }

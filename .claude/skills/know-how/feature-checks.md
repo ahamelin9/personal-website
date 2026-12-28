@@ -107,7 +107,7 @@ Lessons from writing it:
   (the order of earlier random calls differs), so the first run saves a
   set per size; after that it replays.
 - To start a size under the Wii or in dark, write the setting
-  (`macos-1999-settings-v1`) to localStorage and `Page.reload`, then wait
+  (`site-settings-v1`) to localStorage and `Page.reload`, then wait
   for the Dock or the Wii's tiles.
 - A fit check at phone size passed on the inspector that overflowed Alex's
   phone: headless Chrome has no browser bars. Shrinking the overlay is what

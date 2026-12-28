@@ -8,7 +8,7 @@
 //   npm run probe -- brave        Brave too: each probe spends one of the month's 2,000 searches
 //
 // Prints one summary line, plus a line for each failure.
-const UA = { 'User-Agent': 'macos-1999-api-check/1.0' };
+const UA = { 'User-Agent': 'personal-website-api-check/1.0' };
 const get = async (url, init = {}) => {
   const res = await fetch(url, { headers: UA, ...init });
   return res;

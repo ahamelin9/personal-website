@@ -40,7 +40,7 @@ const NasaBanner = ({ app, size, lit }: BannerProps) => {
         <span className="wii-banner-nasa-stars wii-banner-nasa-stars-far" />
         <span className="wii-banner-nasa-meteor" />
       </span>
-      {apod === undefined && <span className="mac-skeleton wii-banner-nasa-wait" />}
+      {apod === undefined && <span className="kit-skeleton wii-banner-nasa-wait" />}
       {apod && <LoadingImage className="wii-banner-nasa-photo" src={apod.url} alt="" />}
       {apod ? (
         <span className="wii-banner-nasa-strip">

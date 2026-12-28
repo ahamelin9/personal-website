@@ -39,13 +39,13 @@ const NewSpeciesView: React.FC<Props> = ({ list, failed, onRetry, shown, noun, y
         <div className="empty-icon">⚠️</div>
         <h3>Couldn&rsquo;t open the list of new species</h3>
         <p>
-          <button type="button" className="retro-button" onClick={onRetry}>Try Again</button>
+          <button type="button" className="fieldguide-button" onClick={onRetry}>Try Again</button>
         </p>
       </div>
     ) : !list ? (
       <div className="fieldguide-loading-box">
-        <div className="retro-progress-container">
-          <div className="retro-progress-bar-animated" />
+        <div className="fieldguide-progress-container">
+          <div className="fieldguide-progress-bar-animated" />
         </div>
         <p className="loading-caption">Opening the latest descriptions...</p>
       </div>

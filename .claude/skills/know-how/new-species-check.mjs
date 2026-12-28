@@ -37,7 +37,7 @@ import { launch } from './cdp.mjs';
 const [appUrl, outDir] = process.argv.slice(2);
 if (!appUrl || !outDir) throw new Error('usage: new-species-check.mjs <appUrl> <outDir>');
 
-const SETTINGS = 'macos-1999-settings-v1';
+const SETTINGS = 'site-settings-v1';
 const app = `document.querySelector('.fieldguide-app')`;
 const view = `${app}.querySelector('.new-species-view')`;
 const cards = `[...${view}.querySelectorAll('.species-card')]`;
@@ -48,7 +48,7 @@ const side = (icon) => `[...${app}.querySelectorAll('.browse-toggle-btn')].find(
 const namedIn = `${app}.querySelector('#named-in-select')`;
 /** Choose a "Named in" option the way a person does: React hears the change event */
 const chooseYear = (value) => `(() => { const s = ${namedIn}; s.value = ${JSON.stringify(String(value))}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`;
-const inspector = `document.querySelector('.retro-modal-window')`;
+const inspector = `document.querySelector('.fieldguide-modal-window')`;
 /** A card's "Named Sep 2026" as { month: 'Sep', year: 2026 } (month '' when only the year is known) */
 const named = (card) => `(() => { const m = ${card}.querySelector('.new-species-year').textContent.match(/^Named (?:([A-Z][a-z]{2}) )?(\\d{4})$/); return m ? { month: m[1] ?? '', year: Number(m[2]) } : null; })()`;
 
@@ -234,7 +234,7 @@ for (const size of sizes) {
       const shown = (sel) => [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect()).filter(r => r.height > 0);
       const top = Math.max(0, ...shown('.mac-menu-bar').map(r => r.bottom));
       const bottom = Math.min(innerHeight, ...shown('.dock, .wii-channel-bar').map(r => r.top));
-      const body = ${inspector}.querySelector('.retro-modal-body');
+      const body = ${inspector}.querySelector('.fieldguide-modal-body');
       return { top: Math.round(m.top), bottom: Math.round(m.bottom), room: [Math.round(top), Math.round(bottom)],
         fits: m.top >= top && m.bottom <= bottom && m.left >= 0 && m.right <= innerWidth,
         scrolls: body.scrollHeight <= body.clientHeight || getComputedStyle(body).overflowY === 'auto' };
@@ -244,7 +244,7 @@ for (const size of sizes) {
       // A phone's browser bars hide part of the screen that vh still counts
       // (headless Chrome has none): shrink what shows, as they do
       const squeezed = await t.ev(`(() => {
-        const o = document.querySelector('.retro-modal-overlay');
+        const o = document.querySelector('.fieldguide-modal-overlay');
         o.style.bottom = '160px';
         const m = ${inspector}.getBoundingClientRect(), r = o.getBoundingClientRect();
         o.style.bottom = '';
@@ -252,7 +252,7 @@ for (const size of sizes) {
       })()`);
       t.check(step('…and still fits when the browser\'s bars take some of the screen'), squeezed.fits, JSON.stringify(squeezed));
     }
-    await t.ev(`${inspector}.querySelector('.retro-modal-close').click()`);
+    await t.ev(`${inspector}.querySelector('.fieldguide-modal-close').click()`);
     await t.waitFor(`!${inspector}`, 'the inspector to close', 5000);
 
     // ---- The way through: inspector, range, Back

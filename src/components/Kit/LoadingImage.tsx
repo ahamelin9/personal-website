@@ -1,6 +1,6 @@
 // A picture that shows a shimmering skeleton until it has loaded, instead of
 // an empty box or its alt text. Shared by every app: the look is the kit's
-// mac-skeleton and mac-loading-image (src/styles/kit.css), and the box's size
+// kit-skeleton and kit-loading-image (src/styles/kit.css), and the box's size
 // comes from the app's own class (a width and an aspect-ratio or a height).
 // The `design` skill, "Skeleton loaders".
 import React, { useState } from 'react';
@@ -23,7 +23,7 @@ const LoadingImage: React.FC<LoadingImageProps> = ({ src, alt, className = '', w
   const done = settled?.src === src;
   const failed = done && !settled.ok;
   return (
-    <span className={`mac-loading-image ${done ? 'mac-loaded' : 'mac-skeleton'} ${className}`.trim()}>
+    <span className={`kit-loading-image ${done ? 'kit-loaded' : 'kit-skeleton'} ${className}`.trim()}>
       {!failed && (
         <img
           // A picture already in the browser's cache can be complete before React listens for its load

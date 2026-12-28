@@ -38,7 +38,7 @@ const SETTINGS = settingsAt >= 0 ? args.splice(settingsAt, 2)[1] : null;
 const schemeAt = args.indexOf('--scheme');
 const SCHEME = schemeAt >= 0 ? args.splice(schemeAt, 2)[1] : 'light';
 const SAVE_SETTINGS = SETTINGS
-  ? `try { localStorage.setItem('macos-1999-settings-v1', ${JSON.stringify(JSON.stringify(JSON.parse(SETTINGS)))}); } catch {}`
+  ? `try { localStorage.setItem('site-settings-v1', ${JSON.stringify(JSON.stringify(JSON.parse(SETTINGS)))}); } catch {}`
   : '';
 const slug = (name) => name.replace(/\W+/g, '-').toLowerCase();
 
@@ -58,8 +58,8 @@ const SEEDED_RANDOM = `(() => {
     content: { rendered: '<p><strong>Explanation:</strong> ' +
       'A fixed picture for screenshot checks, so the layout can be compared from one run to the next. '.repeat(4) +
       '</p><p>Date: November 15, 2026</p><p>Credit &amp; Copyright: Test Photographer</p><p>Authors &amp; editors: Test</p>' },
-    _embedded: { 'wp:featuredmedia': [{ source_url: '/mac-os-background.jpg',
-      media_details: { sizes: n % 7 === 6 ? {} : { 'thumbnail-sm': { source_url: '/mac-os-background.jpg' } } } }] }
+    _embedded: { 'wp:featuredmedia': [{ source_url: '/wallpaper-photo.jpg',
+      media_details: { sizes: n % 7 === 6 ? {} : { 'thumbnail-sm': { source_url: '/wallpaper-photo.jpg' } } } }] }
   });
   const reply = (body, headers = {}) =>
     Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', ...headers } }));

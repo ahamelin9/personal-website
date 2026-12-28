@@ -45,9 +45,9 @@ const MapPreview: React.FC<MapPreviewProps> = ({
     map.setView([lat, lng], zoom);
 
     const customPin = L.divIcon({
-      className: 'retro-map-marker-container',
+      className: 'fieldguide-map-marker-container',
       html: `
-        <div class="retro-map-pin">
+        <div class="fieldguide-map-pin">
           <div class="pin-badge">📍</div>
         </div>
       `,

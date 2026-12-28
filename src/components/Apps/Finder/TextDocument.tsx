@@ -101,7 +101,7 @@ const TextDocument: React.FC<{ body: DocBlock[] }> = ({ body }) => {
 
   return (
     <div className="finder-doc-window">
-      <div className="finder-doc-bar mac-toolbar" role="toolbar" aria-label="Format">
+      <div className="finder-doc-bar kit-toolbar" role="toolbar" aria-label="Format">
         <select
           className="finder-doc-menu"
           aria-label="Font"

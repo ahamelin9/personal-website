@@ -198,7 +198,7 @@
    and its picture each scroll on their own. System Preferences keeps its
    toolbar still while the pane under it scrolls, and under the Wii its
    title band and Back (OS/Wii/WiiSettings.css) */
-.window-content:has(.retro-itunes),
+.window-content:has(.music-app),
 .window-content:has(.finder-app),
 .window-content:has(.finder-doc-window),
 .window-content:has(.nasa-app),

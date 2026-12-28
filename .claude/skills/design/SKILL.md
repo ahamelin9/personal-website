@@ -1,6 +1,6 @@
 ---
 name: design
-description: The macOS 1999 site's shared styles. Covers the design tokens (colours, fonts, text sizes, corners, shadows, gradients in src/styles/tokens.css), the base and kit layers, the cascade layers that let an app's stylesheet override them, dark mode, an OS theme's tokens (the Wii), the rules the design check in npm run lint enforces, and step-by-step recipes for using a value, adding a token or kit class, styling a new app, moving an old app onto the tokens, and proving a style change with before-and-after screenshots on a laptop and a phone. Read it before any CSS or visual change, before adding an app, and when the design check fails.
+description: The site's shared styles. Covers the design tokens (colours, fonts, text sizes, corners, shadows, gradients in src/styles/tokens.css), the base and kit layers, the cascade layers that let an app's stylesheet override them, dark mode, an OS theme's tokens (the Wii), the rules the design check in npm run lint enforces, and step-by-step recipes for using a value, adding a token or kit class, styling a new app, moving an old app onto the tokens, and proving a style change with before-and-after screenshots on a laptop and a phone. Read it before any CSS or visual change, before adding an app, and when the design check fails.
 ---
 
 # Design: the shared styles
@@ -31,7 +31,7 @@ and an app's own stylesheet holds only what makes it different.
 | `src/styles/tokens.css` | `tokens` | Every value: the palette (`--grey-*`, `--blue-*`…), which never changes; the tones (`--tone-*`), faces (`--face-*`) and tints (`--tint-*`), which follow light and dark; roles (`--color-*`); fonts, text sizes, corners, pointers, gradients, shadows, the controls (what a button, the main button, a field and the scroll bars are made of, for an OS theme to change), the wallpapers and the Dock's sizes, then the **Settings** block (below). Its comments say what each is for. **The one home for values: never copy them here.** |
 | `src/styles/os/<id>.css` | `tokens` | An OS theme's token values, under `:root[data-os="<id>"]`, custom properties only ([`os-themes.md`](os-themes.md)). |
 | `src/styles/base.css` | `base` | The page, the reset, and the default look of plain elements (the platinum `button`). The only file allowed to style a bare element. |
-| `src/styles/kit.css` | `kit` | Shared `mac-…` classes for patterns more than one app uses (toolbar, field, primary button, message, list row, skeleton, pull-down menu). A kit class that needs behaviour has a small component beside the apps, in `src/components/Kit/` (`LoadingImage`). |
+| `src/styles/kit.css` | `kit` | Shared `kit-…` classes for patterns more than one app uses (toolbar, field, primary button, message, list row, skeleton, pull-down menu). A kit class that needs behaviour has a small component beside the apps, in `src/components/Kit/` (`LoadingImage`). |
 | Each app's `<Name>.css`, and the shell's `styles.css` files | none | That app's layout and its deliberate differences, built from tokens. |
 
 `main.tsx` imports the three shared files before `App`, and `tokens.css`
@@ -135,7 +135,7 @@ Two things the check can't see:
   style), as Music and Field Guide do, or draw it in CSS, as Finder's
   toolbar does (2026-11-25).
 - **A disabled button has to look disabled.** Plain buttons and
-  `mac-button-primary` already do; an app that restyles a button styles its
+  `kit-button-primary` already do; an app that restyles a button styles its
   `:disabled` state too.
 
 ## 3. Recipes
@@ -159,9 +159,11 @@ Two things the check can't see:
 
 ### Add a kit class
 
-1. Only for a pattern that two or more apps use. Name it `mac-…`.
+1. Only for a pattern that two or more apps use. Name it `kit-…`: every theme
+   shares it, so it is never named for one (they were `mac-…` until
+   2026-12-28).
 2. Build it from tokens in `kit.css`, then use it in each app with
-   `className="mac-… <app class>"`, and delete what each app duplicated.
+   `className="kit-… <app class>"`, and delete what each app duplicated.
 3. Prove both apps (section 4).
 
 ### Show a skeleton while something loads
@@ -179,7 +181,7 @@ text. The shimmer stops for anyone who asks for less motion.
   `aspect-ratio`, or a height): the skeleton needs a size before the
   picture has one.
 - **Anything else** (a lookup that hasn't answered, a line of text): an
-  element with `mac-skeleton` and the app's class for its size.
+  element with `kit-skeleton` and the app's class for its size.
 - **Three states, not two.** Not known yet is a skeleton; known and there
   is a picture; known and there is none shows nothing. Planes keeps
   `undefined`, a photo or `null` for these. **A lookup that fails must end
@@ -194,8 +196,8 @@ text. The shimmer stops for anyone who asks for less motion.
    prefix every class (`system-map`, **Adding an app**).
 2. Add its stylesheet and prefixes to `PREFIXES` in
    `scripts/design-check.mjs`. The check fails until you do.
-3. Start from the kit: `mac-toolbar`, `mac-field`, `mac-button-primary`,
-   `mac-message`, `mac-list-row`, `mac-skeleton` (above), `mac-menu` (a pull-down menu: its comment
+3. Start from the kit: `kit-toolbar`, `kit-field`, `kit-button-primary`,
+   `kit-message`, `kit-list-row`, `kit-skeleton` (above), `kit-menu` (a pull-down menu: its comment
    in `kit.css` says how to mark the rows), and plain `<button>`s, which are
    already platinum. Write only what's left.
 4. `npm run lint`, then check it at 400×300, maximized and on a phone, in

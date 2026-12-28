@@ -105,7 +105,7 @@ const Camera: React.FC = () => {
             muted
             className="camera-view"
           />
-          <button onClick={takePhoto} className="camera-capture-button mac-button-primary" disabled={!streaming}>
+          <button onClick={takePhoto} className="camera-capture-button kit-button-primary" disabled={!streaming}>
             Take Photo
           </button>
         </>

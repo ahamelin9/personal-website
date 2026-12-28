@@ -33,8 +33,8 @@ export const APPS = [
   { id: 'terminal', name: 'Terminal', title: 'Terminal', icon: '/terminal-icon.png', inDock: true, onPhone: false },
   { id: 'preferences', name: 'System Preferences', title: 'Preferences', icon: '/preferences-icon.png', inDock: true, onPhone: false },
   { id: 'trash', name: 'Trash', title: 'Trash', icon: '/trash-icon.png', inDock: true, onPhone: false },
-  { id: 'about', name: 'About This Mac', title: 'About This Mac', icon: '/macintosh-favicon.png', inDock: false, onPhone: false },
-  { id: 'forcequit', name: 'Force Quit', title: 'Force Quit Applications', icon: '/macintosh-favicon.png', inDock: false, onPhone: false }
+  { id: 'about', name: 'About This Mac', title: 'About This Mac', icon: '/favicon.png', inDock: false, onPhone: false },
+  { id: 'forcequit', name: 'Force Quit', title: 'Force Quit Applications', icon: '/favicon.png', inDock: false, onPhone: false }
 ] as const satisfies readonly AppInfo[];
 
 export type AppId = (typeof APPS)[number]['id'];

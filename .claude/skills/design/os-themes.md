@@ -71,7 +71,7 @@ only the subsets and weights it needs: the whole family is 126 faces.
 ### Its controls
 
 The **Controls** group in `tokens.css` is what a plain button, the kit's
-main-action button (`mac-button-primary`) and its field (`mac-field`) are
+main-action button (`kit-button-primary`) and its field (`kit-field`) are
 made of, plus the scroll bars. Each is the Mac's own value by name
 (`--radius-button: var(--radius)`), so the Mac looks exactly as before. A
 theme sets them to give every app its controls' shape:

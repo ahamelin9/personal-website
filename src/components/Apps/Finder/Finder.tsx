@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 // Context
 import { useWindows } from '../../../contexts/useWindows';
-import { readStored, writeStored } from '../../../contexts/storage';
+import { readRenamed, writeStored } from '../../../contexts/storage';
 // The disk, and Back and Forward
 import {
   KIND_LABEL,
@@ -22,8 +22,9 @@ import { useShowDocument } from './useShowDocument';
 import './Finder.css';
 
 type View = 'icons' | 'list';
-const VIEW_KEY = 'macos-1999-finder-view';
-const readView = (): View => (readStored(VIEW_KEY) === 'list' ? 'list' : 'icons');
+const VIEW_KEY = 'finder-view';
+const OLD_VIEW_KEY = 'macos-1999-finder-view'; // its name until 2026-12-28
+const readView = (): View => (readRenamed(VIEW_KEY, OLD_VIEW_KEY) === 'list' ? 'list' : 'icons');
 
 /** What double-clicking does, said on the info pane's button */
 const openLabel = (node: FinderNode) =>
@@ -65,7 +66,7 @@ const InfoPane: React.FC<{ node: FinderNode; folderShowing: boolean; onOpen: () 
     {node.kind === 'link' && <p className="finder-info-url">{node.url.replace(/^https:\/\/(www\.)?/, '')}</p>}
 
     {!folderShowing && (
-      <button type="button" className="mac-button-primary finder-info-open" onClick={onOpen}>
+      <button type="button" className="kit-button-primary finder-info-open" onClick={onOpen}>
         {openLabel(node)}
       </button>
     )}
@@ -132,7 +133,7 @@ const Finder: React.FC = () => {
 
   return (
     <div className="finder-app" onKeyDown={onKeyDown}>
-      <div className="finder-toolbar mac-toolbar">
+      <div className="finder-toolbar kit-toolbar">
         <div className="finder-button-group">
           <button type="button" className="finder-tool" aria-label="Back" title="Back" disabled={!canGoBack(history)} onClick={() => go(back(history))}>
             <span className="finder-tool-glyph finder-glyph-back" aria-hidden="true" />
@@ -169,7 +170,7 @@ const Finder: React.FC = () => {
             <button
               key={place.id}
               type="button"
-              className={`mac-list-row finder-place${place.id === folder.id ? ' mac-selected' : ''}`}
+              className={`kit-list-row finder-place${place.id === folder.id ? ' kit-selected' : ''}`}
               aria-current={place.id === folder.id ? 'page' : undefined}
               onClick={() => openFolder(place.id)}
             >
@@ -179,7 +180,7 @@ const Finder: React.FC = () => {
           ))}
           <h2 className="finder-sidebar-heading">On the Web</h2>
           {WEB_LINKS.map(link => (
-            <a key={link.id} className="mac-list-row finder-place" href={link.url} target="_blank" rel="noopener noreferrer">
+            <a key={link.id} className="kit-list-row finder-place" href={link.url} target="_blank" rel="noopener noreferrer">
               <FinderIcon node={link} small />
               <span className="finder-place-name">{link.name}</span>
             </a>

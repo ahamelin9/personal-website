@@ -341,7 +341,7 @@ const FieldGuide: React.FC = () => {
   if (start === undefined) {
     return (
       <div className="fieldguide-app">
-        <p className="mac-message" role="status">Finding where you are…</p>
+        <p className="kit-message" role="status">Finding where you are…</p>
       </div>
     );
   }
@@ -1404,7 +1404,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
           <div className="mode-switch-buttons" role="group" aria-label="Search mode">
             <button
               type="button"
-              className={`retro-tab mode-tab ${searchMode === 'places' ? 'active' : ''}`}
+              className={`fieldguide-tab mode-tab ${searchMode === 'places' ? 'active' : ''}`}
               onClick={() => switchMode('places')}
               aria-pressed={searchMode === 'places'}
             >
@@ -1412,7 +1412,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
             </button>
             <button
               type="button"
-              className={`retro-tab mode-tab ${searchMode === 'species' ? 'active' : ''}`}
+              className={`fieldguide-tab mode-tab ${searchMode === 'species' ? 'active' : ''}`}
               onClick={() => switchMode('species')}
               aria-pressed={searchMode === 'species'}
             >
@@ -1512,7 +1512,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
             </div>
             <button
               type="submit"
-              className="retro-button search-btn"
+              className="fieldguide-button search-btn"
               disabled={searchMode === 'species' ? isSearchingTaxa : isSearchingLocation}
             >
               {searchMode === 'species'
@@ -1529,7 +1529,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                     <button
                       key={side.id}
                       type="button"
-                      className={`retro-button browse-toggle-btn ${on ? 'active' : ''}`}
+                      className={`fieldguide-button browse-toggle-btn ${on ? 'active' : ''}`}
                       onClick={() => showGallery(side.id)}
                       aria-pressed={on}
                       title={side.title}
@@ -1544,7 +1544,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
             {searchMode === 'places' && (
               <button
                 type="button"
-                className={`retro-button near-me-btn ${currentLocation.fromDevice ? 'active' : ''} ${isLocatingUser ? 'locating' : ''}`}
+                className={`fieldguide-button near-me-btn ${currentLocation.fromDevice ? 'active' : ''} ${isLocatingUser ? 'locating' : ''}`}
                 onClick={locateUser}
                 disabled={isLocatingUser}
                 aria-pressed={!!currentLocation.fromDevice}
@@ -1575,7 +1575,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
               <button
                 key={loc.name}
                 type="button"
-                className={`retro-mini-button ${currentLocation.name === loc.name ? 'active-location' : ''}`}
+                className={`fieldguide-mini-button ${currentLocation.name === loc.name ? 'active-location' : ''}`}
                 onClick={() => {
                   cancelLocateUser();
                   setSearchInput(loc.query);
@@ -1610,7 +1610,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                 <label htmlFor="radius-select">Radius:</label>
                 <select
                   id="radius-select"
-                  className="retro-select"
+                  className="fieldguide-select"
                   value={radiusKm}
                   onChange={(e) => setRadiusKm(Number(e.target.value))}
                 >
@@ -1633,7 +1633,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
               </label>
               <button
                 type="button"
-                className="retro-button map-toggle-btn"
+                className="fieldguide-button map-toggle-btn"
                 onClick={() => setShowMap(!showMap)}
               >
                 {showMap ? '▲ Hide Map' : '▼ Show Map'}
@@ -1670,7 +1670,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    className={`retro-tab category-tab ${selected ? 'active' : ''}`}
+                    className={`fieldguide-tab category-tab ${selected ? 'active' : ''}`}
                     onClick={() => (inGallery ? setGalleryTab(tab.id) : setActiveTab(tab.id))}
                     title={count === undefined ? tab.title : `${tab.title}: ${count} newly named`}
                     aria-label={count === undefined ? tab.label : `${tab.label}, ${count}`}
@@ -1713,7 +1713,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                 <label htmlFor="named-in-select">Named in:</label>
                 <select
                   id="named-in-select"
-                  className="retro-select"
+                  className="fieldguide-select"
                   value={namedIn ?? ''}
                   onChange={(e) => setNamedIn(e.target.value ? Number(e.target.value) : null)}
                 >
@@ -1734,7 +1734,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
           <span className="error-icon">⚠️</span>
           <span className="error-text">{errorMessage || locateError}</span>
           <button
-            className="retro-mini-button retry-btn"
+            className="fieldguide-mini-button retry-btn"
             onClick={() => {
               if (!errorMessage) locateUser();
               else if (searchMode === 'species') searchTaxa(searchInput);
@@ -1787,8 +1787,8 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
 
               {isLoadingFeatured && featuredTaxa.length === 0 ? (
                 <div className="fieldguide-loading-box">
-                  <div className="retro-progress-container">
-                    <div className="retro-progress-bar-animated" />
+                  <div className="fieldguide-progress-container">
+                    <div className="fieldguide-progress-bar-animated" />
                   </div>
                   <p className="loading-caption">Opening the specimen archive...</p>
                 </div>
@@ -1798,7 +1798,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                   <div className="empty-icon">🎲</div>
                   <h3>Couldn&rsquo;t draw any {galleryTabInfo.noun} just now</h3>
                   <p>
-                    <button type="button" className="retro-button" onClick={() => loadFeaturedBatch()}>
+                    <button type="button" className="fieldguide-button" onClick={() => loadFeaturedBatch()}>
                       Draw Again
                     </button>
                   </p>
@@ -1875,7 +1875,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                   ) : (
                     <button
                       type="button"
-                      className="retro-button load-more-button"
+                      className="fieldguide-button load-more-button"
                       onClick={() => loadFeaturedBatch()}
                     >
                       ⬇ Draw More Specimens ({visibleFeaturedTaxa.length} shown)
@@ -1887,8 +1887,8 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
           )
         ) : isLoadingSpecies ? (
           <div className="fieldguide-loading-box">
-            <div className="retro-progress-container">
-              <div className="retro-progress-bar-animated" />
+            <div className="fieldguide-progress-container">
+              <div className="fieldguide-progress-bar-animated" />
             </div>
             <p className="loading-caption">
               Cataloging species in {currentLocation.name}...
@@ -1920,7 +1920,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                 <button
                   key={status}
                   type="button"
-                  className={`retro-mini-button ${statusFilter === status ? 'active-filter' : ''}`}
+                  className={`fieldguide-mini-button ${statusFilter === status ? 'active-filter' : ''}`}
                   aria-pressed={statusFilter === status}
                   title={statusFilter === status ? 'Show all statuses' : STATUS_FILTER_TITLES[status]}
                   onClick={() => setStatusFilter(statusFilter === status ? 'all' : status)}
@@ -2041,7 +2041,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                 ) : (
                   <button
                     type="button"
-                    className="retro-button load-more-button"
+                    className="fieldguide-button load-more-button"
                     onClick={loadMoreSpecies}
                   >
                     ⬇ Load More Specimens ({speciesList.length}{totalRecords ? ` of ${totalRecords}` : ''} loaded)
@@ -2061,26 +2061,26 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
 
       {/* Retro Mac Specimen Details Inspector Modal */}
       {selectedSpecies && (
-        <div className="retro-modal-overlay" ref={inspectorOverlayRef} style={inspectorFit} onClick={() => setSelectedSpecies(null)}>
+        <div className="fieldguide-modal-overlay" ref={inspectorOverlayRef} style={inspectorFit} onClick={() => setSelectedSpecies(null)}>
           <div
-            className="retro-modal-window"
+            className="fieldguide-modal-window"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="retro-modal-header">
-              <div className="retro-modal-controls">
+            <div className="fieldguide-modal-header">
+              <div className="fieldguide-modal-controls">
                 <button
-                  className="retro-modal-close"
+                  className="fieldguide-modal-close"
                   onClick={() => setSelectedSpecies(null)}
                 >
                   ×
                 </button>
               </div>
-              <span className="retro-modal-title">
+              <span className="fieldguide-modal-title">
                 Specimen Inspector: {selectedSpecies.taxon.preferred_common_name || selectedSpecies.taxon.name}
               </span>
             </div>
 
-            <div className="retro-modal-body">
+            <div className="fieldguide-modal-body">
               <div className="inspector-layout">
                 <div className="inspector-media">
                   {selectedSpecies.taxon.default_photo ? (
@@ -2222,7 +2222,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                     {(searchMode === 'places' || !selectedTaxon) && (
                       <button
                         type="button"
-                        className="retro-button external-btn range-jump-btn"
+                        className="fieldguide-button external-btn range-jump-btn"
                         onClick={() => viewRangeFromInspector(selectedSpecies.taxon)}
                       >
                         🌍 Where Else It Lives
@@ -2233,7 +2233,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                         href={selectedSpecies.taxon.wikipedia_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="retro-button external-btn"
+                        className="fieldguide-button external-btn"
                       >
                         🌐 View Wikipedia Article
                       </a>
@@ -2242,7 +2242,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                       href={`https://www.inaturalist.org/taxa/${selectedSpecies.taxon.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="retro-button external-btn"
+                      className="fieldguide-button external-btn"
                     >
                       🌿 View on iNaturalist
                     </a>
@@ -2251,7 +2251,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
                         href={paperUrl(selectedSpecies.named.doi)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="retro-button external-btn"
+                        className="fieldguide-button external-btn"
                       >
                         📄 Read the Paper
                       </a>
@@ -2344,7 +2344,7 @@ const FieldGuideApp: React.FC<{ start: StartPlace | null }> = ({ start }) => {
 
               <div className="inspector-footer">
                 <button
-                  className="retro-button close-dialog-btn"
+                  className="fieldguide-button close-dialog-btn"
                   onClick={() => setSelectedSpecies(null)}
                 >
                   Done

@@ -249,12 +249,12 @@
        (src/styles/os/). An app's own rules still win over these */
     --radius-button: var(--radius);
     --shadow-button-hover: var(--shadow-button);      /* a button under the pointer */
-    --gradient-button-primary: var(--gradient-aqua);  /* mac-button-primary */
+    --gradient-button-primary: var(--gradient-aqua);  /* kit-button-primary */
     --gradient-button-primary-pressed: var(--blue-700);
     --color-button-primary-text: var(--color-text-on-accent);
     --color-button-primary-edge: var(--blue-800);
     --shadow-button-primary-text: var(--shadow-text-dark);
-    --radius-field: var(--radius-xs);                 /* mac-field */
+    --radius-field: var(--radius-xs);                 /* kit-field */
     --shadow-field-focus: var(--shadow-inset);        /* a field being typed in */
     --scrollbar-color: auto;                          /* the browser's own */
     --scrollbar-width: auto;
@@ -267,7 +267,7 @@
        highlight colour or theme. */
     /* The photo and the visitor's own picture leave the page's
        --color-desktop showing round them while they load */
-    --wallpaper-photo: url('/mac-os-background.jpg') center / cover no-repeat;
+    --wallpaper-photo: url('/wallpaper-photo.jpg') center / cover no-repeat;
     /* The visitor's own picture: Desktop.tsx puts url(<the picture>) in front */
     --wallpaper-custom: center / cover no-repeat;
     --wallpaper-aqua: radial-gradient(ellipse 90% 80% at 50% 30%, #c4e4ff 0%, #62a6ec 38%, #2563b8 72%, #163f80 100%);

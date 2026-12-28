@@ -45,7 +45,7 @@ const EXTRA = JSON.parse(take('--settings') ?? '{}');
 const [appUrl = 'http://127.0.0.1:5199', outDir, ...only] = args;
 const SETTINGS = JSON.stringify({ ...EXTRA, theme: THEME });
 
-const SEED = `try { localStorage.setItem('macos-1999-settings-v1', ${JSON.stringify(SETTINGS)}); } catch {}
+const SEED = `try { localStorage.setItem('site-settings-v1', ${JSON.stringify(SETTINGS)}); } catch {}
   const st = document.createElement('style');
   st.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; }';
   document.addEventListener('DOMContentLoaded', () => document.head.appendChild(st));`;
@@ -188,7 +188,7 @@ const SCAN = (rootExpr) => `(() => {
 
 const frontWindow = `[...document.querySelectorAll('.window')].sort((a, b) => (+b.style.zIndex) - (+a.style.zIndex))[0]`;
 const wanted = (name) => !only.length || only.includes(name);
-const menuRow = (label) => `[...document.querySelectorAll('.mac-menu-item')].find(e => e.textContent.trim().startsWith(${JSON.stringify(label)}))`;
+const menuRow = (label) => `[...document.querySelectorAll('.kit-menu-item')].find(e => e.textContent.trim().startsWith(${JSON.stringify(label)}))`;
 /** Move the real pointer over an element, so hover handlers run */
 const hoverOver = async (t, expr) => {
   const b = await t.ev(`(() => { const r = (${expr}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
@@ -249,7 +249,7 @@ try {
     await t.ev(`document.querySelector('.mac-menu-bar-apple').click()`);
     await sleep(150);
     await hoverOver(t, menuRow('Dock'));
-    await hoverOver(t, `document.querySelector('.mac-submenu .mac-menu-item')`);
+    await hoverOver(t, `document.querySelector('.kit-submenu .kit-menu-item')`);
     report('the Apple menu, its Dock submenu and a highlighted row', await t.ev(SCAN(`document.querySelector('.mac-menu-bar-apple-menu')`)));
     report('the 🍎, highlighted', await t.ev(SCAN(`document.querySelector('.mac-menu-bar-apple')`)));
     await t.shot('contrast-apple-menu.png');

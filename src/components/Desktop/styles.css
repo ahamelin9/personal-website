@@ -41,7 +41,7 @@
 
 /* The Apple menu (AppleMenu.tsx): the 🍎 is a button, as tall as the bar,
    that takes the highlight while its menu is open. The menu is the kit's
-   mac-menu, hanging from the bar's bottom edge. */
+   kit-menu, hanging from the bar's bottom edge. */
 .mac-menu-bar .mac-menu-bar-menus,
 .mac-menu-bar .mac-menu-bar-slot {
   align-self: stretch;

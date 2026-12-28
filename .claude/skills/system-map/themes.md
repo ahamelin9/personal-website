@@ -161,7 +161,7 @@ it lays out Settings its own way), and nothing in any app.
 6. **Prove it**: a browser check like `wii-check.mjs`, with a row in
    `RULES` in `scripts/check.mjs`; at 400×300 where it frames windows,
    maximized, on a phone, light and dark.
-7. **Keep Finder's notes true**: the macOS 1999 and System Preferences
+7. **Keep Finder's notes true**: the Personal Website and System Preferences
    projects in `finderFiles.ts` name the themes.
 
 ### Loading themes on demand

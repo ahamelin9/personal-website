@@ -211,7 +211,7 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
     const SKIP_REQUEST_HEADERS = /^(host|origin|referer|cookie|content-length|accept-encoding|connection)$/i;
     const nodeFetch = async (request) => {
       // Our own User-Agent, as Nominatim's rules ask (it turns away HeadlessChrome from Node)
-      const headers = { ...Object.fromEntries(Object.entries(request.headers).filter(([k]) => !SKIP_REQUEST_HEADERS.test(k) && !/^user-agent$/i.test(k))), 'User-Agent': 'macos-1999-check/1.0' };
+      const headers = { ...Object.fromEntries(Object.entries(request.headers).filter(([k]) => !SKIP_REQUEST_HEADERS.test(k) && !/^user-agent$/i.test(k))), 'User-Agent': 'personal-website-check/1.0' };
       const res = await fetch(request.url, { method: request.method, headers, body: request.postData });
       const buf = Buffer.from(await res.arrayBuffer());
       const type = res.headers.get('content-type') ?? '';

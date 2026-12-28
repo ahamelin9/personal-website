@@ -62,7 +62,7 @@ const MacPreferences: React.FC<SettingsScreenProps> = ({ pane: paneId, onPane })
 
   return (
     <div className="preferences-app">
-      <div className="mac-toolbar preferences-toolbar">
+      <div className="kit-toolbar preferences-toolbar">
         <button className="preferences-show-all" onClick={() => onPane(null)} disabled={!pane}>
           Show All
         </button>
@@ -130,7 +130,7 @@ const RestoreSheet: React.FC<{ onDone: () => void }> = ({ onDone }) => {
         </p>
         <div className="preferences-sheet-buttons">
           <button ref={cancel} onClick={onDone}>Cancel</button>
-          <button className="mac-button-primary" onClick={() => { restoreDefaults().finally(onDone); }}>
+          <button className="kit-button-primary" onClick={() => { restoreDefaults().finally(onDone); }}>
             Restore Defaults
           </button>
         </div>

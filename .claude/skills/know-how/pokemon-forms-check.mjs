@@ -184,7 +184,7 @@ const pikachu = async (t, size, shoot, startsOpen) => {
 // What the app shows for a form, against PokeAPI asked directly
 const live = async (path) => {
   if (!CANNED) await sleep(700);
-  const res = await apiFetch(`https://pokeapi.co/api/v2/${path}`, { headers: { 'User-Agent': 'macos-1999-pokemon-check/1.0' } });
+  const res = await apiFetch(`https://pokeapi.co/api/v2/${path}`, { headers: { 'User-Agent': 'personal-website-pokemon-check/1.0' } });
   if (!res.ok) throw new Error(`PokeAPI ${path}: ${res.status}`);
   return res.json();
 };

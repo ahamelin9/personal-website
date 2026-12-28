@@ -55,7 +55,7 @@ export const OS_TOKENS = /^src\/styles\/os\/([\w-]+)\.css$/;
 // class matches a prefix when it equals it or starts with "<prefix>-". The
 // same prefixes name the app's own custom properties (--<prefix>-…).
 export const PREFIXES = {
-  'src/styles/kit.css': ['mac'],
+  'src/styles/kit.css': ['kit'],
   'src/components/Desktop/styles.css': ['desktop', 'mac-menu-bar'],
   'src/components/Dock/styles.css': ['dock'],
   'src/components/Window/styles.css': ['window'],
@@ -70,7 +70,7 @@ export const PREFIXES = {
   'src/components/Apps/FieldGuide/FieldGuide.css': ['fieldguide', 'fg'],
   'src/components/Apps/Finder/Finder.css': ['finder'],
   'src/components/Apps/ForceQuit/ForceQuit.css': ['forcequit'],
-  'src/components/Apps/Music/Music.css': ['music', 'retro-itunes'],
+  'src/components/Apps/Music/Music.css': ['music'],
   'src/components/Apps/NasaNews/NasaNews.css': ['nasa'],
   'src/components/Apps/Planes/Planes.css': ['planes'],
   'src/components/Apps/PokemonSearch/PokemonSearch.css': ['pokemon'],

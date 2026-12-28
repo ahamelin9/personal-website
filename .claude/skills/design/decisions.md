@@ -45,7 +45,7 @@ what was chosen, when, and why, so it isn't argued again.
     lightness inside out, which is right for text and pages but would light
     a platinum button from below and make a raised edge look sunken, so
     gradients use faces and bevels use their own two roles.
-11. **Menus are Mac OS X 10.0-10.2's** (2026-11-15). The kit's `mac-menu` is
+11. **Menus are Mac OS X 10.0-10.2's** (2026-11-15). The kit's `kit-menu` is
     `--color-menu` (the page's colour at 92%, `rgba(44, 47, 52, 0.92)` in
     dark), square under the menu bar and rounded below, with thin
     `--color-border-light` separators and ▸ for a submenu. The highlighted

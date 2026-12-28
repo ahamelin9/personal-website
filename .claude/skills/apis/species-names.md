@@ -7,7 +7,7 @@ once a month by GitHub Actions (`.github/workflows/new-species.yml`). What
 the list is and why it is built this way: the `field-guide` skill,
 `new-species.md`.
 
-Every request sends `macos-1999-field-guide/1.0 (personal site;
+Every request sends `personal-website-field-guide/1.0 (personal site;
 github.com/ahamelin9/personal-website)` as its User-Agent, never Alex's email.
 
 ## What the build uses
@@ -63,7 +63,7 @@ species also returns its genus and its subspecies.
 ## Probe
 
 ```bash
-UA='macos-1999-api-check/1.0'
+UA='personal-website-api-check/1.0'
 curl -s -A "$UA" 'https://api.checklistbank.org/dataset/3LR/nameusage/search?q=Leopardus%20tilcayo&limit=1' | python3 -c "import json,sys;u=json.load(sys.stdin)['result'][0]['usage'];print(u['status'], u['name']['combinationAuthorship']['year'])"
 curl -s -A "$UA" 'https://www.ipni.org/api/1/search?q=Aciphylla%20latipinna' | python3 -c "import json,sys;r=json.load(sys.stdin)['results'][0];print(r['name'], r['publicationYear'])"
 ```

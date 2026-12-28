@@ -140,7 +140,7 @@ for (const size of sizes) {
         round: s.borderRadius, blur: s.backdropFilter,
         centreGap: Math.round(Math.abs((br.top + br.bottom) / 2 - (hr.top + hr.bottom) / 2)),
         clearOfText: lines.every(l => l.right <= br.left - 4), titleLines: lines.length,
-        toolbar: !!${app}.querySelector('.mac-toolbar'),
+        toolbar: !!${app}.querySelector('.kit-toolbar'),
         firstInContent: Math.round(br.top - ${front}.querySelector('.window-content').getBoundingClientRect().top)
       };
     })()`);

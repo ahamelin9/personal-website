@@ -268,7 +268,7 @@ const Music = () => {
 
     window.onSpotifyWebPlaybackSDKReady = () => {
       const newPlayer = new window.Spotify.Player({
-        name: 'Classic Mac OS Player',
+        name: "Alex Hamelin's website",
         getOAuthToken: (cb: (token: string) => void) => { cb(accessToken); },
         // Not `volume`: this effect would then rebuild the player on every
         // volume change. The effect below sets it once the player exists.
@@ -389,7 +389,7 @@ const Music = () => {
   }, [volume, isPremium, player, currentTrack]);
 
   return (
-    <div className="retro-itunes">
+    <div className="music-app">
       {!isPremium && (
         <div className="spotify-banner">
           <span className="warning-icon">⚠️</span>
@@ -437,9 +437,9 @@ const Music = () => {
           
           <div className="track-list-scroll">
             {loadError ? (
-              <div className="mac-message mac-message-error">{loadError}</div>
+              <div className="kit-message kit-message-error">{loadError}</div>
             ) : tracks.length === 0 ? (
-              <div className="mac-message">Loading tracks...</div>
+              <div className="kit-message">Loading tracks...</div>
             ) : (
               tracks.map((track) => (
                 <div

@@ -1,4 +1,4 @@
-# macOS 1999
+# Alex Hamelin's personal website
 
 Alex's personal site, made to look like a late-90s Mac desktop: a menu bar,
 windows you can drag, resize, minimize and maximize, and a dock of small apps.

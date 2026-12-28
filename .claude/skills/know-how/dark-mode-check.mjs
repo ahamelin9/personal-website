@@ -23,7 +23,7 @@
 import { launch, sleep } from './cdp.mjs';
 
 const [appUrl = 'http://127.0.0.1:5199', outDir] = process.argv.slice(2);
-const KEY = 'macos-1999-settings-v1';
+const KEY = 'site-settings-v1';
 
 // ---- Page helpers
 const PREFS = `[...document.querySelectorAll('.window')].find(w => w.querySelector('.window-title')?.textContent === 'Preferences')`;

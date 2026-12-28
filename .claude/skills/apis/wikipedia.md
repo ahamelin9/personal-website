@@ -23,7 +23,7 @@ sizes from Wikidata (one more): [adsb.md](adsb.md), **Spotter's Picks**.
 
 - No key. Browsers are fine as they are.
 - **Scripts get 429** if they send a generic User-Agent. Send a descriptive
-  one, like `macos-1999-field-guide-check/1.0`, but **never Alex's email**.
+  one, like `personal-website-field-guide-check/1.0`, but **never Alex's email**.
   Pace requests to about 1 a second.
 
 ## Known issues
@@ -33,7 +33,7 @@ None open.
 ## Probe
 
 ```bash
-curl -s -A "macos-1999-api-check/1.0" "https://en.wikipedia.org/api/rest_v1/page/summary/Grey_heron" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['type'], d['wikibase_item'])"
+curl -s -A "personal-website-api-check/1.0" "https://en.wikipedia.org/api/rest_v1/page/summary/Grey_heron" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['type'], d['wikibase_item'])"
 ```
 
 Should print `standard Q25273`.

@@ -518,7 +518,7 @@ const Planes: React.FC = () => {
 
   return (
     <div className="planes-app">
-      <div className="mac-toolbar planes-toolbar">
+      <div className="kit-toolbar planes-toolbar">
         <div className="planes-tabs" role="tablist" aria-label="Planes">
           <button type="button" role="tab" aria-selected={tab === 'map'} className="planes-tab" onClick={() => setTab('map')}>Sky</button>
           <button type="button" role="tab" aria-selected={tab === 'find'} className="planes-tab" onClick={() => setTab('find')}>Find a Plane</button>
@@ -526,7 +526,7 @@ const Planes: React.FC = () => {
         {tab === 'map' ? (
           <form className="planes-search" onSubmit={onPlaceSubmit} role="search">
             <input
-              className="mac-field planes-field"
+              className="kit-field planes-field"
               type="search"
               value={place}
               onChange={event => onPlaceTyped(event.target.value)}
@@ -554,7 +554,7 @@ const Planes: React.FC = () => {
               <ul className="planes-suggestions">
                 {suggestions.map(spot => (
                   <li key={`${spot.lat},${spot.lon},${spot.display_name}`}>
-                    <button type="button" className="mac-list-row planes-suggestion" onClick={() => goTo(spot)}>{spot.display_name}</button>
+                    <button type="button" className="kit-list-row planes-suggestion" onClick={() => goTo(spot)}>{spot.display_name}</button>
                   </li>
                 ))}
               </ul>
@@ -563,7 +563,7 @@ const Planes: React.FC = () => {
         ) : (
           <form className="planes-search" onSubmit={onFind} role="search">
             <input
-              className="mac-field planes-field"
+              className="kit-field planes-field"
               type="search"
               value={findText}
               onChange={event => setFindText(event.target.value)}
@@ -573,7 +573,7 @@ const Planes: React.FC = () => {
               autoCapitalize="characters"
               spellCheck={false}
             />
-            <button type="submit" className="mac-button-primary planes-find-button" disabled={finding || findText.trim().length < 2}>
+            <button type="submit" className="kit-button-primary planes-find-button" disabled={finding || findText.trim().length < 2}>
               {finding ? 'Looking…' : 'Find'}
             </button>
           </form>
@@ -614,7 +614,7 @@ const Planes: React.FC = () => {
                 {/* A skeleton while the photo is looked up and while it loads; nothing when there is none */}
                 {photo === undefined && (
                   <figure className="planes-photo" aria-hidden="true">
-                    <span className="mac-skeleton planes-photo-box" />
+                    <span className="kit-skeleton planes-photo-box" />
                     <figcaption className="planes-photo-credit">&nbsp;</figcaption>
                   </figure>
                 )}
@@ -656,7 +656,7 @@ const Planes: React.FC = () => {
             {pick && (finding || findNote || found) && (
               <article className="planes-type">
                 {/* A skeleton until the article says which picture it has, then until the picture loads */}
-                {pickInfo === undefined && !pickImages?.[pick.wiki] ? <span className="mac-skeleton planes-type-picture" />
+                {pickInfo === undefined && !pickImages?.[pick.wiki] ? <span className="kit-skeleton planes-type-picture" />
                   : (pickInfo?.image ?? pickImages?.[pick.wiki]) && (
                     <LoadingImage className="planes-type-picture" src={(pickInfo?.image ?? pickImages![pick.wiki]).src} alt={pick.name} />
                   )}
@@ -665,9 +665,9 @@ const Planes: React.FC = () => {
                   <p className="planes-type-blurb">{pick.blurb}</p>
                   {pickInfo === undefined && (
                     <div className="planes-type-waiting" aria-hidden="true">
-                      <span className="mac-skeleton planes-type-line" />
-                      <span className="mac-skeleton planes-type-line" />
-                      <span className="mac-skeleton planes-type-line planes-type-line-short" />
+                      <span className="kit-skeleton planes-type-line" />
+                      <span className="kit-skeleton planes-type-line" />
+                      <span className="kit-skeleton planes-type-line planes-type-line-short" />
                     </div>
                   )}
                   {pickInfo?.story.map(paragraph => <p key={paragraph} className="planes-type-story">{paragraph}</p>)}
@@ -688,8 +688,8 @@ const Planes: React.FC = () => {
                 </div>
               </article>
             )}
-            {finding && <p className="mac-message">Looking around the world…</p>}
-            {findNote && <p className="mac-message planes-find-note">{findNote}</p>}
+            {finding && <p className="kit-message">Looking around the world…</p>}
+            {findNote && <p className="kit-message planes-find-note">{findNote}</p>}
             {!finding && !findNote && !found && (
               <div className="planes-find-hint">
                 <p className="planes-find-intro">
@@ -701,7 +701,7 @@ const Planes: React.FC = () => {
                     <li key={card.type}>
                       <button type="button" className="planes-pick" onClick={() => openPick(card)}>
                         {/* A skeleton until Wikipedia has said which pictures there are, then until each loads */}
-                        {pickImages === null ? <span className="mac-skeleton planes-pick-picture" />
+                        {pickImages === null ? <span className="kit-skeleton planes-pick-picture" />
                           : pickImages[card.wiki] ? <LoadingImage className="planes-pick-picture" src={pickImages[card.wiki].src} alt="" lazy />
                             : <span className="planes-pick-picture planes-pick-no-picture" />}
                         <span className="planes-pick-name">{card.name}</span>
@@ -729,7 +729,7 @@ const Planes: React.FC = () => {
                 <ul className="planes-results">
                   {rows.slice(0, MOST_ROWS).map(plane => (
                     <li key={plane.hex}>
-                      <button type="button" className="mac-list-row planes-result" onClick={() => showOnMap(plane)} title="Show on the map">
+                      <button type="button" className="kit-list-row planes-result" onClick={() => showOnMap(plane)} title="Show on the map">
                         <span className="planes-result-name">{planeLabel(plane)}</span>
                         <span className="planes-result-kind">{[plane.type, plane.flight && plane.registration].filter(Boolean).join(' · ')}</span>
                         <span className="planes-result-height">{altitudeText(plane)}</span>

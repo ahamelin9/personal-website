@@ -22,6 +22,18 @@ export const writeStored = (key: string, value: string): boolean => {
   }
 };
 
+/**
+ * The value under `key`, moving it there first when it is still under the
+ * name the key used to have, so renaming a key loses nobody's choice.
+ */
+export const readRenamed = (key: string, oldKey: string): string | null => {
+  const current = readStored(key);
+  if (current !== null) return current;
+  const old = readStored(oldKey);
+  if (old !== null && writeStored(key, old)) removeStored(oldKey);
+  return old;
+};
+
 export const removeStored = (key: string): void => {
   try {
     window.localStorage.removeItem(key);

@@ -123,7 +123,7 @@ interface DayRowProps {
 const DayRow: React.FC<DayRowProps> = ({ label, title, thumb, current, today = false, onPick }) => (
   <button
     type="button"
-    className={`mac-list-row nasa-day${today ? ' nasa-day-today' : ''}${current ? ' mac-selected' : ''}`}
+    className={`kit-list-row nasa-day${today ? ' nasa-day-today' : ''}${current ? ' kit-selected' : ''}`}
     aria-current={current ? 'true' : undefined}
     onClick={onPick}
   >
@@ -409,7 +409,7 @@ const NasaNews: React.FC = () => {
             <input
               ref={searchRef}
               type="search"
-              className="mac-field nasa-search-field"
+              className="kit-field nasa-search-field"
               placeholder="Search titles and text"
               aria-label="Search past days"
               value={query}
@@ -441,7 +441,7 @@ const NasaNews: React.FC = () => {
             <span>Go to</span>
             <input
               type="date"
-              className="mac-field nasa-date-field"
+              className="kit-field nasa-date-field"
               min={FIRST_APOD}
               max={latest}
               value={dateValue}
@@ -488,14 +488,14 @@ const NasaNews: React.FC = () => {
           {/* When this nears the bottom of the sidebar, the next page loads */}
           <div ref={listEndRef} className="nasa-list-end" />
           {list.error ? (
-            <div className="mac-message mac-message-error nasa-list-note">
+            <div className="kit-message kit-message-error nasa-list-note">
               <p>{list.error}</p>
               <button type="button" onClick={() => loadPage(search, list.pagesLoaded + 1)}>Try again</button>
             </div>
           ) : list.busy ? (
-            <p className="mac-message nasa-list-note">Loading...</p>
+            <p className="kit-message nasa-list-note">Loading...</p>
           ) : hasMore || rows.length === 0 ? null : (
-            <p className="mac-message nasa-list-note">
+            <p className="kit-message nasa-list-note">
               {search ? "That's every match." : `That's every day, back to ${list.days[list.days.length - 1]?.date}.`}
             </p>
           )}

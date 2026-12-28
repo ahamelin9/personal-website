@@ -2,11 +2,11 @@
 // saved and read back. Pure functions, so they can be tested without a
 // browser; SettingsContext.tsx holds the live copy. How it all fits: the
 // system-map skill, "Settings".
-import { readStored, writeStored } from './storage';
+import { readStored, removeStored, writeStored } from './storage';
 import { SYSTEMS, type OsId } from '../components/OS/systems';
 
 /** The one localStorage key. Bump the suffix only for a change old code can't read (see loadSettings). */
-export const SETTINGS_KEY = 'macos-1999-settings-v1';
+export const SETTINGS_KEY = 'site-settings-v1';
 
 /** The desktop pictures. Each one's look is --wallpaper-<id> in tokens.css; 'custom' is the visitor's own picture. */
 export const WALLPAPERS = [
@@ -80,13 +80,14 @@ export const parseSettings = (json: string | null): Settings => {
 /**
  * A format older code can't read moves to a new key (…-v2), and the old key
  * gets an entry here, newest first, saying how to turn its value into the
- * current shape. None yet: v1 is the first.
+ * current shape. The one entry is v1 under the key's old name, from when the
+ * site was only a Mac: same shape, so it is read as it is.
  */
 export interface OlderFormat {
   key: string;
   upgrade: (old: unknown) => unknown;
 }
-export const OLDER_FORMATS: OlderFormat[] = [];
+export const OLDER_FORMATS: OlderFormat[] = [{ key: 'macos-1999-settings-v1', upgrade: old => old }];
 
 export interface Loaded {
   settings: Settings;
@@ -111,7 +112,14 @@ export const loadSettings = (olderFormats: OlderFormat[] = OLDER_FORMATS): Loade
 };
 
 /** Save the settings; false when storage is off or full (they still apply for this visit) */
-export const saveSettings = (settings: Settings): boolean => writeStored(SETTINGS_KEY, JSON.stringify(settings));
+export const saveSettings = (settings: Settings): boolean => {
+  const saved = writeStored(SETTINGS_KEY, JSON.stringify(settings));
+  if (saved) OLDER_FORMATS.forEach(({ key }) => removeStored(key));
+  return saved;
+};
+
+/** Forget every saved setting, under the older keys too, or the next load would bring them back */
+export const forgetSettings = () => [SETTINGS_KEY, ...OLDER_FORMATS.map(f => f.key)].forEach(removeStored);
 
 /** textSize -> data-text-size */
 export const attributeName = (key: string) => `data-${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`;

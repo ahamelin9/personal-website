@@ -2,8 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, ReactNode } from 'react';
 // Context
 import { SettingsContext } from './useSettings';
-import { DEFAULTS, SETTINGS_KEY, Settings, applySettings, loadSettings, saveSettings, validateSettings } from './settings';
-import { removeStored } from './storage';
+import { DEFAULTS, Settings, applySettings, forgetSettings, loadSettings, saveSettings, validateSettings } from './settings';
 import { deletePicture, loadPicture, pictureProblem, savePicture, shrinkPicture } from './desktopPicture';
 
 /**
@@ -94,7 +93,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     await removePicture();
     latest.current = { ...DEFAULTS };
     setSettings(latest.current);
-    removeStored(SETTINGS_KEY);
+    forgetSettings();
   }, [removePicture]);
 
   // The visitor's own picture while it's missing (removed, or IndexedDB

@@ -61,22 +61,22 @@ const Safari: React.FC = () => {
         <div className="safari-logo">Search 🔎 </div>
         <form className="safari-search-box" onSubmit={handleSearch}>
           <input
-            className="safari-input mac-field"
+            className="safari-input kit-field"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search the web..."
           />
-          <button className="safari-button mac-button-primary" type="submit">Search</button>
+          <button className="safari-button kit-button-primary" type="submit">Search</button>
         </form>
       </div>
 
-      {error && <div className="mac-message mac-message-error">{error}</div>}
+      {error && <div className="kit-message kit-message-error">{error}</div>}
 
-      {loading && <div className="mac-message">Loading...</div>}
+      {loading && <div className="kit-message">Loading...</div>}
 
       {searched && !loading && !error && results.length === 0 && (
-        <div className="mac-message">No results found.</div>
+        <div className="kit-message">No results found.</div>
       )}
 
       <div className="safari-results">

@@ -171,7 +171,7 @@ try {
   // ---- The chosen plane
   await t.ev(`${marker('UAL188')}.click()`);
   await t.waitFor(`${app}.querySelector('.planes-info')`, 'the panel', 3000);
-  t.check('while the photo is looked up its place is a skeleton, not alt text', await t.ev(`(() => { const box = ${app}.querySelector('.planes-photo .mac-skeleton'); return !!box && box.offsetHeight > 40 && getComputedStyle(box).animationName === 'mac-skeleton-shimmer' && !${app}.querySelector('.planes-photo img'); })()`));
+  t.check('while the photo is looked up its place is a skeleton, not alt text', await t.ev(`(() => { const box = ${app}.querySelector('.planes-photo .kit-skeleton'); return !!box && box.offsetHeight > 40 && getComputedStyle(box).animationName === 'kit-skeleton-shimmer' && !${app}.querySelector('.planes-photo img'); })()`));
   await t.waitFor(`${fact('Usual route')} !== null && ${fact('Aircraft')}?.includes('Boeing')`, 'the panel to fill in', 8000);
   const panel = await t.ev(`({ name: ${text('.planes-info-name')}, ticket: ${text('.planes-info-ticket')}, airline: ${fact('Airline')}, route: ${fact('Usual route')}, aircraft: ${fact('Aircraft')},
     tail: ${fact('Tail number')}, altitude: ${fact('Altitude')}, speed: ${fact('Speed')}, heading: ${fact('Heading')}, climb: ${fact('Climb')}, owner: ${fact('Owner')} })`);
@@ -183,8 +183,8 @@ try {
   const photo = await t.ev(`({ src: ${app}.querySelector('.planes-photo img').getAttribute('src'), alt: ${app}.querySelector('.planes-photo img').alt, link: ${app}.querySelector('.planes-photo a').href, credit: ${text('.planes-photo-credit')} })`);
   t.check('a photo of that airframe, linked to its page and credited to its photographer', photo.src.endsWith('2004988_280.jpg') && photo.link.startsWith('https://www.planespotters.net/photo/2004988/')
     && photo.credit === '© OMGcat, planespotters.net' && photo.alt === 'N24979, photographed by OMGcat', JSON.stringify(photo));
-  await t.waitFor(`${app}.querySelector('.planes-photo .mac-loaded')`, 'the photo to load', 8000);
-  t.check('once loaded, the skeleton gives way to the photo', await t.ev(`(() => { const box = ${app}.querySelector('.planes-photo .planes-photo-box'); return !box.classList.contains('mac-skeleton') && getComputedStyle(box.querySelector('img')).opacity !== '0'; })()`));
+  await t.waitFor(`${app}.querySelector('.planes-photo .kit-loaded')`, 'the photo to load', 8000);
+  t.check('once loaded, the skeleton gives way to the photo', await t.ev(`(() => { const box = ${app}.querySelector('.planes-photo .planes-photo-box'); return !box.classList.contains('kit-skeleton') && getComputedStyle(box.querySelector('img')).opacity !== '0'; })()`));
   t.check('the photo fits inside the small panel', await t.ev(`(() => { const p = ${app}.querySelector('.planes-photo').getBoundingClientRect(), i = ${app}.querySelector('.planes-info').getBoundingClientRect(); return p.left >= i.left && p.right <= i.right && p.width > 80; })()`));
   await t.ev(`${kind('Wide-body jets')}.click()`);
   await sleep(200);   // nothing should change: the chosen plane stays
@@ -259,7 +259,7 @@ try {
   const cards = `[...${app}.querySelectorAll('.planes-pick')]`;
   const card = (name) => `${cards}.find(c => c.querySelector('.planes-pick-name').textContent === ${JSON.stringify(name)})`;
   t.check('Find a Plane opens on Spotter\'s Picks', (await t.ev(`${cards}.length`)) > 20 && await t.ev(`!!${card('Airbus A380')} && !!${card('Military, right now')}`), `${await t.ev(`${cards}.length`)} cards`);
-  t.check('the cards wait for their pictures as skeletons', (await t.ev(`${cards}.filter(c => c.querySelector('.mac-skeleton')).length`)) > 0 || await t.ev(`!!${card('Airbus A380')}.querySelector('img')`));
+  t.check('the cards wait for their pictures as skeletons', (await t.ev(`${cards}.filter(c => c.querySelector('.kit-skeleton')).length`)) > 0 || await t.ev(`!!${card('Airbus A380')}.querySelector('img')`));
   await t.waitFor(`${card('Airbus A380')}.querySelector('img')`, 'the cards\' pictures', 10000);
   const pictures = await t.ev(`${cards}.filter(c => c.querySelector('img')?.src.startsWith('https://')).length`);
   t.check('nearly every card has its picture, from one Wikipedia call', pictures >= (await t.ev(`${cards}.length`)) - 2
@@ -396,7 +396,7 @@ try {
   await t.ev(`${win}.querySelector('.window-maximize').click()`);
   await t.settle();
   await t.ev(`${marker('UAL188')}.click()`);
-  await t.waitFor(`${app}.querySelector('.planes-photo .mac-loaded')`, 'the panel and its photo', 8000);
+  await t.waitFor(`${app}.querySelector('.planes-photo .kit-loaded')`, 'the panel and its photo', 8000);
   const sheet = await t.ev(`(() => {
     const p = ${app}.querySelector('.planes-info').getBoundingClientRect(), m = ${app}.querySelector('.planes-canvas').getBoundingClientRect(), k = ${app}.querySelector('.planes-kinds').getBoundingClientRect(), a = ${app}.getBoundingClientRect();
     const close = ${app}.querySelector('.planes-info-close');

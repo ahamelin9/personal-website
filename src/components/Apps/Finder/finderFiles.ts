@@ -63,11 +63,11 @@ export const KIND_LABEL: Record<FinderNode['kind'], string> = {
 // ---- The projects: the in-depth apps first, then the small ones in Utilities
 
 const SITE: AppNode = {
-  id: 'project-macos',
+  id: 'project-website',
   kind: 'app',
   app: 'about',
-  name: 'macOS 1999',
-  summary: 'This desktop: a late-90s Mac in the browser',
+  name: 'Personal Website',
+  summary: 'This site: a late-90s Mac, or a 2006 Wii, in the browser',
   about:
     'The desktop every other project runs in. Windows drag, resize, zoom and minimize into the Dock with a Scale effect; the Dock magnifies; the Apple menu has About This Mac, Force Quit, Sleep and Restart; and System Preferences changes the wallpaper, text size, highlight colour and light or dark mode. A Themes pane turns the whole site into a Wii instead: every app becomes a channel on the Wii Menu and opens full screen, with a HOME button to come back.',
   built: [

@@ -36,14 +36,14 @@
 import { launch, sleep } from './cdp.mjs';
 
 const [appUrl = 'http://127.0.0.1:5173', outDir] = process.argv.slice(2);
-const KEY = 'macos-1999-settings-v1';
+const KEY = 'site-settings-v1';
 const THEMES = { light: { theme: 'light' }, dark: { theme: 'dark' }, graphite: { theme: 'light', highlight: 'graphite' } };
 
 // ---- Page helpers
 const APPLE = `document.querySelector('.mac-menu-bar-apple')`;
 const MENU = `document.querySelector('.mac-menu-bar-apple-menu')`;
-const SUB = `document.querySelector('.mac-submenu')`;
-const row = (label) => `[...document.querySelectorAll('.mac-menu-item')].find(e => e.textContent.trim().startsWith(${JSON.stringify(label)}))`;
+const SUB = `document.querySelector('.kit-submenu')`;
+const row = (label) => `[...document.querySelectorAll('.kit-menu-item')].find(e => e.textContent.trim().startsWith(${JSON.stringify(label)}))`;
 const win = (title) => `[...document.querySelectorAll('.window')].find(w => w.querySelector('.window-title')?.textContent === ${JSON.stringify(title)})`;
 const FRONT = `[...document.querySelectorAll('.window')].sort((a, b) => +b.style.zIndex - +a.style.zIndex)[0]`;
 
@@ -108,14 +108,14 @@ const shotRegion = async (t, name, x, y, width, height) => {
   writeFileSync(join(t.outDir, name), Buffer.from(data, 'base64'));
 };
 /** Every row of the menu and submenu inside the screen */
-const offScreen = (t, width) => t.ev(`[...document.querySelectorAll('.mac-menu, .mac-menu-item')].filter(e => e.getClientRects().length)
+const offScreen = (t, width) => t.ev(`[...document.querySelectorAll('.kit-menu, .kit-menu-item')].filter(e => e.getClientRects().length)
   .map(e => e.getBoundingClientRect()).filter(r => r.left < 0 || r.right > ${width} || r.top < 0 || r.bottom > innerHeight).length`);
 /** The menu open, the Dock submenu open, and its first row under the pointer */
 const showMenuForShot = async (t) => {
   await openMenu(t);
   await hover(t, row('Dock'));
   await t.waitFor(SUB, 'the Dock submenu', 3000);
-  await hover(t, `${SUB}.querySelector('.mac-menu-item')`);
+  await hover(t, `${SUB}.querySelector('.kit-menu-item')`);
 };
 
 // ================= Laptop
@@ -136,7 +136,7 @@ try {
   t.check('open: aria-expanded true, role menu, the menu holds the focus', await t.ev(`${APPLE}.getAttribute('aria-expanded') === 'true' && ${MENU}.getAttribute('role') === 'menu' && document.activeElement === ${MENU}`));
   t.check('the Dock row says it has a submenu', await t.ev(`${row('Dock')}.getAttribute('aria-haspopup') === 'menu' && ${row('Dock')}.getAttribute('aria-expanded') === 'false'`));
   await hover(t, row('Force Quit'));
-  t.check('the pointer highlights a row', await t.ev(`${row('Force Quit')}.classList.contains('mac-highlighted')`));
+  t.check('the pointer highlights a row', await t.ev(`${row('Force Quit')}.classList.contains('kit-highlighted')`));
   const look = await t.ev(`(() => { const s = getComputedStyle(${row('Force Quit')}); const m = getComputedStyle(${MENU}); return { bg: s.backgroundImage, color: s.color, menuBg: m.backgroundColor }; })()`);
   t.check('the highlight is the Aqua gradient with white text; the menu is a little see-through', /gradient/.test(look.bg) && look.color === 'rgb(255, 255, 255)' && /rgba\(.*0\.9/.test(look.menuBg), JSON.stringify(look));
   await clickOn(t, APPLE);
@@ -195,7 +195,7 @@ try {
     return { dd, cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory ?? null, display: screen.width + ' × ' + screen.height + ' at ' + r + '×',
       name: w.querySelector('.about-name')?.textContent, version: w.querySelector('.about-version')?.textContent };
   })()`);
-  t.check('About This Mac shows the name and a version line', specs.name === 'macOS 1999' && /Version/.test(specs.version), `${specs.name}, ${specs.version}`);
+  t.check('About This Mac shows the name and a version line', specs.name === 'Mac OS' && /Version/.test(specs.version), `${specs.name}, ${specs.version}`);
   t.check('it shows this browser\'s cores, memory and display', specs.dd[0] === `${specs.cores} cores` && specs.dd[1] === (specs.memory ? (specs.memory < 1 ? `About ${specs.memory * 1024} MB` : `About ${specs.memory} GB`) : 'Not shared by this browser') && specs.dd[2] === specs.display, specs.dd.join(' | '));
   await sleep(300);
   t.check('reading the specs made no request and saved nothing',

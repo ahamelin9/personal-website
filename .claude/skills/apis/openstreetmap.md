@@ -52,7 +52,7 @@ each server has its own rules.
 ## Probe
 
 ```bash
-curl -s -A "macos-1999-api-check/1.0" -o /dev/null -w "nominatim %{http_code}\n" "https://nominatim.openstreetmap.org/search?q=Kyoto&format=json&limit=1"; sleep 1
-curl -s -A "macos-1999-api-check/1.0" -o /dev/null -w "photon %{http_code}\n" "https://photon.komoot.io/api/?q=Kyot&limit=4&lang=en"
-curl -s -A "macos-1999-api-check/1.0" -o /dev/null -w "tile %{http_code}\n" "https://tile.openstreetmap.org/3/7/3.png"
+curl -s -A "personal-website-api-check/1.0" -o /dev/null -w "nominatim %{http_code}\n" "https://nominatim.openstreetmap.org/search?q=Kyoto&format=json&limit=1"; sleep 1
+curl -s -A "personal-website-api-check/1.0" -o /dev/null -w "photon %{http_code}\n" "https://photon.komoot.io/api/?q=Kyot&limit=4&lang=en"
+curl -s -A "personal-website-api-check/1.0" -o /dev/null -w "tile %{http_code}\n" "https://tile.openstreetmap.org/3/7/3.png"
 ```

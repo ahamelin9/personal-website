@@ -221,7 +221,7 @@
   margin: 0;
 }
 
-/* A row is a button (mac-list-row gives the hover and the selected blue)
+/* A row is a button (kit-list-row gives the hover and the selected blue)
    without the platinum */
 .nasa-app .nasa-day {
   display: flex;
@@ -236,7 +236,7 @@
   text-shadow: none;
 }
 
-.nasa-app .nasa-day:not(:hover, .mac-selected) {
+.nasa-app .nasa-day:not(:hover, .kit-selected) {
   background: none;
 }
 

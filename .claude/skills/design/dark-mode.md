@@ -55,7 +55,7 @@ gradient and the Dock's glass. It never changes the palette (`--grey-*`,
 | A pale blue fill (a hovered row, a chip, the current card, striped rows) | a tint, `--tint-50` to `--tint-300` | a dark blue mixed into the page |
 | Blue text on the page | `--color-accent-text` (headings, names), `--tint-600`, `--tint-800` | a light blue |
 | Aqua: title bars, Aqua buttons, selection, progress, a menu's highlighted row | `--blue-*`, `--gradient-aqua`, `--gradient-titlebar`, `--color-selection`, `--gradient-highlight` | Aqua stays; title bars and selection go a step deeper |
-| A pull-down menu (the kit's `mac-menu`) | `--color-menu` | the dark `--tone-90`, still a little see-through |
+| A pull-down menu (the kit's `kit-menu`) | `--color-menu` | the dark `--tone-90`, still a little see-through |
 | White text on Aqua or a dark fill | `--color-text-on-accent` | white |
 | Behind a photo, video or map | `--color-photo-mat` | black, as in light |
 

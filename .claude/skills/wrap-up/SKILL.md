@@ -1,6 +1,6 @@
 ---
 name: wrap-up
-description: Where learnings for the macOS 1999 site go, and the end-of-session wrap-up so nothing learned is lost. Use when Alex says "wrap up", "that's it for today", "save what we learned", "don't lose this" or "get ready for a commit", when a piece of work is finished, or when asked where a learning, decision, preference, idea or script belongs (memory, a skill, CLAUDE.md, or nowhere).
+description: Where learnings for Alex's personal site go, and the end-of-session wrap-up so nothing learned is lost. Use when Alex says "wrap up", "that's it for today", "save what we learned", "don't lose this" or "get ready for a commit", when a piece of work is finished, or when asked where a learning, decision, preference, idea or script belongs (memory, a skill, CLAUDE.md, or nowhere).
 ---
 
 # Wrap-up: where learnings go

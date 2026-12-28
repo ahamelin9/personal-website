@@ -11,7 +11,7 @@ const LISTING = PROJECTS_FOLDER.children.map(node => ({ name: node.name, folder:
 
 const Prompt = () => (
   <span className="wii-banner-term-prompt">
-    <span className="wii-banner-term-user">alex@macos-1999</span> <span className="wii-banner-term-path">~</span> %{' '}
+    <span className="wii-banner-term-user">alex@website</span> <span className="wii-banner-term-path">~</span> %{' '}
   </span>
 );
 

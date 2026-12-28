@@ -18,7 +18,7 @@ and the screenshots each one "saves" are taken only with `--shots`
 node .claude/skills/know-how/preferences-check.mjs http://127.0.0.1:5199 <outDir>
 ```
 
-Run it from the repo root (it uploads `public/mac-os-background.jpg`). It
+Run it from the repo root (it uploads `public/wallpaper-photo.jpg`). It
 makes no outside requests and takes about a minute. Its header lists every
 check: each setting changes what it should, at once and in a window already
 open; each survives a reload, and the early script had set it before React
@@ -98,7 +98,7 @@ a key and a tap (and at once with reduced motion), Restart asking first and
 then reloading, and the phone at 390px, also at Larger text. It saves the
 open menu and About This Mac in light, dark and Graphite on a laptop and a
 phone, Force Quit and the alert. Run it after any change to the menu bar,
-the window manager's `showApp`, Preferences' panes or the kit's `mac-menu`.
+the window manager's `showApp`, Preferences' panes or the kit's `kit-menu`.
 How the menu works: the `system-map` skill, `apple-menu.md`.
 
 Lessons from writing it:

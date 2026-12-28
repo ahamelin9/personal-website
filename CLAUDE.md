@@ -1,4 +1,4 @@
-# macOS 1999: notes for Claude
+# Alex's personal website: notes for Claude
 
 Alex's personal site, built to look like a late-90s Mac desktop. It has a menu
 bar, windows you can drag and resize, and a dock of small apps: Field Guide,

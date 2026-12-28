@@ -50,7 +50,8 @@ export const shrinkPicture = async (file: Blob): Promise<Blob> => {
 };
 
 // ---- IndexedDB: one database, one store, one record
-const DB_NAME = 'macos-1999';
+const DB_NAME = 'site';
+const OLD_DB_NAME = 'macos-1999'; // its name until 2026-12-28
 const STORE = 'desktop';
 const RECORD = 'picture';
 
@@ -64,9 +65,18 @@ const openDb = () =>
     request.onblocked = () => reject(new Error('IndexedDB is blocked'));
   });
 
-/** Run one request against the store, then close the database */
-const withStore = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
-  const db = await openDb();
+/** The database under its old name, or null when this browser never had one */
+const openOldDb = () =>
+  new Promise<IDBDatabase | null>(resolve => {
+    const request = window.indexedDB.open(OLD_DB_NAME);
+    // Only runs when there was none: abort, so opening doesn't create it
+    request.onupgradeneeded = () => request.transaction?.abort();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+  });
+
+/** Run one request against a database's store, then close the database */
+const runOn = async <T>(db: IDBDatabase, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE, mode);
@@ -80,13 +90,38 @@ const withStore = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStor
   }
 };
 
+const withStore = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> =>
+  runOn(await openDb(), mode, run);
+
+/** The picture from the database's old name, moved to the new one; null when there is none */
+const moveOldPicture = async (): Promise<Blob | null> => {
+  const old = await openOldDb();
+  if (!old) return null;
+  const value = await runOn<unknown>(old, 'readonly', store => store.get(RECORD));
+  const picture = value instanceof Blob ? value : null;
+  if (picture) {
+    try {
+      // add, not put: never over a picture chosen since
+      await withStore('readwrite', store => store.add(picture, RECORD));
+    } catch (error) {
+      // Couldn't be saved (full, say): leave the old one for the next visit
+      if (!(error instanceof DOMException && error.name === 'ConstraintError')) return picture;
+    }
+  }
+  window.indexedDB.deleteDatabase(OLD_DB_NAME);
+  return picture;
+};
+
 /** The saved picture, or null. Throws when IndexedDB can't be used here. */
 export const loadPicture = async (): Promise<Blob | null> => {
   const value = await withStore<unknown>('readonly', store => store.get(RECORD));
-  return value instanceof Blob ? value : null;
+  return value instanceof Blob ? value : moveOldPicture();
 };
 
 /** Throws when IndexedDB can't be used here (the picture then lasts only this visit) */
 export const savePicture = (blob: Blob) => withStore('readwrite', store => store.put(blob, RECORD)).then(() => undefined);
 
-export const deletePicture = () => withStore('readwrite', store => store.delete(RECORD)).then(() => undefined);
+export const deletePicture = () =>
+  withStore('readwrite', store => store.delete(RECORD)).then(() => {
+    window.indexedDB.deleteDatabase(OLD_DB_NAME);
+  });

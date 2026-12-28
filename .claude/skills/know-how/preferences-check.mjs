@@ -12,15 +12,15 @@
 //
 //   node .claude/skills/know-how/preferences-check.mjs http://127.0.0.1:5199 [outDir]
 //
-// Run it from the repo root: it uploads public/mac-os-background.jpg.
+// Run it from the repo root: it uploads public/wallpaper-photo.jpg.
 // No outside requests. About a minute.
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { launch, sleep } from './cdp.mjs';
 
 const [appUrl = 'http://127.0.0.1:5199', outDir] = process.argv.slice(2);
-const KEY = 'macos-1999-settings-v1';
-const PHOTO = resolve('public/mac-os-background.jpg'); // 6016x3760
+const KEY = 'site-settings-v1';
+const PHOTO = resolve('public/wallpaper-photo.jpg'); // 6016x3760
 
 const DEFAULT_ATTRS = {
   'data-os': 'mac', 'data-wallpaper': 'photo', 'data-theme': 'system', 'data-text-size': 'medium', 'data-highlight': 'blue', 'data-dock-size': 'medium',
@@ -64,7 +64,7 @@ const pickFile = async (t, path) => {
 };
 /** The picture saved in IndexedDB: its type and size, or null */
 const storedPicture = (t) => t.ev(`new Promise(done => {
-  const r = indexedDB.open('macos-1999', 1);
+  const r = indexedDB.open('site', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('desktop');
   r.onerror = () => done('error');
   r.onsuccess = () => {
@@ -267,7 +267,7 @@ try {
   t.check('Cancel changes nothing', (await attrs(t))['data-highlight'] === 'graphite' && /blob:/.test(await desktopBackground(t)));
   await clickIn(t, 'button', 'Restore Defaults');
   await sleep(300);
-  await clickIn(t, '.preferences-sheet .mac-button-primary', 'Restore Defaults');
+  await clickIn(t, '.preferences-sheet .kit-button-primary', 'Restore Defaults');
   await t.waitFor(`!${PREFS}.querySelector('.preferences-sheet')`, 'the sheet to close', 5000);
   await sleep(300);
   t.check('Restore Defaults puts every setting back', JSON.stringify(await attrs(t)) === JSON.stringify(DEFAULT_ATTRS), JSON.stringify(await attrs(t)));
@@ -276,6 +276,50 @@ try {
   await t.shot('10-restored.png');
   await reload(t);
   t.check('…and stays that way after a reload', JSON.stringify(await attrs(t)) === JSON.stringify(DEFAULT_ATTRS) && /wallpaper-photo/.test(await desktopBackground(t)));
+} catch (e) { t.check('script', false, e.message); }
+finally { t.finish(); t.close(); }
+
+// ================= A returning visitor from before the keys were renamed
+// (2026-12-28): settings, Finder's view and the picture move to the new names
+t = await launch(appUrl, out, { width: 1400, height: 900 });
+const OLD_SETTINGS = 'macos-1999-settings-v1', OLD_VIEW = 'macos-1999-finder-view';
+/** Save what the old site did, with a 40x30 picture */
+const seedOld = (t) => t.ev(`new Promise((done, fail) => {
+  localStorage.clear();
+  localStorage.setItem('${OLD_SETTINGS}', '{"textSize":"larger","theme":"dark","wallpaper":"custom"}');
+  localStorage.setItem('${OLD_VIEW}', 'list');
+  const c = Object.assign(document.createElement('canvas'), { width: 40, height: 30 });
+  c.getContext('2d').fillRect(0, 0, 40, 30);
+  c.toBlob(blob => {
+    const r = indexedDB.open('macos-1999', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('desktop');
+    r.onerror = () => fail(r.error);
+    r.onsuccess = () => {
+      const tx = r.result.transaction('desktop', 'readwrite');
+      tx.objectStore('desktop').put(blob, 'picture');
+      tx.oncomplete = () => { r.result.close(); done(true); };
+    };
+  }, 'image/jpeg');
+})`);
+const databases = (t) => t.ev(`indexedDB.databases().then(all => all.map(d => d.name).sort())`);
+try {
+  t.check('a first visit makes no database under the old name', !(await databases(t)).includes('macos-1999'), await databases(t));
+  await seedOld(t);
+  await t.s('Page.addScriptToEvaluateOnNewDocument', { source: RECORD_EARLY });
+  await reload(t);
+  const early = await t.ev('window.__early');
+  t.check('old settings are on the page before React', early?.['data-text-size'] === 'larger' && early?.['data-theme'] === 'dark', JSON.stringify(early));
+  const now = await attrs(t);
+  t.check('…and stay once it loads', now['data-text-size'] === 'larger' && now['data-theme'] === 'dark' && now['data-wallpaper'] === 'custom', JSON.stringify(now));
+  t.check('they are saved under the new key, and the old one is gone', (await saved(t))?.textSize === 'larger' && (await t.ev(`localStorage.getItem('${OLD_SETTINGS}')`)) === null);
+  t.check('the old picture shows', /blob:/.test(await desktopBackground(t)), await desktopBackground(t));
+  const moved = await storedPicture(t);
+  t.check('…is in the new database', moved?.width === 40 && moved?.height === 30, JSON.stringify(moved));
+  t.check('…and the old database is gone', !(await databases(t)).includes('macos-1999'), await databases(t));
+  await t.openApp('Finder');
+  t.check("Finder's view moved too", (await t.ev(`localStorage.getItem('finder-view')`)) === 'list' && (await t.ev(`localStorage.getItem('${OLD_VIEW}')`)) === null);
+  await reload(t);
+  t.check('a second visit keeps it all', (await attrs(t))['data-text-size'] === 'larger' && /blob:/.test(await desktopBackground(t)));
 } catch (e) { t.check('script', false, e.message); }
 finally { t.finish(); t.close(); }
 

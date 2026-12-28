@@ -77,8 +77,8 @@ try {
   t.check('only web links are links', safari.href0 === null && safari.href1 === 'https://example.com/', `${safari.href0} / ${safari.href1}`);
   t.check('entities read as text', safari.text1 === 'plain & simple', safari.text1);
   await search('nothing');
-  t.check('no results says so', await t.ev(`[...document.querySelectorAll('.safari-container .mac-message')].some(e => e.textContent === 'No results found.')`));
-  const safariMessage = `[...document.querySelectorAll('.safari-container .mac-message')].map(e => e.textContent).join(' ')`;
+  t.check('no results says so', await t.ev(`[...document.querySelectorAll('.safari-container .kit-message')].some(e => e.textContent === 'No results found.')`));
+  const safariMessage = `[...document.querySelectorAll('.safari-container .kit-message')].map(e => e.textContent).join(' ')`;
   await search('toofast');
   await t.waitFor(`/too fast/.test(${safariMessage})`, 'the rate-limit message', 5000).catch(() => {});   // it waits a second and tries once more first
   t.check('a rate-limit refusal is not "no results"', /too fast/.test(await t.ev(safariMessage)), await t.ev(safariMessage));

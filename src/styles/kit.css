@@ -1,12 +1,12 @@
 /*
  * Kit: shared classes for patterns more than one app uses. Add one with
- * className="mac-…" in any app. A pattern used twice belongs here; an app's
+ * className="kit-…" in any app. A pattern used twice belongs here; an app's
  * own stylesheet then keeps only what makes it different. It sits in the
  * `kit` layer, so an app rule overrides it.
  */
 @layer kit {
   /* A platinum strip of controls along the top of a window */
-  .mac-toolbar {
+  .kit-toolbar {
     display: flex;
     align-items: center;
     gap: 4px;
@@ -17,7 +17,7 @@
   }
 
   /* A one-line text field */
-  .mac-field {
+  .kit-field {
     font-family: var(--font-body);
     font-size: var(--text-md);
     color: var(--color-text-strong);
@@ -28,7 +28,7 @@
     box-shadow: var(--shadow-inset);
   }
 
-  .mac-field:focus {
+  .kit-field:focus {
     outline: 2px solid var(--color-accent-light);
     outline-offset: 0;
     box-shadow: var(--shadow-field-focus);
@@ -36,24 +36,24 @@
 
   /* The blue Aqua button, for the one main action in a view (an OS theme
      can draw it its own way: tokens.css, Controls) */
-  .mac-button-primary {
+  .kit-button-primary {
     background: var(--gradient-button-primary);
     border-color: var(--color-button-primary-edge);
     color: var(--color-button-primary-text);
     text-shadow: var(--shadow-button-primary-text);
   }
 
-  .mac-button-primary:hover {
+  .kit-button-primary:hover {
     background: var(--gradient-button-primary);
     filter: brightness(1.08);
   }
 
-  .mac-button-primary:active {
+  .kit-button-primary:active {
     background: var(--gradient-button-primary-pressed);
   }
 
   /* Waiting on something (Camera before the webcam starts): dimmed, not clickable-looking */
-  .mac-button-primary:disabled {
+  .kit-button-primary:disabled {
     background: var(--gradient-button-primary);
     box-shadow: none;
     filter: saturate(0.4);
@@ -62,7 +62,7 @@
   }
 
   /* Loading, empty and error messages, centred in the window */
-  .mac-message {
+  .kit-message {
     padding: 16px;
     text-align: center;
     font-family: var(--font-body);
@@ -70,19 +70,19 @@
     color: var(--color-text-muted);
   }
 
-  .mac-message-error {
+  .kit-message-error {
     color: var(--color-error);
   }
 
-  /* A row in a sidebar or list that can be selected; add mac-selected to the chosen one */
-  .mac-list-row {
+  /* A row in a sidebar or list that can be selected; add kit-selected to the chosen one */
+  .kit-list-row {
     padding: 4px 6px;
     border-radius: var(--radius);
     cursor: var(--cursor-pointer);
   }
 
-  .mac-list-row:hover,
-  .mac-list-row.mac-selected {
+  .kit-list-row:hover,
+  .kit-list-row.kit-selected {
     background: var(--color-selection);
   }
 
@@ -90,31 +90,31 @@
      loading (a picture, a line of text). Give the element its size in the
      app's own class. Still, not shimmering, for anyone who asks for less
      motion. */
-  .mac-skeleton {
+  .kit-skeleton {
     background: linear-gradient(100deg, var(--tone-84) 30%, var(--tone-93) 50%, var(--tone-84) 70%);
     background-size: 300% 100%;
-    animation: mac-skeleton-shimmer 1.4s linear infinite;
+    animation: kit-skeleton-shimmer 1.4s linear infinite;
   }
 
-  @keyframes mac-skeleton-shimmer {
+  @keyframes kit-skeleton-shimmer {
     from { background-position: 100% 0; }
     to { background-position: 0 0; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .mac-skeleton {
+    .kit-skeleton {
       animation: none;
     }
   }
 
   /* The box Kit/LoadingImage.tsx draws: a skeleton until its picture has
      loaded, then the picture, faded in. The picture fills the box. */
-  .mac-loading-image {
+  .kit-loading-image {
     display: block;
     overflow: hidden;
   }
 
-  .mac-loading-image img {
+  .kit-loading-image img {
     display: block;
     width: 100%;
     height: 100%;
@@ -123,19 +123,19 @@
     transition: opacity 0.2s;
   }
 
-  .mac-loading-image.mac-loaded img {
+  .kit-loading-image.kit-loaded img {
     opacity: 1;
   }
 
   /* A pull-down menu, as in Mac OS X 10.0-10.2: a little see-through in the
      theme's colours, square under the menu bar and rounded below. It is a
      role="menu" of role="menuitem" rows and role="separator" lines; the row
-     under the pointer or the keyboard gets mac-highlighted (Aqua, or grey
+     under the pointer or the keyboard gets kit-highlighted (Aqua, or grey
      with Graphite, with white text), and so does a row whose submenu is
-     open (aria-expanded). A row with a submenu ends in a mac-menu-arrow (▸)
-     and sits in a mac-menu-parent with its mac-submenu. First used by the
+     open (aria-expanded). A row with a submenu ends in a kit-menu-arrow (▸)
+     and sits in a kit-menu-parent with its kit-submenu. First used by the
      Apple menu (Desktop/AppleMenu.tsx). */
-  .mac-menu {
+  .kit-menu {
     min-width: 190px;
     max-width: calc(100vw - 8px);
     padding: 4px 0;
@@ -152,7 +152,7 @@
     outline: none;
   }
 
-  .mac-menu-item {
+  .kit-menu-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -166,28 +166,28 @@
     outline: none;
   }
 
-  .mac-menu-item.mac-highlighted,
-  .mac-menu-item[aria-expanded="true"] {
+  .kit-menu-item.kit-highlighted,
+  .kit-menu-item[aria-expanded="true"] {
     background: var(--gradient-highlight);
     color: var(--color-text-on-accent);
   }
 
-  .mac-menu-arrow {
+  .kit-menu-arrow {
     font-size: var(--text-sm);
   }
 
-  .mac-menu-separator {
+  .kit-menu-separator {
     height: 1px;
     margin: 5px 0;
     background: var(--color-border-light);
   }
 
-  .mac-menu-parent {
+  .kit-menu-parent {
     position: relative;
   }
 
   /* A submenu beside its row, top rows level; rounded all round */
-  .mac-submenu {
+  .kit-submenu {
     position: absolute;
     top: -5px;
     left: 100%;
@@ -197,13 +197,13 @@
   }
 
   /* No room on the right: on the left instead */
-  .mac-submenu.mac-submenu-left {
+  .kit-submenu.kit-submenu-left {
     left: auto;
     right: 100%;
   }
 
   /* No room either side (a phone): inside the menu, under its row, indented */
-  .mac-submenu.mac-submenu-inline {
+  .kit-submenu.kit-submenu-inline {
     position: static;
     min-width: 0;
     max-width: none;
@@ -214,13 +214,13 @@
     box-shadow: none;
   }
 
-  .mac-submenu.mac-submenu-inline .mac-menu-item {
+  .kit-submenu.kit-submenu-inline .kit-menu-item {
     padding-left: 34px;
   }
 
   /* Bigger rows for a finger */
   @media (pointer: coarse) {
-    .mac-menu-item {
+    .kit-menu-item {
       padding-top: 7px;
       padding-bottom: 7px;
     }

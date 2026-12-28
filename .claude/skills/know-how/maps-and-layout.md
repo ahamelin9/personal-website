@@ -141,7 +141,7 @@ Part of the `know-how` skill. The index is in `SKILL.md`.
 - **Cause:** fixed widths (150px on each side, 15px margins) added up to more
   than 400px. And a range input won't shrink below its built-in width of
   about 130px, even with `flex: 1`.
-- **Fix:** a container query on the app's root (`.retro-itunes` has
+- **Fix:** a container query on the app's root (`.music-app` has
   `container-type: inline-size`, then `@container (max-width: 620px)`)
   tightens the bar, hides the volume and shortens the button to "Connect".
   `min-width: 0` on the slider lets it shrink.

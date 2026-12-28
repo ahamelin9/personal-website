@@ -36,7 +36,7 @@ All in `src/components/Apps/Finder/`.
 Alex                  the home folder
   About Me.txt        documents (SimpleText)
   Projects/           one item per app on the site, with its note
-    macOS 1999        the desktop itself; opens About This Mac
+    Personal Website  the site itself; opens About This Mac
     Field Guide, Planes, Pokémon, NASA News, Music, System Preferences
     Utilities/        the smaller apps: Safari, Camera, Calculator, Terminal
   Skills.txt
@@ -76,7 +76,7 @@ Return, ⌘↓ or the info pane's Open button opens it:
 | Link | A new tab, `noopener` |
 
 Keys: ⌘[ and ⌘] are Back and Forward, ⌘↑ the enclosing folder. The view,
-icons or list, is kept in localStorage under `macos-1999-finder-view`.
+icons or list, is kept in localStorage under `finder-view`.
 
 ## 4. The layouts
 

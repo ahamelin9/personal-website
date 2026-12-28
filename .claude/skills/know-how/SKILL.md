@@ -1,6 +1,6 @@
 ---
 name: know-how
-description: Solved problems and how-tos for the macOS 1999 site, so nothing is troubleshot twice. Read it before troubleshooting anything here (maps, layout, the dev server, lint, the smaller apps; API problems point into the apis skill), and before proving a change in a real browser (headless Chrome, faking Near Me's location, checking every app still opens). Add an entry after solving anything that took troubleshooting.
+description: Solved problems and how-tos for Alex's personal site, so nothing is troubleshot twice. Read it before troubleshooting anything here (maps, layout, the dev server, lint, the smaller apps; API problems point into the apis skill), and before proving a change in a real browser (headless Chrome, faking Near Me's location, checking every app still opens). Add an entry after solving anything that took troubleshooting.
 ---
 
 # Know-how

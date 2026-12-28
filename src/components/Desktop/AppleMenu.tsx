@@ -30,7 +30,7 @@ const isPointer = (e: React.PointerEvent) => e.pointerType === 'mouse' || e.poin
  * The Apple menu, as in Mac OS X 10.0–10.2: the 🍎 in the menu bar is a
  * button that opens it. Click it, or press Enter, Space or Down on it; click
  * it again, click outside or press Escape to close. The keyboard is
- * menuKeys.ts. The look is the kit's mac-menu (kit.css).
+ * menuKeys.ts. The look is the kit's kit-menu (kit.css).
  */
 const AppleMenu: React.FC<{ onSleep: () => void; onRestart: () => void }> = ({ onSleep, onRestart }) => {
   const { showApp } = useWindows();
@@ -163,7 +163,7 @@ const AppleMenu: React.FC<{ onSleep: () => void; onRestart: () => void }> = ({ o
     setState(s => ({ ...s, active: subIndex, subOpen: true, subActive: index }));
   };
 
-  const rowClass = (highlighted: boolean) => `mac-menu-item${highlighted ? ' mac-highlighted' : ''}`;
+  const rowClass = (highlighted: boolean) => `kit-menu-item${highlighted ? ' kit-highlighted' : ''}`;
 
   return (
     <div className="mac-menu-bar-menus" role="menubar" aria-label="Menu bar">
@@ -187,7 +187,7 @@ const AppleMenu: React.FC<{ onSleep: () => void; onRestart: () => void }> = ({ o
           <div
             ref={menu}
             id={`${id}-menu`}
-            className="mac-menu mac-menu-bar-apple-menu"
+            className="kit-menu mac-menu-bar-apple-menu"
             role="menu"
             aria-label="Apple"
             tabIndex={-1}
@@ -197,7 +197,7 @@ const AppleMenu: React.FC<{ onSleep: () => void; onRestart: () => void }> = ({ o
           >
             {entries.map((entry, i) => {
               if (entry.kind === 'separator') {
-                return <div key={i} className="mac-menu-separator" role="separator" />;
+                return <div key={i} className="kit-menu-separator" role="separator" />;
               }
               if (entry.kind === 'item') {
                 return (
@@ -215,7 +215,7 @@ const AppleMenu: React.FC<{ onSleep: () => void; onRestart: () => void }> = ({ o
                 );
               }
               return (
-                <div key={i} className="mac-menu-parent" role="none">
+                <div key={i} className="kit-menu-parent" role="none">
                   <div
                     ref={el => { rows.current[i] = el; }}
                     className={rowClass(state.active === i)}
@@ -229,13 +229,13 @@ const AppleMenu: React.FC<{ onSleep: () => void; onRestart: () => void }> = ({ o
                     onClick={openSubmenu}
                   >
                     <span>{entry.label}</span>
-                    <span className="mac-menu-arrow" aria-hidden="true">▸</span>
+                    <span className="kit-menu-arrow" aria-hidden="true">▸</span>
                   </div>
                   {state.subOpen && (
                     <div
                       ref={submenu}
                       id={`${id}-sub`}
-                      className={`mac-menu mac-submenu mac-submenu-${placement}`}
+                      className={`kit-menu kit-submenu kit-submenu-${placement}`}
                       role="menu"
                       aria-label={entry.label}
                     >

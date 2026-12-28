@@ -182,7 +182,7 @@
   text-shadow: none;
 }
 
-.finder-app .finder-place:not(:hover, .mac-selected) {
+.finder-app .finder-place:not(:hover, .kit-selected) {
   background: none;
 }
 
