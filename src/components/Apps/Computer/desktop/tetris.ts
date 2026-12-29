@@ -198,7 +198,7 @@ const drawPreview = (pen: Pen, id: PieceId | undefined, x: number, y: number) =>
 /** Held to one side, a piece waits this long and then slides a square this often; down has no wait */
 const SLIDE = { wait: 0.17, each: 0.045 };
 
-export const createTetris = ({ disk, held, play }: Host): Program => {
+export const createTetris = ({ disk, held, play, finger }: Host): Program => {
   let game = newTetris(), down: string | undefined;
   /** The side last asked for, and seconds until it slides again that way, and down */
   let side: -1 | 1 = 1, sideIn = 0, downIn = 0;
@@ -307,8 +307,8 @@ export const createTetris = ({ disk, held, play }: Host): Program => {
         const over = game.state === 'over';
         well.box(3, 62, WELL.w * CELL - 6, 46, 'mist');
         well.middle(over ? 'Game over' : 'Tetris', (WELL.w * CELL) / 2, 70, 'black', true);
-        well.middle(over ? 'Click or space' : 'Press any arrow', (WELL.w * CELL) / 2, 84, 'slate');
-        well.middle(over ? 'to play again' : 'or click', (WELL.w * CELL) / 2, 95, 'slate');
+        well.middle(finger ? 'Tap' : over ? 'Click or space' : 'Press any arrow', (WELL.w * CELL) / 2, 84, 'slate');
+        well.middle(over ? 'to play again' : finger ? 'to start' : 'or click', (WELL.w * CELL) / 2, 95, 'slate');
       });
       pen.text('Next', PANEL, 3, 'black', true);
       drawPreview(pen, game.queue[0], PANEL, 14);

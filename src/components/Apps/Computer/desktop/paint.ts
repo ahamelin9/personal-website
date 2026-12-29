@@ -35,9 +35,9 @@ export const stroke = (paper: Uint8Array, x0: number, y0: number, x1: number, y1
   for (let i = 0; i <= steps; i++) dot(paper, Math.round(x0 + ((x1 - x0) * i) / steps), Math.round(y0 + ((y1 - y0) * i) / steps), thick, ink);
 };
 
-/** Fills the patch of one colour that a dot is part of */
-export const fill = (paper: Uint8Array, x: number, y: number, ink: number) => {
-  const { w, h } = PAPER;
+/** Fills the patch of one colour that a dot is part of. A press is nearly always between dots, and one that isn't on a dot would never be filled, nor stop looking */
+export const fill = (paper: Uint8Array, pressX: number, pressY: number, ink: number) => {
+  const { w, h } = PAPER, x = Math.floor(pressX), y = Math.floor(pressY);
   if (x < 0 || y < 0 || x >= w || y >= h) return;
   const was = paper[y * w + x];
   if (was === ink) return;

@@ -156,6 +156,8 @@ All 2026-11-15.
 - **The Dock shrinks to fit**, as the real one did, rather than dropping
   tiles. With the tighter phone gaps it is now inside a 390px screen even
   with nothing minimized (it used to be 402px).
+- **Apps open in a small window on a phone too**, not maximized: Alex likes it
+  "similar to the old desktops", and maximizes when needed (2026-12-28).
 - **Minimized windows go under the Dock** as they shrink, so they seem to go
   into it.
 

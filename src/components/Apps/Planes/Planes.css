@@ -294,8 +294,10 @@
   font-weight: normal;
 }
 
-.planes-kind:hover {
-  background: var(--color-selection);
+@media (hover: hover) {
+  .planes-kind:hover {
+    background: var(--color-selection);
+  }
 }
 
 .planes-kind-tick {
@@ -869,9 +871,11 @@
   box-shadow: var(--shadow-raised);
 }
 
-.planes-pick:hover {
-  background: var(--tint-100);
-  border-color: var(--color-accent-light);
+@media (hover: hover) {
+  .planes-pick:hover {
+    background: var(--tint-100);
+    border-color: var(--color-accent-light);
+  }
 }
 
 .planes-pick-picture {

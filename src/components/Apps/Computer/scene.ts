@@ -217,7 +217,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   const scene = new Scene();
   const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 1, 1500), deskCamera = new PerspectiveCamera(DESK.field, 1, 1, 300);
   const speaker = createSpeaker();
-  const picture = createPicture(), desktop = createDesktop(disk, speaker.play);
+  const picture = createPicture(), desktop = createDesktop(disk, speaker.play, matchMedia('(pointer: coarse)').matches);
   const machine = buildMachine(picture.texture);
   machine.object.position.z = MACHINE_Z;
   scene.add(machine.object);

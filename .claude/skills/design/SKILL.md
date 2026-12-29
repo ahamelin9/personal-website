@@ -135,6 +135,10 @@ Two things the check can't see:
   kin show as blue buttons on an iPhone. Follow each with U+FE0E (text
   style), as Music and Field Guide do, or draw it in CSS, as Finder's
   toolbar does (2026-11-25).
+- **A `:hover` look goes inside `@media (hover: hover)`.** A phone keeps
+  `:hover` on after a tap, so the button, row or card would look half
+  pressed until something else is tapped (2026-12-28). `:active` still shows
+  the press. Leave it out only where a tap should reveal something.
 - **A disabled button has to look disabled.** Plain buttons and
   `kit-button-primary` already do; an app that restyles a button styles its
   `:disabled` state too.

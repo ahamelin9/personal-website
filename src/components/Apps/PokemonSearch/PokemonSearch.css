@@ -148,8 +148,10 @@
   font-size: var(--text-md);
 }
 
-.pokemon-container .search-button:hover {
-  background: var(--pokemon-blue-dark);
+@media (hover: hover) {
+  .pokemon-container .search-button:hover {
+    background: var(--pokemon-blue-dark);
+  }
 }
 
 .pokemon-container .search-button:active {
@@ -180,9 +182,11 @@
   font-size: var(--text-md);
 }
 
-.pokemon-container .suggestion-item:hover {
-  background: var(--pokemon-blue);
-  color: var(--color-text-on-accent);
+@media (hover: hover) {
+  .pokemon-container .suggestion-item:hover {
+    background: var(--pokemon-blue);
+    color: var(--color-text-on-accent);
+  }
 }
 
 /* Loading State */
@@ -258,8 +262,10 @@
   min-height: 36px;
 }
 
-.pokemon-container .nav-button:hover:not(:disabled) {
-  background: var(--pokemon-blue-dark);
+@media (hover: hover) {
+  .pokemon-container .nav-button:hover:not(:disabled) {
+    background: var(--pokemon-blue-dark);
+  }
 }
 
 .pokemon-container .nav-button:disabled {
@@ -309,8 +315,10 @@
   transition: all 0.15s ease;
 }
 
-.pokemon-container .shiny-toggle:hover {
-  background: var(--tone-87);
+@media (hover: hover) {
+  .pokemon-container .shiny-toggle:hover {
+    background: var(--tone-87);
+  }
 }
 
 .pokemon-container .shiny-toggle.active {
@@ -544,10 +552,12 @@
   flex-shrink: 0;
 }
 
-.pokemon-container .evolution-stage:hover {
-  border-color: var(--pokemon-blue);
-  transform: translateY(-1px);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--pokemon-blue) 25%, transparent);
+@media (hover: hover) {
+  .pokemon-container .evolution-stage:hover {
+    border-color: var(--pokemon-blue);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--pokemon-blue) 25%, transparent);
+  }
 }
 
 .pokemon-container .evolution-stage.current-evolution-stage {
@@ -726,8 +736,10 @@
   cursor: var(--cursor-pointer);
 }
 
-.pokemon-container .pokemon-forms-toggle:hover {
-  color: var(--pokemon-blue-ink);
+@media (hover: hover) {
+  .pokemon-container .pokemon-forms-toggle:hover {
+    color: var(--pokemon-blue-ink);
+  }
 }
 
 .pokemon-container .pokemon-forms-triangle {
@@ -775,9 +787,11 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.pokemon-container .pokemon-form:hover {
-  border-color: var(--pokemon-blue);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--pokemon-blue) 25%, transparent);
+@media (hover: hover) {
+  .pokemon-container .pokemon-form:hover {
+    border-color: var(--pokemon-blue);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--pokemon-blue) 25%, transparent);
+  }
 }
 
 /* The one shown: the same blue as the current stage, drawn as a ring so the
@@ -1035,10 +1049,12 @@
   margin: 2px 0;
 }
 
-.pokemon-container .interactive-badge:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.15);
-  box-shadow: 0 3px 8px var(--black-a30);
+@media (hover: hover) {
+  .pokemon-container .interactive-badge:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.15);
+    box-shadow: 0 3px 8px var(--black-a30);
+  }
 }
 
 .pokemon-container .interactive-badge:active {
@@ -1129,9 +1145,11 @@
 }
 
 /* Clean Hover State */
-.pokemon-container .matrix-col-btn:hover {
-  background: color-mix(in srgb, var(--pokemon-blue) 8%, transparent);
-  z-index: 2;
+@media (hover: hover) {
+  .pokemon-container .matrix-col-btn:hover {
+    background: color-mix(in srgb, var(--pokemon-blue) 8%, transparent);
+    z-index: 2;
+  }
 }
 
 /* Clean Inset Selected State */

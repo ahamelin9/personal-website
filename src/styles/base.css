@@ -56,13 +56,17 @@
     color: var(--tone-0);
   }
 
-  button:hover {
-    background: var(--gradient-platinum-hover);
-    box-shadow: var(--shadow-button-hover);
-  }
+  /* Only with a real mouse: a phone keeps :hover on after a tap, so the
+     button would look half pressed. The same goes for every :hover look */
+  @media (hover: hover) {
+    button:hover {
+      background: var(--gradient-platinum-hover);
+      box-shadow: var(--shadow-button-hover);
+    }
 
-  button:disabled:hover {
-    box-shadow: var(--shadow-button);
+    button:disabled:hover {
+      box-shadow: var(--shadow-button);
+    }
   }
 
   button:active {

@@ -19,6 +19,7 @@ short however much the list grows.
 | Check a change: what to run, canned API replies, quiet output, timing | [`npm run check`: the one command](checking.md#npm-run-check-the-one-command) |
 | A check says replies were "fetched live once and saved", or an API changed shape | [`npm run check`](checking.md#npm-run-check-the-one-command): commit the saved file, or re-record with `--record` |
 | Prove a change works in a real browser | [Proving a change in a real browser](checking.md#proving-a-change-in-a-real-browser) |
+| Try the site on an iPhone without one: the iOS Simulator | [Trying it on an iPhone](checking.md#trying-it-on-an-iphone-in-the-ios-simulator) |
 | Check every app still opens after a shared change | [Does every app still open?](checking.md#does-every-app-still-open) |
 | Check the windows, Camera, Safari, Pokémon or Music volume still work | [Do the windows and the smaller apps still behave?](checking.md#do-the-windows-and-the-smaller-apps-still-behave) |
 | Check Finder: folders, Back and Forward, the info pane, documents, projects opening their apps, as List | [Does Finder still work?](feature-checks.md#does-finder-still-work) |

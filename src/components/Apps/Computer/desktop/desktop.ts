@@ -162,7 +162,7 @@ export interface Desktop {
 const inside = (x: number, y: number, box: { x: number; y: number; w: number; h: number }) => x >= box.x && y >= box.y && x < box.x + box.w && y < box.y + box.h;
 const outer = (w: OpenWindow) => ({ x: w.x, y: w.y, w: w.program.width + EDGE * 2, h: w.program.height + TITLE + EDGE * 2 });
 
-export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () => {}): Desktop => {
+export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () => {}, finger = false): Desktop => {
   const held = new Set<string>();
   const play = (name: SoundName) => { if (!disk.muted) sound(name); };
   const mute = () => { disk.muted = !disk.muted; };
@@ -192,7 +192,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     }
     const { create, at } = PROGRAMS[id];
     pause(front(), true);
-    windows.push({ id, program: create({ disk, held, play }), x: at[0], y: at[1] });
+    windows.push({ id, program: create({ disk, held, play, finger }), x: at[0], y: at[1] });
   };
   const setPower = (on: boolean) => {
     if (on === (power !== 'off')) return;
@@ -372,7 +372,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     pen.box(middle - 50, top, 100, 36, 'mist');
     pen.frame(middle - 50, top, 100, 36, 'black');
     pen.middle('Paused', middle, top + 7, 'black', true);
-    pen.middle('Press P or click', middle, top + 21, 'slate');
+    pen.middle(finger ? 'Tap to go on' : 'Press P or click', middle, top + 21, 'slate');
   };
 
   const drawMenus = (pen: Pen, now: Date) => {

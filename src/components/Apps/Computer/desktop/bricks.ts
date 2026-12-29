@@ -94,7 +94,7 @@ export const moveBall = (game: BricksGame, dt: number) => {
 
 const LEFT = ['ArrowLeft', 'a'], RIGHT = ['ArrowRight', 'd'];
 
-export const createBricks = ({ disk, held, play }: Host): Program => {
+export const createBricks = ({ disk, held, play, finger }: Host): Program => {
   let game = newBricks();
   const go = () => {
     if (game.state === 'over') game = newBricks();
@@ -146,7 +146,7 @@ export const createBricks = ({ disk, held, play }: Host): Program => {
         room.rect(Math.round(game.ball.x), Math.round(game.ball.y), BALL, BALL, 'white');
         if (game.state === 'playing') return;
         room.middle(game.state === 'over' ? 'Game over' : `Level ${game.level}`, ROOM.w / 2, 80, 'white', true);
-        room.middle(game.state === 'over' ? 'Click or press space to play again' : 'Click or press space to start', ROOM.w / 2, 96, 'silver');
+        room.middle(`${finger ? 'Tap' : 'Click or press space'} to ${game.state === 'over' ? 'play again' : 'start'}`, ROOM.w / 2, 96, 'silver');
       });
     }
   };

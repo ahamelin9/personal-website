@@ -56,8 +56,10 @@
   text-decoration: none;
 }
 
-.safari-result-title:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .safari-result-title:hover {
+    text-decoration: underline;
+  }
 }
 
 .safari-result-url {

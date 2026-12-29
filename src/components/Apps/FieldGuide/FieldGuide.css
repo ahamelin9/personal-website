@@ -78,8 +78,10 @@
   line-height: 1.2;
 }
 
-.fieldguide-app .fieldguide-button:hover {
-  background: linear-gradient(to bottom, var(--face-100) 0%, var(--face-84) 40%, var(--face-77) 100%);
+@media (hover: hover) {
+  .fieldguide-app .fieldguide-button:hover {
+    background: linear-gradient(to bottom, var(--face-100) 0%, var(--face-84) 40%, var(--face-77) 100%);
+  }
 }
 
 .fieldguide-app .fieldguide-button:active {
@@ -98,9 +100,11 @@
   color: var(--color-text);
 }
 
-.fieldguide-app .fieldguide-mini-button:hover {
-  background: var(--tint-100);
-  border-color: var(--blue-600);
+@media (hover: hover) {
+  .fieldguide-app .fieldguide-mini-button:hover {
+    background: var(--tint-100);
+    border-color: var(--blue-600);
+  }
 }
 
 .fieldguide-app .fieldguide-mini-button.active-location,
@@ -185,8 +189,10 @@
   padding: 0 3px;
 }
 
-.fieldguide-app .fieldguide-clear-btn:hover {
-  color: var(--tone-0);
+@media (hover: hover) {
+  .fieldguide-app .fieldguide-clear-btn:hover {
+    color: var(--tone-0);
+  }
 }
 
 .fieldguide-app .search-btn {
@@ -196,8 +202,10 @@
   text-shadow: 0 1px 1px var(--black-a40);
 }
 
-.fieldguide-app .search-btn:hover {
-  background: linear-gradient(to bottom, var(--blue-350) 0%, var(--blue-700) 100%);
+@media (hover: hover) {
+  .fieldguide-app .search-btn:hover {
+    background: linear-gradient(to bottom, var(--blue-350) 0%, var(--blue-700) 100%);
+  }
 }
 
 .fieldguide-app .search-btn,
@@ -317,9 +325,11 @@
   border-bottom: 1px solid var(--tone-94);
 }
 
-.fieldguide-app .suggestion-row:hover {
-  background-color: var(--blue-600);
-  color: var(--color-text-on-accent);
+@media (hover: hover) {
+  .fieldguide-app .suggestion-row:hover {
+    background-color: var(--blue-600);
+    color: var(--color-text-on-accent);
+  }
 }
 
 .fieldguide-app .sug-pin {
@@ -586,9 +596,11 @@
   line-height: 1.2;
 }
 
-.fieldguide-app .fieldguide-tab:hover {
-  background: linear-gradient(to bottom, var(--face-94) 0%, var(--face-87) 100%);
-  color: var(--tone-7);
+@media (hover: hover) {
+  .fieldguide-app .fieldguide-tab:hover {
+    background: linear-gradient(to bottom, var(--face-94) 0%, var(--face-87) 100%);
+    color: var(--tone-7);
+  }
 }
 
 .fieldguide-app .fieldguide-tab.active {
@@ -809,11 +821,13 @@
   box-shadow: 1px 1px 3px var(--black-a10);
 }
 
-.fieldguide-app .species-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--blue-600);
-  box-shadow: 0 3px 6px color-mix(in srgb, var(--blue-600) 25%, transparent);
-  background: var(--color-surface);
+@media (hover: hover) {
+  .fieldguide-app .species-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--blue-600);
+    box-shadow: 0 3px 6px color-mix(in srgb, var(--blue-600) 25%, transparent);
+    background: var(--color-surface);
+  }
 }
 
 /* Newly Named's cards take the keyboard focus (they are role="button") */
@@ -981,9 +995,11 @@
   white-space: nowrap;
 }
 
-.fieldguide-app .species-card:hover .inspect-link {
-  color: var(--tint-600);
-  font-weight: bold;
+@media (hover: hover) {
+  .fieldguide-app .species-card:hover .inspect-link {
+    color: var(--tint-600);
+    font-weight: bold;
+  }
 }
 
 /* =========================================================
@@ -1115,8 +1131,10 @@
   line-height: 1;
 }
 
-.fieldguide-app .fieldguide-modal-close:hover {
-  background: var(--red-500);
+@media (hover: hover) {
+  .fieldguide-app .fieldguide-modal-close:hover {
+    background: var(--red-500);
+  }
 }
 
 .fieldguide-app .fieldguide-modal-title {
@@ -1222,8 +1240,10 @@
   text-decoration: none;
 }
 
-.fieldguide-app .iucn-link:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .fieldguide-app .iucn-link:hover {
+    text-decoration: underline;
+  }
 }
 
 .fieldguide-app .iucn-link .status-source {
@@ -1369,12 +1389,14 @@
   vertical-align: top;
 }
 
-.fieldguide-app button.lineage-link:hover {
-  background: var(--tint-100);
-}
+@media (hover: hover) {
+  .fieldguide-app button.lineage-link:hover {
+    background: var(--tint-100);
+  }
 
-.fieldguide-app button.lineage-link:hover .lineage-name {
-  text-decoration: underline;
+  .fieldguide-app button.lineage-link:hover .lineage-name {
+    text-decoration: underline;
+  }
 }
 
 .fieldguide-app .lineage-rank {
@@ -1545,9 +1567,11 @@
   white-space: nowrap;
 }
 
-.fieldguide-app .fieldguide-back-btn:hover {
-  background: linear-gradient(to bottom, var(--face-100) 0%, var(--tint-100) 100%);
-  color: var(--color-accent-text);
+@media (hover: hover) {
+  .fieldguide-app .fieldguide-back-btn:hover {
+    background: linear-gradient(to bottom, var(--face-100) 0%, var(--tint-100) 100%);
+    color: var(--color-accent-text);
+  }
 }
 
 /* Species autocomplete rows */
@@ -1574,9 +1598,11 @@
   font-size: var(--text-xs);
 }
 
-.fieldguide-app .suggestion-row:hover .sug-sci,
-.fieldguide-app .suggestion-row:hover .sug-rank {
-  color: var(--fg-on-aqua-soft);
+@media (hover: hover) {
+  .fieldguide-app .suggestion-row:hover .sug-sci,
+  .fieldguide-app .suggestion-row:hover .sug-rank {
+    color: var(--fg-on-aqua-soft);
+  }
 }
 
 .fieldguide-app .sug-rank {
@@ -1635,8 +1661,10 @@
   cursor: var(--cursor-pointer);
 }
 
-.fieldguide-app .range-header-photo:hover {
-  border-color: var(--blue-600) var(--tint-300) var(--tint-300) var(--blue-600);
+@media (hover: hover) {
+  .fieldguide-app .range-header-photo:hover {
+    border-color: var(--blue-600) var(--tint-300) var(--tint-300) var(--blue-600);
+  }
 }
 
 .fieldguide-app .range-header-photo:active {
@@ -1744,9 +1772,11 @@
   text-decoration: none;
 }
 
-.fieldguide-app a.conservation-chip:hover {
-  border-color: var(--color-text-muted);
-  color: var(--tone-0);
+@media (hover: hover) {
+  .fieldguide-app a.conservation-chip:hover {
+    border-color: var(--color-text-muted);
+    color: var(--tone-0);
+  }
 }
 
 /* The IUCN category code in the Red List's own colours, which readers of
@@ -2163,9 +2193,11 @@
   transition: border-color 0.1s ease, box-shadow 0.1s ease;
 }
 
-.fieldguide-app .similar-card:hover {
-  border-color: var(--blue-600);
-  box-shadow: 0 0 0 1px var(--blue-600), 1px 1px 3px var(--black-a10);
+@media (hover: hover) {
+  .fieldguide-app .similar-card:hover {
+    border-color: var(--blue-600);
+    box-shadow: 0 0 0 1px var(--blue-600), 1px 1px 3px var(--black-a10);
+  }
 }
 
 .fieldguide-app .similar-card:active {
@@ -2237,8 +2269,10 @@
   font-weight: bold;
 }
 
-.fieldguide-app .range-jump-btn:hover {
-  background: linear-gradient(to bottom, var(--blue-350) 0%, var(--blue-700) 100%);
+@media (hover: hover) {
+  .fieldguide-app .range-jump-btn:hover {
+    background: linear-gradient(to bottom, var(--blue-350) 0%, var(--blue-700) 100%);
+  }
 }
 
 .fieldguide-app .range-jump-btn:active {

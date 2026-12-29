@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { launch, moveBall, moveBat, newBricks, ROOM } from './bricks';
 import { BOARD, flagSquare, newMines, openSquare } from './mines';
 import { typeKey } from './notepad';
-import { isOpen, MAZE, newPacMan, SIZE, stepPacMan, turnPac, type PacGame, type Way } from './pacman';
+import { createPacMan, isOpen, MAZE, newPacMan, SIZE, stepPacMan, turnPac, type PacGame, type Way } from './pacman';
 import { blankPaper, fill, PAPER, stroke } from './paint';
-import { FIELD, moveSnake, newSnake, turnSnake } from './snake';
+import { createDisk } from './program';
+import { createSnake, FIELD, moveSnake, newSnake, turnSnake } from './snake';
+import { createSwipes } from './swipe';
 import { keep, newTetris, shift, slam, squares, stepTetris, turn, WELL } from './tetris';
 
 const seeded = (seed: number) => () => {
@@ -212,6 +214,48 @@ describe('Mines', () => {
   });
 });
 
+describe('Swipes', () => {
+  const right = { x: 1, y: 0 }, up = { x: 0, y: -1 };
+  it('says which way before the finger lifts, and turns again without lifting', () => {
+    const swipes = createSwipes();
+    expect(swipes('down', 50, 50)).toBeUndefined();
+    expect(swipes('move', 55, 51)).toBeUndefined();
+    expect(swipes('move', 63, 53)).toEqual(right);
+    expect(swipes('move', 65, 40)).toEqual(up);
+    expect(swipes('up', 65, 40)).toBeUndefined();
+  });
+  it('sees a flick that was never seen to move, and tells a tap from a swipe', () => {
+    const swipes = createSwipes();
+    swipes('down', 50, 50);
+    expect(swipes('up', 80, 45)).toEqual(right);
+    swipes('down', 50, 50);
+    swipes('move', 53, 48);
+    expect(swipes('up', 53, 48)).toBe('tap');
+    // A mouse passing over, with nothing pressed
+    expect(swipes('move', 90, 90)).toBeUndefined();
+  });
+});
+
+describe('Snake and Pac-Man under a finger', () => {
+  const host = (finger: boolean) => ({ disk: createDisk(), held: new Set<string>(), play: () => {}, finger });
+  it.each([['Snake', createSnake], ['Pac-Man', createPacMan]] as const)('%s starts with a swipe, and not as the finger lands', (_, create) => {
+    const game = create(host(true));
+    game.pointer!('down', 100, 60, false);
+    expect(game.playing!()).toBe(false);
+    game.pointer!('move', 100, 90, false);
+    expect(game.playing!()).toBe(true);
+  });
+  it.each([['Snake', createSnake], ['Pac-Man', createPacMan]] as const)('%s starts with a tap, or at once with a mouse', (_, create) => {
+    const tapped = create(host(true));
+    tapped.pointer!('down', 100, 20, false);
+    tapped.pointer!('up', 100, 20, false);
+    expect(tapped.playing!()).toBe(true);
+    const clicked = create(host(false));
+    clicked.pointer!('down', 100, 20, false);
+    expect(clicked.playing!()).toBe(true);
+  });
+});
+
 describe('Paint', () => {
   it('draws a line without gaps, and nothing off the paper', () => {
     const paper = blankPaper();
@@ -227,6 +271,14 @@ describe('Paint', () => {
     fill(paper, 5, 5, 9);
     expect(paper.filter(d => d === 9)).toHaveLength(40 * PAPER.h);
     expect(paper[60]).toBe(4);
+  });
+  it('fills from a press between two dots, as nearly every press is', () => {
+    const paper = blankPaper();
+    stroke(paper, 40, 0, 40, PAPER.h - 1, 1, 0);
+    fill(paper, 5.3, 5.8, 9);
+    expect(paper.filter(d => d === 9)).toHaveLength(40 * PAPER.h);
+    fill(paper, -0.4, 5.8, 3);
+    expect(paper).not.toContain(3);
   });
 });
 

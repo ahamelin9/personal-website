@@ -128,9 +128,11 @@
   color: var(--color-text-muted);
 }
 
-.finder-app button.finder-path-step:hover {
-  background: var(--color-selection);
-  color: var(--color-text-strong);
+@media (hover: hover) {
+  .finder-app button.finder-path-step:hover {
+    background: var(--color-selection);
+    color: var(--color-text-strong);
+  }
 }
 
 .finder-app .finder-path-here {
@@ -619,11 +621,13 @@
   cursor: var(--cursor-pointer);
 }
 
-.finder-doc-window .finder-doc-menu:hover {
-  background:
-    linear-gradient(45deg, transparent 50%, var(--tone-0) 50%) calc(100% - 11px) 55% / 4px 4px no-repeat,
-    linear-gradient(-45deg, transparent 50%, var(--tone-0) 50%) calc(100% - 7px) 55% / 4px 4px no-repeat,
-    var(--gradient-platinum-hover);
+@media (hover: hover) {
+  .finder-doc-window .finder-doc-menu:hover {
+    background:
+      linear-gradient(45deg, transparent 50%, var(--tone-0) 50%) calc(100% - 11px) 55% / 4px 4px no-repeat,
+      linear-gradient(-45deg, transparent 50%, var(--tone-0) 50%) calc(100% - 7px) 55% / 4px 4px no-repeat,
+      var(--gradient-platinum-hover);
+  }
 }
 
 .finder-doc-window .finder-doc-menu:focus-visible {

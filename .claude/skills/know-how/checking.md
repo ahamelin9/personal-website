@@ -163,6 +163,25 @@ Lessons from writing these:
   `launch` sets the viewport directly; under 500 wide it also acts as a touch
   phone. Pass the real phone width (390).
 
+## Trying it on an iPhone, in the iOS Simulator
+
+*2026-12-28*
+
+Alex's Mac has Xcode with iOS 27. It shows what headless Chrome can't: real
+Safari, its toolbar, and touch (a tap that leaves `:hover` on). Attach an
+iPhone with the simulator tool, then open the dev server's
+`http://127.0.0.1:<port>/`, which it reaches as the Mac does, or the live site.
+
+- **The first load of Computer after the simulator starts can take 40
+  seconds**; the next took under two. Speed there says nothing about a phone,
+  least of all while `npm run check` runs.
+- **What shows only while a finger is down** (a pressed button, the magnifying
+  glass): start a loop of `xcrun simctl io <id> screenshot` in the background,
+  then a long tap.
+- **Every tap ignored** may be the page frozen, not the tap lost: compare the
+  menu bar's clock with the phone's, and look for a `WebContent` process at
+  100% in `ps`.
+
 ## Does every app still open?
 
 *2026-11-15*

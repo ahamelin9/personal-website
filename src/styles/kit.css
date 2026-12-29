@@ -43,9 +43,11 @@
     text-shadow: var(--shadow-button-primary-text);
   }
 
-  .kit-button-primary:hover {
-    background: var(--gradient-button-primary);
-    filter: brightness(1.08);
+  @media (hover: hover) {
+    .kit-button-primary:hover {
+      background: var(--gradient-button-primary);
+      filter: brightness(1.08);
+    }
   }
 
   .kit-button-primary:active {
@@ -81,9 +83,14 @@
     cursor: var(--cursor-pointer);
   }
 
-  .kit-list-row:hover,
   .kit-list-row.kit-selected {
     background: var(--color-selection);
+  }
+
+  @media (hover: hover) {
+    .kit-list-row:hover {
+      background: var(--color-selection);
+    }
   }
 
   /* A skeleton: a soft grey block that shimmers where something is still

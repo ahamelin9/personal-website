@@ -63,8 +63,10 @@
   background: var(--gradient-gloss);
 }
 
-.nasa-app .nasa-gel-button:hover {
-  filter: brightness(1.08);
+@media (hover: hover) {
+  .nasa-app .nasa-gel-button:hover {
+    filter: brightness(1.08);
+  }
 }
 
 .nasa-app .nasa-gel-button:active {
@@ -174,8 +176,10 @@
   font-size: var(--text-2xs);
 }
 
-.nasa-app .nasa-search-clear:hover {
-  background: var(--tone-50);
+@media (hover: hover) {
+  .nasa-app .nasa-search-clear:hover {
+    background: var(--tone-50);
+  }
 }
 
 .nasa-app .nasa-search-clear:focus-visible {
@@ -459,9 +463,11 @@
   transition: color 0.3s;
 }
 
-.nasa-container .nasa-links a:hover {
-  color: var(--nasa-red);
-  text-decoration: underline;
+@media (hover: hover) {
+  .nasa-container .nasa-links a:hover {
+    color: var(--nasa-red);
+    text-decoration: underline;
+  }
 }
 
 /* Loading, and what went wrong, under the heading */

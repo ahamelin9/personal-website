@@ -1,5 +1,6 @@
 // Snake: eat, grow, and don't bite yourself or the wall.
 import type { Host, Program } from './program';
+import { createSwipes } from './swipe';
 
 export const FIELD = { w: 24, h: 16 };
 const CELL = 8, BAR = 14;
@@ -63,8 +64,9 @@ const DIRECTIONS: Record<string, Spot> = {
   w: { x: 0, y: -1 }, s: { x: 0, y: 1 }, a: { x: -1, y: 0 }, d: { x: 1, y: 0 }
 };
 
-export const createSnake = ({ disk, play }: Host): Program => {
+export const createSnake = ({ disk, play, finger }: Host): Program => {
   let game = newSnake(), wait = 0;
+  const swipes = createSwipes();
   const fresh = () => {
     game = newSnake();
     wait = 0;
@@ -83,9 +85,13 @@ export const createSnake = ({ disk, play }: Host): Program => {
       } else if (to) turnSnake(game, to);
       else if (key === ' ' || key === 'Enter') game.state = 'playing';
     },
-    // A tap turns it towards where you tapped, so it can be played without keys
+    // A finger swipes the way to go. A tap, or a click, turns it towards where it lands, so it can be played without keys
     pointer: (kind, x, y) => {
-      if (kind !== 'down') return;
+      if (finger) {
+        const swiped = swipes(kind, x, y);
+        if (swiped && swiped !== 'tap') turnSnake(game, swiped);
+        if (swiped !== 'tap') return;
+      } else if (kind !== 'down') return;
       if (game.state === 'over') {
         fresh();
         return;
@@ -125,7 +131,7 @@ export const createSnake = ({ disk, play }: Host): Program => {
         const over = game.state === 'over';
         field.box(26, 42, w - 52, 44, 'mist');
         field.middle(over ? 'Game over' : 'Snake', w / 2, 50, 'black', true);
-        field.middle(over ? 'Space or a click to play again' : 'Press an arrow key to start', w / 2, 67, 'slate');
+        field.middle(over ? (finger ? 'Tap to play again' : 'Space or a click to play again') : finger ? 'Swipe to start' : 'Press an arrow key to start', w / 2, 67, 'slate');
       });
     }
   };

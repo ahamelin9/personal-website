@@ -13,6 +13,8 @@ export interface Host {
   held: ReadonlySet<string>;
   /** Silent while the sound is off */
   play: (sound: SoundName) => void;
+  /** Played with a finger, not a mouse: games take swipes, and say "tap" */
+  finger: boolean;
 }
 
 /** What a phone, which has no keys, shows beside the screen: ways to go, and other buttons. Each presses a key */

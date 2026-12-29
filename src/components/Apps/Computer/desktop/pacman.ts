@@ -3,6 +3,7 @@
 // maze is our own, sized for this screen.
 import { INKS, type Ink, type Pen } from './pen';
 import type { Host, Program } from './program';
+import { createSwipes } from './swipe';
 
 /** The left half and the middle column; the right half is its mirror. # wall, . dot, o big dot, - the ghosts' door */
 const HALF = [
@@ -322,7 +323,8 @@ const KEYS: Record<string, Way> = {
   ArrowUp: WAYS[0], ArrowLeft: WAYS[1], ArrowDown: WAYS[2], ArrowRight: WAYS[3], w: WAYS[0], a: WAYS[1], s: WAYS[2], d: WAYS[3]
 };
 
-export const createPacMan = ({ disk, play }: Host): Program => {
+export const createPacMan = ({ disk, play, finger }: Host): Program => {
+  const swipes = createSwipes();
   let game = newPacMan(), held = false;
   const fresh = () => { game = newPacMan(); };
   const go = (to: Way) => {
@@ -343,10 +345,16 @@ export const createPacMan = ({ disk, play }: Host): Program => {
       } else if (to) go(to);
       else if ((key === ' ' || key === 'Enter') && game.state === 'waiting') go(WAYS[1]);
     },
-    // Pressed or held, it heads for the pointer, so it can be played without keys
+    // A finger swipes the way to go. Tapped, or with a mouse pressed or held, it heads for the pointer, so it can be played without keys
     pointer: (kind, x, y) => {
+      const swiped = finger ? swipes(kind, x, y) : undefined;
+      if (swiped && swiped !== 'tap') {
+        if (game.state !== 'over') go(swiped);
+        return;
+      }
+      if (finger && !swiped) return;
       if (kind === 'up') held = false;
-      if (kind === 'down') {
+      if (kind === 'down' || swiped) {
         held = true;
         if (game.state === 'over') {
           fresh();
@@ -407,7 +415,7 @@ export const createPacMan = ({ disk, play }: Host): Program => {
         if (state !== 'waiting' && state !== 'over') return;
         maze.box(12, 58, WIDTH - 24, 44, 'mist');
         maze.middle(state === 'over' ? 'Game over' : 'Pac-Man', WIDTH / 2, 66, 'black', true);
-        maze.middle(state === 'over' ? 'Space or a click: again' : 'Arrow keys, or click', WIDTH / 2, 83, 'slate');
+        maze.middle(state === 'over' ? (finger ? 'Tap to play again' : 'Space or a click: again') : finger ? 'Swipe to start' : 'Arrow keys, or click', WIDTH / 2, 83, 'slate');
       });
     }
   };

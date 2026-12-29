@@ -167,6 +167,7 @@ true of it (Alex, 2026-12-28).
 | `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores and whether the sound is off |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
 | `sounds.ts` | Every sound, as lists of notes |
+| `swipe.ts` | Reads a finger as swipes and taps, for Snake and Pac-Man |
 | `pen.ts` | Drawing: boxes, buttons, small pictures, text |
 | `wallpaper.ts` | The marble behind the icons, worked out once |
 | `font.ts` | The pixel letters, drawn for it, and breaking lines |
@@ -178,6 +179,10 @@ true of it (Alex, 2026-12-28).
 - **A held key**: `key` comes once for each press, and `held` in the `Host` says
   what is down now, so a game slides at its own pace instead of the keyboard's
   repeat. A program for writing sets `repeats` to get the repeats.
+- **`finger` in the `Host`** is true where the game buttons show (`pointer:
+  coarse`). There Snake and Pac-Man go the way a finger swipes, wherever it
+  starts and without it lifting between turns; a tap still turns them towards
+  where it lands. Start messages say "Swipe" or "Tap". A mouse plays as before.
 - **A program is moved on only while its window is in front** and the app has
   the keyboard focus, so a game waits while you use another app.
 - Nothing blinks, and the clock draws only as the minute changes. Sitting at
@@ -208,15 +213,19 @@ true of it (Alex, 2026-12-28).
   are left alone.
 - **Give everything back on close**: geometries, materials, textures and the
   WebGL context (`forceContextLoss`). Browsers allow only a few.
+- **A press lands between dots** (5.3, not 5), with a mouse or a finger. A
+  program that looks anything up by its place rounds it down first. Paint's
+  bucket didn't, and froze the whole tab; its test only pressed whole
+  numbers (2026-12-28).
 - **Real names and logos are Alex's choice** (section 8, decision 10), but
   everything is drawn here: copy in no one's pictures, sounds or fonts.
 
 ## 7. Checks
 
 `know-how/computer-check.mjs` (`npm run check -- computer`; know-how,
-`feature-checks.md`), and unit tests beside the code. Touch and speed on a
-real phone, Safari, and how the sounds sound can't be proved there: ask Alex to
-try them. Know-how's `feature-checks.md` has what only a real iPhone showed, and
+`feature-checks.md`), and unit tests beside the code. Touch and Safari: try them
+in the iOS Simulator (`checking.md`). Speed on a real phone, and how the sounds
+sound, can't be proved there: ask Alex to try them. Know-how's `feature-checks.md` has what only a real iPhone showed, and
 `?sound`, which has Computer say how its sound is doing.
 
 ## 8. Decisions
