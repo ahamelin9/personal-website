@@ -34,8 +34,8 @@ const fromSquare = ({ board }: Checkers, from: number, taking: boolean) => {
   return list;
 };
 
-/** The five opponents (opponents.ts), measured against each other with computer-bots.mjs */
-export const CHECKERS_SKILLS: readonly Skill[] = [{ deep: 1, slip: 160, wild: 0.3 }, { deep: 1, slip: 60, wild: 0.08 }, { deep: 2, slip: 35, wild: 0.02 }, { deep: 4, slip: 16, wild: 0 }, { deep: 8, slip: 4, wild: 0 }];
+/** The five opponents (cast.ts), measured with computer-bots.mjs against players who overlook things too */
+export const CHECKERS_SKILLS: readonly Skill[] = [{ deep: 1, slip: 180, wild: 0.4, miss: 0.7 }, { deep: 1, slip: 120, wild: 0.2, miss: 0.55 }, { deep: 2, slip: 70, wild: 0.07, miss: 0.35 }, { deep: 2, slip: 45, wild: 0.03, miss: 0.2 }, { deep: 4, slip: 30, wild: 0, miss: 0.12 }];
 
 export const CHECKERS: Rules<Checkers, CheckersMove> = {
   start: () => ({

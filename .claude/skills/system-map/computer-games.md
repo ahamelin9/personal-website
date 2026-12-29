@@ -102,7 +102,7 @@ After the last arrangement the levels go round again.
 - **Connect 4**: tap a column, or drag along the top and let go.
 - **On a board** you go first. Tap a piece and a dotted square, or drag. A
   finger just beside a square that can be pressed means that one (`meant`).
-  **Hint**, against the computer only, rings what the best opponent would play.
+  **Hint**, against the computer only, rings the best move it can find.
   **Taken** counts what each side has taken: simple on purpose (Alex), not a
   judgement of who is winning. Undo takes back your move and the answer. A game left part way is there next time:
   only its moves are kept, and played again on opening, so one that couldn't
@@ -138,8 +138,9 @@ Snake's went from one point an apple to between one and ten.
 
 **The opponents** (`opponents.ts`, `think.ts`) are one search for all three
 boards, given each one's `Rules` (`checkers.ts`, `chess.ts`, `connect.ts`) and a
-`Skill`: how many moves ahead (`deep`), how far off it judges (`slip`), and how
-often it plays anything at all (`wild`). It is a generator that `board.ts` runs
+`Skill`: how many moves ahead (`deep`), how far off it judges (`slip`), how
+often it plays anything at all (`wild`), and the share of moves it overlooks, its
+own and yours (`miss`). Hint uses `BEST`, better than any of them. It is a generator that `board.ts` runs
 for a few milliseconds a frame, so the picture never waits for it, and it stops
 at `MOST` positions. Nothing runs while it is your turn.
 
@@ -155,12 +156,18 @@ at `MOST` positions. Nothing runs while it is your turn.
   node .claude/skills/know-how/computer-bots.mjs           # all of them, a few minutes
   node .claude/skills/know-how/computer-bots.mjs snake     # one of them
   node .claude/skills/know-how/computer-bots.mjs chess:4   # the 4th opponent against the 5th
+  node .claude/skills/know-how/computer-bots.mjs chess:casual   # one person against all five
   ```
 
-  Run several at once, one game each. Each opponent beats the one before in most
-  games (18 of 30 at least, at Checkers and Connect 4).
-
-  They compare one version with another. They can't say how hard it feels: ask
+  Run several at once, one game or person each.
+- **Opponents are measured against people, not each other.** Each beat the one
+  before nicely, yet Alex, who knows some chess, found its level 1 hard: it
+  played at random now and then but never overlooked a free piece, and someone
+  who broke even with it lost 59 of 60 to level 2 (2026-12-29). Now the easy ones
+  overlook things (`miss`), and the casual person wins about 4 in 5 at level 1,
+  2 in 3 or more at level 2 (Alex: "a bit of challenge"), under half at 3, and
+  hardly ever at 5.
+- They compare one version with another. They can't say how hard it feels: ask
   Alex, who plays on a phone.
 - **See it** with `computer-pictures.mjs`: any game, at any level, after any
   keys, in one picture, without sitting down at the 3D computer.

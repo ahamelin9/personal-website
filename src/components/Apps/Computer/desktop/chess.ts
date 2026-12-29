@@ -124,8 +124,8 @@ const tooFew = (board: Int8Array) => {
   return true;
 };
 
-/** The five opponents (opponents.ts), measured against each other with computer-bots.mjs */
-export const CHESS_SKILLS: readonly Skill[] = [{ deep: 1, slip: 420, wild: 0.3 }, { deep: 1, slip: 170, wild: 0.08 }, { deep: 2, slip: 90, wild: 0.02 }, { deep: 3, slip: 40, wild: 0 }, { deep: 4, slip: 6, wild: 0 }];
+/** The five opponents (cast.ts), measured with computer-bots.mjs against players who overlook things too */
+export const CHESS_SKILLS: readonly Skill[] = [{ deep: 1, slip: 420, wild: 0.3, miss: 0.5 }, { deep: 1, slip: 260, wild: 0.14, miss: 0.42 }, { deep: 1, slip: 160, wild: 0.06, miss: 0.33 }, { deep: 2, slip: 100, wild: 0.03, miss: 0.2 }, { deep: 3, slip: 70, wild: 0, miss: 0.12 }];
 
 export const CHESS: Rules<Chess, ChessMove> = {
   start: () => {

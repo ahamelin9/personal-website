@@ -20,11 +20,13 @@ export interface Rules<S, M> {
 }
 export interface Ended { lost: boolean; why: string }
 
-/** `deep`: moves looked ahead. `slip`: how far it can misjudge a move, a man being 100. `wild`: how often it just plays anything. `most`: positions to look at before it settles for what it has */
-export interface Skill { deep: number; slip: number; wild: number; most?: number }
+/** `deep`: moves looked ahead. `slip`: how far it can misjudge a move, a man being 100. `wild`: how often it just plays anything. `miss`: the share of moves it overlooks, its own and the answers to them, as anyone new to a game does. `most`: positions to look at before it settles for what it has */
+export interface Skill { deep: number; slip: number; wild: number; miss?: number; most?: number }
 export const WON = 100000;
 /** The usual `most`: about a third of a second's work, in Chess */
 export const MOST = 18000;
+/** As well as it can in that time, for a hint: better than any of the opponents, and it overlooks nothing */
+export const BEST: Skill = { deep: 9, slip: 0, wild: 0 };
 
 /**
  * Yields now and then, and returns its move. `seen` says how often a position
@@ -33,7 +35,7 @@ export const MOST = 18000;
 export function* think<S, M>(rules: Rules<S, M>, from: S, skill: Skill, chance: () => number = Math.random, seen: (s: S) => number = () => 0): Generator<void, M> {
   const me = rules.turn(from), first = rules.moves(from);
   if (first.length === 1 || chance() < skill.wild) return first[Math.floor(chance() * first.length)];
-  const { most = MOST } = skill;
+  const { miss = 0, most = MOST } = skill;
   let looked = 0;
 
   function* worthOf(s: S, deep: number, low: number, high: number, far: number): Generator<void, number> {
@@ -59,16 +61,19 @@ export function* think<S, M>(rules: Rules<S, M>, from: S, skill: Skill, chance: 
     // The biggest catches first: it finds the best sooner, and can skip more
     const order = moves.map((_, i) => i).sort((a, b) => taking[b] - taking[a]), turn = rules.turn(s);
     for (const i of order) {
+      if (far === 1 && miss && chance() < miss) continue;
       const next = rules.play(s, moves[i]);
       const worth = rules.turn(next) === turn ? yield* worthOf(next, deep, low, high, far) : -(yield* worthOf(next, deep - 1, -high, -low, far + 1));
       if (worth > best) best = worth;
       if (best > low) low = best;
       if (low >= high) break;
     }
-    return best;
+    // It overlooked every answer
+    return best === -Infinity ? rules.worth(s) : best;
   }
 
-  let order = [...first], scores: number[] = [];
+  const noticed = miss ? first.filter(() => chance() >= miss) : first;
+  let order = noticed.length ? noticed : [...first], scores: number[] = [];
   for (let deep = 1; deep <= skill.deep; deep++) {
     const now: number[] = [];
     let best = -Infinity;

@@ -10,7 +10,7 @@ import { createOpening, drawCharacter, drawNext, drawParade, opponentAt, opponen
 import type { Ink, Pen } from './pen';
 import type { BoardGame, Host, KeptBoard, Program } from './program';
 import { disc } from './shapes';
-import { think, type Ended, type Rules, type Skill } from './think';
+import { BEST, think, type Ended, type Rules, type Skill } from './think';
 
 /** What one of them looks like, and how a move is made on it */
 export interface Look<S, M> {
@@ -188,10 +188,10 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     turned = turnedNow();
     play('turn');
   };
-  /** What the best opponent would play, judging it as well as it can */
+  /** A move worth making, judged as well as it can */
   const suggest = () => {
     if (!going || going.two || !mine() || hint !== undefined) return;
-    hinting ??= think(rules, now(), { ...look.skills[look.skills.length - 1], slip: 0, wild: 0 }, Math.random, seen);
+    hinting ??= think(rules, now(), BEST, Math.random, seen);
   };
   const again = () => {
     if (going!.two) begin(true, going!.level);

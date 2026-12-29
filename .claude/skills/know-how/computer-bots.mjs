@@ -5,6 +5,7 @@
 //
 //   node .claude/skills/know-how/computer-bots.mjs [snake] [bricks] [pacman] [invaders] … (all of them if none is named)
 //   … chess:4       only that opponent against the next one up
+//   … chess:casual  only that person (casual, better or good) against all five
 import { createServer } from 'vite';
 
 const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'asteroids', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess'];
@@ -339,15 +340,23 @@ const pong = async () => {
   }
 };
 
-/** Each opponent against the next one up, taking turns to begin: the higher should win most, and never all by a mile */
+/** People, more or less: the casual one breaks even with a level 1 that Alex found too hard at Chess (2026-12-29) */
+const PEOPLE = {
+  chess: { casual: { deep: 1, slip: 90, wild: 0.03, miss: 0.4 }, better: { deep: 1, slip: 60, wild: 0.02, miss: 0.2 }, good: { deep: 2, slip: 50, wild: 0.01, miss: 0.08 } },
+  checkers: { casual: { deep: 1, slip: 60, wild: 0.1, miss: 0.45 }, better: { deep: 2, slip: 50, wild: 0.03, miss: 0.25 }, good: { deep: 3, slip: 25, wild: 0.01, miss: 0.08 } },
+  connect: { casual: { deep: 2, slip: 35, wild: 0.05, miss: 0.35 }, better: { deep: 2, slip: 25, wild: 0.03, miss: 0.2 }, good: { deep: 4, slip: 12, wild: 0.01, miss: 0.06 } }
+};
+/** Each opponent against the next one up, taking turns to begin: the higher should win most, and never all by a mile. Then three people against all five, going first as they do */
 const board = (name, games) => async only => {
   const [{ think }, module] = await Promise.all([load('think'), load(name)]), rules = module[name.toUpperCase()], skills = module[`${name.toUpperCase()}_SKILLS`];
   const play = (one, two, chance) => {
     let s = rules.start(), slowest = 0;
     const seen = new Map();
     for (let n = 0; n < 160; n++) {
-      const moves = rules.moves(s), end = rules.ended(s, moves);
+      const moves = rules.moves(s), end = rules.ended(s, moves), ahead = rules.worth(s) * (rules.turn(s) ? -1 : 1);
       if (end) return { won: end.lost ? 1 - rules.turn(s) : undefined, slowest };
+      // A queen and a rook ahead is won, whoever has them
+      if (name === 'chess' && Math.abs(ahead) > 1400) return { won: ahead > 0 ? 0 : 1, slowest };
       const thinking = think(rules, s, rules.turn(s) ? two : one, chance, p => (rules.same && seen.get(rules.same(p))) || 0), began = performance.now();
       let step = thinking.next();
       while (!step.done) step = thinking.next();
@@ -360,7 +369,7 @@ const board = (name, games) => async only => {
     }
     return { won: undefined, slowest };
   };
-  for (let level = only ?? 1; level < (only ? only + 1 : skills.length); level++) {
+  if (!PEOPLE[name][only]) for (let level = only ?? 1; level < (only ? only + 1 : skills.length); level++) {
     let won = 0, lost = 0, slow = 0;
     for (let n = 1; n <= games; n++) {
       const higher = n % 2, end = play(...(higher ? [skills[level - 1], skills[level]] : [skills[level], skills[level - 1]]), dice(n));
@@ -370,12 +379,17 @@ const board = (name, games) => async only => {
     }
     console.log(`${name}: ${level + 1} beat ${level} in ${won} of ${games}, and lost ${lost}; the longest thought took ${slow.toFixed(0)} ms`);
   }
+  for (const [who, person] of Object.entries(PEOPLE[name])) {
+    if (only && only !== who) continue;
+    const line = skills.map(skill => Array.from({ length: games }, (_, n) => play(person, skill, dice(n + 1))).filter(end => end.won === 0).length);
+    console.log(`${name}: a ${who} player beat the five in ${line.join(', ')} of ${games}`);
+  }
 };
 
-const play = { snake, bricks, pacman, invaders, asteroids, frogger, skiing, golf, pong, checkers: board('checkers', 30), connect: board('connect', 30), chess: board('chess', 12) };
+const play = { snake, bricks, pacman, invaders, asteroids, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20) };
 for (const name of asked.length ? asked : GAMES) {
   const [game, level] = name.split(':');
-  if (play[game]) await play[game](level && Number(level));
+  if (play[game]) await play[game](level && (Number(level) || level));
   else console.log(`No bot for ${name}: ${GAMES.join(', ')}`);
 }
 await vite.close();

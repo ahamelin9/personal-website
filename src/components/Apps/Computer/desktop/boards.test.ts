@@ -8,7 +8,7 @@ import { CONNECT, CONNECT_SKILLS, fourIn } from './connect';
 import { textWidth } from './font';
 import type { Pen } from './pen';
 import { createDisk, type Disk, type Host, type Program } from './program';
-import { think, type Rules, type Skill } from './think';
+import { BEST, think, type Rules, type Skill } from './think';
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -60,13 +60,13 @@ describe('Chess', () => {
     expect(CHESS.moves(fen('8/P6k/8/8/8/8/8/K7 w - -')).filter(m => m.from === at('a7')).map(m => m.into).sort()).toEqual([2, 3, 4, 5]);
     expect(CHESS.play(fen('8/P6k/8/8/8/8/8/K7 w - -'), { from: at('a7'), to: at('a8'), into: QUEEN }).board[at('a8')]).toBe(QUEEN);
   });
-  it('finds a mate in one at any level that isn\'t playing wildly, and a mate in two at the best', () => {
+  it('finds a mate in one at any level that notices it, and a mate in two for a hint', () => {
     for (const skill of CHESS_SKILLS) {
-      const s = CHESS.play(fen('6k1/5ppp/8/8/8/8/8/R5K1 w - -'), answer(CHESS, fen('6k1/5ppp/8/8/8/8/8/R5K1 w - -'), { ...skill, wild: 0 }));
+      const s = CHESS.play(fen('6k1/5ppp/8/8/8/8/8/R5K1 w - -'), answer(CHESS, fen('6k1/5ppp/8/8/8/8/8/R5K1 w - -'), { ...skill, wild: 0, miss: 0 }));
       expect(why(CHESS, s)).toMatchObject({ lost: true });
     }
     let s = fen('7k/8/8/8/8/8/R7/1R4K1 w - -');
-    for (let n = 0; n < 3; n++) s = CHESS.play(s, answer(CHESS, s, CHESS_SKILLS[4]));
+    for (let n = 0; n < 3; n++) s = CHESS.play(s, answer(CHESS, s, BEST));
     expect(why(CHESS, s)).toMatchObject({ lost: true });
     expect(inCheck(s)).toBe(true);
   });
@@ -116,8 +116,8 @@ describe('Connect 4', () => {
     expect(CONNECT.moves(drop('000000')).map(m => m % 7)).not.toContain(0);
   });
   it('takes a win, and from the third opponent on sees one coming', () => {
-    expect(answer(CONNECT, drop('001122'), { ...CONNECT_SKILLS[0], wild: 0 }) % 7).toBe(3);
-    for (const skill of CONNECT_SKILLS.slice(2)) expect(answer(CONNECT, drop('60616'), { ...skill, wild: 0 }) % 7).toBe(6);
+    expect(answer(CONNECT, drop('001122'), { ...CONNECT_SKILLS[0], wild: 0, miss: 0 }) % 7).toBe(3);
+    for (const skill of CONNECT_SKILLS.slice(2)) expect(answer(CONNECT, drop('60616'), { ...skill, wild: 0, miss: 0 }) % 7).toBe(6);
   });
 });
 
@@ -137,12 +137,23 @@ describe('the five opponents', () => {
       expect(textWidth(`Next: the ${name}`), name).toBeLessThanOrEqual(100);
     }
   });
+  it('leave a queen standing now and then at level 1, as a beginner does, and never for a hint', () => {
+    const s = fen('4k3/8/8/3q4/4P3/8/8/4K3 w - -'), takes = (skill: Skill, times: number) => Array.from({ length: times }, (_, i) => {
+      const { from, to } = answer(CHESS, s, skill, seeded(i + 1));
+      return from === 36 && to === 27;
+    }).filter(Boolean).length;
+    expect(takes(CHESS_SKILLS[0], 60)).toBeGreaterThan(10);
+    expect(takes(CHESS_SKILLS[0], 60)).toBeLessThan(45);
+    // Nothing in it is left to chance
+    expect(takes(BEST, 1)).toBe(1);
+  });
   it.each([['Checkers', CHECKERS_SKILLS], ['Chess', CHESS_SKILLS], ['Connect 4', CONNECT_SKILLS]] as const)('get better one by one at %s', (_, skills) => {
     expect(skills).toHaveLength(5);
     skills.slice(1).forEach((skill, i) => {
       expect(skill.deep).toBeGreaterThanOrEqual(skills[i].deep);
       expect(skill.slip).toBeLessThan(skills[i].slip);
       expect(skill.wild).toBeLessThanOrEqual(skills[i].wild);
+      expect(skill.miss).toBeLessThan(skills[i].miss!);
     });
   });
 });
