@@ -127,12 +127,12 @@ const greyed = (pen: Pen): Pen => {
 export const short = (points: number) => (points < 100000 ? `${points}` : points < 1e6 ? `${Math.floor(points / 1000)}k` : `${Math.floor(points / 1e6)}M`);
 
 /** Without it nobody could tell when a level would end (Alex) */
-export const goalLine = (levels: Levels) => `Next level: ${levels.goal}`;
+export const goalLine = (levels: Levels, level: number) => `To pass level ${level}: ${levels.goal(level)}`;
 
 export const drawSelect = (pen: Pen, levels: Levels, select: Select, width: number, height: number, pressed?: Target) => {
   pen.rect(0, 0, width, height, 'mist');
   pen.middle(select.refused ? 'Not reached yet' : 'Pick a level', width / 2, 5, select.refused ? 'red' : 'black', true);
-  pen.middle(goalLine(levels), width / 2, 16, 'slate');
+  pen.middle(goalLine(levels, select.marked), width / 2, 16, 'slate');
   const scored = Array.from({ length: levels.reached() }, (_, i) => levels.bestFrom(i + 1)).some(Boolean);
   for (const { target, x, y, w, h } of boxes(levels, select, width, height)) {
     if (target === 'back') {

@@ -8,8 +8,8 @@ import { createSwipes } from './swipe';
 
 export const FIELD = { w: 24, h: 16 };
 const CELL = 8, BAR = 14;
-/** Apples to a level */
-export const APPLES = 8;
+/** Apples to a level: two more each time, until the walls have all been seen (Alex) */
+export const applesAt = (level: number) => Math.min(20, 6 + level * 2);
 /** Seconds to look at a new level before it goes on by itself */
 const LOOK = 1.6;
 
@@ -90,7 +90,7 @@ export const moveSnake = (game: SnakeGame, chance: Chance = Math.random) => {
   game.body = [head, ...rest];
   if (!eats) return;
   game.score++;
-  if (++game.eaten < APPLES) game.food = placeFood(game.level, game.body, chance);
+  if (++game.eaten < applesAt(game.level)) game.food = placeFood(game.level, game.body, chance);
   else Object.assign(game, enter(game.level + 1, chance), { state: 'ready' });
 };
 
@@ -125,7 +125,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
         levels.reach(level);
         fresh();
       },
-      goal: `eat ${APPLES} apples`,
+      goal: level => `eat ${applesAt(level)} apples`,
       picture: { ...FIELD, draw: drawSmall }
     },
     loud: true,
@@ -183,7 +183,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
       pen.text(`Score ${game.score}`, 4, 4, 'black');
       pen.middle(`Level ${game.level}`, w / 2, 4, 'black');
       if (game.state === 'playing' || game.state === 'ready') {
-        const left = toGo(APPLES - game.eaten, 'apple');
+        const left = toGo(applesAt(game.level) - game.eaten, 'apple');
         pen.text(left, w - 4 - textWidth(left, false), 4, 'black');
       } else pen.text(`Best ${disk.best.snake}`, w - 50, 4, 'slate');
       pen.within(0, BAR, w, h, field => {

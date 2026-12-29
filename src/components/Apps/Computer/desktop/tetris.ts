@@ -322,7 +322,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
         levels.reach(level);
         fresh();
       },
-      goal: 'clear 10 rows',
+      goal: () => 'clear 10 rows',
       picture: { ...SMALL, draw: drawSmall }
     },
     loud: true,

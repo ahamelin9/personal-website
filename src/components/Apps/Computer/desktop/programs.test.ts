@@ -9,7 +9,7 @@ import { createPacMan, isOpen, mazeOf, MAZES, newPacMan, SIZE, stepPacMan, turnP
 import { blankPaper, fill, PAPER, stroke } from './paint';
 import { createDisk, type Disk, type Host } from './program';
 import { packDisk, unpackDisk } from './save';
-import { APPLES, createSnake, FIELD, isWall, moveSnake, newSnake, SNAKE_LEVELS, turnSnake } from './snake';
+import { applesAt, createSnake, FIELD, isWall, moveSnake, newSnake, SNAKE_LEVELS, turnSnake } from './snake';
 import { bestPlace, canMove, cardsAt, cardTop, createSolitaire, draw, finish, isEasy, isWon, lay, move, readGame, shuffle, type Place, type Table } from './solitaire';
 import { createSwipes } from './swipe';
 import { COLOURS, countOf, createTetris, keep, levelOf, newTetris, rowsToGo, shift, slam, squares, stepTetris, turn, WELL, type TetrisGame } from './tetris';
@@ -49,14 +49,17 @@ describe('Snake', () => {
     moveSnake(ring);
     expect(ring.state).toBe('playing');
   });
+  it('asks for more apples at each new layout, and then no more', () => {
+    expect([1, 2, 3, SNAKE_LEVELS, SNAKE_LEVELS + 1, 90].map(applesAt)).toEqual([8, 10, 12, 20, 20, 20]);
+  });
   it('goes to a new level after enough apples, short again, and keeps the score', () => {
     const game = newSnake(1, seeded(5));
     game.state = 'playing';
-    for (let i = 0; i < APPLES; i++) {
+    for (let i = 0; i < applesAt(1); i++) {
       game.food = { x: game.body[0].x + 1, y: 8 };
       moveSnake(game, seeded(i + 1));
     }
-    expect(game).toMatchObject({ level: 2, score: APPLES, eaten: 0, state: 'ready' });
+    expect(game).toMatchObject({ level: 2, score: 8, eaten: 0, state: 'ready' });
     expect(game.body).toHaveLength(4);
     // The last keys of the level before don't turn it
     turnSnake(game, { x: 0, y: 1 });
@@ -361,7 +364,7 @@ describe('Picking a level', () => {
       const target = targetAt(levels, { page: 0, marked: 1 }, width, height, x, y);
       if (target !== undefined) found.set(target, (found.get(target) ?? 0) + 1);
     }
-    expect(textWidth(goalLine(levels), false)).toBeLessThanOrEqual(width - 6);
+    expect(textWidth(goalLine(levels, 88), false)).toBeLessThanOrEqual(width - 6);
     expect([...found.keys()].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 'after', 'back'].sort());
     for (let level = 1; level <= PAGE; level++) expect(found.get(level)).toBeGreaterThanOrEqual((levels.picture.w + 2) * (levels.picture.h + 24));
   });

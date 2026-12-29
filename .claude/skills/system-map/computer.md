@@ -44,7 +44,7 @@ a channel like any other. The room round it has its own file,
   screen, L, or the game's menu. It pauses the game under it, and Back returns
   to that. After a game over the first screen is set to the level that was lost
   on; the score starts at 0. It says what ends a level
-  ("Next level: eat 8 apples"), and each game counts that down as it is played,
+  ("To pass level 2: eat 10 apples", for the one marked), and each game counts that down as it is played,
   where its best score shows otherwise. Under each level is the **best score of a game
   begun there**, however far it got: points within a level would always be the
   same in Snake.
@@ -200,7 +200,7 @@ true of it (Alex, 2026-12-28).
   - Pac-Man: a maze from `HALVES`, its colour and its fruit. All share the rows
     round the ghosts' house. The tests refuse a dead end, an open square of
     four, or a dot out of reach.
-  - Snake: eight apples to a level, then walls from `WALLS` and a short snake
+  - Snake: eight apples, and two more each level up to twenty (Alex), then walls from `WALLS` and a short snake
     again. The row it starts along stays clear; the tests refuse dead ends.
   - Tetris: the pieces' colours and the speed. A game picked at level 3 or later
     begins with messy rows, two and then one more a level, up to five, a

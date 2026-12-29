@@ -35,8 +35,8 @@ export interface Levels {
   bestFrom: (level: number) => number;
   /** A new game at that level, waiting to begin */
   start: (level: number) => void;
-  /** What ends a level, in a few words after "Next level:" */
-  goal: string;
+  /** What ends a level, in a few words: "eat 8 apples" */
+  goal: (level: number) => string;
   /** A small picture of a level, and its size: 26 by 30 dots at most */
   picture: { w: number; h: number; draw: (pen: Pen, level: number) => void };
 }
