@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replay } from './board';
+import { replay, takenBy } from './board';
 import { createCheckers, createChess, createConnect } from './boardgames';
 import { CASTS, PARTY, RUNGS } from './cast';
 import { CHECKERS, CHECKERS_SKILLS, type Checkers } from './checkers';
@@ -148,6 +148,14 @@ describe('the five opponents', () => {
 });
 
 describe('a game on a board', () => {
+  it('counts what each side has taken, in passing too, and not a pawn that became a queen', () => {
+    const at = (name: string) => name.charCodeAt(0) - 97 + (8 - Number(name[1])) * 8;
+    const first = CHESS.start().board, after = (...moves: string[]) => moves.reduce((s, m) => CHESS.play(s, CHESS.moves(s).find(({ from, to }) => from === at(m.slice(0, 2)) && to === at(m.slice(2)))!), CHESS.start()).board;
+    expect(takenBy(first, first)).toEqual([0, 0]);
+    expect(takenBy(first, after('e2e4', 'd7d5', 'e4d5', 'd8d5'))).toEqual([1, 1]);
+    expect(takenBy(first, after('e2e4', 'a7a6', 'e4e5', 'd7d5', 'e5d6'))).toEqual([1, 0]);
+    expect(takenBy([-1, 1], [0, 5])).toEqual([1, 0]);
+  });
   const reader = (program: Program) => {
     const said: string[] = [], nothing = () => {};
     const pen: Pen = { rect: nothing, frame: nothing, box: nothing, sprite: nothing, picture: nothing, text: t => { said.push(t); }, middle: t => { said.push(t); }, button: t => { said.push(t); }, within: (_x, _y, _w, _h, draw) => draw(pen) };
@@ -180,6 +188,7 @@ describe('a game on a board', () => {
     expect(said()).toContain('Thinking');
     wait(3);
     expect(disk.boards.chess!.moves).toHaveLength(2);
+    expect(said()).toEqual(expect.arrayContaining(['Taken', 'You', 'Them']));
     // Undo takes back both
     program.key!('u');
     expect(disk.boards.chess).toBeUndefined();

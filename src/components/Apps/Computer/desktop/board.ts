@@ -4,6 +4,7 @@
 // they share: picking up a piece, whose turn it is, Undo, and a game left
 // part way.
 import { CASTS, RUNGS } from './cast';
+import { textWidth } from './font';
 import { createLevels } from './levels';
 import { createOpening, drawCharacter, drawNext, drawParade, opponentAt, opponentLevels, PARADE, type Choice } from './opponents';
 import type { Ink, Pen } from './pen';
@@ -51,6 +52,11 @@ const EDGE = 2, PANEL = 64;
 const SLIDE = 0.16, PAUSE = 0.55, LOOK = 0.55;
 /** How long it may think before the page has its turn again, in milliseconds */
 const SLICE = 7;
+/** How many pieces each side has taken: what the other began with and hasn't now */
+export const takenBy = (first: ArrayLike<number>, now: ArrayLike<number>): [number, number] => {
+  const left = (pieces: ArrayLike<number>, sign: number) => Array.from(pieces).filter(piece => piece * sign > 0).length;
+  return [left(first, -1) - left(now, -1), left(first, 1) - left(now, 1)];
+};
 /** How far outside a square a finger still means it, in dots */
 const REACH = 5;
 
@@ -283,7 +289,17 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       pen.middle(going!.two ? 'to play' : turn ? '. . .' : sides[0].toLowerCase(), middle, y + 17, 'black', !going!.two && !turn);
     }
     const says = !over && look.says?.(s, list);
-    if (says) pen.middle(says, middle, y + 36, 'red', true);
+    if (says) pen.middle(says, middle, y + 35, 'red', true);
+    if (canTurn) {
+      // Who is ahead, more or less (Alex). Nothing is taken at Connect 4
+      // Not the opponent's name: "Knight 1" would be a knight taken
+      const names = going!.two ? sides : ['You', 'Them'];
+      pen.middle('Taken', middle, y + 48, 'slate');
+      takenBy(look.pieces(going!.past[0]), look.pieces(s)).forEach((taken, i) => {
+        pen.text(names[i], side + 3, y + 59 + i * 11, 'black');
+        pen.text(`${taken}`, side + wide - 3 - textWidth(`${taken}`, true), y + 59 + i * 11, 'black', true);
+      });
+    }
     for (const b of buttons()) pen.button(b.id === 'hint' && hinting ? '. . .' : b.label, b.x, b.y, b.w, b.h, pushed === b.id);
   };
   const ring = (pen: Pen, square: number, ink: Ink) => {

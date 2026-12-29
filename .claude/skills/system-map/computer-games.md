@@ -102,8 +102,9 @@ After the last arrangement the levels go round again.
 - **Connect 4**: tap a column, or drag along the top and let go.
 - **On a board** you go first. Tap a piece and a dotted square, or drag. A
   finger just beside a square that can be pressed means that one (`meant`).
-  **Hint**, against the computer only, rings what the best opponent would play. Undo
-  takes back your move and the answer. A game left part way is there next time:
+  **Hint**, against the computer only, rings what the best opponent would play.
+  **Taken** counts what each side has taken: simple on purpose (Alex), not a
+  judgement of who is winning. Undo takes back your move and the answer. A game left part way is there next time:
   only its moves are kept, and played again on opening, so one that couldn't
   have been is dropped (`replay`).
 - **Mines** has no levels: its best time would mean nothing across sizes.
