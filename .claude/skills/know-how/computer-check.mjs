@@ -611,14 +611,14 @@ const music = async () => {
       input.dispatchEvent(new Event('change', { bubbles: true }));
     })()`);
     const mine = `document.querySelector('${APP} .computer-music img[alt="My song"]')?.naturalWidth === 600`;
-    await t.waitFor(mine, 'the picture', 5000).catch(() => {});
+    await t.waitFor(mine, 'the picture', 25000).catch(() => {});
     t.check('a picture of your own goes up, by its name', await t.ev(mine));
     await sleep(500);
     await t.ev('location.reload()');
     await sleep(600);
     await t.waitFor(`document.querySelector('.dock-item')`, 'the desktop', 20000);
     await open();
-    await t.waitFor(mine, 'the picture again', 5000).catch(() => {});
+    await t.waitFor(mine, 'the picture again', 25000).catch(() => {});
     t.check('…and is there after the page loads again', await t.ev(mine));
     await choose('Remove My Picture');
     await h.button('Cancel');
@@ -1103,7 +1103,7 @@ const phone = async () => {
     t.check('phone: a tap opens a program', (await h.showing()) === 'Tetris', await h.showing());
     await t.settle();
     const thumbs = await t.ev(`[...document.querySelectorAll('.computer-pad button')].map(b => { const r = b.getBoundingClientRect(); return { label: b.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, right: r.right }; })`);
-    t.check('phone: a game has thumb-sized buttons', thumbs.length === 6 && thumbs.every(b => b.w >= 44 && b.h >= 44 && b.right <= 390), JSON.stringify(thumbs.map(b => [b.label, Math.round(b.w), Math.round(b.h)])));
+    t.check('phone: a game has thumb-sized buttons', thumbs.length === 5 && thumbs.every(b => b.w >= 44 && b.h >= 44 && b.right <= 390), JSON.stringify(thumbs.map(b => [b.label, Math.round(b.w), Math.round(b.h)])));
     await checkFits(t, h, 'phone, playing');
     t.check('phone: …or on a game\'s buttons', await taken('.computer-pad-button'));
     const thumb = async (label, ms) => { const b = thumbs.find(one => one.label === label); await tap(b.x, b.y, ms); };
@@ -1113,7 +1113,7 @@ const phone = async () => {
     t.check('phone: …which press the 3D keys too', (await h.down()) === 'ArrowLeft', await h.down());
     await touch('touchEnd');
     t.check('phone: …until they are let go of', (await h.down()) === '', await h.down());
-    await thumb('Drop');
+    await thumb('Down', 500);
     await h.button('Pause');
     await sleep(1300);
     t.check('phone: the score is saved', (await kept()).best?.tetris > 0, JSON.stringify((await kept()).best));

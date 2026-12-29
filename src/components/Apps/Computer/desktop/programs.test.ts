@@ -323,7 +323,7 @@ describe('Tetris levels', () => {
       stepTetris(game, 0.05);
     }
     expect(counts).toEqual([3, 2, 1]);
-    expect(seconds).toBeCloseTo(2.4, 0);
+    expect(seconds).toBeCloseTo(3, 0);
     expect(shift(game, 1)).toBe(true);
     // Rows inside a level don't stop it
     Object.assign(game, { state: 'clearing', full: [19], lines: 11 });

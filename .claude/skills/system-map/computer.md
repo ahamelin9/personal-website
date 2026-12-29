@@ -204,7 +204,8 @@ true of it (Alex, 2026-12-28).
     begins with messy rows, two and then one more a level, up to five, a
     quarter of the well (Alex: seven looked too hard). Going up
     in a game adds none. The panel counts down the rows to the next level, which
-    stops the game to say so and counts 3, 2, 1 before the faster fall (Alex).
+    stops the game to say so and counts 3, 2, 1, a second each, before the faster fall (Alex). There is no
+    Drop button, only Space on a keyboard: a thumb hit it by accident (Alex).
   - Mines has none: its best time would mean nothing across sizes.
 - **A game with levels** makes a `createLevels` for its first screen (state
   `waiting`), tells it `reach` as a level begins,

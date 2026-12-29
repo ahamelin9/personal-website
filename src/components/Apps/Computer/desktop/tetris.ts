@@ -181,7 +181,7 @@ export const keep = (game: TetrisGame, chance: Chance = Math.random) => {
 const pace = (level: number) => Math.max(0.03, (0.8 - (level - 1) * 0.007) ** (level - 1));
 
 /** A new level stops the game to say so, then counts 3, 2, 1, this many seconds each (Alex) */
-const COUNT = 0.8;
+const COUNT = 1;
 export const countOf = (game: TetrisGame) => 3 - Math.floor(game.clock / COUNT);
 
 export const stepTetris = (game: TetrisGame, dt: number, chance: Chance = Math.random) => {
@@ -223,7 +223,7 @@ const FRAME = 2, WIDE = WELL.w * CELL + FRAME * 2, TALL = WELL.h * CELL + FRAME 
 const WIDTH = PANEL + 68;
 const BUTTONS = [
   { label: 'Left', x: PANEL, y: 143 }, { label: 'Right', x: PANEL + 33, y: 143 },
-  { label: 'Turn', x: PANEL, y: 164 }, { label: 'Drop', x: PANEL + 33, y: 164 }
+  { label: 'Turn', x: PANEL, y: 164 }, { label: 'Down', x: PANEL + 33, y: 164 }
 ] as const;
 const BUTTON = { w: 31, h: 18 };
 
@@ -308,10 +308,11 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
   const doing: Record<string, () => void> = {
     ArrowLeft: () => slide(-1), a: () => slide(-1), Left: () => slide(-1),
     ArrowRight: () => slide(1), d: () => slide(1), Right: () => slide(1),
-    ArrowDown: lower, s: lower,
+    ArrowDown: lower, s: lower, Down: lower,
     ArrowUp: () => spin(1), w: () => spin(1), x: () => spin(1), Turn: () => spin(1),
     z: () => spin(3),
-    ' ': drop, Drop: drop,
+    // On a keyboard only: a Drop button was too easy to hit by accident (Alex, 2026-12-29)
+    ' ': drop,
     c: () => keep(game)
   };
   return {
@@ -328,7 +329,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
     },
     loud: true,
     playing: () => game.state !== 'waiting' && game.state !== 'over',
-    pad: { ways: ['Left', 'Right', 'Down'], acts: [{ label: 'Turn', key: 'ArrowUp' }, { label: 'Drop', key: ' ' }, { label: 'Hold', key: 'c' }] },
+    pad: { ways: ['Left', 'Right', 'Down'], acts: [{ label: 'Turn', key: 'ArrowUp' }, { label: 'Hold', key: 'c' }] },
     key: key => {
       const act = doing[key.length === 1 ? key.toLowerCase() : key];
       if (game.state === 'over' && key !== ' ' && key !== 'Enter') return;
