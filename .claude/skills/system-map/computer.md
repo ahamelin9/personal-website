@@ -45,7 +45,7 @@ a channel like any other. The room round it has its own file,
   M, the title's other button or the toolbar's turns those off.
 - **Fifteen games** ([`computer-games.md`](computer-games.md)): all but
   Solitaire and Mines have **levels**, with a **level select**, or opponents to
-  beat one by one. Four can be played by two people. The three last played are on
+  beat one by one. Five can be played by two people. The three last played are on
   the desktop, and **Games** shows them all.
 - **On a phone**, sitting down puts the screen at the top and shows the
   keyboard and mouse under it, both working; for Note Pad it comes in close on

@@ -23,6 +23,14 @@ export const drawOpponent = (pen: Pen, level: number, x: number, y: number) => {
   const { rows, key } = opponentAt(level);
   pen.sprite(rows, x, y, key);
 };
+/** After a tie, which is rare, all five hop across from the left, once, as everybody won (Alex wanted something hidden there). Seconds it takes */
+export const PARADE = 7;
+export const drawParade = (pen: Pen, time: number, wide: number, y: number) => {
+  if (time >= PARADE) return;
+  const gap = 25, along = (time / PARADE) * (wide + gap * OPPONENTS.length);
+  // The Robot leads, so that the Snail is last
+  OPPONENTS.forEach((_, i) => drawOpponent(pen, i + 1, Math.round(along - (OPPONENTS.length - i) * gap), Math.round(y - Math.abs(Math.sin(time * 6 + i * 0.9)) * 7)));
+};
 /** What the level select shows of them */
 export const opponentLevels = {
   last: OPPONENTS.length,

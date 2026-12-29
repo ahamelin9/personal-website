@@ -1,11 +1,10 @@
 // Pong: against the computer, or somebody beside you. With two at one phone
 // each has a finger on their own half of the screen (input.ts keeps two
 // fingers from being a pinch meanwhile).
-import { BAR, isHeld, KEYS } from './arcade';
+import { BAR, drawWords, isHeld, KEYS } from './arcade';
 import { createLevels } from './levels';
 import { createOpening, opponentAt, opponentLevels, OPPONENTS, type Choice } from './opponents';
 import type { Host, Pad, Program } from './program';
-import { drawWords } from './arcade';
 
 export const TABLE = { w: 236, h: 160 };
 const BAT = { w: 5, h: 30, in: 9 }, BALL = 5, KEY_PACE = 170;
@@ -14,7 +13,7 @@ export const TO_WIN = 5;
 /** Seconds to look before each serve */
 const SERVE = 0.9;
 /** The five opponents: how fast the bat goes, how far out it can aim, and how fast the ball begins */
-export const RIVALS = [{ pace: 46, off: 15, ball: 118 }, { pace: 62, off: 13, ball: 130 }, { pace: 84, off: 11, ball: 142 }, { pace: 100, off: 10, ball: 152 }, { pace: 114, off: 11, ball: 160 }] as const;
+export const RIVALS = [{ pace: 46, off: 15, ball: 118 }, { pace: 62, off: 13, ball: 130 }, { pace: 84, off: 11, ball: 142 }, { pace: 100, off: 10, ball: 152 }, { pace: 104, off: 13, ball: 158 }] as const;
 const FRIEND = 138;
 
 export interface PongGame {
@@ -95,6 +94,8 @@ const TWO: Pad = { ways: ['Up', 'Down'], acts: [{ label: 'Player 2 up', key: 'w'
 
 export const createPong = ({ disk, held, play, finger, pick }: Host): Program => {
   const levels = createLevels(disk, 'pong', TABLE.w / 2, 113, pick), opening = createOpening('Pong', levels, TABLE.w / 2, 46, () => false);
+  /** Games won by each since 2 players was chosen */
+  let won: [number, number] = [0, 0];
   let game: PongGame | undefined, counted = false, wait = 0;
   /** The half of the table each finger landed on */
   const grips = new Map<boolean, 0 | 1>();
@@ -104,6 +105,7 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
     grips.clear();
   };
   const choose = (choice: Choice | undefined) => {
+    won = [0, 0];
     if (choice) begin(choice === 'two');
   };
   const again = () => {
@@ -164,7 +166,10 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
       if (met === 'bat') play('bat');
       else if (met === 'wall') play('turn');
       else if (met === 'point') {
-        if (game.over) wait = 0.7;
+        if (game.over) {
+          wait = 0.7;
+          won[score[0] > score[1] ? 0 : 1]++;
+        }
         play(game.over ? (game.two || score[0] > score[1] ? 'four' : 'over') : game.two || score[0] > before ? 'row' : 'miss');
       }
       if (game.over && !counted && !game.two && score[0] > score[1]) {
@@ -189,8 +194,8 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
         bats.forEach((y, side) => pen.rect(side ? w - BAT.in - BAT.w : BAT.in, Math.round(y - BAT.h / 2), BAT.w, BAT.h, side ? 'orange' : 'sky'));
         if (!over) pen.rect(Math.round(ball.x - BALL / 2), Math.round(ball.y - BALL / 2), BALL, BALL, 'white');
         if (!game || !over) return;
-        const won = score[0] > score[1], next = !game.two && won && game.level < OPPONENTS.length;
-        drawWords(pen, w / 2, 58, game.two ? `Player ${won ? 1 : 2} wins!` : won ? 'You won!' : `The ${names[1]} won`, next ? `Next: the ${opponentAt(game.level + 1).name}` : `${score[0]} to ${score[1]}`, `${finger ? 'Tap' : 'Click'} to ${next ? 'go on' : 'play again'}`);
+        const first = score[0] > score[1], next = !game.two && first && game.level < OPPONENTS.length;
+        drawWords(pen, w / 2, 58, game.two ? `Player ${first ? 1 : 2} wins!` : first ? 'You won!' : `The ${names[1]} won`, next ? `Next: the ${opponentAt(game.level + 1).name}` : game.two ? `Games won: ${won[0]} to ${won[1]}` : `${score[0]} to ${score[1]}`, `${finger ? 'Tap' : 'Click'} to ${next ? 'go on' : 'play again'}`);
       });
       if (!game) opening.draw(pen);
     }

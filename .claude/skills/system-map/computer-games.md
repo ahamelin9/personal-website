@@ -40,11 +40,18 @@ it, are in [`computer.md`](computer.md).
 - **Against the computer** (Checkers, Chess, Connect 4, Pong) a level is an
   opponent: the Snail, Duck, Cat, Owl and Robot, each better than the last.
   Beating one lets the next in, and the level select counts the times beaten.
+- **A tie** counts for neither, and all five opponents hop across the screen,
+  once (`drawParade`): Alex wanted something hidden there. Pong can't tie.
 - **Two players** share one screen. On a board, the player to move is at the
   bottom: it turns round after each move, or stays Still if the two sit facing
   the same way. At Pong each finger moves its own bat; there are also the
   same up and down arrows each, a pair on either side (Alex: arrows for one and
   words for the other looked odd), and on a keyboard W and S beside the arrows.
+  At **Mini Golf** each plays a hole to its end, then the other does, going
+  first by turns, as the second has seen the way; nine strokes is the most, and a
+  card adds them up (`match`). The fewest wins. All five count the games each has
+  won, from choosing 2 players until New or closing it: kept for longer, it would
+  need a way to reset for the next pair.
 
 ## 2. Each game
 
@@ -72,7 +79,8 @@ After the last arrangement the levels go round again.
   takes two hits. Holding shoots. They speed up as they thin out, and a wave
   cleared gives a life back. Landing ends the game.
 - **Asteroids**: the ship turns to the finger and holding shoots; Up moves it.
-  What is new at each field (`FIELDS`): a saucer that shoots, a star that pulls,
+  On a phone it drifts to a stop sooner (`STEADY`), as the aiming hand also
+  shoots. What is new at each field (`FIELDS`): a saucer that shoots, a star that pulls,
   iron rocks, a swarm. Rocks never begin on the ship.
 - **Frogger**: a road and a river from `CROSSINGS`, a row each, in letters. The
   first level has two of the five homes full already. The tests refuse a row too
@@ -81,6 +89,7 @@ After the last arrangement the levels go round again.
   beside it, so there is always one (`CLEAR`; tested). Gates in a row are worth
   more. The yeti is slower than going straight down.
 - **Mini Golf**: nine holes, `HOLES`. Press anywhere, pull back and let go.
+  A thumb slips as it lifts, so the pull is taken from just before (`SLIP`).
   There are no lives: a hole is worth 100 at par, less for each stroke over.
   A gate that slides has to leave the ball room at both ends, or it squeezes it
   through a wall (tested, and `stepGolf` puts back a ball that ever gets out).
@@ -89,7 +98,9 @@ After the last arrangement the levels go round again.
 - **Chess**: all of it, with castling, taking in passing, a choice of piece for a
   pawn, and draws by three times the same, fifty moves or too few pieces.
 - **Connect 4**: tap a column, or drag along the top and let go.
-- **On a board** you go first. Tap a piece and a dotted square, or drag. Undo
+- **On a board** you go first. Tap a piece and a dotted square, or drag. A
+  finger just beside a square that can be pressed means that one (`meant`).
+  **Hint**, against the computer only, rings what the Robot would play. Undo
   takes back your move and the answer. A game left part way is there next time:
   only its moves are kept, and played again on opening, so one that couldn't
   have been is dropped (`replay`).
@@ -150,6 +161,12 @@ at `MOST` positions. Nothing runs while it is your turn.
   Alex, who plays on a phone.
 - **See it** with `computer-pictures.mjs`: any game, at any level, after any
   keys, in one picture, without sitting down at the 3D computer.
+
+- **A bot that plans well makes a level look easy.** At Frogger one that looks
+  four hops ahead lost nothing on most levels, and one that looks a hop ahead
+  passed about half: that one is closer to a player, so nothing was made harder
+  (2026-12-29). At Pong the Robot loses about 3 matches in 20 to a good player;
+  at none in 20 it was no fun to reach.
 
 ## 5. Decisions
 

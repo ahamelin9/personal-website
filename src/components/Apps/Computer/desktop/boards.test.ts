@@ -137,8 +137,8 @@ describe('a game on a board', () => {
     program.draw(pen);
     return said;
   };
-  const make = (create: (host: Host) => Program, disk: Disk = createDisk()) => {
-    const program = create({ disk, held: new Set(), play: () => {}, finger: false, pick: () => {} });
+  const make = (create: (host: Host) => Program, disk: Disk = createDisk(), finger = false) => {
+    const program = create({ disk, held: new Set(), play: () => {}, finger, pick: () => {} });
     const click = (x: number, y: number) => {
       program.pointer!('down', x, y, false);
       program.pointer!('up', x, y, false);
@@ -234,6 +234,86 @@ describe('a game on a board', () => {
     program.key!('Enter');
     expect(said()).toContain('Duck');
     expect(program.levels!.at()).toBe(2);
+  });
+  it('suggests a good move, only against the computer', () => {
+    // Mate in one: the queen takes on f7
+    const code = (from: string, to: string) => at(from) * 64 + at(to), disk = createDisk();
+    disk.boards.chess = { two: false, level: 1, moves: [code('e2', 'e4'), code('e7', 'e5'), code('f1', 'c4'), code('b8', 'c6'), code('d1', 'h5'), code('g8', 'f6')] };
+    const { program, said } = make(createChess, disk), rings = () => {
+      const list: string[] = [], nothing = () => {};
+      const pen: Pen = { rect: nothing, frame: (x, y, w, _h, ink) => { if (ink === 'orange' && w === 24) list.push('abcdefgh'[(x - 2) / 24] + (8 - (y - 2) / 24)); }, box: nothing, sprite: nothing, picture: nothing, text: nothing, middle: nothing, button: nothing, within: (_x, _y, _w, _h, draw) => draw(pen) };
+      program.draw(pen);
+      return list;
+    };
+    program.key!('Enter');
+    expect(said()).toContain('Hint');
+    expect(rings()).toEqual([]);
+    program.key!('h');
+    for (let i = 0; i < 2000 && !rings().length; i++) program.step!(0.02);
+    expect(rings()).toEqual(['h5', 'f7']);
+    // Nothing more to work out
+    expect(program.step!(0.02)).toBe('rest');
+    const two = make(createChess);
+    two.program.key!('2');
+    expect(two.said()).not.toContain('Hint');
+  });
+  it('keeps count of the games two players have won, and takes one back with Undo', () => {
+    const { program, click, wait, said } = make(createConnect);
+    program.key!('2');
+    const game = () => {
+      for (const column of [0, 1, 0, 1, 0, 1, 0]) {
+        click(2 + column * 27 + 13, 60);
+        wait(0.4);
+      }
+    };
+    game();
+    expect(said()).toEqual(expect.arrayContaining(['Red wins!', 'Red 1, Yellow 0', '1 to 0']));
+    program.key!('u');
+    expect(said()).not.toContain('1 to 0');
+    click(2 + 13, 60);
+    wait(0.4);
+    program.key!('Enter');
+    game();
+    expect(said()).toContain('2 to 0');
+  });
+  it('takes a finger just beside a square to mean it, and a mouse exactly', () => {
+    for (const finger of [true, false]) {
+      const { program, disk, click, square } = make(createChess, createDisk(), finger);
+      program.key!('2');
+      const [x, y] = square('e2'), [tx, ty] = square('e4');
+      click(x, y);
+      // Four dots above the top of e4, on e5, which it can't go to
+      click(tx, ty - 16);
+      expect(disk.boards.chess?.moves).toEqual(finger ? [at('e2') * 64 + at('e4')] : undefined);
+    }
+  });
+  it('sends all five across after a tie, once, which counts for neither', () => {
+    // Every disc but the last, with no four in a row
+    const filled = (chance: () => number): number[] => {
+      for (;;) {
+        const made: number[] = [];
+        let s = CONNECT.start();
+        while (made.length < 42) {
+          const moves = CONNECT.moves(s);
+          if (CONNECT.ended(s, moves)) break;
+          made.push(moves[Math.floor(chance() * moves.length)]);
+          s = CONNECT.play(s, made[made.length - 1]);
+        }
+        if (made.length === 42 && !fourIn(s)?.length) return made;
+      }
+    };
+    const moves = filled(seeded(3)), disk = createDisk();
+    disk.boards.connect = { two: true, level: 1, moves: moves.slice(0, 41) };
+    const { program, click, said } = make(createConnect, disk);
+    program.key!('Enter');
+    click(2 + (moves[41] % 7) * 27 + 13, 60);
+    for (let i = 0; i < 20; i++) program.step!(0.05);
+    expect(said()).toContain('It\'s a tie!');
+    expect(said()).not.toContain('Games won');
+    let seconds = 0;
+    while (program.step!(0.05) === 'changed') seconds += 0.05;
+    expect(seconds).toBeGreaterThan(4);
+    expect(seconds).toBeLessThan(8);
   });
   it('asks what a pawn becomes', () => {
     const disk = createDisk(), code = (from: string, to: string) => at(from) * 64 + at(to);

@@ -7,6 +7,7 @@
 // `desktop` is the bare desktop, and `games` the screen with them all.
 // Each is game[:level[:keys[:seconds]]]. Keys are pressed one after another,
 // joined by +: ArrowLeft, Space, l (the level select). Then that many seconds pass, 1 if not said.
+// Among the keys, ~2 waits two seconds and @160,90 clicks there.
 import { launch } from './cdp.mjs';
 
 const [url, outDir, ...asked] = process.argv.slice(2);
@@ -41,7 +42,12 @@ try {
       if (tile >= 0) click(36 + (tile % 5) * 62, 60 + Math.floor(tile / 5) * 59);
       // A game opens at level 1: this one is picked, as a player would
       if (level > 1) for (const key of ['l', ...Array(level - 1).fill('ArrowRight'), 'Enter']) desktop.key(key);
-      for (const key of keys) desktop.key(key);
+      for (const key of keys) {
+        // ~2 waits two seconds, @160,90 clicks there, and anything else is a key
+        if (/^~./.test(key)) for (let time = 0; time < Number(key.slice(1)); time += 1 / 60) desktop.step(1 / 60);
+        else if (/^@./.test(key)) click(...key.slice(1).split(',').map(Number));
+        else desktop.key(key);
+      }
       for (let time = 0; time < seconds; time += 1 / 60) desktop.step(1 / 60);
       const small = document.createElement('canvas'), large = document.createElement('canvas'), box = document.createElement('div');
       Object.assign(small, { width: 320, height: 240 });

@@ -4,7 +4,7 @@
 // they share: picking up a piece, whose turn it is, Undo, and a game left
 // part way.
 import { createLevels } from './levels';
-import { createOpening, drawOpponent, opponentAt, opponentLevels, OPPONENTS, type Choice } from './opponents';
+import { createOpening, drawOpponent, drawParade, opponentAt, opponentLevels, OPPONENTS, PARADE, type Choice } from './opponents';
 import type { Ink, Pen } from './pen';
 import type { BoardGame, Host, KeptBoard, Program } from './program';
 import { disc } from './shapes';
@@ -50,6 +50,8 @@ const EDGE = 2, PANEL = 64;
 const SLIDE = 0.16, PAUSE = 0.55, LOOK = 0.55;
 /** How long it may think before the page has its turn again, in milliseconds */
 const SLICE = 7;
+/** How far outside a square a finger still means it, in dots */
+const REACH = 5;
 
 /** Plays the moves again from the start. Undefined if any of them couldn't be made */
 export const replay = <S, M>({ rules, code }: Pick<Look<S, M>, 'rules' | 'code'>, moves: readonly number[]) => {
@@ -71,6 +73,8 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
   const opening = createOpening(title, levels, W / 2, boxTop, () => !!disk.boards[game]);
 
   let going: Going<S, M> | undefined, over: (Ended & { winner?: 0 | 1 }) | undefined;
+  /** Seconds since a tie, for the parade */
+  let tied = 0;
   /** The box that says who won is out of the way, to look at the board */
   let shut = false;
   let picked: number | undefined, drag: { x: number; y: number; moved: boolean } | undefined;
@@ -80,6 +84,10 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
   let thinking: Generator<void, M> | undefined, answer: M | undefined;
   /** The board turns round for the second player, unless they would rather it didn't */
   let turns = true, turned = false;
+  /** Games won by each side since 2 players was chosen */
+  let won: [number, number] = [0, 0];
+  /** Working out a move to suggest, and what it is */
+  let hinting: Generator<void, M> | undefined, hint: M | undefined;
   let cursor: number | undefined, pushed: string | undefined;
   /** The piece in hand was pressed again: it is put back, unless this is a drag */
   let putBack = false;
@@ -98,7 +106,8 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     const s = now(), end = rules.ended(s, list) ?? (seen(s) > 2 ? { lost: false, why: 'The same position three times' } : undefined);
     over = end && { ...end, winner: end.lost ? (rules.turn(s) ? 0 : 1) : undefined };
     shut = false;
-    picked = drag = choosing = thinking = answer = undefined;
+    tied = 0;
+    picked = drag = choosing = thinking = answer = hinting = hint = undefined;
     // A piece that has to go on taking is in hand already
     const only = new Set(list.map(look.from));
     if (!over && going!.made.length && rules.turn(going!.past[going!.past.length - 2]) === rules.turn(s) && only.size === 1) [picked] = only;
@@ -128,6 +137,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
   };
   const turnedNow = () => canTurn && !!going?.two && turns && rules.turn(now()) === 1;
   const choose = (choice: Choice | undefined) => {
+    won = [0, 0];
     if (choice === 'keep') goOn();
     else if (choice) begin(choice === 'two', levels.begin());
     if (choice) play('click');
@@ -152,6 +162,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     }
     const lost = !going!.two && over.winner === 1;
     play(over.winner === undefined ? 'row' : lost ? 'over' : 'four');
+    if (going!.two && over.winner !== undefined) won[over.winner]++;
     if (going!.two || over.winner !== 0) return;
     levels.won();
     levels.reach(Math.min(OPPONENTS.length, going!.level + 1));
@@ -159,6 +170,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
   const undo = () => {
     // A win has been counted
     if (!going || slide || !going.made.length || (over?.winner === 0 && !going.two)) return;
+    if (over?.winner !== undefined && going.two) won[over.winner]--;
     const mid = () => going!.made.length > 0 && rules.turn(going!.past[going!.past.length - 2]) === rules.turn(now());
     do {
       going.made.pop();
@@ -168,6 +180,11 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     store();
     turned = turnedNow();
     play('turn');
+  };
+  /** What the best opponent would play, judging it as well as it can */
+  const suggest = () => {
+    if (!going || going.two || !mine() || hint !== undefined) return;
+    hinting ??= think(rules, now(), { ...look.skills[look.skills.length - 1], slip: 0, wild: 0 }, Math.random, seen);
   };
   const again = () => {
     if (going!.two) begin(true, going!.level);
@@ -189,13 +206,33 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     return turned ? across * down - 1 - (j * across + i) : j * across + i;
   };
   const buttons = () => {
-    const named = [...(canTurn && going?.two ? [['turn', turns ? 'Turning' : 'Still']] : []), ['undo', 'Undo'], ['new', 'New']];
+    const named = [...(canTurn && going?.two ? [['turn', turns ? 'Turning' : 'Still']] : []), ...(going?.two ? [] : [['hint', 'Hint']]), ['undo', 'Undo'], ['new', 'New']];
     return named.map(([id, label], i) => ({ id, label, x: side, y: H - (named.length - i) * 21, w: wide, h: 18 }));
   };
   const END = { x: W / 2 - 62, y: H / 2 - 38, w: 124, h: 76 };
   const endButtons = () => [{ id: 'again', label: !going!.two && over?.winner === 0 && going!.level < OPPONENTS.length ? `Next: the ${opponentAt(going!.level + 1).name}` : 'Play again', x: END.x + 10, y: END.y + 34, w: END.w - 20, h: 18 }, { id: 'shut', label: 'See the board', x: END.x + 10, y: END.y + 54, w: END.w - 20, h: 18 }];
   const becomes = () => choosing!.map((move, i) => ({ move, x: W / 2 - choosing!.length * 14 + i * 28, y: H / 2 - 8, w: 26, h: 26 }));
   const on = <T extends { x: number; y: number; w: number; h: number }>(boxes: T[], x: number, y: number) => boxes.find(b => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h);
+
+  /** A finger covers more than a square of a small screen: one just beside something that could be pressed means that */
+  const meant = (x: number, y: number) => {
+    const square = squareAt(x, y);
+    if (!finger || !canTurn) return square;
+    const own = new Set(list.map(look.from)), can = new Set<number | undefined>([...own, ...list.filter(m => look.from(m) === picked).map(look.to)]);
+    if (can.has(square)) return square;
+    let best = square, near = REACH;
+    for (const at of can) {
+      if (at === undefined) continue;
+      const box = seat(at), far = Math.hypot(Math.max(box.x - x, 0, x - box.x - cell), Math.max(box.y - y, 0, y - box.y - cell));
+      if (far < near) [best, near] = [at, far];
+    }
+    return best;
+  };
+  /** Where the piece being dragged would land */
+  const landing = (x: number, y: number) => {
+    const square = meant(x, y);
+    return square !== picked && list.some(m => look.from(m) === picked && look.to(m) === square) ? square : undefined;
+  };
 
   /** A press on a square: picks up what stands there, or puts down what was picked up */
   const press = (square: number) => {
@@ -213,6 +250,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
   };
   const act = (id: string | undefined) => {
     if (id === 'undo') undo();
+    else if (id === 'hint') suggest();
     else if (id === 'new') leave();
     else if (id === 'again') again();
     else if (id === 'shut') shut = true;
@@ -231,8 +269,11 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       pen.middle(opponentAt(going!.level).name, middle, y + 18, 'black', true);
       y += 33;
     } else {
-      pen.middle('2 players', middle, y + 1, 'slate');
-      y += 15;
+      // The first side's games won, then the other's
+      const any = won[0] + won[1] > 0;
+      pen.middle(any ? 'Games won' : '2 players', middle, y + 1, 'slate');
+      if (any) pen.middle(`${won[0]} to ${won[1]}`, middle, y + 13, 'black', true);
+      y += any ? 27 : 15;
     }
     pen.box(side, y, wide, 30, over ? 'mist' : 'white', true);
     if (over) pen.middle('Game over', middle, y + 11, 'black');
@@ -242,7 +283,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     }
     const says = !over && look.says?.(s, list);
     if (says) pen.middle(says, middle, y + 36, 'red', true);
-    for (const b of buttons()) pen.button(b.label, b.x, b.y, b.w, b.h, pushed === b.id);
+    for (const b of buttons()) pen.button(b.id === 'hint' && hinting ? '. . .' : b.label, b.x, b.y, b.w, b.h, pushed === b.id);
   };
   const ring = (pen: Pen, square: number, ink: Ink) => {
     const { x, y } = seat(square);
@@ -271,6 +312,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       }
       if (plain === 'u' || plain === 'z' || key === 'Backspace') undo();
       else if (plain === 'n') leave();
+      else if (plain === 'h') suggest();
       const enter = key === ' ' || key === 'Enter';
       if (over) {
         if (enter) again();
@@ -304,7 +346,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
           else choosing = picked = undefined;
           return;
         }
-        const square = squareAt(x, y);
+        const square = meant(x, y);
         if (square === undefined) picked = undefined;
         else {
           const before = picked, did = press(square);
@@ -323,9 +365,9 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       if (!drag) return;
       if (drag.moved || Math.hypot(x - drag.x, y - drag.y) > (finger ? 6 : 3)) drag = { x, y, moved: true };
       if (kind !== 'up') return;
-      const { moved } = drag, square = squareAt(x, y), back = putBack;
+      const { moved } = drag, square = landing(x, y), back = putBack;
       putBack = false;
-      if (moved && square !== undefined && square !== picked && list.some(m => look.from(m) === picked && look.to(m) === square)) press(square);
+      if (moved && square !== undefined) press(square);
       else if (!moved && back) picked = undefined;
       drag = undefined;
     },
@@ -338,10 +380,24 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
         return 'changed';
       }
       sinceMove += dt;
+      if (over && over.winner === undefined && tied < PARADE) {
+        tied += dt;
+        return 'changed';
+      }
       if (turned !== turnedNow() && !over) {
         if (sinceMove < LOOK) return 'busy';
         turned = !turned;
         return 'changed';
+      }
+      if (hinting) {
+        for (const end = performance.now() + SLICE; performance.now() < end;) {
+          const next = hinting.next();
+          if (!next.done) continue;
+          hint = next.value;
+          hinting = undefined;
+          return 'changed';
+        }
+        return 'busy';
       }
       if (over || going.two || rules.turn(now()) === 0) return 'rest';
       if (answer === undefined) {
@@ -376,6 +432,11 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       look.front?.(pen);
       if (going) {
         if (!slide) for (const at of look.marks?.(s) ?? []) ring(pen, at, 'red');
+        if (hint !== undefined && !slide) {
+          const from = look.from(hint);
+          if (from !== undefined) ring(pen, from, 'orange');
+          ring(pen, look.to(hint), 'orange');
+        }
         if (picked !== undefined && !slide) {
           ring(pen, picked, 'purple');
           for (const m of list) if (look.from(m) === picked) {
@@ -389,7 +450,9 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
           pen.frame(x + 2, y + 2, cell - 4, cell - 4, 'black');
           pen.frame(x + 3, y + 3, cell - 6, cell - 6, 'orange');
         }
-        if (held !== undefined) look.piece(pen, pieces[held], Math.round(drag!.x), Math.round(drag!.y) - (finger ? 8 : 0));
+        const lands = held === undefined ? undefined : landing(drag!.x, drag!.y);
+        if (lands !== undefined) ring(pen, lands, 'white');
+        if (held !== undefined) look.piece(pen, pieces[held], Math.round(drag!.x), Math.round(drag!.y) - (finger ? 13 : 0));
         drawPanel(pen);
       } else {
         pen.rect(W, 0, PANEL, H, 'mist');
@@ -406,12 +469,16 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
           look.piece(pen, look.into!(b.move)! * (rules.turn(s) ? -1 : 1), b.x + b.w / 2, b.y + b.h / 2);
         }
       }
+      if (over && over.winner === undefined && !slide && tied < PARADE) pen.within(EDGE, H - EDGE - 28, W - EDGE * 2, 28, pen => {
+        pen.box(0, 0, W - EDGE * 2, 28, 'mist');
+        drawParade(pen, tied, W - EDGE * 2, 11);
+      });
       if (!over || shut || slide) return;
       pen.box(END.x, END.y, END.w, END.h, 'mist');
       pen.frame(END.x, END.y, END.w, END.h, 'black');
-      const { winner } = over, who = winner === undefined ? 'A draw' : going!.two ? `${sides[winner]} wins!` : winner ? `The ${opponentAt(going!.level).name} won` : 'You won!';
+      const { winner } = over, who = winner === undefined ? 'It\'s a tie!' : going!.two ? `${sides[winner]} wins!` : winner ? `The ${opponentAt(going!.level).name} won` : 'You won!';
       pen.middle(who, W / 2, END.y + 7, 'black', true);
-      pen.middle(over.why, W / 2, END.y + 20, 'slate');
+      pen.middle(going!.two && winner !== undefined ? `${sides[0]} ${won[0]}, ${sides[1]} ${won[1]}` : over.why, W / 2, END.y + 20, 'slate');
       for (const b of endButtons()) pen.button(b.label, b.x, b.y, b.w, b.h, pushed === b.id);
     }
   };

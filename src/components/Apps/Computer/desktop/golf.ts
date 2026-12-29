@@ -2,6 +2,7 @@
 // catapult and let go. The fewer strokes, the more points.
 import { BAR, drawBar, drawWords } from './arcade';
 import { createLevels } from './levels';
+import { drawParade, PARADE } from './opponents';
 import { INKS, type Ink, type Pen } from './pen';
 import type { Host, Program } from './program';
 import { disc } from './shapes';
@@ -63,16 +64,32 @@ export interface GolfGame {
   state: 'still' | 'rolling' | 'in' | 'over';
   /** It has just gone in the water */
   wet: number;
+  /** Two players: whose turn it is, and the strokes each took at every hole so far */
+  match?: { turn: 0 | 1; cards: [number[], number[]] };
 }
+/** With two, a hole is given up after so many, so that nobody waits for ever */
+export const MOST = 9;
 const enter = (level: number) => {
   const [x, y] = holeOf(level).tee;
   return { ball: { x, y, vx: 0, vy: 0 }, from: { x, y }, time: 0, strokes: 0, level, state: 'still' as const, wet: 0 };
 };
 export const newGolf = (level = 1): GolfGame => ({ ...enter(level), over: 0, score: 0 });
-export const nextHole = (game: GolfGame) => {
-  if (game.state !== 'in') return;
-  if (game.level >= HOLES.length) game.state = 'over';
-  else Object.assign(game, enter(game.level + 1));
+/** Two players from the first hole. Each plays a hole to its end, then the other does; they take it in turns to go first, as the second has seen the way */
+export const newMatch = (): GolfGame => ({ ...newGolf(), match: { turn: 0, cards: [[], []] } });
+export const totalOf = (card: readonly number[]) => card.reduce((sum, n) => sum + n, 0);
+/** Whether both have played the hole */
+export const bothIn = ({ level, match }: GolfGame) => !!match && match.cards.every(card => card.length >= level);
+/** On from a hole that is done. True once it was the last */
+export const nextHole = (game: GolfGame): boolean => {
+  if (game.state !== 'in') return false;
+  const { match } = game, turnsLeft = !!match && !bothIn(game);
+  if (match) match.turn = turnsLeft ? (match.turn ? 0 : 1) : game.level % 2 ? 1 : 0;
+  if (!turnsLeft && game.level >= HOLES.length) {
+    game.state = 'over';
+    return true;
+  }
+  Object.assign(game, enter(turnsLeft ? game.level : game.level + 1));
+  return false;
 };
 
 /** A pull back by that much hits it the other way */
@@ -123,11 +140,15 @@ const bounce = (ball: GolfGame['ball'], [ax, ay]: readonly [number, number], [bx
 export const onGreen = ({ edge, blocks }: Hole, x: number, y: number) => inside(edge, x, y) && !blocks?.some(b => inside(b, x, y));
 /** Says what it met, for the sounds */
 export const stepGolf = (game: GolfGame, dt: number): 'wall' | 'water' | 'cup' | undefined => {
-  const met = roll(game, dt);
+  const { state } = game, met = roll(game, dt);
   // Should anything ever push it through a wall, it is put back
   if (!onGreen(holeOf(game.level), game.ball.x, game.ball.y)) {
     Object.assign(game.ball, { ...game.from, vx: 0, vy: 0 });
     game.state = 'still';
+  }
+  if (game.match && state === 'rolling') {
+    if (game.state === 'still' && game.strokes >= MOST) game.state = 'in';
+    if (game.state === 'in') game.match.cards[game.match.turn].push(game.strokes);
   }
   return met;
 };
@@ -224,13 +245,49 @@ const drawSmall = (pen: Pen, level: number) => {
   pen.rect(Math.floor(hole.cup[0] / by) - 1, Math.floor(hole.cup[1] / by) - 1, 2, 2, 'red');
 };
 
+/** The strokes at every hole, a row for each player, and their totals */
+const drawCard = (pen: Pen, { match, level }: GolfGame, head: string, ...rest: string[]) => {
+  const x = 8, y = 34, w = GREEN.w - 16, totals = match!.cards.map(totalOf);
+  pen.box(x, y, w, 66 + rest.length * 12, 'mist');
+  pen.middle(head, GREEN.w / 2, y + 6, 'black', true);
+  const across = (i: number) => x + 64 + i * 15;
+  HOLES.forEach((_, i) => pen.middle(`${i + 1}`, across(i), y + 21, i === level - 1 ? 'purple' : 'slate'));
+  pen.middle('All', x + w - 14, y + 21, 'slate');
+  match!.cards.forEach((card, player) => {
+    const top = y + 34 + player * 14;
+    disc(pen, x + 9, top + 3, BALL, PLAYERS[player]);
+    pen.text(`Player ${player + 1}`, x + 15, top, 'black');
+    card.forEach((n, i) => pen.middle(`${n}`, across(i), top, n < HOLES[i].par ? 'green' : 'black', n < HOLES[i].par));
+    pen.middle(`${totals[player]}`, x + w - 14, top, 'black', true);
+  });
+  rest.forEach((text, i) => pen.middle(text, GREEN.w / 2, y + 63 + i * 12, 'slate'));
+};
+/** The colours of their balls */
+const PLAYERS = ['sky', 'orange'] as const;
+/** The button beside the one for the levels, before the first stroke */
+const MODE = { x: GREEN.w / 2 + 4, y: BAR + 138, w: 84, h: 17 };
+/** A thumb slips as it lifts: a pull is taken as it was so many milliseconds before, if it has moved no more than so many dots since */
+const SLIP = { before: 70, far: 9 };
+
 export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
-  const levels = createLevels(disk, 'golf', GREEN.w / 2, BAR + 138, pick);
+  const levels = createLevels(disk, 'golf', GREEN.w / 2 - 46, BAR + 138, pick);
   let game = newGolf(levels.begin()), pull: { x: number; y: number; dx: number; dy: number } | undefined, begun = false, turned = 0, power = 0.5;
+  /** Where the pull was, and when */
+  let trail: { time: number; dx: number; dy: number }[] = [];
+  /** Matches won by each since 2 players was chosen */
+  let won: [number, number] = [0, 0];
+  /** Seconds since a tie, for the parade */
+  let tied = 0;
+  const isTie = () => game.state === 'over' && !!game.match && totalOf(game.match.cards[0]) === totalOf(game.match.cards[1]);
   const fresh = () => {
     game = newGolf(levels.begin());
     pull = undefined;
     begun = false;
+  };
+  const twoPlayers = (on: boolean) => {
+    fresh();
+    won = [0, 0];
+    if (on) game = newMatch();
   };
   const strike = (dx: number, dy: number) => {
     if (!hit(game, dx, dy)) return;
@@ -238,8 +295,17 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
     play('putt');
   };
   const go = () => {
-    if (game.state === 'over') fresh();
-    else if (game.state === 'in') nextHole(game);
+    if (game.state === 'over') {
+      const again = !!game.match;
+      fresh();
+      if (again) game = newMatch();
+    } else if (game.state === 'in') {
+      if (!nextHole(game) || !game.match) return;
+      const [a, b] = game.match.cards.map(totalOf);
+      tied = 0;
+      if (a !== b) won[a < b ? 0 : 1]++;
+      play('four');
+    }
   };
   /** How far back a pull by the keys is */
   const byKeys = () => ({ dx: -Math.cos(turned) * (3 + power * PULL), dy: -Math.sin(turned) * (3 + power * PULL) });
@@ -259,7 +325,6 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
       picture: { w: 26, h: 18, draw: drawSmall }
     },
     loud: true,
-    repeats: false,
     key: key => {
       if (key === ' ' || key === 'Enter') {
         if (game.state !== 'still') go();
@@ -267,6 +332,10 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
           const { dx, dy } = byKeys();
           strike(dx, dy);
         } else keys = true;
+        return;
+      }
+      if (!begun && game.state === 'still' && (key === '1' || key === '2')) {
+        twoPlayers(key === '2');
         return;
       }
       const plain = key.length === 1 ? key.toLowerCase() : key;
@@ -282,19 +351,36 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
     pointer: (kind, x, y) => {
       if (kind === 'down') {
         keys = false;
-        if (!begun && game.state === 'still' && levels.press(x, y)) return;
+        if (!begun && game.state === 'still') {
+          if (levels.press(x, y)) return;
+          if (x >= MODE.x && x < MODE.x + MODE.w && y >= MODE.y && y < MODE.y + MODE.h) {
+            twoPlayers(!game.match);
+            play('click');
+            return;
+          }
+        }
+        trail = [];
         if (game.state === 'still') pull = { x, y, dx: 0, dy: 0 };
         else go();
         return;
       }
       if (!pull) return;
       Object.assign(pull, { dx: x - pull.x, dy: y - pull.y });
-      if (kind !== 'up') return;
-      const { dx, dy } = pull;
+      const time = performance.now();
+      if (kind !== 'up') {
+        trail.push({ time, dx: pull.dx, dy: pull.dy });
+        return;
+      }
+      const steady = finger ? trail.findLast(at => at.time < time - SLIP.before && Math.hypot(at.dx - pull!.dx, at.dy - pull!.dy) < SLIP.far) : undefined;
+      const { dx, dy } = steady ?? pull;
       pull = undefined;
       strike(dx, dy);
     },
     step: dt => {
+      if (isTie() && tied < PARADE) {
+        tied += dt;
+        return 'changed';
+      }
       const gates = !!holeOf(game.level).gates;
       if (game.state === 'over' || game.state === 'in' || (game.state === 'still' && !gates && !game.wet)) return 'rest';
       const met = stepGolf(game, dt);
@@ -303,13 +389,14 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
       else if (met === 'cup') {
         play('cup');
         levels.reach(Math.min(HOLES.length, game.level + 1));
-        levels.score(game.score);
+        if (!game.match) levels.score(game.score);
       }
       return 'changed';
     },
     draw: pen => {
       const hole = holeOf(game.level), { ball } = game;
-      drawBar(pen, GREEN.w, { score: `Score ${game.score}`, said: begun ? `Strokes ${game.strokes}   Par ${hole.par}` : `Par ${hole.par}   Best ${disk.best.golf}`, level: game.level });
+      const { match } = game, player = (match?.turn ?? 0) + 1;
+      drawBar(pen, GREEN.w, match ? { score: `Player ${player}`, said: `Strokes ${game.strokes}   Par ${hole.par}`, level: game.level } : { score: `Score ${game.score}`, said: begun ? `Strokes ${game.strokes}   Par ${hole.par}` : `Par ${hole.par}   Best ${disk.best.golf}`, level: game.level });
       pen.within(0, BAR, GREEN.w, GREEN.h, pen => {
         pen.picture(dotsOf(game.level), GREEN.w, GREEN.h, 0, 0, true);
         for (const gate of hole.gates ?? []) {
@@ -327,16 +414,28 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
         }
         if (game.state !== 'in' && game.state !== 'over') {
           disc(pen, ball.x + 1, ball.y + 1, BALL, 'black');
-          disc(pen, ball.x, ball.y, BALL, 'white');
+          disc(pen, ball.x, ball.y, BALL, match ? PLAYERS[match.turn] : 'white');
         }
         pen.rect(cx, cy - 20, 1, 20, 'white');
         pen.sprite(['xxx....', 'xxxxx..', 'xxxxxxx', 'xxxxx..', 'xxx....'], cx + 1, cy - 20, { x: 'red' });
         if (game.wet) pen.middle('Splash!', ball.x, ball.y - 16, 'white', true);
-        if (game.state === 'in') drawWords(pen, GREEN.w / 2, 60, nameFor(game.strokes, hole.par), `+${pointsFor(game.strokes, hole.par)} points`, finger ? 'Tap to go on' : 'Click to go on');
-        else if (game.state === 'over') drawWords(pen, GREEN.w / 2, 54, 'All nine played', `${game.score} points, ${game.over ? `${Math.abs(game.over)} ${game.over > 0 ? 'over' : 'under'} par` : 'level with par'}`, finger ? 'Tap to play again' : 'Click to play again');
+        const on = finger ? 'Tap to go on' : 'Click to go on', again = finger ? 'Tap to play again' : 'Click to play again';
+        const said = game.strokes >= MOST ? `${MOST} strokes is the most` : `${nameFor(game.strokes, hole.par)}${game.strokes === 1 ? '' : ` ${game.strokes} strokes`}`;
+        if (match && game.state === 'over') {
+          const [a, b] = match.cards.map(totalOf);
+          drawCard(pen, game, a === b ? 'It\'s a tie!' : `Player ${a < b ? 1 : 2} wins!`, `Games won: ${won[0]} to ${won[1]}`, again);
+          if (a === b) drawParade(pen, tied, GREEN.w, GREEN.h - 20);
+        } else if (match && game.state === 'in') {
+          if (bothIn(game)) drawCard(pen, game, `Hole ${game.level}`, on);
+          else drawWords(pen, GREEN.w / 2, 54, said, `Now Player ${3 - player}`, on);
+        } else if (match && !game.strokes && !pull) pen.middle(begun || keys ? `Player ${player} to play` : `Player ${player}: pull back, and let go`, GREEN.w / 2, 3, 'white', true);
+        else if (game.state === 'in') drawWords(pen, GREEN.w / 2, 60, nameFor(game.strokes, hole.par), `+${pointsFor(game.strokes, hole.par)} points`, on);
+        else if (game.state === 'over') drawWords(pen, GREEN.w / 2, 54, 'All nine played', `${game.score} points, ${game.over ? `${Math.abs(game.over)} ${game.over > 0 ? 'over' : 'under'} par` : 'level with par'}`, again);
         else if (!begun && !pull && !keys) pen.middle(finger ? 'Pull back anywhere, and let go' : 'Press, pull back and let go', GREEN.w / 2, 3, 'white', true);
       });
-      if (!begun && !pull && !keys && game.state === 'still') levels.draw(pen);
+      if (begun || pull || keys || game.state !== 'still') return;
+      levels.draw(pen);
+      pen.button(match ? '1 player' : '2 players', MODE.x, MODE.y, MODE.w, MODE.h);
     }
   };
 };

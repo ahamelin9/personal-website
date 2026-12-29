@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createAsteroids, fieldOf, FIELDS, leftIn, newAsteroids, SKY, stepAsteroids } from './asteroids';
 import { createFrogger, CROSSINGS, crossingOf, DOORS, homesLeft, hop, newFrogger, POND, stepFrogger, thingsIn } from './frogger';
-import { createGolf, GREEN, hit, HOLES, holeOf, newGolf, nextHole, onGreen, pointsFor, shotFor, stepGolf } from './golf';
+import { createGolf, GREEN, hit, HOLES, holeOf, MOST, newGolf, newMatch, nextHole, onGreen, pointsFor, shotFor, stepGolf, totalOf } from './golf';
 import { createInvaders, newInvaders, shoot, SPACE, stepInvaders, WAVES } from './invaders';
 import { createPong, moveBat, newPong, RIVALS, stepPong, TABLE, TO_WIN } from './pong';
-import { createDisk, type Host } from './program';
+import type { Pen } from './pen';
+import { createDisk, type Host, type Program } from './program';
 import { CLEAR, createSkiing, laySlope, newSkiing, runOf, RUNS, scoreOf, stepSkiing } from './skiing';
 import { textWidth } from './font';
 
@@ -233,12 +234,78 @@ describe('Mini Golf', () => {
     expect(game.state).toBe('over');
     expect([pointsFor(2, 3), pointsFor(3, 3), pointsFor(4, 3), pointsFor(12, 3)]).toEqual([150, 100, 75, 10]);
   });
+  const putt = (game: ReturnType<typeof newGolf>) => {
+    Object.assign(game.ball, { x: holeOf(game.level).cup[0] - 9, y: holeOf(game.level).cup[1] });
+    hit(game, -12, 0);
+    roll(game);
+  };
+  it('takes two players through every hole, each to its end, going first by turns', () => {
+    const game = newMatch(), went: number[] = [];
+    for (let i = 0; i < HOLES.length * 2; i++) {
+      expect(game.level).toBe(Math.floor(i / 2) + 1);
+      went.push(game.match!.turn);
+      putt(game);
+      expect(game.state, `hole ${game.level}`).toBe('in');
+      expect(nextHole(game)).toBe(i === HOLES.length * 2 - 1);
+    }
+    expect(went.slice(0, 6)).toEqual([0, 1, 1, 0, 0, 1]);
+    expect(game.state).toBe('over');
+    expect(game.match!.cards.map(card => card.length)).toEqual([9, 9]);
+    expect(totalOf(game.match!.cards[0])).toBe(9);
+  });
+  it('gives a hole up after so many strokes, only with two', () => {
+    for (const game of [newMatch(), newGolf(1)]) {
+      for (let i = 0; i < MOST; i++) {
+        Object.assign(game.ball, { x: holeOf(1).tee[0], y: holeOf(1).tee[1] });
+        hit(game, -6, 0);
+        roll(game);
+      }
+      expect(game.state).toBe(game.match ? 'in' : 'still');
+      if (game.match) expect(game.match.cards[0]).toEqual([MOST]);
+    }
+  });
   it('comes back from the water to where it was hit from', () => {
     const game = newGolf(8);
     Object.assign(game.ball, { x: 100, y: 30 });
     hit(game, -40, 0);
     roll(game);
     expect(game).toMatchObject({ state: 'still', strokes: 1, ball: { x: 100, y: 30 } });
+  });
+});
+
+describe('two players', () => {
+  const said = (program: Program) => {
+    const list: string[] = [], nothing = () => {};
+    const pen: Pen = { rect: nothing, frame: nothing, box: nothing, sprite: nothing, picture: nothing, text: t => { list.push(t); }, middle: t => { list.push(t); }, button: t => { list.push(t); }, within: (_x, _y, _w, _h, draw) => draw(pen) };
+    program.draw(pen);
+    return list;
+  };
+  it('chooses two at Mini Golf by its button, and one again', () => {
+    const golf = createGolf(host(true)), press = () => {
+      golf.pointer!('down', 160, 160, false);
+      golf.pointer!('up', 160, 160, false);
+    };
+    expect(said(golf)).toContain('2 players');
+    press();
+    expect(said(golf)).toEqual(expect.arrayContaining(['1 player', 'Player 1', 'Player 1: pull back, and let go']));
+    press();
+    expect(said(golf)).toEqual(expect.arrayContaining(['2 players', 'Score 0']));
+  });
+  it('counts the games each has won at Pong, until 2 players is chosen again', () => {
+    const pong = createPong(host(true));
+    pong.key!('2');
+    const play = () => {
+      for (let i = 0; i < 60 * 400 && pong.playing!(); i++) pong.step!(STEP);
+      const list = said(pong);
+      // A press still meant for the ball starts nothing
+      pong.key!(' ');
+      expect(pong.playing!()).toBe(false);
+      for (let i = 0; i < 60; i++) pong.step!(STEP);
+      pong.key!(' ');
+      expect(pong.playing!()).toBe(true);
+      return Number(/(\d) to (\d)/.exec(list.find(t => t.startsWith('Games won'))!)!.slice(1).reduce((a, b) => `${Number(a) + Number(b)}`));
+    };
+    expect([play(), play()]).toEqual([1, 2]);
   });
 });
 

@@ -7,7 +7,7 @@ import type { Host, Program } from './program';
 import { disc, line } from './shapes';
 
 export const SKY = { w: 226, h: 176 };
-const TURN = 4.4, PUSH = 130, SLOWS = 0.55, TOP = 135;
+const TURN = 4.4, PUSH = 130, SLOWS = 0.55, STEADY = 1.3, TOP = 135;
 const SHOT = { fast: 175, lasts: 0.85, again: 0.26, most: 4 };
 /** Round, points, and pace, by size: 1 the smallest */
 const SIZES = [{ r: 0, points: 0, fast: 0 }, { r: 5, points: 100, fast: 44 }, { r: 9, points: 50, fast: 32 }, { r: 15, points: 20, fast: 20 }];
@@ -94,7 +94,7 @@ const crash = (game: AsteroidsGame, chance: Chance) => {
 };
 
 /** `turn`: -1 to 1. `toward`: an angle to turn to, for a pointer, which it does as fast as it can */
-export interface Hands { turn: number; push: boolean; fire: boolean; toward?: number }
+export interface Hands { turn: number; push: boolean; fire: boolean; toward?: number; /** On a phone: it comes to rest sooner, as one hand has both the aiming and the shooting */ steady?: boolean }
 export const stepAsteroids = (game: AsteroidsGame, dt: number, hands: Hands, chance: Chance = Math.random): { fired: boolean } => {
   const { ship } = game, field = fieldOf(game.level), going = game.state === 'playing';
   let fired = false;
@@ -138,7 +138,7 @@ export const stepAsteroids = (game: AsteroidsGame, dt: number, hands: Hands, cha
       ship.vy += (dy / Math.max(far, 1)) * pull;
       if (far < 9 && !game.safe) crash(game, chance);
     }
-    const slows = Math.exp(-SLOWS * dt), pace = Math.hypot(ship.vx, ship.vy), most = pace > TOP ? TOP / pace : 1;
+    const slows = Math.exp(-(hands.steady ? STEADY : SLOWS) * dt), pace = Math.hypot(ship.vx, ship.vy), most = pace > TOP ? TOP / pace : 1;
     ship.vx *= slows * most;
     ship.vy *= slows * most;
     ship.x = mod(ship.x + ship.vx * dt, SKY.w);
@@ -275,7 +275,7 @@ export const createAsteroids = ({ disk, held, play, finger, pick }: Host): Progr
       }
       const { level, lives, score } = game;
       const { fired } = stepAsteroids(game, dt, {
-        turn: Number(isHeld(held, KEYS.right)) - Number(isHeld(held, KEYS.left)), push: isHeld(held, KEYS.up), fire: toward !== undefined || held.has(' '), toward
+        turn: Number(isHeld(held, KEYS.right)) - Number(isHeld(held, KEYS.left)), push: isHeld(held, KEYS.up), fire: toward !== undefined || held.has(' '), toward, steady: finger
       });
       if (still) return 'changed';
       if (game.level > level) {

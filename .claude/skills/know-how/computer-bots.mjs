@@ -204,10 +204,13 @@ const asteroids = async () => {
     });
   });
 };
-/** Looks a few hops ahead before each, four or five a second, and one in twenty-five is a slip */
+/** Looks some hops ahead before each: a careful player four or five times a second, and a hurried one no further than the next hop or two, with more slips */
 const frogger = async () => {
+  for (const [who, ahead, slips] of [['Frogger, careful', 4, 0.04], ['Frogger, hurried', 1, 0.07]]) await crossings(who, ahead, slips);
+};
+const crossings = async (who, ahead, slips) => {
   const { DOORS, hop, newFrogger, stepFrogger } = await load('frogger'), copy = g => ({ ...g, homes: [...g.homes], lost: undefined, note: undefined });
-  await levels('Frogger', 8, 8, (level, chance) => {
+  await levels(who, 8, 8, (level, chance) => {
     const game = newFrogger(level), pause = () => 0.2 + chance() * 0.06;
     let wait = 0.3;
     game.state = 'playing';
@@ -233,9 +236,9 @@ const frogger = async () => {
           if (way) hop(g, way);
           if (g.level > at || g.homes.filter(Boolean).length > full) return { way, worth: 1000 };
           for (let t = 0; t < 0.24 && g.lives === lives; t += TICK) stepFrogger(g, TICK);
-          return { way, worth: g.lives < lives ? -999 : look(g, 4) + chance() * 0.1 };
+          return { way, worth: g.lives < lives ? -999 : look(g, ahead) + chance() * 0.1 };
         }).sort((a, b) => b.worth - a.worth);
-        const { way } = chance() < 0.04 ? ways[1] : ways[0];
+        const { way } = chance() < slips ? ways[1] : ways[0];
         if (way) hop(game, way);
       }
       stepFrogger(game, TICK);
