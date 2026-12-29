@@ -13,7 +13,7 @@
 //   - you can sit down at it (the button, or a click on the screen) and step
 //     back (the button, the wheel); sitting, the pointer is the small
 //     desktop's arrow, each icon opens its program, Games opens them all and
-//     what was played last is on the desktop, the Snail answers at chess,
+//     what was played last is on the desktop, the computer answers at chess,
 //     typing writes, a game moves by itself and waits while you are in
 //     another app; Shut Down and the power button turn it off and on;
 //   - a note is still there after the app is closed and opened, and a note, a
@@ -814,8 +814,8 @@ const inside = async () => {
     await square('e2');
     await square('e4');
     const played = () => t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1') ?? '{}').boards?.chess?.moves?.length ?? 0`);
-    await t.waitFor(`JSON.parse(localStorage.getItem('computer-disk-v1') ?? '{}').boards?.chess?.moves?.length === 2`, 'the Snail to move', 9000).catch(() => {});
-    t.check('Chess: a click on a piece and a square moves it, and the Snail moves back', (await played()) === 2, `${await played()} moves`);
+    await t.waitFor(`JSON.parse(localStorage.getItem('computer-disk-v1') ?? '{}').boards?.chess?.moves?.length === 2`, 'the computer to move', 9000).catch(() => {});
+    t.check('Chess: a click on a piece and a square moves it, and the computer moves back', (await played()) === 2, `${await played()} moves`);
     t.check('…and nothing is drawn while it waits for you', await h.still());
     await t.shot('computer-desktop.png', '.window');
 

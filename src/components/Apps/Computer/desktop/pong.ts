@@ -2,8 +2,9 @@
 // each has a finger on their own half of the screen (input.ts keeps two
 // fingers from being a pinch meanwhile).
 import { BAR, drawWords, isHeld, KEYS } from './arcade';
+import { RUNGS } from './cast';
 import { createLevels } from './levels';
-import { createOpening, opponentAt, opponentLevels, OPPONENTS, type Choice } from './opponents';
+import { createOpening, drawNext, opponentAt, opponentLevels, type Choice } from './opponents';
 import type { Host, Pad, Program } from './program';
 
 export const TABLE = { w: 236, h: 160 };
@@ -111,7 +112,7 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
   const again = () => {
     // A press still meant for the ball starts nothing
     if (wait > 0) return;
-    if (!game?.two && game!.score[0] > game!.score[1]) levels.startAt(Math.min(OPPONENTS.length, game!.level + 1));
+    if (!game?.two && game!.score[0] > game!.score[1]) levels.startAt(Math.min(RUNGS, game!.level + 1));
     begin(game!.two);
   };
   return {
@@ -123,7 +124,7 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
     },
     levels: {
       ...levels,
-      ...opponentLevels,
+      ...opponentLevels('pong'),
       start: level => {
         levels.startAt(level);
         begin(false);
@@ -175,14 +176,14 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
       if (game.over && !counted && !game.two && score[0] > score[1]) {
         counted = true;
         levels.won();
-        levels.reach(Math.min(OPPONENTS.length, game.level + 1));
+        levels.reach(Math.min(RUNGS, game.level + 1));
       }
       return 'changed';
     },
     draw: pen => {
       const { w, h } = TABLE;
       pen.rect(0, 0, w, BAR, 'mist');
-      const names = game?.two ? ['Player 1', 'Player 2'] : ['You', opponentAt(game?.level ?? levels.at()).name];
+      const names = game?.two ? ['Player 1', 'Player 2'] : ['You', opponentAt('pong', game?.level ?? levels.at()).name];
       pen.middle(names[0], w / 4, 4, 'black');
       pen.middle(names[1], (w * 3) / 4, 4, 'black');
       if (game) pen.middle(`First to ${TO_WIN}`, w / 2, 4, 'slate');
@@ -194,10 +195,14 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
         bats.forEach((y, side) => pen.rect(side ? w - BAT.in - BAT.w : BAT.in, Math.round(y - BAT.h / 2), BAT.w, BAT.h, side ? 'orange' : 'sky'));
         if (!over) pen.rect(Math.round(ball.x - BALL / 2), Math.round(ball.y - BALL / 2), BALL, BALL, 'white');
         if (!game || !over) return;
-        const first = score[0] > score[1], next = !game.two && first && game.level < OPPONENTS.length;
-        drawWords(pen, w / 2, 58, game.two ? `Player ${first ? 1 : 2} wins!` : first ? 'You won!' : `The ${names[1]} won`, next ? `Next: the ${opponentAt(game.level + 1).name}` : game.two ? `Games won: ${won[0]} to ${won[1]}` : `${score[0]} to ${score[1]}`, `${finger ? 'Tap' : 'Click'} to ${next ? 'go on' : 'play again'}`);
+        const first = score[0] > score[1], next = !game.two && first && game.level < RUNGS;
+        drawWords(pen, w / 2, 58, game.two ? `Player ${first ? 1 : 2} wins!` : first ? 'You won!' : `The ${names[1]} won`, next ? `Next: the ${opponentAt('pong', game.level + 1).name}` : game.two ? `Games won: ${won[0]} to ${won[1]}` : `${score[0]} to ${score[1]}`, `${finger ? 'Tap' : 'Click'} to ${next ? 'go on' : 'play again'}`);
       });
-      if (!game) opening.draw(pen);
+      if (game) return;
+      opening.draw(pen);
+      // Beside it, on the side they play on, in place of the bat. No plate: raised, it looked like a button
+      pen.rect(w - 50, 66, 50, 60, 'black');
+      drawNext(pen, 'pong', levels.at(), w - 26, 71, 'white', 'silver');
     }
   };
 };

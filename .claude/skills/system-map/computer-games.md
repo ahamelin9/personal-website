@@ -38,9 +38,11 @@ it, are in [`computer.md`](computer.md).
   level select is where it starts, after a game over too, until its window is
   closed. The score starts at 0.
 - **Against the computer** (Checkers, Chess, Connect 4, Pong) a level is an
-  opponent: the Snail, Duck, Cat, Owl and Robot, each better than the last.
+  character, each better than the last. Every game has five of its own
+  (`cast.ts`): the Snail to the Robot at Checkers, a royal court at Chess, sea
+  creatures at Connect 4, and slow to fast animals at Pong.
   Beating one lets the next in, and the level select counts the times beaten.
-- **A tie** counts for neither, and all five opponents hop across the screen,
+- **A tie** counts for neither, and all five of the game's characters hop across the screen,
   once (`drawParade`): Alex wanted something hidden there. Pong can't tie.
 - **Two players** share one screen. On a board, the player to move is at the
   bottom: it turns round after each move, or stays Still if the two sit facing
@@ -100,7 +102,7 @@ After the last arrangement the levels go round again.
 - **Connect 4**: tap a column, or drag along the top and let go.
 - **On a board** you go first. Tap a piece and a dotted square, or drag. A
   finger just beside a square that can be pressed means that one (`meant`).
-  **Hint**, against the computer only, rings what the Robot would play. Undo
+  **Hint**, against the computer only, rings what the best opponent would play. Undo
   takes back your move and the answer. A game left part way is there next time:
   only its moves are kept, and played again on opening, so one that couldn't
   have been is dropped (`replay`).
@@ -165,7 +167,7 @@ at `MOST` positions. Nothing runs while it is your turn.
 - **A bot that plans well makes a level look easy.** At Frogger one that looks
   four hops ahead lost nothing on most levels, and one that looks a hop ahead
   passed about half: that one is closer to a player, so nothing was made harder
-  (2026-12-29). At Pong the Robot loses about 3 matches in 20 to a good player;
+  (2026-12-29). At Pong the last opponent loses about 3 matches in 20 to a good player;
   at none in 20 it was no fun to reach.
 
 ## 5. Decisions
@@ -198,7 +200,9 @@ are done.
    have the right-hand column to themselves, and the rocket is round with a
    caret after its name: in one column with the apps, as squares, they were hard
    to tell apart. The apple menu has Games instead of a list of fifteen, which was too tall.
-9. **Opponents are animals, not Easy and Hard**: someone to beat next. The first
+9. **Opponents are characters, not Easy and Hard**: someone to beat next, and
+   someone new in each game (Alex). The first screen says Play the computer and
+   shows only who is up: all five beside it looked like buttons. The first
    makes real mistakes on purpose, so that anyone can win.
 10. **A phone doesn't zoom under two fingers at Pong**: the app stops the page's
    zoom everywhere, and `shared` says a second finger is a player, not a pinch.

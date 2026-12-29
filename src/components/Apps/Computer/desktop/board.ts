@@ -3,8 +3,9 @@
 // thinks in think.ts, and each game's looks in boardgames.ts. This is what
 // they share: picking up a piece, whose turn it is, Undo, and a game left
 // part way.
+import { CASTS, RUNGS } from './cast';
 import { createLevels } from './levels';
-import { createOpening, drawOpponent, drawParade, opponentAt, opponentLevels, OPPONENTS, PARADE, type Choice } from './opponents';
+import { createOpening, drawCharacter, drawNext, drawParade, opponentAt, opponentLevels, PARADE, type Choice } from './opponents';
 import type { Ink, Pen } from './pen';
 import type { BoardGame, Host, KeptBoard, Program } from './program';
 import { disc } from './shapes';
@@ -129,7 +130,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       delete disk.boards[game];
       return;
     }
-    going = { two: kept.two, level: Math.min(OPPONENTS.length, kept.level), ...again };
+    going = { two: kept.two, level: Math.min(RUNGS, kept.level), ...again };
     // Beating the one it was begun against is what counts
     levels.startAt(going.level);
     takeStock();
@@ -165,7 +166,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     if (going!.two && over.winner !== undefined) won[over.winner]++;
     if (going!.two || over.winner !== 0) return;
     levels.won();
-    levels.reach(Math.min(OPPONENTS.length, going!.level + 1));
+    levels.reach(Math.min(RUNGS, going!.level + 1));
   };
   const undo = () => {
     // A win has been counted
@@ -190,7 +191,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     if (going!.two) begin(true, going!.level);
     else {
       // On to the next one, once this one is beaten
-      if (over?.winner === 0) levels.startAt(Math.min(OPPONENTS.length, going!.level + 1));
+      if (over?.winner === 0) levels.startAt(Math.min(RUNGS, going!.level + 1));
       begin(false, levels.begin());
     }
   };
@@ -210,7 +211,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     return named.map(([id, label], i) => ({ id, label, x: side, y: H - (named.length - i) * 21, w: wide, h: 18 }));
   };
   const END = { x: W / 2 - 62, y: H / 2 - 38, w: 124, h: 76 };
-  const endButtons = () => [{ id: 'again', label: !going!.two && over?.winner === 0 && going!.level < OPPONENTS.length ? `Next: the ${opponentAt(going!.level + 1).name}` : 'Play again', x: END.x + 10, y: END.y + 34, w: END.w - 20, h: 18 }, { id: 'shut', label: 'See the board', x: END.x + 10, y: END.y + 54, w: END.w - 20, h: 18 }];
+  const endButtons = () => [{ id: 'again', label: !going!.two && over?.winner === 0 && going!.level < RUNGS ? `Next: the ${opponentAt(game, going!.level + 1).name}` : 'Play again', x: END.x + 10, y: END.y + 34, w: END.w - 20, h: 18 }, { id: 'shut', label: 'See the board', x: END.x + 10, y: END.y + 54, w: END.w - 20, h: 18 }];
   const becomes = () => choosing!.map((move, i) => ({ move, x: W / 2 - choosing!.length * 14 + i * 28, y: H / 2 - 8, w: 26, h: 26 }));
   const on = <T extends { x: number; y: number; w: number; h: number }>(boxes: T[], x: number, y: number) => boxes.find(b => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h);
 
@@ -265,8 +266,8 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     const s = now(), turn = rules.turn(s), middle = side + wide / 2;
     let y = 4;
     if (!going!.two) {
-      drawOpponent(pen, going!.level, middle - 8, y);
-      pen.middle(opponentAt(going!.level).name, middle, y + 18, 'black', true);
+      drawCharacter(pen, opponentAt(game, going!.level), middle - 8, y);
+      pen.middle(opponentAt(game, going!.level).name, middle, y + 18, 'black', true);
       y += 33;
     } else {
       // The first side's games won, then the other's
@@ -298,7 +299,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     loud: true,
     levels: {
       ...levels,
-      ...opponentLevels,
+      ...opponentLevels(game),
       start: level => {
         levels.startAt(level);
         begin(false, levels.begin());
@@ -456,7 +457,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
         drawPanel(pen);
       } else {
         pen.rect(W, 0, PANEL, H, 'mist');
-        OPPONENTS.forEach((_, i) => drawOpponent(pen, i + 1, side + wide / 2 - 8, 8 + i * Math.floor((H - 12) / OPPONENTS.length)));
+        drawNext(pen, game, levels.at(), side + wide / 2, Math.round(H / 2) - 22);
         opening.draw(pen);
       }
       if (choosing) {
@@ -471,12 +472,12 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       }
       if (over && over.winner === undefined && !slide && tied < PARADE) pen.within(EDGE, H - EDGE - 28, W - EDGE * 2, 28, pen => {
         pen.box(0, 0, W - EDGE * 2, 28, 'mist');
-        drawParade(pen, tied, W - EDGE * 2, 11);
+        drawParade(pen, CASTS[game], tied, W - EDGE * 2, 11);
       });
       if (!over || shut || slide) return;
       pen.box(END.x, END.y, END.w, END.h, 'mist');
       pen.frame(END.x, END.y, END.w, END.h, 'black');
-      const { winner } = over, who = winner === undefined ? 'It\'s a tie!' : going!.two ? `${sides[winner]} wins!` : winner ? `The ${opponentAt(going!.level).name} won` : 'You won!';
+      const { winner } = over, who = winner === undefined ? 'It\'s a tie!' : going!.two ? `${sides[winner]} wins!` : winner ? `The ${opponentAt(game, going!.level).name} won` : 'You won!';
       pen.middle(who, W / 2, END.y + 7, 'black', true);
       pen.middle(going!.two && winner !== undefined ? `${sides[0]} ${won[0]}, ${sides[1]} ${won[1]}` : over.why, W / 2, END.y + 20, 'slate');
       for (const b of endButtons()) pen.button(b.label, b.x, b.y, b.w, b.h, pushed === b.id);

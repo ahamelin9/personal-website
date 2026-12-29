@@ -2,6 +2,7 @@
 // catapult and let go. The fewer strokes, the more points.
 import { BAR, drawBar, drawWords } from './arcade';
 import { createLevels } from './levels';
+import { PARTY } from './cast';
 import { drawParade, PARADE } from './opponents';
 import { INKS, type Ink, type Pen } from './pen';
 import type { Host, Program } from './program';
@@ -424,7 +425,7 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
         if (match && game.state === 'over') {
           const [a, b] = match.cards.map(totalOf);
           drawCard(pen, game, a === b ? 'It\'s a tie!' : `Player ${a < b ? 1 : 2} wins!`, `Games won: ${won[0]} to ${won[1]}`, again);
-          if (a === b) drawParade(pen, tied, GREEN.w, GREEN.h - 20);
+          if (a === b) drawParade(pen, PARTY, tied, GREEN.w, GREEN.h - 20);
         } else if (match && game.state === 'in') {
           if (bothIn(game)) drawCard(pen, game, `Hole ${game.level}`, on);
           else drawWords(pen, GREEN.w / 2, 54, said, `Now Player ${3 - player}`, on);

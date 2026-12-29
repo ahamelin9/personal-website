@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { replay } from './board';
 import { createCheckers, createChess, createConnect } from './boardgames';
+import { CASTS, PARTY, RUNGS } from './cast';
 import { CHECKERS, CHECKERS_SKILLS, type Checkers } from './checkers';
 import { CHESS, CHESS_SKILLS, inCheck, KING, QUEEN, type Chess } from './chess';
 import { CONNECT, CONNECT_SKILLS, fourIn } from './connect';
+import { textWidth } from './font';
 import type { Pen } from './pen';
 import { createDisk, type Disk, type Host, type Program } from './program';
 import { think, type Rules, type Skill } from './think';
@@ -120,6 +122,21 @@ describe('Connect 4', () => {
 });
 
 describe('the five opponents', () => {
+  it('are five in each game, all different, and drawn to size in inks that are named', () => {
+    const all = Object.values(CASTS);
+    for (const cast of all) expect(cast).toHaveLength(RUNGS);
+    expect(new Set(all.flat().map(who => who.name)).size).toBe(all.length * RUNGS);
+    for (const { name, rows, key } of [...all.flat(), ...PARTY]) {
+      expect(rows, name).toHaveLength(14);
+      for (const row of rows) {
+        expect(row, name).toHaveLength(16);
+        for (const dot of row) if (dot !== '.') expect(key[dot], `${name} ${dot}`).toBeDefined();
+      }
+      // Under the picture beside the board, and in "Next: the …"
+      expect(textWidth(name, true), name).toBeLessThanOrEqual(58);
+      expect(textWidth(`Next: the ${name}`), name).toBeLessThanOrEqual(100);
+    }
+  });
   it.each([['Checkers', CHECKERS_SKILLS], ['Chess', CHESS_SKILLS], ['Connect 4', CONNECT_SKILLS]] as const)('get better one by one at %s', (_, skills) => {
     expect(skills).toHaveLength(5);
     skills.slice(1).forEach((skill, i) => {
@@ -154,7 +171,7 @@ describe('a game on a board', () => {
 
   it('asks who is playing, and answers the player\'s move', () => {
     const { program, disk, click, wait, square, said } = make(createChess);
-    expect(said()).toEqual(expect.arrayContaining(['Play the Snail', '2 players', 'Level 1']));
+    expect(said()).toEqual(expect.arrayContaining(['Play the computer', '2 players', 'Level 1', 'Jester']));
     program.key!('Enter');
     expect(program.step!(0.05)).toBe('rest');
     click(...square('e2'));
@@ -226,13 +243,13 @@ describe('a game on a board', () => {
     program.key!('Enter');
     click(2 + 3 * 27 + 13, 60);
     wait(1);
-    expect(said()).toEqual(expect.arrayContaining(['You won!', 'Next: the Duck']));
+    expect(said()).toEqual(expect.arrayContaining(['You won!', 'Next: the Crab']));
     program.key!('u');
     expect(disk.levels.connect).toEqual({ reached: 2 });
     expect(disk.bestFrom.connect).toEqual([1]);
     expect(disk.boards.connect).toBeUndefined();
     program.key!('Enter');
-    expect(said()).toContain('Duck');
+    expect(said()).toContain('Crab');
     expect(program.levels!.at()).toBe(2);
   });
   it('suggests a good move, only against the computer', () => {
