@@ -425,7 +425,7 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
     levels: {
       ...levels,
       start: level => {
-        levels.reach(level);
+        levels.startAt(level);
         fresh();
       },
       goal: () => 'eat every dot',

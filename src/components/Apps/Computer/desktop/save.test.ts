@@ -10,7 +10,7 @@ describe('what the computer keeps', () => {
     disk.muted = true;
     disk.best = { snake: 4, bricks: 90, pacman: 1200, tetris: 1766, mines: 41, solitaire: 305 };
     disk.wins = 3;
-    disk.levels.snake = { at: 2, reached: 5 };
+    disk.levels.snake = { reached: 5 };
     disk.bestFrom.snake = [12, 0, 7];
     disk.painting = blankPaper();
     disk.painting.forEach((_, i) => { disk.painting![i] = i % 16; });
@@ -31,14 +31,14 @@ describe('what the computer keeps', () => {
     expect(unpackDisk(JSON.stringify({ note: 'a'.repeat(9000) })).note).toHaveLength(4000);
   });
 
-  it('never starts a game past the furthest level reached, and keeps the further of two tabs', () => {
+  it('keeps the furthest level reached, not the level a game was at as it once did, and the further of two tabs', () => {
     const read = (levels: unknown) => unpackDisk(JSON.stringify({ levels })).levels;
-    expect(read({ snake: { at: 9, reached: 4 }, bricks: { at: 0, reached: -2 }, pacman: null, tetris: 'x' })).toEqual({ ...createDisk().levels, snake: { at: 4, reached: 4 } });
+    expect(read({ snake: { at: 9, reached: 4 }, bricks: { at: 0, reached: -2 }, pacman: null, tetris: 'x' })).toEqual({ ...createDisk().levels, snake: { reached: 4 } });
     const mine = createDisk(), other = createDisk();
-    mine.levels.tetris = { at: 2, reached: 2 };
-    other.levels.tetris = { at: 1, reached: 6 };
+    mine.levels.tetris = { reached: 2 };
+    other.levels.tetris = { reached: 6 };
     keepBest(mine, other);
-    expect(mine.levels.tetris).toEqual({ at: 2, reached: 6 });
+    expect(mine.levels.tetris).toEqual({ reached: 6 });
   });
 
   it('takes the better of two tabs: more points, but fewer seconds', () => {

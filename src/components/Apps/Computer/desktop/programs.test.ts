@@ -387,22 +387,24 @@ describe('Tetris levels', () => {
 describe('Picking a level', () => {
   const host = (reached: number): Host => {
     const disk = createDisk();
-    for (const game of Object.values(disk.levels)) Object.assign(game, { reached, at: reached });
+    for (const game of Object.values(disk.levels)) game.reached = reached;
     return { disk, held: new Set<string>(), play: () => {}, finger: false, pick: () => {} };
   };
   const GAMES = [['Snake', createSnake, 'ArrowUp'], ['Bricks', createBricks, ' '], ['Pac-Man', createPacMan, 'ArrowLeft'], ['Tetris', createTetris, 'ArrowLeft']] as const;
   it.each(GAMES)('%s starts from the level select only at a level that has been reached', (_, create, start) => {
     const { disk, ...rest } = host(3), game = create({ disk, ...rest }), levels = game.levels!, select = openSelect(levels);
-    expect(select).toEqual({ page: 0, marked: 3 });
+    // However far anyone has got, it opens at level 1
+    expect(select).toEqual({ page: 0, marked: 1 });
     expect(choose(levels, select, 4)).toBe(false);
     expect(select).toMatchObject({ marked: 4, refused: true });
-    expect(levels.at()).toBe(3);
+    expect(levels.at()).toBe(1);
     expect(choose(levels, select, 2)).toBe(true);
+    expect(levels.at()).toBe(2);
     expect(game.playing!()).toBe(false);
     game.key!(start);
     expect(game.playing!()).toBe(true);
     // Starting again lower loses nothing
-    expect(Object.values(disk.levels)).toContainEqual({ at: 2, reached: 3 });
+    expect(Object.values(disk.levels)).toContainEqual({ reached: 3 });
   });
   it.each(GAMES)('%s has room for the whole grid, and for a picture in each tile', (_, create) => {
     const game = create(host(10)), levels = game.levels!, { width, height } = game, found = new Map<unknown, number>();
@@ -416,6 +418,8 @@ describe('Picking a level', () => {
   });
   it('turns to the next page only once the last level on this one is reached, and works by keys', () => {
     const nine = createBricks(host(9)).levels!, ten = createBricks(host(10)).levels!, select = openSelect(ten);
+    ten.start(10);
+    select.marked = ten.at();
     expect(targetAt(nine, openSelect(nine), 200, 156, 190, 150)).toBeUndefined();
     expect(targetAt(ten, select, 200, 156, 190, 150)).toBe('after');
     expect(chooseByKey(ten, select, 'ArrowRight')).toBe(false);
@@ -432,13 +436,14 @@ describe('Picking a level', () => {
   });
   it('keeps the best score for the level a game began at, however far it got', () => {
     const { disk, ...rest } = host(4), levels = createLevels(disk, 'pacman', 0, 0, rest.pick);
-    levels.reach(3);
+    levels.startAt(3);
     levels.begin();
     levels.score(500);
     levels.reach(4);
     levels.score(900);
     levels.score(200);
     expect([1, 2, 3, 4].map(levels.bestFrom)).toEqual([0, 0, 900, 0]);
+    levels.startAt(4);
     levels.begin();
     levels.score(700);
     expect(disk.bestFrom.pacman).toEqual([0, 0, 900, 700]);
@@ -466,9 +471,19 @@ describe('Picking a level', () => {
   it('has room for a score in the narrowest tile', () => {
     for (const points of [99999, 999999, 88000000]) expect(textWidth(short(points), false)).toBeLessThanOrEqual(30);
   });
-  it('starts again at the level it ended on', () => {
-    const { disk, ...rest } = host(1), bricks = createBricks({ disk, ...rest });
-    disk.levels.bricks = Object.assign(disk.levels.bricks, { reached: 4 });
+  it('starts again at the level picked, not the one it was lost on', () => {
+    const levels = createLevels(host(1).disk, 'snake', 0, 0, () => {});
+    expect(levels.begin()).toBe(1);
+    levels.reach(2);
+    levels.reach(3);
+    expect([levels.at(), levels.begin(), levels.at(), levels.reached()]).toEqual([3, 1, 1, 3]);
+    levels.startAt(2);
+    levels.begin();
+    levels.reach(3);
+    expect(levels.begin()).toBe(2);
+  });
+  it('stays at the level picked after a game over', () => {
+    const bricks = createBricks(host(4));
     bricks.levels!.start(4);
     for (let life = 0; life < 3; life++) {
       bricks.key!(' ');
@@ -477,7 +492,7 @@ describe('Picking a level', () => {
     }
     bricks.key!(' ');
     expect(bricks.playing!()).toBe(false);
-    expect(disk.levels.bricks).toEqual({ at: 4, reached: 4 });
+    expect([bricks.levels!.at(), bricks.levels!.reached()]).toEqual([4, 4]);
   });
 });
 

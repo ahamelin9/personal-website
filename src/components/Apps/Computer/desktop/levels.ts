@@ -18,23 +18,25 @@ const BUTTON = { w: 84, h: 17 }, SLACK = 3;
 /** `middle` and `top`: where the game draws its button. `pick` opens the level select */
 export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: number, pick: () => void) => {
   const kept = disk.levels[game], best = disk.bestFrom[game];
-  let from = kept.at;
+  // Level 1 each time the game is opened, so that anyone handed the phone gets the easy one (Alex)
+  let from = 1, now = 1;
   return {
-    /** The one to start at: the last one picked or played */
-    at: () => kept.at,
+    at: () => now,
     reached: () => kept.reached,
     bestFrom: (level: number) => best[level - 1] ?? 0,
-    /** The level for a new game, which its score then counts for however far it gets */
-    begin: () => (from = kept.at),
+    /** The level for a new game: the one last picked, not the one last lost on. Its score counts for that one, however far it gets */
+    begin: () => (now = from),
     score: (points: number) => {
       disk.best[game] = Math.max(disk.best[game], points);
       if (points <= (best[from - 1] ?? 0)) return;
       while (best.length < from) best.push(0);
       best[from - 1] = points;
     },
-    /** A level has begun, or was picked, so it can be started from after this */
+    /** Picked in the level select: new games start there until this one is closed */
+    startAt: (level: number) => { from = level; },
+    /** A level has begun, so it can be picked after this */
     reach: (level: number) => {
-      kept.at = level;
+      now = level;
       kept.reached = Math.max(kept.reached, level);
     },
     /** True if the press was on the button */
@@ -47,7 +49,7 @@ export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: n
       const left = Math.round(middle - BUTTON.w / 2);
       pen.box(left, top, BUTTON.w, BUTTON.h, 'mist');
       pen.sprite(SQUARES, left + 7, top + 5, { x: 'purple' });
-      pen.middle(`Level ${kept.at}`, left + BUTTON.w / 2 + 8, top + 5, 'black', true);
+      pen.middle(`Level ${now}`, left + BUTTON.w / 2 + 8, top + 5, 'black', true);
     }
   };
 };

@@ -33,10 +33,12 @@ try {
         missing.push(game);
         continue;
       }
-      if (disk.levels[game]) Object.assign(disk.levels[game], { at: level, reached: level });
+      if (disk.levels[game]) disk.levels[game].reached = level;
       const desktop = createDesktop(disk, () => {}, false), x = 294 - Math.floor(at / 5) * 50, y = 32 + (at % 5) * 43;
       desktop.pointer('down', x, y);
       desktop.pointer('up', x, y);
+      // A game opens at level 1: this one is picked, as a player would
+      if (level > 1) for (const key of ['l', ...Array(level - 1).fill('ArrowRight'), 'Enter']) desktop.key(key);
       for (const key of keys) desktop.key(key);
       for (let time = 0; time < seconds; time += 1 / 60) desktop.step(1 / 60);
       const small = document.createElement('canvas'), large = document.createElement('canvas'), box = document.createElement('div');

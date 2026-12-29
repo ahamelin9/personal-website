@@ -34,11 +34,8 @@ export const unpackDisk = (text: string | null): Disk => {
   const best = (typeof kept.best === 'object' && kept.best !== null ? kept.best : {}) as Record<string, unknown>;
   for (const game of LEVEL_GAMES) disk.best[game] = whole(best[game]) ?? 0;
   for (const game of TIMED) disk.best[game] = whole(best[game]);
-  const levels = (typeof kept.levels === 'object' && kept.levels !== null ? kept.levels : {}) as Record<string, { at?: unknown; reached?: unknown } | null | undefined>;
-  for (const game of LEVEL_GAMES) {
-    const reached = Math.min(99, Math.max(1, whole(levels[game]?.reached) ?? 1));
-    disk.levels[game] = { reached, at: Math.min(reached, Math.max(1, whole(levels[game]?.at) ?? 1)) };
-  }
+  const levels = (typeof kept.levels === 'object' && kept.levels !== null ? kept.levels : {}) as Record<string, { reached?: unknown } | null | undefined>;
+  for (const game of LEVEL_GAMES) disk.levels[game] = { reached: Math.min(99, Math.max(1, whole(levels[game]?.reached) ?? 1)) };
   const from = (typeof kept.bestFrom === 'object' && kept.bestFrom !== null ? kept.bestFrom : {}) as Record<string, unknown>;
   for (const game of LEVEL_GAMES) {
     const list = from[game];

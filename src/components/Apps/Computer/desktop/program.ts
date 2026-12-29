@@ -82,8 +82,8 @@ export interface Disk {
   note: string;
   painting?: Uint8Array;
   best: { snake: number; bricks: number; pacman: number; tetris: number } & Partial<Record<Timed, number>>;
-  /** The level each game starts at, and the furthest one got to (levels.ts) */
-  levels: Record<LevelGame, { at: number; reached: number }>;
+  /** The furthest level got to in each game (levels.ts) */
+  levels: Record<LevelGame, { reached: number }>;
   /** The best score of a game begun at each level, the first level's first; 0 for none */
   bestFrom: Record<LevelGame, number[]>;
   /** Games of Solitaire won */
@@ -93,7 +93,7 @@ export interface Disk {
   muted: boolean;
 }
 
-const first = () => ({ at: 1, reached: 1 });
+const first = () => ({ reached: 1 });
 export const createDisk = (): Disk => ({
   note: '', best: { snake: 0, bricks: 0, pacman: 0, tetris: 0 }, muted: false, wins: 0,
   levels: { snake: first(), bricks: first(), pacman: first(), tetris: first() },

@@ -152,7 +152,7 @@ describe('the small desktop', () => {
       desktop.draw(pen);
       return said;
     };
-    disk.levels.bricks = { at: 1, reached: 2 };
+    disk.levels.bricks = { reached: 2 };
     icon(3);
     expect(desktop.about()).toMatchObject({ canPick: true, picking: false });
     desktop.key(' ');
@@ -176,10 +176,18 @@ describe('the small desktop', () => {
     desktop.key('ArrowLeft');
     desktop.key(' ');
     expect(desktop.about()).toMatchObject({ picking: false, paused: false, canPause: false });
-    expect(disk.levels.bricks).toEqual({ at: 2, reached: 2 });
+    expect(said()).toContain('Level 2');
     // And from the first screen's own button
     click(34 + 3 + width / 2, 170);
     expect(desktop.about().picking).toBe(true);
+    desktop.levels();
+    // Closed and opened again, it is back at level 1, with level 2 still there to pick
+    click(34 + 8, 36);
+    expect(desktop.about().canPick).toBe(false);
+    icon(3);
+    expect(said()).toContain('Level 1');
+    expect(said()).not.toContain('Level 2');
+    expect(disk.levels.bricks).toEqual({ reached: 2 });
     icon(0);
     expect(desktop.about().canPick).toBe(false);
   });

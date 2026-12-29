@@ -212,7 +212,7 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
     levels: {
       ...levels,
       start: level => {
-        levels.reach(level);
+        levels.startAt(level);
         fresh();
       },
       goal: () => 'break every brick',

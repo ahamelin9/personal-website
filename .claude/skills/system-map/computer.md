@@ -44,7 +44,8 @@ a channel like any other. The room round it has its own file,
   themselves when you go to another app, tab or window. They make sounds;
   M, the title's other button or the toolbar's turns those off.
 - **Levels** in Bricks, Pac-Man, Snake and Tetris, each different from the last,
-  with a **level select** to start from any reached so far.
+  with a **level select** to start from any reached so far. A game opens at
+  level 1.
   **Solitaire** keeps a game left part way, and **Mines** never needs a guess
   ([`computer-games.md`](computer-games.md)).
 - **On a phone**, sitting down puts the screen at the top and shows the

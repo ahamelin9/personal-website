@@ -154,7 +154,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
     levels: {
       ...levels,
       start: level => {
-        levels.reach(level);
+        levels.startAt(level);
         fresh();
       },
       goal: level => `eat ${applesAt(level)} apples`,

@@ -28,8 +28,9 @@ it, are in [`computer.md`](computer.md).
   each game counts that down as it is played ("7 apples to go"). The best score
   is in that place when nothing is being played; Tetris has room for both.
 - Under each level is the best score of a game begun there, however far it got.
-- After a game over, the first screen is set to the level that was lost on. The
-  score starts at 0.
+- **A game opens at level 1**, however far anyone has got. One picked in the
+  level select is where it starts, after a game over too, until its window is
+  closed. The score starts at 0.
 
 ## 2. Each game
 
@@ -71,8 +72,9 @@ After the last arrangement the levels go round again.
 A game with levels:
 
 - makes a `createLevels` (`levels.ts`) for its first screen, state `waiting`;
-- calls `begin()` as a new game is made, `reach` as a level begins, and `score`
-  with its points;
+- calls `begin()` as a new game is made, `startAt` when a level is picked,
+  `reach` as one begins, and `score` with its points. Only the furthest reached
+  is saved;
 - hands the desktop its `levels`: how to start one, what ends it (`goal`, a few
   words for a given level), and a small picture of each, 26 by 30 dots at most,
   so ten fit in Tetris's narrow window.
@@ -104,7 +106,8 @@ Snake's went from one point an apple to between one and ten.
 All Alex's, 2026-12-29, mostly from playing on a phone.
 
 1. **Levels that change the arrangement, a choice of where to start, and
-   padlocks on those ahead**, so that losing doesn't mean level 1 again. The
+   padlocks on those ahead.** Unless one is picked it is level 1: a game used to
+   open where it was left, and someone handed the phone would get level 7. The
    choice was ◀ ▶ arrows on the first screen at first; Alex looked for a button
    and a grid, so there is one way to pick, and it can be reached mid-game. A
    level ahead shows its picture in grey: something to play towards.
