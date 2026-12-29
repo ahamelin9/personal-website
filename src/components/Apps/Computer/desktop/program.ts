@@ -1,4 +1,5 @@
 import type { Pen } from './pen';
+import type { KeptGame } from './solitaire';
 import type { SoundName } from './sounds';
 
 export type PointerKind = 'down' | 'move' | 'up';
@@ -77,6 +78,8 @@ export interface Disk {
   levels: Record<LevelGame, { at: number; reached: number }>;
   /** Games of Solitaire won */
   wins: number;
+  /** The game of it left part way */
+  solitaire?: KeptGame;
   muted: boolean;
 }
 

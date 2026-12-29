@@ -45,13 +45,15 @@ a channel like any other. The room round it has its own file,
   to that. After a game over the first screen is set to the level that was lost
   on; the score starts at 0.
 - **Solitaire**: drag a card, or tap it and it goes where it best fits. Undo goes
-  all the way back. With every card open it finishes by itself.
+  all the way back. With every card open it finishes by itself. A game left part
+  way is still there next time (without its Undo). New asks first: new cards, or
+  the same ones again.
 - **On a phone**, sitting down puts the screen at the top and shows the
   keyboard and mouse under it, both working; for Note Pad it comes in close on
   the letters. A game has thumb-sized buttons, and where the phone is too short
   for both, they take the keyboard's place. Sideways, they are either side.
-- The note, the painting, the best scores, the levels reached, the games of
-  Solitaire won and the sound being off are kept in the browser between visits.
+- The note, the painting, the best scores, the levels reached, the game of
+  Solitaire under way, how many were won and the sound being off are kept in the browser between visits.
 - Five case colours: Teal, Grape, Strawberry, Tangerine and Graphite. The
   choice isn't saved.
 - It stands on a maple desk in a boho study full of plants. It is day there in
@@ -173,7 +175,7 @@ true of it (Alex, 2026-12-28).
 | File in `desktop/` | Holds |
 |---|---|
 | `desktop.ts` | The menu bar, icons, windows, starting and shutting down |
-| `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, the levels, the Solitaire wins and whether the sound is off |
+| `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, the levels, the game of Solitaire, its wins and whether the sound is off |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
 | `levels.ts` | The level to start at, and the level select with its padlocks. `desktop.ts` opens it over the game |
 | `cards.ts` | Solitaire's cards as small pictures, each worked out once |
@@ -196,7 +198,9 @@ true of it (Alex, 2026-12-28).
     four, or a dot out of reach.
   - Snake: eight apples to a level, then walls from `WALLS` and a short snake
     again. The row it starts along stays clear; the tests refuse dead ends.
-  - Tetris: the pieces' colours only. The empty well is the game.
+  - Tetris: the pieces' colours and the speed. A game picked at level 3 or later
+    begins with messy rows, two and then one more a level, up to seven. Going up
+    in a game adds none. The panel counts down the rows to the next level.
   - Mines has none: its best time would mean nothing across sizes.
 - **A game with levels** makes a `createLevels` for its first screen (state
   `waiting`), asks it `at()` for a new game, tells it `reach` as a level begins,
@@ -297,7 +301,9 @@ sound, can't be proved there: ask Alex to try them. Know-how's `feature-checks.m
    quick, and it needs no keys. The choice was ◀ ▶ arrows on the first screen
    at first; Alex looked for a button and a grid the same day, so there is one
    way to pick, and it can be reached mid-game. A level ahead shows its
-   picture in grey (Alex): something to play towards.
+   picture in grey (Alex): something to play towards. Tetris was to keep an empty well, but
+   then its levels looked like no more than new colours (Alex asked), so it got
+   the messy rows and the countdown.
 
 ## 9. Ideas not done yet
 

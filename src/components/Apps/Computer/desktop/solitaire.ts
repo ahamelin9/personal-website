@@ -20,14 +20,36 @@ export type Place = { at: 'waste' } | { at: 'home'; suit: number } | { at: 'colu
 type Chance = () => number;
 const DECK = 52;
 
-export const deal = (chance: Chance = Math.random): Table => {
-  const left = Array.from({ length: DECK }, (_, card) => card), pack: number[] = [];
-  while (left.length) pack.push(left.splice(Math.floor(chance() * left.length), 1)[0]);
+export const shuffle = (chance: Chance = Math.random) => {
+  const left = Array.from({ length: DECK }, (_, card) => card), order: number[] = [];
+  while (left.length) order.push(left.splice(Math.floor(chance() * left.length), 1)[0]);
+  return order;
+};
+/** The table those cards make, always the same one */
+export const lay = (order: number[]): Table => {
+  const pack = [...order];
   const columns = Array.from({ length: 7 }, (_, i) => ({ down: pack.splice(0, i), up: pack.splice(0, 1) }));
   return { pack, waste: [], homes: [0, 0, 0, 0], columns };
 };
 const copy = ({ pack, waste, homes, columns }: Table): Table =>
   ({ pack: [...pack], waste: [...waste], homes: [...homes], columns: columns.map(c => ({ down: [...c.down], up: [...c.up] })) });
+
+/** A game left part way: the table, and the order it was dealt in, to start it over */
+export interface KeptGame { order: number[]; table: Table }
+/** One read back from the browser, unless anything in it couldn't be so */
+export const readGame = (kept: unknown): KeptGame | undefined => {
+  try {
+    const { order, table } = kept as KeptGame, { pack, waste, homes, columns } = copy(table);
+    if (homes.length !== 4 || !homes.every(n => Number.isInteger(n) && n >= 0 && n <= 13)) return undefined;
+    const whole = (cards: number[]) => cards.length === DECK && [...cards].sort((a, b) => a - b).every((card, i) => card === i);
+    const home = homes.flatMap((n, suit) => Array.from({ length: n }, (_, i) => suit * 13 + i));
+    const good = whole([...order]) && columns.length === 7 && whole([...pack, ...waste, ...home, ...columns.flatMap(c => [...c.down, ...c.up])])
+      && columns.every(({ down, up }) => (up.length > 0 || !down.length) && up.every((card, i) => !i || (isRed(card) !== isRed(up[i - 1]) && rankOf(card) === rankOf(up[i - 1]) - 1)));
+    return good ? { order: [...order], table: { pack, waste, homes, columns } } : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 /** The next card off the pack; or the pack turned over again, once it is used up */
 export const draw = (table: Table) => {
@@ -98,7 +120,10 @@ const WIDTH = 256, HEIGHT = 200, STEP = CARD.w + 4, TOP = 4, UNDER = 50;
 /** How far apart the cards in a column are, shut and open; the open ones close up when there are many */
 const SHUT = 3, OPEN = 11;
 const FELT = 'green';
-const UNDO = { x: 4 + STEP * 2, y: 14, w: CARD.w, h: 18 };
+const UNDO = { x: 4 + STEP * 2, y: TOP, w: CARD.w, h: 20 }, NEW = { ...UNDO, y: TOP + 23 };
+/** What New asks, as it would end a game under way */
+const ASK = { x: WIDTH / 2 - 62, y: 64, w: 124, h: 92 };
+const ANSWERS = ['New cards', 'Same cards', 'Cancel'].map((label, i) => ({ label, x: ASK.x + 12, y: ASK.y + 22 + i * 22, w: ASK.w - 24, h: 19 }));
 const PACK = { x: 4, y: TOP }, WASTE = { x: 4 + STEP, y: TOP };
 const homeX = (suit: number) => 4 + STEP * (3 + suit);
 const openStep = ({ down, up }: Column) => (up.length < 2 ? OPEN : Math.min(OPEN, Math.floor((HEIGHT - UNDER - CARD.h - 2 - down.length * SHUT) / (up.length - 1))));
@@ -115,14 +140,14 @@ export const placeAt = (table: Table, x: number, y: number): Place | undefined =
   const from = there.up.findLastIndex((_, i) => over(x, y, 0, cardTop(there, i), WIDTH));
   return from < 0 ? undefined : { at: 'column', column, from };
 };
-/** Where it is allowed to go and mostly lies over */
+/** Where it is allowed to go and mostly lies over. An edge over the next pile is not enough: a third of its width is */
 const placeUnder = (table: Table, from: Place, x: number, y: number) => {
   let best: Place | undefined, most = 0;
   for (const to of [...HOMES, ...COLUMNS]) {
     if (!canMove(table, from, to)) continue;
     const left = to.at === 'home' ? homeX(to.suit) : to.at === 'column' ? 4 + to.column * STEP : 0;
     const across = CARD.w - Math.abs(x - left), down = to.at === 'home' ? CARD.h - Math.abs(y - TOP) : Math.min(CARD.h, y + CARD.h - UNDER);
-    const covers = across > 0 && down > 0 ? across * down : 0;
+    const covers = across >= CARD.w / 3 && down > 0 ? across * down : 0;
     if (covers > most) [best, most] = [to, covers];
   }
   return best;
@@ -132,7 +157,7 @@ const placeUnder = (table: Table, from: Place, x: number, y: number) => {
 interface Thrown { card: number; x: number; y: number; vx: number; vy: number }
 
 export const createSolitaire = ({ disk, play, finger }: Host): Program => {
-  let table = deal();
+  let order = disk.solitaire?.order ?? shuffle(), table = disk.solitaire?.table ?? lay(order), asking = false;
   /** How it was before each move, for Undo */
   let past: Table[] = [];
   let drag: { from: Place; cards: number[]; x: number; y: number; dx: number; dy: number; moved: boolean } | undefined;
@@ -140,28 +165,46 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
   let thrown: Thrown[] = [], left: number[] = [], untilNext = 0;
   const trail = new Uint8Array(WIDTH * HEIGHT);
 
-  const fresh = () => {
-    table = deal();
+  /** With no move made there is nothing to keep */
+  const store = () => { disk.solitaire = { order, table }; };
+  const begin = (cards: number[]) => {
+    order = cards;
+    table = lay(order);
     past = [];
-    drag = undefined;
+    drag = disk.solitaire = undefined;
+    asking = false;
     state = 'playing';
+  };
+  const fresh = () => begin(shuffle());
+  const ask = () => {
+    if (disk.solitaire) asking = true;
+    else fresh();
+  };
+  const answer = (label: string | undefined) => {
+    asking = false;
+    if (label === 'New cards') fresh();
+    else if (label === 'Same cards') begin(order);
   };
   const undo = () => {
     const before = state === 'playing' && past.pop();
     if (!before) return;
     table = before;
+    store();
     play('turn');
   };
+  const end = () => {
+    state = 'finishing';
+    wait = 0.3;
+  };
+  if (isEasy(table)) end();
   /** Does something to the table that can be undone; false if it couldn't be done */
   const change = (act: (t: Table) => boolean | void) => {
     const before = copy(table);
     if (act(table) === false) return false;
     past.push(before);
+    store();
     if (isWon(table)) win();
-    else if (isEasy(table)) {
-      state = 'finishing';
-      wait = 0.3;
-    }
+    else if (isEasy(table)) end();
     return true;
   };
   const next = () => {
@@ -190,6 +233,7 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
   };
   const win = () => {
     disk.wins++;
+    disk.solitaire = undefined;
     play('four');
     state = 'throwing';
     wait = 0;
@@ -233,6 +277,8 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
         if (key === ' ' || key === 'Enter') fresh();
       } else if (state === 'throwing') state = 'won';
       else if (state !== 'playing' || drag) return;
+      else if (asking) answer(ANSWERS.find(a => a.label[0].toLowerCase() === key.toLowerCase())?.label);
+      else if (key.toLowerCase() === 'n') ask();
       else if (key === ' ' || key === 'Enter') next();
       else if (key === 'Backspace' || key.toLowerCase() === 'z' || key.toLowerCase() === 'u') undo();
     },
@@ -241,8 +287,13 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
         if (state === 'won') fresh();
         else if (state === 'throwing') state = 'won';
         else if (state !== 'playing') return;
-        else if (over(x, y, PACK.x, PACK.y)) next();
+        else if (asking) {
+          // A press beside the buttons does nothing, and one outside the box puts it away
+          const label = ANSWERS.find(a => over(x, y, a.x, a.y, a.w, a.h))?.label;
+          if (label || !over(x, y, ASK.x, ASK.y, ASK.w, ASK.h)) answer(label);
+        } else if (over(x, y, PACK.x, PACK.y)) next();
         else if (over(x, y, UNDO.x, UNDO.y, UNDO.w, UNDO.h)) undo();
+        else if (over(x, y, NEW.x, NEW.y, NEW.w, NEW.h)) ask();
         else {
           const from = placeAt(table, x, y);
           if (!from) return;
@@ -294,6 +345,7 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
       slot(pen, WASTE.x, WASTE.y);
       cards(pen, (from?.at === 'waste' ? table.waste.slice(0, -1) : table.waste).slice(-1), WASTE.x, WASTE.y, 0);
       pen.button('Undo', UNDO.x, UNDO.y, UNDO.w, UNDO.h);
+      pen.button('New', NEW.x, NEW.y, NEW.w, NEW.h);
       table.homes.forEach((n, suit) => {
         const showing = from?.at === 'home' && from.suit === suit ? n - 1 : n;
         slot(pen, homeX(suit), TOP);
@@ -307,6 +359,11 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
         cards(pen, open, x, cardTop(column, 0), openStep(column));
       });
       if (drag) cards(pen, drag.cards, drag.x, drag.y, drag.from.at === 'column' ? openStep(table.columns[drag.from.column]) : OPEN);
+      if (!asking) return;
+      pen.box(ASK.x, ASK.y, ASK.w, ASK.h, 'mist');
+      pen.frame(ASK.x, ASK.y, ASK.w, ASK.h, 'black');
+      pen.middle('Start over with', WIDTH / 2, ASK.y + 8, 'black', true);
+      for (const a of ANSWERS) pen.button(a.label, a.x, a.y, a.w, a.h);
     }
   };
 };

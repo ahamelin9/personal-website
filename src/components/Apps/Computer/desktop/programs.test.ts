@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { batWidth, createBricks, launch, moveBalls, moveBat, newBricks, ROOM, WALL, WALLS } from './bricks';
 import { CARD, isRed, rankOf, suitOf, widestName } from './cards';
+import { textWidth } from './font';
 import { choose, chooseByKey, openSelect, PAGE, targetAt } from './levels';
 import { BOARD, flagSquare, newMines, openSquare } from './mines';
 import { typeKey } from './notepad';
 import { createPacMan, isOpen, mazeOf, MAZES, newPacMan, SIZE, stepPacMan, turnPac, type PacGame, type Way } from './pacman';
 import { blankPaper, fill, PAPER, stroke } from './paint';
-import { createDisk, type Host } from './program';
+import { createDisk, type Disk, type Host } from './program';
+import { packDisk, unpackDisk } from './save';
 import { APPLES, createSnake, FIELD, isWall, moveSnake, newSnake, SNAKE_LEVELS, turnSnake } from './snake';
-import { bestPlace, canMove, cardsAt, cardTop, createSolitaire, deal, draw, finish, isEasy, isWon, move, type Place, type Table } from './solitaire';
+import { bestPlace, canMove, cardsAt, cardTop, createSolitaire, draw, finish, isEasy, isWon, lay, move, readGame, shuffle, type Place, type Table } from './solitaire';
 import { createSwipes } from './swipe';
-import { COLOURS, createTetris, keep, levelOf, newTetris, shift, slam, squares, stepTetris, turn, WELL } from './tetris';
+import { COLOURS, createTetris, keep, levelOf, newTetris, rowsToGo, shift, slam, squares, stepTetris, toGo, turn, WELL, type TetrisGame } from './tetris';
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -287,6 +289,24 @@ describe('Tetris levels', () => {
     game.lines = 10;
     expect(levelOf(game)).toBe(5);
   });
+  it('counts down the rows to the next level, in the room there is', () => {
+    const game = newTetris(1, seeded(1));
+    expect(rowsToGo(game)).toBe(10);
+    game.lines = 19;
+    expect(rowsToGo(game)).toBe(1);
+    for (const rows of [1, 10]) expect(textWidth(toGo(rows), false)).toBeLessThanOrEqual(64);
+  });
+  it('begins with messy rows from the third level, never a full one, and adds none on the way up', () => {
+    const messy = (game: TetrisGame) => game.well.filter(row => row.some(Boolean)).length;
+    for (let seed = 1; seed <= 40; seed++) {
+      expect([1, 2, 3, 4, 8, 30].map(level => messy(newTetris(level, seeded(seed))))).toEqual([0, 0, 2, 3, 7, 7]);
+      expect(newTetris(30, seeded(seed)).well.some(row => row.every(Boolean))).toBe(false);
+    }
+    const game = newTetris(2, seeded(1));
+    Object.assign(game, { state: 'clearing', full: [19], lines: 9 });
+    stepTetris(game, 0.4);
+    expect([levelOf(game), messy(game)]).toEqual([3, 0]);
+  });
   it('never gives two pieces the same colour', () => {
     for (const set of COLOURS) expect(new Set(set).size).toBe(7);
   });
@@ -360,13 +380,13 @@ describe('Solitaire', () => {
   const empty = (): Table => ({ pack: [], waste: [], homes: [0, 0, 0, 0], columns: Array.from({ length: 7 }, () => ({ down: [], up: [] })) });
 
   it('deals 28 cards into seven columns, only the last of each open', () => {
-    const t = deal(seeded(4));
+    const t = lay(shuffle(seeded(4)));
     expect(t.columns.map(c => [c.down.length, c.up.length])).toEqual([0, 1, 2, 3, 4, 5, 6].map(n => [n, 1]));
     expect(t.pack).toHaveLength(24);
     expect(all(t)).toEqual(whole);
   });
   it('goes through the pack one at a time, and round again in the same order', () => {
-    const t = deal(seeded(4)), order = [...t.pack].reverse();
+    const t = lay(shuffle(seeded(4))), order = [...t.pack].reverse();
     for (const card of order) {
       draw(t);
       expect(t.waste.at(-1)).toBe(card);
@@ -402,7 +422,7 @@ describe('Solitaire', () => {
   it('never loses a card whatever is done, and can be won by a simple player', () => {
     let won = 0;
     for (let seed = 1; seed <= 60; seed++) {
-      const t = deal(seeded(seed));
+      const t = lay(shuffle(seeded(seed)));
       for (let idle = 0; idle < 60 && !isWon(t) && !isEasy(t);) {
         const places: Place[] = [{ at: 'waste' }, ...t.columns.flatMap((c, i): Place[] => (c.up.length ? [column(i, c.up.length - 1), column(i)] : []))];
         const from = places.find(p => {
@@ -455,6 +475,83 @@ describe('Solitaire', () => {
     game.pointer!('up', 85, 20, false);
     expect(seen()).toBe(before);
     expect(heard).toEqual(['turn', 'turn']);
+  });
+
+  const playOn = (disk: Disk) => {
+    const game = createSolitaire({ disk, held: new Set<string>(), play: () => {}, finger: true, pick: () => {} });
+    const tap = (x: number, y: number) => {
+      game.pointer!('down', x, y, false);
+      game.pointer!('up', x, y, false);
+    };
+    return { game, tap, next: () => tap(10, 10), fresh: () => tap(90, 35), pick: (i: number) => tap(128, 95 + i * 22) };
+  };
+  it('goes on with a game after its window closes and the page loads again', () => {
+    const disk = createDisk(), { next } = playOn(disk);
+    expect(disk.solitaire).toBeUndefined();
+    next();
+    next();
+    const kept = structuredClone(disk.solitaire!), again = unpackDisk(packDisk(disk));
+    expect(kept.table.waste).toHaveLength(2);
+    expect(again.solitaire).toEqual(kept);
+    playOn(again).next();
+    expect(again.solitaire!.table.waste.slice(0, 2)).toEqual(kept.table.waste);
+  });
+  it('asks before New ends a game: new cards, the same again, or neither', () => {
+    const disk = createDisk(), { next, fresh, pick, tap } = playOn(disk);
+    next();
+    const { order } = disk.solitaire!, kept = () => disk.solitaire;
+    fresh();
+    pick(2);
+    expect(kept()?.table.waste).toHaveLength(1);
+    fresh();
+    tap(10, 190);
+    expect(kept()?.table.waste).toHaveLength(1);
+    fresh();
+    pick(1);
+    expect(kept()).toBeUndefined();
+    next();
+    expect(kept()).toMatchObject({ order, table: { waste: [lay(order).pack.at(-1)] } });
+    fresh();
+    pick(0);
+    next();
+    expect(kept()!.order).not.toEqual(order);
+    // Nothing to lose yet, so it doesn't ask
+    fresh();
+    pick(0);
+    fresh();
+    next();
+    expect(kept()!.table.waste).toHaveLength(1);
+  });
+  it('puts a card back that is dropped with only its edge over a pile it fits', () => {
+    const order = Array.from({ length: 52 }, (_, i) => i), disk = createDisk();
+    // A red queen in the first column, and a black king in the third
+    const columns = [[24], [0], [12], [], [], [], []].map(up => ({ down: [] as number[], up }));
+    columns[6] = { down: [1, 2], up: [3] };
+    disk.solitaire = { order, table: { pack: order.filter(c => ![24, 0, 12, 1, 2, 3].includes(c)), waste: [], homes: [0, 0, 0, 0], columns } };
+    const { game } = playOn(disk), dragTo = (x: number) => {
+      game.pointer!('down', 14, 60, false);
+      game.pointer!('move', x, 70, false);
+      game.pointer!('up', x, 70, false);
+    };
+    // Over the second column, and a little over the third
+    dragTo(14 + 36 + 9);
+    expect(disk.solitaire.table.columns[0].up).toEqual([24]);
+    dragTo(14 + 72 - 15);
+    expect(disk.solitaire.table.columns[2].up).toEqual([12, 24]);
+  });
+  it('drops a kept game with a card missing, twice over, or where it can not be', () => {
+    const order = shuffle(seeded(2)), good = { order, table: lay(order) };
+    expect(readGame(good)).toEqual(good);
+    const spoil = (act: (t: Table) => void) => {
+      const bad = structuredClone(good);
+      act(bad.table);
+      return readGame(bad);
+    };
+    expect(spoil(t => { t.pack.pop(); })).toBeUndefined();
+    expect(spoil(t => { t.pack[0] = t.pack[1]; })).toBeUndefined();
+    expect(spoil(t => { t.columns[3].up.push(t.columns[3].down.pop()!, ...t.columns[2].up.splice(0)); })).toBeUndefined();
+    expect(spoil(t => { t.homes[0] = 1e9; })).toBeUndefined();
+    for (const odd of [undefined, null, 7, {}, { order }, { order: [], table: good.table }]) expect(readGame(odd)).toBeUndefined();
   });
 });
 

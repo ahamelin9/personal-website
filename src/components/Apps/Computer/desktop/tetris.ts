@@ -1,6 +1,7 @@
 // Tetris: turn the falling pieces, fill whole rows. The rules are plain
-// functions, apart from the drawing. The well stays empty at every level: only
-// the pieces' colours change, and the speed (Alex, 2026-12-29).
+// functions, apart from the drawing. A level changes the pieces' colours and the
+// speed, and from the third a game picked there begins with messy rows to dig
+// out of (Alex, 2026-12-29).
 import { createLevels } from './levels';
 import type { Ink, Pen } from './pen';
 import type { Host, Program } from './program';
@@ -93,10 +94,21 @@ const bringNext = (game: TetrisGame, chance: Chance) => {
 };
 const emptyRow = () => Array<PieceId | undefined>(WELL.w).fill(undefined);
 
+/** Rows already there when a game begins at that level. Going up in a game adds none */
+const messAt = (level: number) => (level < 3 ? 0 : Math.min(7, level - 1));
+/** A little over half full, and never quite */
+const messyRow = (chance: Chance) => {
+  const row = emptyRow().map(() => (chance() < 0.6 ? IDS[Math.floor(chance() * IDS.length)] : undefined));
+  row[Math.floor(chance() * WELL.w)] = undefined;
+  return row;
+};
+/** Rows left to fill before the next level */
+export const rowsToGo = (game: TetrisGame) => 10 - (game.lines % 10);
+
 export const newTetris = (from = 1, chance: Chance = Math.random): TetrisGame => {
-  const [first, ...queue] = [...bag(chance), ...bag(chance)];
+  const [first, ...queue] = [...bag(chance), ...bag(chance)], clear = WELL.h - messAt(from);
   return {
-    well: Array.from({ length: WELL.h }, emptyRow), piece: drop(first), queue, swapped: false, score: 0, from, lines: 0,
+    well: Array.from({ length: WELL.h }, (_, y) => (y < clear ? emptyRow() : messyRow(chance))), piece: drop(first), queue, swapped: false, score: 0, from, lines: 0,
     state: 'waiting', full: [], fall: 0, rest: 0, clock: 0, fidgets: 0, landed: 0
   };
 };
@@ -209,12 +221,16 @@ const drawPreview = (pen: Pen, game: TetrisGame, id: PieceId | undefined, x: num
   for (const s of cells) pen.box(Math.round(left) + s.x * CELL, Math.round(top) + s.y * CELL, CELL, CELL, inkOf(game, id));
 };
 
-/** A level's colours, as a few pieces piled up: a digit is a piece's place in PIECES */
-const PILE = ['..2.', '.222', '3355', '0000'];
+/** A level as it begins, small: a piece in its colours, and the messy rows. A digit is a piece's place in PIECES */
+const SMALL = { w: 24, h: 30 }, MESS = ['0.35.612', '41.6.035', '.2504.16', '6.13.520', '35.201.4', '1604.3.2', '.5.62140'];
 const drawSmall = (pen: Pen, level: number) => {
-  pen.rect(0, 0, 24, 24, 'black');
-  PILE.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') pen.box(x * 6, y * 6, 6, 6, coloursOf(level)[Number(c)]); }));
+  pen.rect(0, 0, SMALL.w, SMALL.h, 'black');
+  const rows = ['', '...2', '..222', ...Array<string>(7 - messAt(level)).fill(''), ...MESS.slice(7 - messAt(level))];
+  rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') pen.rect(x * 3, y * 3, 2, 2, coloursOf(level)[Number(c)]); }));
 };
+
+/** Under the level, in the narrow panel */
+export const toGo = (rows: number) => `${rows} ${rows === 1 ? 'row' : 'rows'} to go`;
 
 /** Held to one side, a piece waits this long and then slides a square this often; down has no wait */
 const SLIDE = { wait: 0.17, each: 0.045 };
@@ -283,7 +299,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
         levels.reach(level);
         fresh();
       },
-      picture: { w: 24, h: 24, draw: drawSmall }
+      picture: { ...SMALL, draw: drawSmall }
     },
     loud: true,
     playing: () => game.state === 'playing' || game.state === 'clearing',
@@ -349,7 +365,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
       drawPreview(pen, game, game.queue[0], PANEL, 14);
       pen.text('Hold (C)', PANEL, 46, 'black', true);
       drawPreview(pen, game, game.kept, PANEL, 57);
-      [`Score ${game.score}`, `Best ${disk.best.tetris}`, `Lines ${game.lines}`, `Level ${levelOf(game)}`].forEach((line, i) => pen.text(line, PANEL, 90 + i * 12, i === 1 ? 'slate' : 'black'));
+      [`Score ${game.score}`, `Best ${disk.best.tetris}`, `Level ${levelOf(game)}`, toGo(rowsToGo(game))].forEach((line, i) => pen.text(line, PANEL, 90 + i * 12, i === 1 ? 'slate' : 'black'));
       for (const b of BUTTONS) pen.button(b.label, b.x, b.y, BUTTON.w, BUTTON.h, down === b.label);
     }
   };

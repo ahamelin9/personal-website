@@ -1,8 +1,10 @@
 // What the computer keeps between visits, in this browser only: the note, the
-// painting, the best scores, the levels reached and whether the sound is off. Pure; scene.ts
+// painting, the best scores, the levels reached, a game of
+// Solitaire left part way and whether the sound is off. Pure; scene.ts
 // stores it. What is read back may be old or damaged, so nothing is trusted.
 import { blankPaper } from './paint';
 import { INKS } from './pen';
+import { readGame } from './solitaire';
 import { createDisk, LEVEL_GAMES, type Disk } from './program';
 
 /** Its name in localStorage */
@@ -10,10 +12,10 @@ export const DISK_KEY = 'computer-disk-v1';
 
 const whole = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 
-export const packDisk = ({ note, painting, best, levels, wins, muted }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, wins, solitaire, muted }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, wins, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, wins, solitaire, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -38,6 +40,7 @@ export const unpackDisk = (text: string | null): Disk => {
     disk.levels[game] = { reached, at: Math.min(reached, Math.max(1, whole(levels[game]?.at) ?? 1)) };
   }
   disk.wins = whole(kept.wins) ?? 0;
+  disk.solitaire = readGame(kept.solitaire);
   const paper = blankPaper();
   if (typeof kept.painting === 'string' && kept.painting.length === paper.length && /^[0-9a-f]+$/.test(kept.painting)) {
     disk.painting = paper.map((_, i) => parseInt((kept.painting as string)[i], 16));

@@ -782,7 +782,7 @@ const inside = async () => {
       const dealt = await h.picture();
       await h.clickDot(27, 56);
       const turned = await h.picture();
-      await h.clickDot(99, 55);
+      await h.clickDot(99, 46);
       t.check('Solitaire turns a card with a click on the pack, and Undo puts it back', !(await h.same(dealt, turned)) && (await h.same(dealt, await h.picture(), 'solitaire')));
     }
     t.check('each icon opens its program', opened.join() === 'Pac-Man,Tetris,Solitaire,Note Pad,Paint,Snake,Bricks,Mines', opened.join());
@@ -992,6 +992,9 @@ const games = async () => {
     await h.tapKey('Space', ' ');
     await sleep(300);
     t.check('…and then nothing is heard', (await notes()) === quiet);
+    await h.icon(7);
+    await h.clickDot(27, 56);
+    await h.clickDot(27, 56);
     const score = await t.ev(`new Promise(done => setTimeout(() => done(JSON.parse(localStorage.getItem('computer-disk-v1')).best.tetris), 1300))`);
     await t.ev('location.reload()');
     await sleep(500);
@@ -1002,6 +1005,7 @@ const games = async () => {
     await h.sit();
     await h.icon(6);
     const kept = await t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1'))`);
+    t.check('…and the game of Solitaire left part way', kept.solitaire?.table.waste.length === 2, JSON.stringify(kept.solitaire?.table.waste));
     t.check('after the page loads again: the score, the note, and the sound still off', score > 0 && kept.best.tetris === score && kept.note === 'm' && (await has('Sound on')), JSON.stringify({ ...kept, score }));
     const picking = () => t.ev(`document.querySelector('${APP} button[aria-label="Levels"]')?.getAttribute('aria-pressed') === 'true'`);
     await h.tapKey('ArrowLeft', 'ArrowLeft');
