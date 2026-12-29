@@ -73,7 +73,7 @@ const GamePad = ({ pad, onKey }: { pad: NonNullable<Now['pad']>; onKey: (key: st
   return (
     <div ref={noMagnifier} className="computer-pad" role="group" aria-label="Game controls" onMouseDown={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}>
       <div className="computer-ways">{pad.ways.map(way => button(`Arrow${way}`, way, WAYS[way], <Icon d={ICONS[WAYS[way]]} />))}</div>
-      <div className="computer-acts">{pad.acts.map(act => button(act.key, act.label, 'act', act.label))}</div>
+      <div className="computer-acts">{pad.acts.map(({ key, label, way }) => (way ? button(key, label, WAYS[way], <Icon d={ICONS[WAYS[way]]} />) : button(key, label, 'act', label)))}</div>
     </div>
   );
 };

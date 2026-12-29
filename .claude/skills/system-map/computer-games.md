@@ -42,8 +42,9 @@ it, are in [`computer.md`](computer.md).
   Beating one lets the next in, and the level select counts the times beaten.
 - **Two players** share one screen. On a board, the player to move is at the
   bottom: it turns round after each move, or stays Still if the two sit facing
-  the same way. At Pong each finger moves its own bat; there are also two
-  buttons each, and on a keyboard W and S beside the arrows.
+  the same way. At Pong each finger moves its own bat; there are also the
+  same up and down arrows each, a pair on either side (Alex: arrows for one and
+  words for the other looked odd), and on a keyboard W and S beside the arrows.
 
 ## 2. Each game
 

@@ -1256,8 +1256,8 @@ const swipes = async () => {
     await t.shot('computer-phone-pong.png');
     await touch('touchEnd');
     await t.settle();
-    const pads = await t.ev(`[...document.querySelectorAll('.computer-pad button')].map(b => { const r = b.getBoundingClientRect(); return { label: b.textContent || b.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; })`);
-    t.check('two players: two buttons each under the screen, to go up and down', pads.length === 4 && pads.every(b => b.w >= 44 && b.h >= 44) && pads[0].x < 195 && pads[3].x > 195, JSON.stringify(pads.map(b => [b.label, Math.round(b.x), Math.round(b.w)])));
+    const pads = await t.ev(`[...document.querySelectorAll('.computer-pad button')].map(b => { const r = b.getBoundingClientRect(); return { label: b.textContent.trim() || b.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; })`);
+    t.check('two players: the same up and down each, on either side', pads.length === 4 && pads.every(b => b.w >= 44 && b.h >= 44) && pads[0].x < 195 && [0, 1].every(i => Math.abs(pads[i].x + pads[i + 2].x - 390) < 2 && pads[i].y === pads[i + 2].y), JSON.stringify(pads.map(b => [b.label, Math.round(b.x), Math.round(b.w)])));
     const rest = await bats();
     await touch('touchStart', [pads[0].x, pads[0].y], [pads[3].x, pads[3].y]);
     await sleep(350);

@@ -23,7 +23,8 @@ export interface Host {
 /** What a phone, which has no keys, shows beside the screen: ways to go, and other buttons. Each presses a key */
 export interface Pad {
   ways: readonly ('Left' | 'Right' | 'Up' | 'Down')[];
-  acts: readonly { label: string; key: string }[];
+  /** `way`: shown as an arrow, for a second player's own */
+  acts: readonly { label: string; key: string; way?: 'Up' | 'Down' }[];
 }
 
 /** What the level select shows of a game (levels.ts) */

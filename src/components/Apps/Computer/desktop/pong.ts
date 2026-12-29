@@ -91,7 +91,7 @@ export const stepPong = (game: PongGame, dt: number, chance: Chance = Math.rando
 const FIGURES = ['xxxx.xx.xx.xxxx', '.x.xx..x..x.xxx', 'xxx..xxxxx..xxx', 'xxx..x.xx..xxxx', 'x.xx.xxxx..x..x', 'xxxx..xxx..xxxx', 'xxxx..xxxx.xxxx', 'xxx..x..x..x..x', 'xxxx.xxxxx.xxxx', 'xxxx.xxxx..xxxx'];
 const ONE: Pad = { ways: ['Up', 'Down'], acts: [{ label: 'Go', key: ' ' }] };
 /** The other player's are on the other side */
-const TWO: Pad = { ways: ['Up', 'Down'], acts: [{ label: 'Up', key: 'w' }, { label: 'Down', key: 's' }] };
+const TWO: Pad = { ways: ['Up', 'Down'], acts: [{ label: 'Player 2 up', key: 'w', way: 'Up' }, { label: 'Player 2 down', key: 's', way: 'Down' }] };
 
 export const createPong = ({ disk, held, play, finger, pick }: Host): Program => {
   const levels = createLevels(disk, 'pong', TABLE.w / 2, 113, pick), opening = createOpening('Pong', levels, TABLE.w / 2, 46, () => false);
