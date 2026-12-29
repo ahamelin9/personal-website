@@ -299,7 +299,7 @@ describe('Tetris levels', () => {
   it('begins with messy rows from the third level, never a full one, and adds none on the way up', () => {
     const messy = (game: TetrisGame) => game.well.filter(row => row.some(Boolean)).length;
     for (let seed = 1; seed <= 40; seed++) {
-      expect([1, 2, 3, 4, 8, 30].map(level => messy(newTetris(level, seeded(seed))))).toEqual([0, 0, 2, 3, 7, 7]);
+      expect([1, 2, 3, 4, 8, 30].map(level => messy(newTetris(level, seeded(seed))))).toEqual([0, 0, 2, 3, 5, 5]);
       expect(newTetris(30, seeded(seed)).well.some(row => row.every(Boolean))).toBe(false);
     }
     const game = newTetris(2, seeded(1));

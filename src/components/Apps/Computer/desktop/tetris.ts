@@ -94,8 +94,8 @@ const bringNext = (game: TetrisGame, chance: Chance) => {
 };
 const emptyRow = () => Array<PieceId | undefined>(WELL.w).fill(undefined);
 
-/** Rows already there when a game begins at that level. Going up in a game adds none */
-const messAt = (level: number) => (level < 3 ? 0 : Math.min(7, level - 1));
+/** Rows already there when a game begins at that level, a quarter of the well at most (Alex: seven looked too hard). Going up in a game adds none */
+const messAt = (level: number) => (level < 3 ? 0 : Math.min(5, level - 1));
 /** A little over half full, and never quite */
 const messyRow = (chance: Chance) => {
   const row = emptyRow().map(() => (chance() < 0.6 ? IDS[Math.floor(chance() * IDS.length)] : undefined));
@@ -221,11 +221,12 @@ const drawPreview = (pen: Pen, game: TetrisGame, id: PieceId | undefined, x: num
   for (const s of cells) pen.box(Math.round(left) + s.x * CELL, Math.round(top) + s.y * CELL, CELL, CELL, inkOf(game, id));
 };
 
-/** A level as it begins, small: a piece in its colours, and the messy rows. A digit is a piece's place in PIECES */
-const SMALL = { w: 24, h: 30 }, MESS = ['0.35.612', '41.6.035', '.2504.16', '6.13.520', '35.201.4', '1604.3.2', '.5.62140'];
+/** A level as it begins, small: a piece in its colours, and the messy rows, to scale: a row here is two of the well's. A digit is a piece's place in PIECES */
+const SMALL = { w: 24, h: 30 }, MESS = ['35.201.4', '1604.3.2', '.5.62140'];
 const drawSmall = (pen: Pen, level: number) => {
   pen.rect(0, 0, SMALL.w, SMALL.h, 'black');
-  const rows = ['', '...2', '..222', ...Array<string>(7 - messAt(level)).fill(''), ...MESS.slice(7 - messAt(level))];
+  const clear = MESS.length - Math.ceil(messAt(level) / 2);
+  const rows = ['', '...2', '..222', '', '', '', '', ...MESS.map((row, i) => (i < clear ? '' : row))];
   rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') pen.rect(x * 3, y * 3, 2, 2, coloursOf(level)[Number(c)]); }));
 };
 

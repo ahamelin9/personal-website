@@ -199,7 +199,8 @@ true of it (Alex, 2026-12-28).
   - Snake: eight apples to a level, then walls from `WALLS` and a short snake
     again. The row it starts along stays clear; the tests refuse dead ends.
   - Tetris: the pieces' colours and the speed. A game picked at level 3 or later
-    begins with messy rows, two and then one more a level, up to seven. Going up
+    begins with messy rows, two and then one more a level, up to five, a
+    quarter of the well (Alex: seven looked too hard). Going up
     in a game adds none. The panel counts down the rows to the next level.
   - Mines has none: its best time would mean nothing across sizes.
 - **A game with levels** makes a `createLevels` for its first screen (state
