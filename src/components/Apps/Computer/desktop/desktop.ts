@@ -120,6 +120,8 @@ const PROGRAMS = {
 } as const satisfies Record<string, ProgramInfo>;
 export type ProgramId = keyof typeof PROGRAMS;
 const DESKTOP_ICONS = ['note', 'paint', 'snake', 'bricks', 'mines', 'pacman', 'tetris', 'solitaire'] as const satisfies readonly ProgramId[];
+/** What each is called, for the test that keeps the README and Finder's note up to date */
+export const TITLES = DESKTOP_ICONS.map(id => PROGRAMS[id].title);
 const ICON = { x: SCREEN.w - 50, y: BAR + 6, w: 48, h: 43 };
 /** Down the right-hand side, five to a column, then the next column in */
 const iconSpot = (i: number) => ({ x: ICON.x - Math.floor(i / 5) * 50, y: ICON.y + (i % 5) * ICON.h, w: ICON.w, h: ICON.h - 3 });

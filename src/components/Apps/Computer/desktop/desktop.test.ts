@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { findNode } from '../../Finder/finderFiles';
 import { createBricks } from './bricks';
-import { createDesktop, SCREEN } from './desktop';
+import { createDesktop, SCREEN, TITLES } from './desktop';
 import type { Pen } from './pen';
 import { createDisk } from './program';
 import { SOUNDS, type SoundName } from './sounds';
@@ -223,5 +225,20 @@ describe('the small desktop', () => {
       expect(note.loud, name).toBeLessThan(1);
       if (note.wave !== 'noise') expect(note.from, name).toBeGreaterThan(20);
     }
+  });
+});
+
+describe('what is written about it', () => {
+  const read = (path: string) => readFileSync(new URL(`../../../../../${path}`, import.meta.url), 'utf8');
+  const finder = findNode('project-computer');
+  const places = {
+    'README.md, the Computer row': read('README.md').split('\n').find(l => l.startsWith('| Computer |')),
+    "Finder's note (finderFiles.ts)": finder?.kind === 'app' ? finder.about : undefined,
+    'computer-games.md, its description': read('.claude/skills/system-map/computer-games.md').split('\n').find(l => l.startsWith('description:'))
+  };
+  // Both are there in other words: "a notepad, a paint app"
+  const games = TITLES.filter(t => t !== 'Note Pad' && t !== 'Paint');
+  it.each(Object.entries(places))('%s names every game', (_place, text) => {
+    expect(games.filter(game => !text?.includes(game))).toEqual([]);
   });
 });

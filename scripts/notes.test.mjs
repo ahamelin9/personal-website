@@ -58,6 +58,7 @@ describe('checkNotes', () => {
     expect(check([skill(), nasa()], { files: [...files, 'scripts/lost.mjs', 'scripts/lost.test.mjs'] })).toEqual(['scripts/lost.mjs  no note says what this script is for']);
     expect(check([skill('a\n'.repeat(300)), nasa()])[0]).toMatch(/read whole every time/);
     expect(check([skill(), nasa('a\n'.repeat(500))])).toEqual([]);
+    expect(check([skill(), nasa(), parseNote('CLAUDE.md', 'a\n'.repeat(151))])[0]).toMatch(/every session reads it/);
   });
 });
 

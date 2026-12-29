@@ -136,10 +136,8 @@ a tool that misbehaved. Skip routine fixes.
    **Cause**, **Fix**, **Check**. Name the files and commands, and add the
    date.
 4. **Add a row to the index above**, linking to the heading.
-5. **Rewrite an entry that turns out wrong.** Don't add a second one beside
-   it.
-6. **Keep reusable scripts in this folder**, never in the scratchpad, which
+5. **Keep reusable scripts in this folder**, never in the scratchpad, which
    is deleted after the session. The 2026-11-09 browser tests were lost that
    way; only `cdp.mjs` was recovered.
-7. **Write down how to get a number, not the number.** Counts (tests, lint
-   errors, lines) go stale. Give the command, or a dated snapshot.
+
+How long, and what to leave out: the `wrap-up` skill, **How to write it**.

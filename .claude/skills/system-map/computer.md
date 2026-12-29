@@ -214,7 +214,9 @@ true of it (Alex, 2026-12-28).
 3. A game also gives `playing` (it can be paused), `loud` (it has sounds, from
    `sounds.ts`) and `pad` (its buttons on a phone, six at most to fit a row). P
    and M are taken by then. Anything else should work with a mouse alone.
-4. Add its title to the list in `computer-check.mjs`.
+4. Add its title to the list in `computer-check.mjs`. A game also goes by name
+   in the README, Finder's note (`finderFiles.ts`) and `computer-games.md`;
+   `desktop.test.ts` fails until it does.
 
 ## 6. Rules to keep
 

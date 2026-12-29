@@ -369,8 +369,8 @@ const room = async () => {
   })()`);
   const floating = () => t.ev(`(() => { const f = document.querySelector('${APP} .computer-float'); return !!f && getComputedStyle(f).visibility === 'visible' && Number(getComputedStyle(f).opacity) > 0.5; })()`);
   /** The view has stopped moving, however long that takes: a glide goes a twentieth of a second at most with each picture, so
-   *  on a computer that draws three a second it takes ten times as long. It is less sharp until then */
-  const arrived = () => t.waitFor(`(() => { const s = ${STAGE}; return Math.abs(s.querySelector('canvas').width - s.clientWidth * Math.min(2, devicePixelRatio)) <= 2; })()`, 'the view to come to rest', 25000);
+   *  on a computer that draws three a second it takes ten times as long: 14 s to the piano in the cloud, with nothing beside it. It is less sharp until then */
+  const arrived = () => t.waitFor(`(() => { const s = ${STAGE}; return Math.abs(s.querySelector('canvas').width - s.clientWidth * Math.min(2, devicePixelRatio)) <= 2; })()`, 'the view to come to rest');
   try {
     await spy(t);
     await media(t, { moving: true });

@@ -6,14 +6,14 @@ description: Where learnings for Alex's personal site go, and the end-of-session
 # Wrap-up: where learnings go
 
 Every learning has one home. Put it there once, link to it from elsewhere if
-needed, and never keep two copies that can drift apart. Before adding, look
-for an existing entry and update it instead.
+needed, and never keep two copies that can drift apart.
 
 ## Contents
 
 1. [Where each kind of learning goes](#where-each-kind-of-learning-goes)
-2. [Memory or a skill?](#memory-or-a-skill)
-3. [End-of-session checklist](#end-of-session-checklist)
+2. [How to write it](#how-to-write-it)
+3. [Memory or a skill?](#memory-or-a-skill)
+4. [End-of-session checklist](#end-of-session-checklist)
 
 ## Where each kind of learning goes
 
@@ -35,19 +35,55 @@ for an existing entry and update it instead.
 | Something the code or git history already says | **Nowhere**: don't save it | The file list of `src/` |
 | Something that only mattered in this conversation | **Nowhere** | A typo fixed along the way |
 
+## How to write it
+
+Short enough to be read, with enough in it to act on (Alex, 2026-12-29).
+
+**Keeping it true**
+
+- **Change the notes with the code**, in the same piece of work, not at the end
+  of the week. `npm run notes -- <a few words>` finds what mentions it.
+- **Update before adding.** Rewrite the entry so it is true now, and take out
+  what the change made untrue. Git keeps the old version. Keep a wrong theory
+  only if someone would try it again.
+- **A fact that has to be in two places gets a test**, as the games' names in
+  the README and Finder do (`desktop.test.ts`).
+
+**Keeping it short**
+
+- **Is it worth a line?** Only if a later session would go wrong, or lose time,
+  without it.
+- **What to do comes first, then why, in a sentence.** Leave out the story of
+  how it was found.
+- **About this long:** a rule in `CLAUDE.md`, one to three lines; a table cell,
+  a sentence or two; a bullet, up to about five lines; a solved problem, about
+  fifteen.
+- **Give the command, not the count.** Numbers of tests or lines go stale. If a
+  number matters, date it, and replace it rather than adding the next one.
+
+**What never to cut to make it shorter**
+
+- the reason for a decision, or it gets undone;
+- exact names, commands and error messages, as those are what gets searched for;
+- what Alex asked for, and when;
+- how to check that it worked.
+
+For example, `npm run check`'s timing had grown to eleven lines, one more each
+time it was measured. Now it is the latest times, and how to measure again.
+
 ## Memory or a skill?
 
 What each place costs:
 
 - **`CLAUDE.md`** is loaded every session, here and in cloud sessions, and
-  Alex can read it. Keep it short: rules and pointers only.
+  Alex can read it. Rules and pointers only, 150 lines at most.
 - **A skill** is loaded only when its topic comes up, and holds the long
   version: steps, tables, scripts. Its `SKILL.md` is read whole each time, so
   it stays under 300 lines, as an index plus topic files. A topic file is read
   only when needed: split one when it covers two subjects, not by its length.
 - **Memory** is loaded every session but only on Alex's Mac, never in a
-  cloud session, and Alex can't easily see it. Use it only for what can't go in the repo. Never copy what
-  `CLAUDE.md` or a skill already says. (On 2026-11-15, memories that
+  cloud session, and Alex can't easily see it. Use it only for what can't go
+  in the repo. Never copy what `CLAUDE.md` or a skill already says. (On 2026-11-15, memories that
   repeated `CLAUDE.md` were removed for that reason.)
 
 Memory files go in Claude's memory directory for this project (the system
@@ -73,10 +109,11 @@ prompt names it):
 3. **Keep the maps true.** If the work added an app, moved a file, added a
    service or env var, or changed a Field Guide rule, update `system-map`
    or `field-guide` to match. Add any new skill to `CLAUDE.md`.
-4. **Stale notes.** Fix or delete memory or skill text that today proved
+4. **Stale notes, and long ones.** Fix or delete memory or skill text that today proved
    wrong. `npm run lint` finds broken links, missing files and wrong section
    numbers (`scripts/notes.mjs`); it can't see a wrong fact, so search for what
-   changed: `npm run notes -- <a few words>`.
+   changed: `npm run notes -- <a few words>`. Shorten any entry today's work
+   made long ([How to write it](#how-to-write-it)).
 5. **Ready for a commit** (CLAUDE.md, step 5). Check that `git status`
    shows only the files the work meant to change: no stray
    `.claude/launch.json` and no scratch files.

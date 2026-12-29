@@ -15,6 +15,8 @@ import { pathToFileURL } from 'node:url';
 const SKILLS = '.claude/skills/';
 /** A SKILL.md is read whole each time its topic comes up; other files only when needed */
 export const MAX_SKILL_LINES = 300;
+/** CLAUDE.md is read at the start of every session */
+const MAX_CLAUDE_LINES = 150;
 /** What a skill's description may be at most, and what a topic file's should be: one or two lines in the list */
 const MAX_DESCRIPTION = { skill: 1024, topic: 320 };
 
@@ -128,6 +130,7 @@ export const checkNotes = (notes, { files, scripts, code = [] }) => {
   const skills = new Set(notes.map(n => n.skill).filter(Boolean));
 
   for (const n of notes) {
+    if (n.path === 'CLAUDE.md' && n.lines > MAX_CLAUDE_LINES) say(n.path, 0, `${n.lines} lines, and every session reads it: move the detail to a skill (${MAX_CLAUDE_LINES} at most)`);
     if (n.skill) {
       const top = basename(n.path) === 'SKILL.md';
       const name = top ? n.skill : basename(n.path, '.md');

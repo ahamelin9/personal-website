@@ -27,8 +27,10 @@ Alex is often on a phone meanwhile, trying the live site.
 - **`npm run check` works as it is.** Chrome is at `/usr/bin/google-chrome` and
   `CHROME_PATH` says so. There is no graphics card, so Computer draws in
   software: `computer` takes about three minutes and `--all` six.
-- **Run no other 3D browser beside Computer's check.** One script of mine did,
-  and the check timed out on "the view to come to rest"; alone, it passed.
+- **Run no other 3D browser beside Computer's check.** It already runs four, and
+  "timed out waiting for the view to come to rest" is what too many look like.
+  (It also came up with nothing beside it, from a limit of 25 s that was too
+  tight there; it is 60 s since 2026-12-29.)
 - **Wait for a thing to happen, not for a time.** Six of Computer's checks
   failed there at first, with nothing wrong on the site. A glide moves a
   twentieth of a second at most with each picture, so at three pictures a second

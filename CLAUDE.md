@@ -71,9 +71,11 @@ description, so its first five lines say whether to read on.
    Don't commit or push unless Alex asks, and then only for that work.
    **One exception** (Alex, 2026-12-29): a small tweak to the Computer app that
    Alex asked for goes straight to `main` once `npm run check -- computer` and
-   the build pass. Say when it's live (`npm run live`). Ask first for anything bigger, or
-   outside that app.
-6. When a piece of work is done, or Alex says "wrap up", follow the `wrap-up`
+   the build pass. Say when it's live (`npm run live`). Ask first for
+   anything bigger, or outside that app.
+6. **Notes change with the code**, in the same piece of work: update what's
+   there before adding, short but with the why (the `wrap-up` skill, **How to
+   write it**). When a piece of work is done, or Alex says "wrap up", follow the `wrap-up`
    skill so nothing learned is lost.
 
 ## Guardrails every change keeps
