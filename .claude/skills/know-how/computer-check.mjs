@@ -12,7 +12,8 @@
 //     very same one;
 //   - you can sit down at it (the button, or a click on the screen) and step
 //     back (the button, the wheel); sitting, the pointer is the small
-//     desktop's arrow, each icon opens its program,
+//     desktop's arrow, each icon opens its program, Games opens them all and
+//     what was played last is on the desktop, the Snail answers at chess,
 //     typing writes, a game moves by itself and waits while you are in
 //     another app; Shut Down and the power button turn it off and on;
 //   - a note is still there after the app is closed and opened, and a note, a
@@ -27,6 +28,7 @@
 //     page that doesn't scroll), in dark, and full screen under the Wii;
 //   - sitting down on a phone shows the keyboard and mouse under the screen,
 //     and they work; a game has thumb-sized buttons; sideways it still fits;
+//     two fingers at Pong each move a bat, and nothing zooms;
 //   - the room: it is night in dark mode, the view stops level with the desk,
 //     what melts out of the way comes back, and a slow device draws less
 //     sharply while it moves;
@@ -161,8 +163,8 @@ const helpers = (t) => {
     const b = await box();
     // The desk's mouse is only ever to the right of the keyboard
     const left = kind === 'mouse' || kind === 'button' ? 0.65 : 0.2;
-    // The power button is the smallest, and on the computer, so above the keyboard
-    const step = kind === 'power' ? 0.008 : 0.017, start = kind === 'power' ? 0.75 : 0.94;
+    // The mouse's button is thin from this low, and the power button is the smallest, and on the computer, so above the keyboard
+    const step = kind === 'power' ? 0.008 : kind === 'button' ? 0.01 : 0.017, start = kind === 'power' ? 0.75 : 0.94;
     // The page looks by itself, in the same order as a hand would: asking it after each of thousands of
     // moves took most of this check's time. A real move then has to agree
     for (let from = skip, tries = 0; tries < 20; from++, tries++) {
@@ -188,7 +190,22 @@ const helpers = (t) => {
     return [b.cx + (x / 320 - 0.5) * w, middle + (y / 240 - 0.5) * h];
   };
   const clickDot = async (x, y) => click(...(await dot(x, y)));
-  const icon = (n) => clickDot(294 - Math.floor(n / 5) * 50, 32 + (n % 5) * 43);
+  /** Down the right: Games, then the three games last played. In the column beside them, where a window can be on top: Note Pad and Paint */
+  const icon = (n, column = 0) => clickDot(294 - column * 50, 32 + n * 43);
+  /** From the apple menu, whatever is open */
+  const program = async (title) => {
+    await clickDot(12, 6);
+    await clickDot(40, title === 'Paint' ? 65 : 52);
+  };
+  /** Where a game is in Games, five to a row */
+  const tileOf = async (id) => {
+    const i = await t.ev(`import('/src/components/Apps/Computer/desktop/program.ts').then(m => m.GAMES.indexOf(${JSON.stringify(id)}))`);
+    return [36 + (i % 5) * 62, 60 + Math.floor(i / 5) * 59];
+  };
+  const game = async (id) => {
+    await icon(0);
+    await clickDot(...(await tileOf(id)));
+  };
   const sit = async () => { if (!(await seated())) await button('Sit Down'); await still(); };
   const arrow = async () => (await t.ev(`${STAGE}.dataset.arrow`)).split(' ').map(Number);
   /** Slides the mouse on the desk, held at `at`, until the arrow is by a dot; says where the hand ended up, still holding */
@@ -220,7 +237,7 @@ const helpers = (t) => {
     if (content.scrollHeight > content.clientHeight + 1 || content.scrollWidth > content.clientWidth + 1) problems.push('it scrolls');
     return problems.join('; ');
   })()`);
-  return { ready, draws, drawing, still, picture, same, down, showing, seated, key, tapKey, button, box, mouse, click, drag, find, dot, clickDot, icon, sit, fits, arrow, slideTo };
+  return { ready, draws, drawing, still, picture, same, down, showing, seated, key, tapKey, button, box, mouse, click, drag, find, dot, clickDot, icon, program, tileOf, game, sit, fits, arrow, slideTo };
 };
 const checkFits = async (t, h, where) => { await h.still(); const wrong = await h.fits(); t.check(`${where}: it fits`, wrong === '', wrong); };
 const isDrawn = (t) => t.ev('window.__draws > 0');
@@ -774,22 +791,36 @@ const inside = async () => {
     t.check('…and moving it over nothing draws nothing', (await h.draws()) === idle);
 
     const opened = [];
-    // The second column first: an open window can cover it
-    for (const i of [5, 6, 7, 0, 1, 2, 3, 4]) {
-      await h.icon(i);
+    // Each closed again, by its box or a press beside them all, as a window can cover the second column
+    for (const [n, column, ...shut] of [[0, 1, 26, 31], [1, 1, 30, 39], [0, 0, 160, 26], [1, 0, 46, 41], [2, 0], [3, 0]]) {
+      await h.icon(n, column);
       opened.push(await h.showing());
-      if (i !== 7) continue;
-      const dealt = await h.picture();
-      await h.clickDot(27, 56);
-      const turned = await h.picture();
-      await h.clickDot(99, 46);
-      t.check('Solitaire turns a card with a click on the pack, and Undo puts it back', !(await h.same(dealt, turned)) && (await h.same(dealt, await h.picture(), 'solitaire')));
+      if (shut.length) await h.clickDot(...shut);
     }
-    t.check('each icon opens its program', opened.join() === 'Pac-Man,Tetris,Solitaire,Note Pad,Paint,Snake,Bricks,Mines', opened.join());
+    t.check('each icon opens its program', opened.join() === 'Note Pad,Paint,Games,Snake,Tetris,Pac-Man', opened.join());
+    await h.game('solitaire');
+    const dealt = await h.picture();
+    await h.clickDot(27, 56);
+    const turned = await h.picture();
+    await h.clickDot(99, 46);
+    t.check('Solitaire turns a card with a click on the pack, and Undo puts it back', !(await h.same(dealt, turned)) && (await h.same(dealt, await h.picture(), 'solitaire')));
+    await h.game('chess');
+    await h.icon(2);
+    t.check('a game opened from Games is first of the three on the desktop, and the one before it second', (await h.showing()) === 'Solitaire', await h.showing());
+    await h.icon(2);
+    await h.tapKey('Enter', 'Enter');
+    /** The middle of a square of the chess board: its window is at 1, 19 */
+    const square = (name) => h.clickDot(1 + 3 + 2 + 'abcdefgh'.indexOf(name[0]) * 24 + 12, 19 + 13 + 2 + 2 + (8 - Number(name[1])) * 24 + 12);
+    await square('e2');
+    await square('e4');
+    const played = () => t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1') ?? '{}').boards?.chess?.moves?.length ?? 0`);
+    await t.waitFor(`JSON.parse(localStorage.getItem('computer-disk-v1') ?? '{}').boards?.chess?.moves?.length === 2`, 'the Snail to move', 9000).catch(() => {});
+    t.check('Chess: a click on a piece and a square moves it, and the Snail moves back', (await played()) === 2, `${await played()} moves`);
+    t.check('…and nothing is drawn while it waits for you', await h.still());
     await t.shot('computer-desktop.png', '.window');
 
     // ---- Writing
-    await h.icon(0);
+    await h.program('Note Pad');
     const blank = await h.picture();
     await h.tapKey('KeyH', 'h');
     await h.tapKey('KeyI', 'i');
@@ -816,7 +847,7 @@ const inside = async () => {
 
     // ---- A game moves by itself, and waits while another app has the keys
     await h.sit();
-    await h.icon(2);
+    await h.game('snake');
     await h.still();
     await h.tapKey('ArrowUp', 'ArrowUp');
     t.check('Snake moves by itself once started', await h.drawing(300));
@@ -833,7 +864,7 @@ const inside = async () => {
     // ---- Off and on
     await t.ev(`${STAGE}.focus()`);
     await h.clickDot(12, 6);
-    await h.clickDot(40, 14 + 2 + 13 + 5 + 8 * 13 + 5 + 6);
+    await h.clickDot(40, 14 + 2 + 13 + 5 + 3 * 13 + 5 + 6);
     t.check('Shut Down turns it off', (await h.showing()) === 'off', await h.showing());
     t.check('…and nothing is drawn while it is', await h.still());
     await h.clickDot(160, 120);
@@ -849,17 +880,17 @@ const inside = async () => {
 
     // ---- Closed and opened, and minimized
     await h.sit();
-    await h.icon(0);
+    await h.program('Note Pad');
     const note = await h.picture();
     await t.closeApps();
     await t.openApp('Computer');
     await h.ready();
     await h.sit();
-    await h.icon(0);
+    await h.program('Note Pad');
     t.check('a note is still there after the app is closed', (await h.same(note, await h.picture())));
     await h.tapKey('Backspace', 'Backspace');
     t.check('…and it was really a note', !(await h.same(note, await h.picture())));
-    await h.icon(3);
+    await h.game('bricks');
     await h.tapKey('Space', ' ');
     t.check('Bricks plays', await h.drawing(300));
     await t.ev(`document.querySelector('.window-minimize').click()`);
@@ -884,7 +915,7 @@ const inside = async () => {
     await h.button('Sit Down');
     await h.still();
     const once = (await h.draws()) - before;
-    await h.icon(0);
+    await h.program('Note Pad');
     await h.still();
     t.check('with reduced motion it sits down in one step', once > 0 && once < 1500, `${once} draws`);
     await media(t, { moving: true });
@@ -933,13 +964,13 @@ const deskMouse = async () => {
     t.check('…and letting go after a slide is no click', (await h.showing()) === 'Desktop', await h.showing());
     const body = await h.find('mouse');
     await h.click(body.x, body.y);
-    t.check('a tap on it clicks', (await h.showing()) === 'Paint', await h.showing());
+    t.check('a tap on it clicks', (await h.showing()) === 'Snake', await h.showing());
     hand = await h.slideTo(await h.find('mouse'), ...icons);
     await h.mouse('mouseReleased', hand.x, hand.y);
     await h.still();
     const front = await h.find('button');
     await h.click(front.x, front.y);
-    t.check('its button clicks too', (await h.showing()) === 'Note Pad', await h.showing());
+    t.check('its button clicks too', (await h.showing()) === 'Games', await h.showing());
     hand = await h.slideTo(await h.find('mouse'), -400, 120);
     await h.mouse('mouseReleased', hand.x, hand.y);
     t.check('the arrow stops at the edge', (await h.arrow())[0] === 0, (await h.arrow()).join());
@@ -965,9 +996,9 @@ const games = async () => {
     await h.ready();
     await h.sit();
     t.check('nothing is heard on opening it', (await notes()) === 0);
-    await h.icon(0);
+    await h.program('Note Pad');
     await h.tapKey('KeyM', 'm');
-    await h.icon(6);
+    await h.game('tetris');
     t.check('before a game starts there is no Pause', !(await has('Pause')) && (await has('Sound off')));
     await h.tapKey('ArrowLeft', 'ArrowLeft');
     await h.tapKey('Space', ' ');
@@ -992,7 +1023,7 @@ const games = async () => {
     await h.tapKey('Space', ' ');
     await sleep(300);
     t.check('…and then nothing is heard', (await notes()) === quiet);
-    await h.icon(7);
+    await h.game('solitaire');
     await h.clickDot(27, 56);
     await h.clickDot(27, 56);
     const score = await t.ev(`new Promise(done => setTimeout(() => done(JSON.parse(localStorage.getItem('computer-disk-v1')).best.tetris), 1300))`);
@@ -1003,7 +1034,7 @@ const games = async () => {
     await t.openApp('Computer');
     await h.ready();
     await h.sit();
-    await h.icon(6);
+    await h.game('tetris');
     const kept = await t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1'))`);
     t.check('…and the game of Solitaire left part way', kept.solitaire?.table.waste.length === 2, JSON.stringify(kept.solitaire?.table.waste));
     t.check('after the page loads again: the score, the note, and the sound still off', score > 0 && kept.best.tetris === score && kept.note === 'm' && (await has('Sound on')), JSON.stringify({ ...kept, score }));
@@ -1023,7 +1054,7 @@ const games = async () => {
     t.check('its title\'s button opens it too, and a level reached starts a new game', !(await picking()) && !(await has('Go on')) && !(await has('Pause')));
     await h.tapKey('ArrowLeft', 'ArrowLeft');
     t.check('…which plays', await has('Pause'));
-    await h.icon(0);
+    await h.program('Note Pad');
     await h.tapKey('KeyN', 'n');
     await sleep(1300);
     t.check('…and the note goes on from where it was', (await t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1')).note`)) === 'mn');
@@ -1094,12 +1125,14 @@ const phone = async () => {
     await touch('touchEnd');
     t.check('phone: a tap on the screen sits down', (await h.still()) && (await h.seated()));
     const tap = async (x, y, ms = 0) => { await touch('touchStart', [x, y]); await sleep(ms); await touch('touchEnd'); };
-    const tapIcon = async (n) => tap(...(await h.dot(294 - Math.floor(n / 5) * 50, 32 + (n % 5) * 43)));
+    const tapIcon = async (n, column = 0) => tap(...(await h.dot(294 - column * 50, 32 + n * 43)));
     const desk = () => t.ev(`Number(${STAGE}.dataset.desk ?? 0)`);
     const kept = () => t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1') ?? '{}')`);
     t.check('phone: sitting, the desk shows under the screen', (await desk()) > 100, await desk());
     await t.shot('computer-phone-seated.png');
-    await tapIcon(6);
+    await tapIcon(0);
+    await t.shot('computer-phone-games.png');
+    await tap(...(await h.dot(...(await h.tileOf('tetris')))));
     t.check('phone: a tap opens a program', (await h.showing()) === 'Tetris', await h.showing());
     await t.settle();
     const thumbs = await t.ev(`[...document.querySelectorAll('.computer-pad button')].map(b => { const r = b.getBoundingClientRect(); return { label: b.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, right: r.right }; })`);
@@ -1120,7 +1153,7 @@ const phone = async () => {
     await t.shot('computer-phone-playing.png');
     // Note Pad, on the 3D keyboard: a letter is far bigger than when the whole desk shows
     await h.clickDot(47, 32);
-    await tapIcon(0);
+    await tapIcon(0, 1);
     await t.settle();
     await h.still();
     const letter = await h.find('key', 45);
@@ -1139,7 +1172,7 @@ const phone = async () => {
     t.check('phone: the mouse under the screen moves the arrow, still sitting', now[0] < was[0] && now[1] > was[1] && (await h.seated()), `${was} to ${now}`);
     await t.s('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 3, mobile: true });
     await t.settle();
-    await tapIcon(5);
+    await tapIcon(1);
     await t.settle();
     const side = await t.ev(`(() => { const s = ${STAGE}.getBoundingClientRect(), half = s.height * 0.68, mid = s.x + s.width / 2; return { stage: s.height, over: [...document.querySelectorAll('.computer-pad button')].filter(b => { const r = b.getBoundingClientRect(); return r.right > mid - half && r.left < mid + half; }).length, buttons: document.querySelectorAll('.computer-pad button').length }; })()`);
     t.check('phone, sideways: the buttons are beside the screen, not over it', side.buttons === 5 && side.over === 0 && side.stage > 150, JSON.stringify(side));
@@ -1187,7 +1220,8 @@ const swipes = async () => {
       }
       return -1;
     })()`);
-    await tap(...(await h.dot(294, 32 + 2 * 43)));
+    await tap(...(await h.dot(294, 32)));
+    await tap(...(await h.dot(...(await h.tileOf('snake')))));
     await h.still();
     // Up, but all of it below the snake: a press there would turn it down
     await swipe(await h.dot(140, 188), await h.dot(140, 160));
@@ -1196,6 +1230,40 @@ const swipes = async () => {
     await h.still();
     const to = await head();
     t.check('a finger: Snake goes the way it is swiped, wherever the finger is', from > 0 && to > 0 && to < from, `row ${from} to ${to}`);
+
+    // ---- Two players at Pong, a finger each
+    await tap(...(await h.dot(294, 32)));
+    await tap(...(await h.dot(...(await h.tileOf('pong')))));
+    await h.tapKey('Digit2', '2');
+    /** The middle of each bat, down the small desktop */
+    const bats = () => t.ev(`(async () => {
+      const { SCREEN_COLOURS } = await import('/src/components/Apps/Computer/palette.ts');
+      const { data } = window.__screen.getImageData(0, 0, 320, 240);
+      return [['sky', 12, 60], ['orange', 180, 255]].map(([ink, from, to]) => {
+        const colour = SCREEN_COLOURS[ink].match(/\\w\\w/g).map(c => parseInt(c, 16)), rows = [];
+        for (let y = 62; y < 225; y++) for (let x = from; x < to; x++) if (colour.every((c, i) => data[(y * 320 + x) * 4 + i] === c)) { rows.push(y); break; }
+        return rows.length ? (rows[0] + rows.at(-1) + 1) / 2 : -1;
+      });
+    })()`);
+    const near = ([a, b], [x, y]) => Math.abs(a - x) < 4 && Math.abs(b - y) < 4;
+    await touch('touchStart', await h.dot(40, 110));
+    await touch('touchStart', await h.dot(40, 110), await h.dot(220, 170));
+    for (let i = 1; i <= 5; i++) await touch('touchMove', await h.dot(40, 110 + i * 14), await h.dot(220, 170 - i * 16));
+    await sleep(150);
+    const both = await bats();
+    t.check('two fingers: each moves its own bat', near(both, [180, 90]), both.join());
+    t.check('two fingers: …and nothing zooms', (await t.ev('visualViewport.scale')) === 1 && (await h.seated()));
+    await t.shot('computer-phone-pong.png');
+    await touch('touchEnd');
+    await t.settle();
+    const pads = await t.ev(`[...document.querySelectorAll('.computer-pad button')].map(b => { const r = b.getBoundingClientRect(); return { label: b.textContent || b.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; })`);
+    t.check('two players: two buttons each under the screen, to go up and down', pads.length === 4 && pads.every(b => b.w >= 44 && b.h >= 44) && pads[0].x < 195 && pads[3].x > 195, JSON.stringify(pads.map(b => [b.label, Math.round(b.x), Math.round(b.w)])));
+    const rest = await bats();
+    await touch('touchStart', [pads[0].x, pads[0].y], [pads[3].x, pads[3].y]);
+    await sleep(350);
+    await touch('touchEnd');
+    const moved = await bats();
+    t.check('two players: …which work both at once', moved[0] < rest[0] - 5 && moved[1] > rest[1] + 5, `${rest} to ${moved}`);
   } catch (e) { t.check('swipes script', false, e.message); }
   finally { t.finish(); await t.close(); }
 };
@@ -1216,7 +1284,7 @@ const wii = async () => {
     await h.key('up', 'KeyW', 'w');
     await t.shot('computer-wii.png');
     await h.sit();
-    await h.icon(3);
+    await h.game('bricks');
     await h.tapKey('Space', ' ');
     t.check('the Wii: a game plays', await h.drawing(300));
     await t.wiiHome();

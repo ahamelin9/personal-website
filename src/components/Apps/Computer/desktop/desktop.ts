@@ -2,16 +2,25 @@
 // windows, drawn in 320×240 pixels. It knows nothing of 3D or the page:
 // scene.ts hands it the mouse and the keys and shows what it draws. Pure but
 // for the pen it is given, with tests (desktop.test.ts).
+import { createAsteroids } from './asteroids';
+import { createCheckers, createChess, createConnect, drawMan, drawPiece } from './boardgames';
 import { createBricks } from './bricks';
 import { suitSprite } from './cards';
+import { KNIGHT } from './chess';
 import { CAPITAL, textWidth } from './font';
+import { createFrogger } from './frogger';
+import { createGolf } from './golf';
+import { createInvaders } from './invaders';
 import { choose, chooseByKey, drawSelect, openSelect, targetAt, type Select, type Target } from './levels';
 import { createMines } from './mines';
 import { createNotePad } from './notepad';
 import { createPacMan } from './pacman';
 import { createPaint } from './paint';
 import { INKS, type Ink, type Pen } from './pen';
-import type { Disk, Host, Pad, PointerKind, Program, Stepped } from './program';
+import { createPong } from './pong';
+import { GAMES, RECENT, type Disk, type GameId, type Host, type Pad, type PointerKind, type Program, type Stepped } from './program';
+import { disc, line } from './shapes';
+import { createSkiing } from './skiing';
 import { createSnake } from './snake';
 import { createSolitaire } from './solitaire';
 import type { SoundName } from './sounds';
@@ -37,7 +46,7 @@ const createAbout = (): Program => ({
     pen.text('iMac, a pretend one', 30, 13, 'black', true);
     pen.text('Modelled on the one from 1998', 12, 34, 'black');
     pen.text(`Screen: ${SCREEN.w} by ${SCREEN.h}, ${INKS.length} colours`, 12, 46, 'black');
-    pen.text(`${DESKTOP_ICONS.length} programs, written for this site`, 12, 58, 'black');
+    pen.text(`${TITLES.length} programs, written for this site`, 12, 58, 'black');
     pen.text('Not made by Apple.', 12, 76, 'slate');
   }
 });
@@ -103,10 +112,71 @@ const icons = {
       pen.rect(x + dx + 1, y + dy + 1, 11, 15, 'white');
       pen.sprite(suitSprite(suit), x + dx + 3, y + dy + (suit ? 5 : 2), { x: ink });
     }
+  },
+  invaders: (pen: Pen, x: number, y: number) => {
+    pen.rect(x + 1, y + 2, 22, 18, 'black');
+    pen.sprite(['..x.....x..', 'x..x...x..x', 'x.xxxxxxx.x', 'xxx.xxx.xxx', 'xxxxxxxxxxx', '.xxxxxxxxx.', '..x.....x..', '.x.......x.'], x + 6, y + 4, { x: 'lime' });
+    pen.rect(x + 11, y + 13, 1, 3, 'white');
+    pen.rect(x + 8, y + 17, 7, 2, 'yellow');
+  },
+  asteroids: (pen: Pen, x: number, y: number) => {
+    pen.rect(x + 1, y + 2, 22, 18, 'black');
+    pen.sprite(['..xxxx...', '.x....x..', 'x......xx', 'x.......x', '.x......x', 'x......x.', '.x..xx.x.', '..xx..x..'], x + 3, y + 4, { x: 'silver' });
+    for (const [ax, ay, bx, by] of [[17, 10, 14, 18], [14, 18, 17, 16], [17, 16, 20, 18], [20, 18, 17, 10]]) line(pen, x + ax, y + ay, x + bx, y + by, 'white');
+    pen.rect(x + 17, y + 6, 1, 2, 'yellow');
+  },
+  frogger: (pen: Pen, x: number, y: number) => {
+    pen.rect(x + 1, y + 2, 22, 18, 'black');
+    pen.rect(x + 2, y + 3, 20, 16, 'blue');
+    pen.sprite(['.xx....xx.', 'xoox..xoox', 'xxxxxxxxxx', 'xxxxxxxxxx', 'xooooooooox', '.xxxxxxxx.', 'xxxyyyyxxx', 'x.xxxxxx.x', 'xx......xx'], x + 7, y + 6, { x: 'lime', y: 'yellow', o: 'black' });
+  },
+  skiing: (pen: Pen, x: number, y: number) => {
+    pen.rect(x + 1, y + 2, 22, 18, 'black');
+    pen.rect(x + 2, y + 3, 20, 16, 'white');
+    pen.sprite(['..x..', '.xxx.', '.xxx.', 'xxxxx', 'xxxxx', '..b..'], x + 3, y + 5, { x: 'green', b: 'brown' });
+    pen.sprite(['....bb..', '....pp..', '..rrrr..', '.krrrrk.', '...bb.k.', '..kbbk..', '.kk.kk..', 'kk.kk...'], x + 11, y + 8, { b: 'blue', p: 'orange', r: 'red', k: 'black' });
+  },
+  golf: (pen: Pen, x: number, y: number) => {
+    pen.rect(x + 1, y + 2, 22, 18, 'black');
+    pen.rect(x + 2, y + 3, 20, 16, 'green');
+    pen.rect(x + 13, y + 15, 7, 2, 'black');
+    pen.rect(x + 16, y + 4, 1, 12, 'white');
+    pen.sprite(['...xx', 'xxxxx', 'xxxxx', '...xx'], x + 11, y + 4, { x: 'red' });
+    disc(pen, x + 7, y + 14, 2.5, 'white');
+  },
+  pong: (pen: Pen, x: number, y: number) => {
+    pen.rect(x + 1, y + 2, 22, 18, 'black');
+    for (let i = 0; i < 4; i++) pen.rect(x + 12, y + 4 + i * 4, 1, 2, 'slate');
+    pen.rect(x + 4, y + 5, 2, 7, 'sky');
+    pen.rect(x + 18, y + 10, 2, 7, 'orange');
+    pen.rect(x + 14, y + 8, 2, 2, 'white');
+  },
+  checkers: (pen: Pen, x: number, y: number) => {
+    pen.rect(x + 1, y, 22, 22, 'black');
+    for (let i = 0; i < 4; i++) pen.rect(x + 2 + (i % 2) * 10, y + 1 + (i >> 1) * 10, 10, 10, i === 1 || i === 2 ? 'green' : 'mist');
+    drawMan(pen, 1, x + 12, y + 10);
+  },
+  chess: (pen: Pen, x: number, y: number) => {
+    pen.rect(x + 1, y, 22, 22, 'black');
+    for (let i = 0; i < 4; i++) pen.rect(x + 2 + (i % 2) * 10, y + 1 + (i >> 1) * 10, 10, 10, i === 1 || i === 2 ? 'teal' : 'mist');
+    drawPiece(pen, KNIGHT, x + 12, y + 11);
+  },
+  connect: (pen: Pen, x: number, y: number) => {
+    pen.rect(x + 1, y + 1, 22, 20, 'black');
+    pen.rect(x + 2, y + 2, 20, 18, 'blue');
+    [0, 0, 1, 0, 2, 1, 1, 2, 2].forEach((is, i) => disc(pen, x + 6 + (i % 3) * 6, y + 5 + Math.floor(i / 3) * 6, 2.5, is ? (is > 1 ? 'yellow' : 'red') : 'black'));
+  },
+  games: (pen: Pen, x: number, y: number) => {
+    // A rocket, on its way up, in a round window: every game's picture is square, and this one opens them all (Alex)
+    disc(pen, x + 12, y + 11, 11.5, 'black');
+    disc(pen, x + 12, y + 11, 10.5, 'purple');
+    pen.sprite(['.....w.....', '....www....', '....www....', '...wwwww...', '...wbbbw...', '...wbbbw...', '...wwwww...', '..rwwwwwr..', '.rrwwwwwrr.', '.r.wwwww.r.', '....yyy....', '....yoy....', '.....o.....'], x + 7, y + 4, { w: 'white', b: 'sky', r: 'red', y: 'yellow', o: 'orange' });
+    for (const [dx, dy] of [[5, 6], [19, 9], [5, 14]]) pen.rect(x + dx, y + dy, 1, 1, 'white');
   }
 };
 
-interface ProgramInfo { title: string; create: (host: Host) => Program; icon?: keyof typeof icons; at: [x: number, y: number] }
+/** `short`: under its icon, where the title is too long */
+interface ProgramInfo { title: string; short?: string; create: (host: Host) => Program; icon?: keyof typeof icons; at: [x: number, y: number] }
 const PROGRAMS = {
   note: { title: 'Note Pad', create: createNotePad, icon: 'note', at: [18, 24] },
   paint: { title: 'Paint', create: createPaint, icon: 'paint', at: [22, 32] },
@@ -116,15 +186,38 @@ const PROGRAMS = {
   pacman: { title: 'Pac-Man', create: createPacMan, icon: 'pacman', at: [30, 16] },
   tetris: { title: 'Tetris', create: createTetris, icon: 'tetris', at: [40, 22] },
   solitaire: { title: 'Solitaire', create: createSolitaire, icon: 'solitaire', at: [4, 17] },
+  invaders: { title: 'Space Invaders', short: 'Invaders', create: createInvaders, icon: 'invaders', at: [16, 24] },
+  asteroids: { title: 'Asteroids', create: createAsteroids, icon: 'asteroids', at: [14, 22] },
+  frogger: { title: 'Frogger', create: createFrogger, icon: 'frogger', at: [8, 19] },
+  skiing: { title: 'Skiing', create: createSkiing, icon: 'skiing', at: [24, 21] },
+  golf: { title: 'Mini Golf', create: createGolf, icon: 'golf', at: [6, 27] },
+  pong: { title: 'Pong', create: createPong, icon: 'pong', at: [10, 30] },
+  checkers: { title: 'Checkers', create: createCheckers, icon: 'checkers', at: [1, 19] },
+  chess: { title: 'Chess', create: createChess, icon: 'chess', at: [1, 19] },
+  connect: { title: 'Connect 4', create: createConnect, icon: 'connect', at: [3, 32] },
   about: { title: 'About', create: createAbout, at: [50, 60] }
 } as const satisfies Record<string, ProgramInfo>;
 export type ProgramId = keyof typeof PROGRAMS;
-const DESKTOP_ICONS = ['note', 'paint', 'snake', 'bricks', 'mines', 'pacman', 'tetris', 'solitaire'] as const satisfies readonly ProgramId[];
 /** What each is called, for the test that keeps the README and Finder's note up to date */
-export const TITLES = DESKTOP_ICONS.map(id => PROGRAMS[id].title);
-const ICON = { x: SCREEN.w - 50, y: BAR + 6, w: 48, h: 43 };
-/** Down the right-hand side, five to a column, then the next column in */
-const iconSpot = (i: number) => ({ x: ICON.x - Math.floor(i / 5) * 50, y: ICON.y + (i % 5) * ICON.h, w: ICON.w, h: ICON.h - 3 });
+export const TITLES = (['note', 'paint', ...GAMES] as const).map(id => PROGRAMS[id].title);
+const nameOf = (id: Spot) => (id === 'games' ? 'Games' : (PROGRAMS[id] as ProgramInfo).short ?? PROGRAMS[id].title);
+
+/**
+ * What has an icon on the desktop: the games down the right, where no window
+ * opens over them, and the apps in a column of their own beside them (Alex).
+ * Games opens them all; under it are the ones last played.
+ */
+type Spot = 'note' | 'paint' | 'games' | GameId;
+const APPS: readonly Spot[] = ['note', 'paint'];
+const isGame = (id: string): id is GameId => (GAMES as readonly string[]).includes(id);
+const iconSpot = (column: number, i: number) => ({ x: SCREEN.w - 50 - column * 50, y: BAR + 6 + i * 43, w: 48, h: 40 });
+
+/** Games: all of them at once, over everything else, like a Mac's Launchpad (Alex) */
+const GRID = { across: 5, x: 5, y: 44, w: 62, h: 59 };
+const tileAt = (x: number, y: number) => {
+  const i = Math.floor((x - GRID.x) / GRID.w), j = Math.floor((y - GRID.y) / GRID.h);
+  return i < 0 || j < 0 || i >= GRID.across || j * GRID.across + i >= GAMES.length ? undefined : j * GRID.across + i;
+};
 
 interface OpenWindow { id: ProgramId; program: Program; x: number; y: number; paused?: boolean; /** Its level select, while that is open over it */ select?: Select }
 type TitleBox = 'close' | 'pause' | 'mute' | 'levels';
@@ -137,7 +230,8 @@ type Hold =
   | { kind: 'box'; does: TitleBox; inside: boolean }
   | { kind: 'inside'; window: OpenWindow }
   | { kind: 'level'; window: OpenWindow; target: Target; inside: boolean }
-  | { kind: 'icon'; id: ProgramId }
+  | { kind: 'icon'; id: Spot }
+  | { kind: 'tile'; at: number | undefined; inside: boolean }
   | { kind: 'menu' };
 
 /** What the front window is, for the buttons round the computer */
@@ -153,6 +247,8 @@ export interface Front {
   /** It has levels, and whether its level select is open */
   canPick: boolean;
   picking: boolean;
+  /** Two players have a finger on it, so a second is no pinch */
+  shared: boolean;
 }
 
 export interface Desktop {
@@ -191,6 +287,8 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   let windows: OpenWindow[] = [];
   let hold: Hold | undefined;
   let open: number | undefined, picked: number | undefined;
+  /** Games is open, and the one marked by the keys */
+  let all: { marked?: number } | undefined;
   let arrow: { x: number; y: number } | undefined;
 
   const front = () => windows.at(-1);
@@ -217,7 +315,13 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     if (front() !== w) pause(front(), true);
     windows = [...windows.filter(o => o !== w), w];
   };
+  const showAll = () => {
+    pause(front(), true);
+    all = {};
+  };
   const start = (id: ProgramId) => {
+    all = undefined;
+    if (isGame(id)) disk.recent = [id, ...disk.recent.filter(o => o !== id)].slice(0, RECENT);
     const there = windows.find(w => w.id === id);
     if (there) {
       bringForward(there);
@@ -233,7 +337,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     power = on ? 'starting' : 'off';
     starting = 0;
     windows = [];
-    hold = undefined;
+    all = hold = undefined;
     open = picked = undefined;
     held.clear();
     if (on) play('chime');
@@ -245,12 +349,13 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       items: [
         { label: 'About This Computer', act: () => start('about') },
         null,
-        ...DESKTOP_ICONS.map(id => ({ label: PROGRAMS[id].title, act: () => start(id) })),
+        { label: 'Games', act: showAll },
+        ...(['note', 'paint'] as const).map(id => ({ label: PROGRAMS[id].title, act: () => start(id) })),
         null,
         { label: 'Shut Down', act: () => setPower(false) }
       ]
     }];
-    const w = front();
+    const w = all ? undefined : front();
     if (w) {
       const { fresh, levels } = w.program;
       list.push({ title: PROGRAMS[w.id].title, items: [...(fresh ? [{ label: 'New', act: () => {
@@ -287,7 +392,9 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     const i = y < BAR ? menus().findIndex(m => x >= m.x && x < m.x + m.w) : -1;
     return i < 0 ? undefined : i;
   };
-  const iconAt = (x: number, y: number) => DESKTOP_ICONS.find((_, i) => inside(x, y, iconSpot(i)));
+  const spots = () => [['games' as Spot, ...disk.recent], APPS].flatMap((ids, column) => ids.map((id, i) => ({ id, at: iconSpot(column, i) })));
+  const iconAt = (x: number, y: number) => spots().find(({ at }) => inside(x, y, at))?.id;
+  const openSpot = (id: Spot) => { if (id === 'games') showAll(); else start(id); };
   /** The little boxes in its title: close on the left, and a game's levels, pause and sound on the right */
   const titleBoxes = (w: OpenWindow) => {
     const { program: { loud, playing, levels }, x, y } = w, right = x + outer(w).w - 15;
@@ -314,6 +421,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       hold = { kind: 'menu' };
       return;
     }
+    if (all) {
+      hold = { kind: 'tile', at: tileAt(x, y), inside: true };
+      return;
+    }
     const w = windows.findLast(o => inside(x, y, outer(o)));
     if (!w) {
       const id = iconAt(x, y);
@@ -336,6 +447,11 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
 
   const pointer = (kind: PointerKind, x: number, y: number, second = false) => {
     if (power !== 'on') return false;
+    // The other player's finger is the game's alone, whatever the first is doing
+    if (second && !all && front()?.program.shared?.()) {
+      toProgram(front()!, kind, x, y, true);
+      return true;
+    }
     let noticed = kind !== 'move' || open !== undefined || !!hold;
     if (kind === 'down') press(x, y, second);
     if (open !== undefined) {
@@ -368,7 +484,14 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         break;
       }
       case 'icon':
-        if (kind === 'up' && iconAt(x, y) === hold.id) start(hold.id);
+        if (kind === 'up' && iconAt(x, y) === hold.id) openSpot(hold.id);
+        break;
+      case 'tile':
+        hold.inside = tileAt(x, y) === hold.at;
+        if (kind !== 'up' || !hold.inside) break;
+        // Beside them all, it closes
+        if (hold.at === undefined) all = undefined;
+        else start(GAMES[hold.at]);
         break;
       case 'inside':
         toProgram(hold.window, kind, x, y, second);
@@ -382,7 +505,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         break;
       default:
         // Nothing held: a game may follow the mouse as it passes over
-        if (kind === 'move' && open === undefined && w && inside(x, y, outer(w)) && y > w.y + TITLE) {
+        if (kind === 'move' && open === undefined && !all && w && inside(x, y, outer(w)) && y > w.y + TITLE) {
           toProgram(w, 'move', x, y, second);
           noticed = true;
         }
@@ -425,6 +548,20 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     pen.frame(middle - 50, top, 100, 36, 'black');
     pen.middle('Paused', middle, top + 7, 'black', true);
     pen.middle(finger ? 'Tap to go on' : 'Press P or click', middle, top + 21, 'slate');
+  };
+
+  const drawAll = (pen: Pen, { marked }: { marked?: number }) => {
+    pen.picture(dim(), SCREEN.w, SCREEN.h, 0, 0, true);
+    pen.middle('Games', SCREEN.w / 2, 23, 'white', true);
+    GAMES.forEach((id, i) => {
+      const x = GRID.x + (i % GRID.across) * GRID.w, y = GRID.y + Math.floor(i / GRID.across) * GRID.h, middle = x + GRID.w / 2;
+      const down = hold?.kind === 'tile' && hold.at === i && hold.inside;
+      pen.box(middle - 17, y, 34, 32, down ? 'silver' : 'mist', down);
+      if (marked === i) pen.frame(middle - 19, y - 2, 38, 36, 'yellow');
+      icons[id](pen, middle - 12, y + 5);
+      pen.middle(nameOf(id), middle, y + 36, down ? 'yellow' : 'white');
+    });
+    pen.middle(`${finger ? 'Tap' : 'Click'} beside them to go back`, SCREEN.w / 2, SCREEN.h - 13, 'silver');
   };
 
   const drawMenus = (pen: Pen, now: Date) => {
@@ -472,15 +609,18 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       return;
     }
     pen.picture(wallpaper(SCREEN.w, SCREEN.h), SCREEN.w, SCREEN.h, 0, 0, true);
-    DESKTOP_ICONS.forEach((id, i) => {
-      const { title, icon } = PROGRAMS[id], { x, y } = iconSpot(i);
+    spots().forEach(({ id, at: { x, y } }) => {
+      const title = nameOf(id), more = id === 'games' ? 7 : 0;
       const on = hold?.kind === 'icon' && hold.id === id;
-      icons[icon](pen, x + 12, y);
-      const wide = textWidth(title) + 4;
-      pen.rect(Math.round(x + 24 - wide / 2), y + 24, wide, CAPITAL + 4, on ? 'purple' : 'mist');
-      pen.middle(title, x + 24, y + 26, on ? 'white' : 'black');
+      icons[id](pen, x + 12, y);
+      const wide = textWidth(title) + 4 + more;
+      pen.rect(Math.round(x + 24 - wide / 2), y + 23, wide, CAPITAL + 4, on ? 'purple' : 'mist');
+      pen.middle(title, x + 24 - more / 2, y + 25, on ? 'white' : 'black');
+      // As a menu has where there is more behind it
+      if (more) pen.sprite(['x..', 'xx.', 'xxx', 'xx.', 'x..'], x + 24 + Math.ceil((wide - more) / 2) - 1, y + 26, { x: on ? 'white' : 'black' });
     });
     windows.forEach((w, i) => drawWindow(pen, w, i === windows.length - 1));
+    if (all) drawAll(pen, all);
     drawMenus(pen, now);
     if (arrow) drawArrow(pen, arrow.x, arrow.y);
   };
@@ -493,6 +633,14 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       const plain = plainKey(key), w = front();
       if (!repeat) held.add(plain);
       if (open !== undefined) open = picked = undefined;
+      if (all) {
+        const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -GRID.across, ArrowDown: GRID.across } as Record<string, number>)[key];
+        const to = all.marked === undefined ? 0 : all.marked + (step ?? 0);
+        if (step && to >= 0 && to < GAMES.length) all.marked = to;
+        else if ((key === 'Enter' || key === ' ') && all.marked !== undefined) start(GAMES[all.marked]);
+        else if (key === 'Backspace') all = undefined;
+        return;
+      }
       if (!w || (repeat && !w.program.repeats)) return;
       if (plain === 'l' && w.program.levels) pickLevel(w);
       else if (w.select) {
@@ -505,12 +653,12 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     },
     keyUp: key => { held.delete(plainKey(key)); },
     keysUp: () => held.clear(),
-    pause: on => pause(front(), on),
+    pause: on => { if (!all) pause(front(), on); },
     mute,
-    levels: () => pickLevel(front()),
+    levels: () => { if (!all) pickLevel(front()); },
     step: dt => {
       if (power === 'off') return 'rest';
-      if (power === 'on') return (!front()?.paused && !front()?.select && front()?.program.step?.(dt)) || 'rest';
+      if (power === 'on') return (!all && !front()?.paused && !front()?.select && front()?.program.step?.(dt)) || 'rest';
       starting += dt;
       if (starting >= BOOT_SECONDS) power = 'on';
       return 'changed';
@@ -520,18 +668,23 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     isOn: () => power !== 'off',
     showing: () => {
       const w = front();
-      return power !== 'on' ? power : w ? PROGRAMS[w.id].title : 'Desktop';
+      return power !== 'on' ? power : all ? 'Games' : w ? PROGRAMS[w.id].title : 'Desktop';
     },
     about: () => {
-      const w = front();
+      const w = all ? undefined : front();
       return {
         pad: w?.program.pad, typing: !!w?.program.repeats, loud: !!w?.program.loud, muted: disk.muted,
         paused: !!w?.paused, canPause: !!w && !w.select && (!!w.paused || !!w.program.playing?.()),
-        canPick: !!w?.program.levels, picking: !!w?.select
+        canPick: !!w?.program.levels, picking: !!w?.select,
+        shared: !!w && !w.paused && !w.select && !!w.program.shared?.()
       };
     }
   };
 };
+
+/** The marble with every other dot black, behind Games: worked out once */
+let dark: Uint8Array | undefined;
+const dim = () => (dark ??= wallpaper(SCREEN.w, SCREEN.h).map((ink, i) => ((i % SCREEN.w) + Math.floor(i / SCREEN.w)) % 2 ? ink : INKS.indexOf('black')));
 
 /** The × in a window's close box */
 const CROSS = ['x....x', '.x..x.', '..xx..', '..xx..', '.x..x.', 'x....x'];

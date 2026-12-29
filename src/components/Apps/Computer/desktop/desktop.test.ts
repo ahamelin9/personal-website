@@ -4,7 +4,7 @@ import { findNode } from '../../Finder/finderFiles';
 import { createBricks } from './bricks';
 import { createDesktop, SCREEN, TITLES } from './desktop';
 import type { Pen } from './pen';
-import { createDisk } from './program';
+import { createDisk, GAMES, type GameId } from './program';
 import { SOUNDS, type SoundName } from './sounds';
 
 const make = () => {
@@ -14,9 +14,21 @@ const make = () => {
     desktop.pointer('down', x, y, second);
     desktop.pointer('up', x, y, second);
   };
-  const icon = (n: number) => click(SCREEN.w - 26 - Math.floor(n / 5) * 50, 14 + 6 + (n % 5) * 43 + 12);
+  /** Down the right: Games, and the three games last played. Beside them, where a window can be on top: Note Pad and Paint */
+  const icon = (n: number, column = 0) => click(SCREEN.w - 26 - column * 50, 32 + n * 43);
+  /** From the apple menu, whatever is open */
+  const app = (title: 'Note Pad' | 'Paint') => {
+    click(12, 6);
+    click(40, title === 'Paint' ? 65 : 52);
+  };
+  const tile = (id: GameId) => click(36 + (GAMES.indexOf(id) % 5) * 62, 60 + Math.floor(GAMES.indexOf(id) / 5) * 59);
+  /** A game by way of Games, wherever its icon is */
+  const game = (id: GameId) => {
+    icon(0);
+    tile(id);
+  };
   const type = (text: string) => [...text].forEach(letter => desktop.key(letter));
-  return { disk, desktop, click, icon, type, heard };
+  return { disk, desktop, click, icon, app, tile, game, type, heard };
 };
 /** Writes down what it is asked to print */
 const reader = () => {
@@ -31,23 +43,89 @@ const reader = () => {
 };
 
 describe('the small desktop', () => {
-  it('opens each program from its icon, once', () => {
-    const { desktop, icon } = make();
-    for (const [i, title] of ['Note Pad', 'Paint', 'Snake', 'Bricks', 'Mines', 'Pac-Man', 'Tetris', 'Solitaire'].entries()) {
+  it('opens each program from its icon, once, and every game from Games', () => {
+    const { desktop, app } = make();
+    for (const [i, title] of ['Games', 'Snake', 'Tetris', 'Pac-Man', 'Note Pad', 'Paint'].entries()) {
       const d = make();
-      d.icon(i);
+      d.icon(i % 4, i < 4 ? 0 : 1);
       expect(d.desktop.showing()).toBe(title);
     }
-    icon(0);
-    icon(0);
+    expect(GAMES.map(id => {
+      const d = make();
+      d.game(id);
+      return d.desktop.showing();
+    })).toEqual(TITLES.slice(2));
+    app('Note Pad');
+    app('Note Pad');
     desktop.pointer('down', 18 + 8, 24 + 7);
     desktop.pointer('up', 18 + 8, 24 + 7);
     expect(desktop.showing()).toBe('Desktop');
   });
 
-  it('keeps what was written after its window closes and the power goes off', () => {
-    const { disk, desktop, icon, type } = make();
+  it('keeps the three games last played on the desktop, the latest first, clear of every window', () => {
+    const { disk, desktop, icon, app, game } = make();
+    game('chess');
+    expect(disk.recent).toEqual(['chess', 'snake', 'tetris']);
+    game('golf');
+    game('chess');
+    expect(disk.recent).toEqual(['chess', 'golf', 'snake']);
+    icon(2);
+    expect(desktop.showing()).toBe('Mini Golf');
+    app('Note Pad');
+    expect(disk.recent).toEqual(['golf', 'chess', 'snake']);
+    // Its own window never covers an icon
+    for (const id of GAMES) {
+      const d = make();
+      d.game(id);
+      d.icon(0);
+      expect(d.desktop.showing(), id).toBe('Games');
+    }
+  });
+
+  it('goes back from Games by a press beside them, and works it by keys, with the game in front waiting', () => {
+    const { desktop, icon, click, game } = make();
+    game('invaders');
+    desktop.key(' ');
+    expect(desktop.about().canPause).toBe(true);
     icon(0);
+    expect(desktop.about()).toMatchObject({ canPause: false, loud: false, pad: undefined });
+    expect(desktop.step(0.1)).toBe('rest');
+    click(160, 26);
+    expect(desktop.showing()).toBe('Space Invaders');
+    expect(desktop.about().paused).toBe(true);
+    icon(0);
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'Enter']) desktop.key(key);
+    expect(desktop.showing()).toBe('Frogger');
+  });
+
+  it('gives each of two players at Pong a finger of their own', () => {
+    const { desktop, game } = make();
+    game('pong');
+    expect(desktop.about().shared).toBe(false);
+    desktop.key('2');
+    expect(desktop.about().shared).toBe(true);
+    const bats = () => {
+      const list: number[] = [], { pen } = reader();
+      desktop.draw({ ...pen, rect: (_x, y, w, h) => { if (w === 5 && h === 30) list.push(y + 15); }, within: (_x, _y, _w, _h, draw) => draw({ ...pen, within: (_a, _b, _c, _d, inner) => inner({ ...pen, rect: (_e, y, w, h) => { if (w === 5 && h === 30) list.push(y + 15); } }) }) });
+      return list;
+    };
+    const top = 30 + 13 + 3 - 1 + 14;
+    desktop.pointer('down', 40, top + 40);
+    desktop.pointer('down', 230, top + 120, true);
+    expect(bats()).toEqual([40, 120]);
+    desktop.pointer('move', 60, top + 90);
+    desktop.pointer('move', 200, top + 50, true);
+    expect(bats()).toEqual([90, 50]);
+    desktop.pointer('up', 60, top + 90);
+    desktop.pointer('move', 200, top + 70, true);
+    expect(bats()).toEqual([90, 70]);
+    desktop.key('p');
+    expect(desktop.about().shared).toBe(false);
+  });
+
+  it('keeps what was written after its window closes and the power goes off', () => {
+    const { disk, desktop, app, type } = make();
+    app('Note Pad');
     type('Hi');
     desktop.key('Enter');
     type('you!');
@@ -58,7 +136,7 @@ describe('the small desktop', () => {
     type('lost');
     desktop.setPower(true);
     for (let i = 0; i < 100; i++) desktop.step(0.05);
-    icon(0);
+    app('Note Pad');
     const { pen, said } = reader();
     desktop.draw(pen);
     expect(said).toContain('you');
@@ -69,9 +147,12 @@ describe('the small desktop', () => {
     click(12, 6);
     click(40, 14 + 2 + 5);
     expect(desktop.showing()).toBe('About');
+    click(12, 6);
+    click(40, 14 + 2 + 13 + 5 + 5);
+    expect(desktop.showing()).toBe('Games');
     desktop.pointer('down', 12, 6);
-    desktop.pointer('move', 40, 14 + 2 + 13 + 5 + 5);
-    desktop.pointer('up', 40, 14 + 2 + 13 + 5 + 5);
+    desktop.pointer('move', 40, 14 + 2 + 13 + 5 + 13 + 5);
+    desktop.pointer('up', 40, 14 + 2 + 13 + 5 + 13 + 5);
     expect(desktop.showing()).toBe('Note Pad');
     click(40, 6);
     click(200, 200);
@@ -79,14 +160,14 @@ describe('the small desktop', () => {
   });
 
   it('drags a window by its title, never out of reach', () => {
-    const { desktop, icon, click } = make();
-    icon(0);
+    const { desktop, app, click } = make();
+    app('Note Pad');
     desktop.pointer('down', 100, 30);
     desktop.pointer('move', 130, 60);
     desktop.pointer('up', 130, 60);
     click(18 + 30 + 8, 24 + 30 + 7);
     expect(desktop.showing()).toBe('Desktop');
-    icon(0);
+    app('Note Pad');
     desktop.pointer('down', 100, 30);
     desktop.pointer('move', 9000, 9000);
     desktop.pointer('up', 9000, 9000);
@@ -95,20 +176,20 @@ describe('the small desktop', () => {
   });
 
   it('says when a move changes nothing, so it need not be drawn', () => {
-    const { desktop, click, icon } = make();
+    const { desktop, click, game } = make();
     expect(desktop.pointer('move', 100, 100)).toBe(false);
     click(12, 6);
     expect(desktop.pointer('move', 100, 100)).toBe(true);
     click(100, 200);
-    icon(3);
+    game('bricks');
     expect(desktop.pointer('move', SCREEN.w - 5, SCREEN.h - 5)).toBe(false);
     expect(desktop.pointer('move', 100, 100)).toBe(true);
   });
 
   it('only moves on while something is playing', () => {
-    const { desktop, icon } = make();
+    const { desktop, game } = make();
     expect(desktop.step(0.05)).toBe('rest');
-    icon(2);
+    game('snake');
     expect(desktop.step(0.05)).toBe('rest');
     desktop.key('ArrowUp');
     expect(desktop.step(0.05)).toBe('busy');
@@ -116,8 +197,8 @@ describe('the small desktop', () => {
   });
 
   it('pauses a game with P, its button, or another window coming in front', () => {
-    const { desktop, icon, click } = make();
-    icon(6);
+    const { desktop, click, app, game } = make();
+    game('tetris');
     expect(desktop.about()).toMatchObject({ canPause: false, paused: false, loud: true });
     desktop.key('p');
     expect(desktop.about().paused).toBe(false);
@@ -139,21 +220,21 @@ describe('the small desktop', () => {
     // A click inside goes on, and does nothing else
     click(80, 100);
     expect(desktop.about().paused).toBe(false);
-    icon(0);
+    app('Note Pad');
     expect(desktop.about()).toMatchObject({ typing: true, canPause: false });
     desktop.key('p');
-    icon(6);
+    game('tetris');
     expect(desktop.about().paused).toBe(true);
   });
 
   it('opens the level select over a game, which waits under it', () => {
-    const { disk, desktop, click, icon } = make(), said = () => {
+    const { disk, desktop, click, app, game } = make(), said = () => {
       const { pen, said } = reader();
       desktop.draw(pen);
       return said;
     };
     disk.levels.bricks = { reached: 2 };
-    icon(3);
+    game('bricks');
     expect(desktop.about()).toMatchObject({ canPick: true, picking: false });
     desktop.key(' ');
     desktop.step(0.1);
@@ -184,17 +265,17 @@ describe('the small desktop', () => {
     // Closed and opened again, it is back at level 1, with level 2 still there to pick
     click(34 + 8, 36);
     expect(desktop.about().canPick).toBe(false);
-    icon(3);
+    game('bricks');
     expect(said()).toContain('Level 1');
     expect(said()).not.toContain('Level 2');
     expect(disk.levels.bricks).toEqual({ reached: 2 });
-    icon(0);
+    app('Note Pad');
     expect(desktop.about().canPick).toBe(false);
   });
 
   it('is silent once the sound is off, and P and M still write in Note Pad', () => {
-    const { disk, desktop, icon, heard } = make();
-    icon(6);
+    const { disk, desktop, heard, app, game } = make();
+    game('tetris');
     desktop.key('ArrowLeft');
     desktop.key(' ');
     expect(heard).toEqual(['land']);
@@ -202,15 +283,15 @@ describe('the small desktop', () => {
     desktop.key(' ');
     expect(disk.muted).toBe(true);
     expect(heard).toHaveLength(1);
-    icon(0);
+    app('Note Pad');
     desktop.key('m');
     desktop.key('p');
     expect(disk).toMatchObject({ note: 'mp', muted: true });
   });
 
   it('slides a Tetris piece while a key is held, at its own pace and not the keyboard\'s', () => {
-    const { desktop, icon } = make();
-    icon(6);
+    const { desktop, game } = make();
+    game('tetris');
     desktop.key('ArrowUp');
     const moves = (seconds: number) => {
       let changes = 0;

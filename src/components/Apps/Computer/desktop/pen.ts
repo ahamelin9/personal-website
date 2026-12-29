@@ -67,9 +67,11 @@ export const createPen = (c: CanvasRenderingContext2D): Pen => {
     },
     sprite: (rows, x, y, key) => {
       rows.forEach((row, dy) => {
-        for (let dx = 0; dx < row.length; dx++) {
+        // Dots alike beside each other in one go: a chessboard has thousands
+        for (let dx = 0, end = 0; dx < row.length; dx = end) {
+          for (end = dx + 1; row[end] === row[dx];) end++;
           const ink = key[row[dx]];
-          if (ink) pen.rect(x + dx, y + dy, 1, 1, ink);
+          if (ink) pen.rect(x + dx, y + dy, end - dx, 1, ink);
         }
       });
     },

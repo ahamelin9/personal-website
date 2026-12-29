@@ -32,6 +32,12 @@ export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: n
       while (best.length < from) best.push(0);
       best[from - 1] = points;
     },
+    /** Beat the one it began against: what counts there is how many times */
+    won: () => {
+      while (best.length < from) best.push(0);
+      best[from - 1]++;
+      disk.best[game]++;
+    },
     /** Picked in the level select: new games start there until this one is closed */
     startAt: (level: number) => { from = level; },
     /** A level has begun, so it can be picked after this */
@@ -70,13 +76,15 @@ export type Target = number | 'back' | 'before' | 'after';
 export const openSelect = (levels: Levels): Select => ({ page: Math.floor((levels.at() - 1) / PAGE), marked: levels.at() });
 
 /** The next one to reach always shows, so there is always something ahead */
-const pages = (levels: Levels) => Math.floor(levels.reached() / PAGE) + 1;
+const pages = (levels: Levels) => (levels.last ? Math.ceil(levels.last / PAGE) : Math.floor(levels.reached() / PAGE) + 1);
+/** The last level it shows on any page */
+const end = (levels: Levels) => levels.last ?? pages(levels) * PAGE;
 /** The boxes in a window of that size */
 const boxes = (levels: Levels, { page }: Select, width: number, height: number) => {
-  const w = Math.floor((width - 6 + GAP) / ACROSS) - GAP, h = Math.min(58, Math.floor((height - HEAD - FOOT + GAP) / DOWN) - GAP);
-  const left = Math.floor((width - ACROSS * (w + GAP) + GAP) / 2), top = HEAD + Math.floor((height - HEAD - FOOT - DOWN * (h + GAP) + GAP) / 2);
+  const w = Math.floor((width - 6 + GAP) / ACROSS) - GAP, down = end(levels) <= ACROSS ? 1 : DOWN, h = Math.min(58, Math.floor((height - HEAD - FOOT + GAP) / down) - GAP);
+  const left = Math.floor((width - ACROSS * (w + GAP) + GAP) / 2), top = HEAD + Math.floor((height - HEAD - FOOT - down * (h + GAP) + GAP) / 2);
   const list: { target: Target; x: number; y: number; w: number; h: number }[] = Array.from({ length: PAGE }, (_, i) => (
-    { target: page * PAGE + i + 1, x: left + (i % ACROSS) * (w + GAP), y: top + Math.floor(i / ACROSS) * (h + GAP), w, h }));
+    { target: page * PAGE + i + 1, x: left + (i % ACROSS) * (w + GAP), y: top + Math.floor(i / ACROSS) * (h + GAP), w, h })).filter(({ target }) => target <= end(levels));
   const foot = { y: height - FOOT + 2, h: FOOT - 4 };
   list.push({ target: 'back', x: left, w: 48, ...foot });
   if (page + 1 < pages(levels)) list.push({ target: 'after', x: width - left - 30, w: 30, ...foot });
@@ -108,7 +116,7 @@ const STEPS: Record<string, number> = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 
 export const chooseByKey = (levels: Levels, select: Select, key: string): boolean => {
   if (key === ' ' || key === 'Enter') return choose(levels, select, select.marked);
   const to = select.marked + (STEPS[key] ?? 0);
-  if (to < 1 || to > pages(levels) * PAGE) return false;
+  if (to < 1 || to > end(levels)) return false;
   Object.assign(select, { marked: to, page: Math.floor((to - 1) / PAGE), refused: false });
   return false;
 };
@@ -140,7 +148,7 @@ export const drawSelect = (pen: Pen, levels: Levels, select: Select, width: numb
     if (target === 'back') {
       pen.button('Back', x, y, w, h, pressed === target);
       // What the small numbers are
-      if (scored) pen.text('Best scores', x + w + 5, y + 5, 'purple');
+      if (scored) pen.text(levels.tally ?? 'Best scores', x + w + 5, y + 5, 'purple');
     } else if (typeof target === 'string') {
       pen.box(x, y, w, h, 'mist', pressed === target);
       pen.sprite(target === 'after' ? ON : BACK, x + 13, y + 5, { x: 'black' });

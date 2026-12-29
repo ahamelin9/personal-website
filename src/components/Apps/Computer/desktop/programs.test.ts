@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { createAsteroids } from './asteroids';
 import { batWidth, createBricks, launch, moveBalls, moveBat, newBricks, ROOM, WALL, WALLS } from './bricks';
 import { CARD, isRed, rankOf, suitOf, widestName } from './cards';
 import { textWidth } from './font';
+import { createFrogger } from './frogger';
+import { createInvaders } from './invaders';
 import { choose, chooseByKey, createLevels, goalLine, openSelect, PAGE, short, targetAt, toGo } from './levels';
 import { isFair } from './fair';
 import { BOARD, flagSquare, newMines, openSquare } from './mines';
@@ -10,6 +13,7 @@ import { createPacMan, isOpen, mazeOf, MAZES, newPacMan, SIZE, stepPacMan, turnP
 import { blankPaper, fill, PAPER, stroke } from './paint';
 import { createDisk, type Disk, type Host } from './program';
 import { packDisk, unpackDisk } from './save';
+import { createSkiing } from './skiing';
 import { applesAt, createSnake, FIELD, isWall, moveSnake, newSnake, paceOf, pointsFor, SNAKE_LEVELS, turnSnake } from './snake';
 import { bestPlace, canMove, cardsAt, cardTop, clockText, createSolitaire, draw, finish, isEasy, isWon, lay, move, readGame, shuffle, wonText, type Place, type Table } from './solitaire';
 import { createSwipes } from './swipe';
@@ -390,7 +394,8 @@ describe('Picking a level', () => {
     for (const game of Object.values(disk.levels)) game.reached = reached;
     return { disk, held: new Set<string>(), play: () => {}, finger: false, pick: () => {} };
   };
-  const GAMES = [['Snake', createSnake, 'ArrowUp'], ['Bricks', createBricks, ' '], ['Pac-Man', createPacMan, 'ArrowLeft'], ['Tetris', createTetris, 'ArrowLeft']] as const;
+  const GAMES = [['Snake', createSnake, 'ArrowUp'], ['Bricks', createBricks, ' '], ['Pac-Man', createPacMan, 'ArrowLeft'], ['Tetris', createTetris, 'ArrowLeft'],
+    ['Space Invaders', createInvaders, ' '], ['Asteroids', createAsteroids, ' '], ['Frogger', createFrogger, 'ArrowUp'], ['Skiing', createSkiing, ' ']] as const;
   it.each(GAMES)('%s starts from the level select only at a level that has been reached', (_, create, start) => {
     const { disk, ...rest } = host(3), game = create({ disk, ...rest }), levels = game.levels!, select = openSelect(levels);
     // However far anyone has got, it opens at level 1

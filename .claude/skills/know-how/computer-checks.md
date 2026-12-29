@@ -53,6 +53,12 @@ Lessons from writing it:
 - **"It is still there" compares with the picture from before**, then changes
   it to show there was something: only looking for a change passes on an
   empty page too.
+- **`h.game('chess')` opens any game** by way of Games; `h.icon(n)` is one
+  down the right, the last three changing with what was played, and
+  `h.program('Paint')` goes by the apple menu, as a window can cover its icon.
+- **Random play misses what a rule catches.** Thousands of random shots at Mini
+  Golf found one way a sliding gate pushed the ball through a wall; a test that
+  the ball fits at both ends found another (2026-12-29).
 - **The phone part opens the app wide, then shrinks the screen**, because the
   checks of its missing code come first. `smoke-check.mjs` opens it from the
   phone's Dock.

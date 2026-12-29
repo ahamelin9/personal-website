@@ -37,6 +37,10 @@ export interface Levels {
   start: (level: number) => void;
   /** What ends a level, in a few words: "eat 8 apples" */
   goal: (level: number) => string;
+  /** How many there are, for a game whose levels don't go round again */
+  last?: number;
+  /** What the small number under each is, if not its best score */
+  tally?: string;
   /** A small picture of a level, and its size: 26 by 30 dots at most */
   picture: { w: number; h: number; draw: (pen: Pen, level: number) => void };
 }
@@ -52,7 +56,7 @@ export interface Program {
   width: number;
   height: number;
   draw: (pen: Pen) => void;
-  /** `second` is the other mouse button. A press that began inside is followed wherever it goes */
+  /** `second` is the other mouse button, or the other player's finger while it is `shared`. A press that began inside is followed wherever it goes */
   pointer?: (kind: PointerKind, x: number, y: number, second: boolean) => void;
   /** A KeyboardEvent.key: a character, or a name such as Enter. Only once for each press, unless it `repeats` */
   key?: (key: string) => void;
@@ -63,15 +67,33 @@ export interface Program {
   playing?: () => boolean;
   /** It makes sounds, so its window has a button to turn them off */
   loud?: boolean;
+  /** Two players have a finger on it at once, so two fingers are no pinch */
+  shared?: () => boolean;
   pad?: Pad;
   levels?: Levels;
   /** New, in its menu */
   fresh?: () => void;
 }
 
-/** The games with levels */
-export const LEVEL_GAMES = ['snake', 'bricks', 'pacman', 'tetris'] as const;
+/** Every game, in the order Games shows them: five to a row */
+export const GAMES = [
+  'snake', 'bricks', 'pacman', 'tetris', 'invaders',
+  'asteroids', 'frogger', 'skiing', 'golf', 'pong',
+  'checkers', 'chess', 'connect', 'solitaire', 'mines'
+] as const;
+export type GameId = (typeof GAMES)[number];
+/** How many of those last played have an icon of their own on the desktop (Alex) */
+export const RECENT = 3;
+
+/** The games with levels. Against the computer, a level is who you play (opponents.ts) */
+export const LEVEL_GAMES = ['snake', 'bricks', 'pacman', 'tetris', 'invaders', 'asteroids', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'chess', 'connect'] as const;
 export type LevelGame = (typeof LEVEL_GAMES)[number];
+
+/** The games on a board, for two, which can be left part way */
+export const BOARD_GAMES = ['checkers', 'chess', 'connect'] as const;
+export type BoardGame = (typeof BOARD_GAMES)[number];
+/** One left part way: who against, and every move so far as a number (board.ts) */
+export interface KeptBoard { two: boolean; level: number; moves: number[] }
 
 /** The games whose best is a time: the fewest seconds to win */
 export const TIMED = ['mines', 'solitaire'] as const;
@@ -81,7 +103,7 @@ export type Timed = (typeof TIMED)[number];
 export interface Disk {
   note: string;
   painting?: Uint8Array;
-  best: { snake: number; bricks: number; pacman: number; tetris: number } & Partial<Record<Timed, number>>;
+  best: Record<LevelGame, number> & Partial<Record<Timed, number>>;
   /** The furthest level got to in each game (levels.ts) */
   levels: Record<LevelGame, { reached: number }>;
   /** The best score of a game begun at each level, the first level's first; 0 for none */
@@ -90,12 +112,15 @@ export interface Disk {
   wins: number;
   /** The game of it left part way */
   solitaire?: KeptGame;
+  /** And of those on a board */
+  boards: Partial<Record<BoardGame, KeptBoard>>;
+  /** The games last played, the latest first */
+  recent: GameId[];
   muted: boolean;
 }
 
-const first = () => ({ reached: 1 });
+const each = <T>(make: () => T) => Object.fromEntries(LEVEL_GAMES.map(game => [game, make()])) as Record<LevelGame, T>;
 export const createDisk = (): Disk => ({
-  note: '', best: { snake: 0, bricks: 0, pacman: 0, tetris: 0 }, muted: false, wins: 0,
-  levels: { snake: first(), bricks: first(), pacman: first(), tetris: first() },
-  bestFrom: { snake: [], bricks: [], pacman: [], tetris: [] }
+  note: '', best: each(() => 0), muted: false, wins: 0, boards: {}, recent: ['snake', 'tetris', 'pacman'],
+  levels: each(() => ({ reached: 1 })), bestFrom: each(() => [])
 });

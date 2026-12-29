@@ -1,6 +1,6 @@
 ---
 name: computer-games
-description: "Computer's games (Snake, Bricks, Mines, Pac-Man, Tetris, Solitaire): rules, levels, scores, saved games, how levels work in the code, and changing how hard one is."
+description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Asteroids, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
 ---
 
 # Computer's games
@@ -11,7 +11,7 @@ it, are in [`computer.md`](computer.md).
 
 ## Contents
 
-1. [What a player sees](#1-what-a-player-sees)
+1. [What a player sees](#1-what-a-player-sees): the desktop, levels, opponents, two players
 2. [Each game](#2-each-game)
 3. [How levels work in the code](#3-how-levels-work-in-the-code)
 4. [Changing how hard a game is](#4-changing-how-hard-a-game-is)
@@ -19,6 +19,12 @@ it, are in [`computer.md`](computer.md).
 
 ## 1. What a player sees
 
+- **The desktop** has the games down the right: **Games ▸** (the rocket), then
+  the three last played, the latest first (`disk.recent`). Note Pad and Paint
+  are in a column of their own beside them; an open window can cover those, and
+  the apple menu has them too. Games shows all of them
+  at once over everything else, like a Mac's Launchpad, in the order of `GAMES`
+  in `program.ts`. The game under it waits, and a press beside them goes back.
 - The **level select** is a grid with a small picture of each level. Those not
   reached yet are in grey with a padlock, and don't start. It opens from the
   four-tile button in the game's title or the toolbar, the Level button on the
@@ -31,6 +37,13 @@ it, are in [`computer.md`](computer.md).
 - **A game opens at level 1**, however far anyone has got. One picked in the
   level select is where it starts, after a game over too, until its window is
   closed. The score starts at 0.
+- **Against the computer** (Checkers, Chess, Connect 4, Pong) a level is an
+  opponent: the Snail, Duck, Cat, Owl and Robot, each better than the last.
+  Beating one lets the next in, and the level select counts the times beaten.
+- **Two players** share one screen. On a board, the player to move is at the
+  bottom: it turns round after each move, or stays Still if the two sit facing
+  the same way. At Pong each finger moves its own bat; there are also two
+  buttons each, and on a keyboard W and S beside the arrows.
 
 ## 2. Each game
 
@@ -54,6 +67,31 @@ After the last arrangement the levels go round again.
   quarter of the well. Going up in a game adds none. Ten rows end a level: the
   game stops to say so and counts 3, 2, 1, a second each. Space drops a piece on
   a keyboard; there is no button for it.
+- **Space Invaders**: a wave from `WAVES`, drawn in letters; # is armoured and
+  takes two hits. Holding shoots. They speed up as they thin out, and a wave
+  cleared gives a life back. Landing ends the game.
+- **Asteroids**: the ship turns to the finger and holding shoots; Up moves it.
+  What is new at each field (`FIELDS`): a saucer that shoots, a star that pulls,
+  iron rocks, a swarm. Rocks never begin on the ship.
+- **Frogger**: a road and a river from `CROSSINGS`, a row each, in letters. The
+  first level has two of the five homes full already. The tests refuse a row too
+  short to go round out of sight.
+- **Skiing**: `laySlope` picks a way down first, then puts trees and rocks
+  beside it, so there is always one (`CLEAR`; tested). Gates in a row are worth
+  more. The yeti is slower than going straight down.
+- **Mini Golf**: nine holes, `HOLES`. Press anywhere, pull back and let go.
+  There are no lives: a hole is worth 100 at par, less for each stroke over.
+  A gate that slides has to leave the ball room at both ends, or it squeezes it
+  through a wall (tested, and `stepGolf` puts back a ball that ever gets out).
+- **Pong**: first to five.
+- **Checkers**: American rules: taking is compulsory, and only a king goes back.
+- **Chess**: all of it, with castling, taking in passing, a choice of piece for a
+  pawn, and draws by three times the same, fifty moves or too few pieces.
+- **Connect 4**: tap a column, or drag along the top and let go.
+- **On a board** you go first. Tap a piece and a dotted square, or drag. Undo
+  takes back your move and the answer. A game left part way is there next time:
+  only its moves are kept, and played again on opening, so one that couldn't
+  have been is dropped (`replay`).
 - **Mines** has no levels: its best time would mean nothing across sizes.
   `fair.ts` plays each board out before it is used, trying every way the mines
   could lie along the edge. About one in seven would need a guess, and is laid
@@ -83,6 +121,13 @@ What is read back from the browser is checked first (`save.ts`, `readGame`). A
 new kind of best score that is always at least the old one needs no reset:
 Snake's went from one point an apple to between one and ten.
 
+**The opponents** (`opponents.ts`, `think.ts`) are one search for all three
+boards, given each one's `Rules` (`checkers.ts`, `chess.ts`, `connect.ts`) and a
+`Skill`: how many moves ahead (`deep`), how far off it judges (`slip`), and how
+often it plays anything at all (`wild`). It is a generator that `board.ts` runs
+for a few milliseconds a frame, so the picture never waits for it, and it stops
+at `MOST` positions. Nothing runs while it is your turn.
+
 ## 4. Changing how hard a game is
 
 - **Look at everything that counts by the number you change.** Snake's pace
@@ -92,9 +137,13 @@ Snake's went from one point an apple to between one and ten.
 - **Measure before and after**, with players that make mistakes:
 
   ```bash
-  node .claude/skills/know-how/computer-bots.mjs           # Snake, Bricks and Pac-Man
+  node .claude/skills/know-how/computer-bots.mjs           # all of them, a few minutes
   node .claude/skills/know-how/computer-bots.mjs snake     # one of them
+  node .claude/skills/know-how/computer-bots.mjs chess:4   # the 4th opponent against the 5th
   ```
+
+  Run several at once, one game each. Each opponent beats the one before in most
+  games (18 of 30 at least, at Checkers and Connect 4).
 
   They compare one version with another. They can't say how hard it feels: ask
   Alex, who plays on a phone.
@@ -103,7 +152,8 @@ Snake's went from one point an apple to between one and ten.
 
 ## 5. Decisions
 
-All Alex's, 2026-12-29, mostly from playing on a phone.
+All Alex's, 2026-12-29, mostly from playing on a phone, but for how 8 to 10
+are done.
 
 1. **Levels that change the arrangement, a choice of where to start, and
    padlocks on those ahead.** Unless one is picked it is level 1: a game used to
@@ -125,3 +175,12 @@ All Alex's, 2026-12-29, mostly from playing on a phone.
    lives, how far you get is the score.
 7. **Lives can be won back in Bricks**, and Pac-Man's extra one comes at 5,000,
    not 10,000, which was about level five.
+8. **Nine more games, and a rocket for them all.** Fifteen icons would fill the
+   screen, and a folder hides them, so the three last played stay in sight. The games
+   have the right-hand column to themselves, and the rocket is round with a
+   caret after its name: in one column with the apps, as squares, they were hard
+   to tell apart. The apple menu has Games instead of a list of fifteen, which was too tall.
+9. **Opponents are animals, not Easy and Hard**: someone to beat next. The first
+   makes real mistakes on purpose, so that anyone can win.
+10. **A phone doesn't zoom under two fingers at Pong**: the app stops the page's
+   zoom everywhere, and `shared` says a second finger is a player, not a pinch.

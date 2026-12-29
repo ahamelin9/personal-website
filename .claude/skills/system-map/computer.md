@@ -43,17 +43,16 @@ a channel like any other. The room round it has its own file,
 - **Games pause** with P, the button in their title, the toolbar's, or by
   themselves when you go to another app, tab or window. They make sounds;
   M, the title's other button or the toolbar's turns those off.
-- **Levels** in Bricks, Pac-Man, Snake and Tetris, each different from the last,
-  with a **level select** to start from any reached so far. A game opens at
-  level 1.
-  **Solitaire** keeps a game left part way, and **Mines** never needs a guess
-  ([`computer-games.md`](computer-games.md)).
+- **Fifteen games** ([`computer-games.md`](computer-games.md)): all but
+  Solitaire and Mines have **levels**, with a **level select**, or opponents to
+  beat one by one. Four can be played by two people. The three last played are on
+  the desktop, and **Games** shows them all.
 - **On a phone**, sitting down puts the screen at the top and shows the
   keyboard and mouse under it, both working; for Note Pad it comes in close on
   the letters. A game has thumb-sized buttons, and where the phone is too short
   for both, they take the keyboard's place. Sideways, they are either side.
-- The note, the painting, the best scores, the levels reached, the game of
-  Solitaire under way, how many were won, the fastest win and the sound being off are kept in the browser between visits.
+- The note, the painting, the best scores, the levels reached, the games
+  of Solitaire, Checkers, Chess and Connect 4 under way, how many were won, the fastest win and the sound being off are kept in the browser between visits.
 - Five case colours: Teal, Grape, Strawberry, Tangerine and Graphite. The
   choice isn't saved.
 - It stands on a maple desk in a boho study full of plants. It is day there in
@@ -175,9 +174,13 @@ true of it (Alex, 2026-12-28).
 | File in `desktop/` | Holds |
 |---|---|
 | `desktop.ts` | The menu bar, icons, windows, starting and shutting down |
-| `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, those for each level, the levels, the game of Solitaire, its wins and whether the sound is off |
+| `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, those for each level, the levels, games left part way, the three last played, Solitaire's wins and whether the sound is off. Also `GAMES`, every game in its order |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
 | `levels.ts` | The level to start at, and the level select with its padlocks. `desktop.ts` opens it over the game |
+| `opponents.ts`, `think.ts` | The five opponents, the first screen that asks who is playing, and the search they think with |
+| `board.ts`, `boardgames.ts` | Playing on a board (moves, dragging, Undo, turning round, saving), and the three games on one, with their pieces |
+| `arcade.ts` | What the quick games share: the row along the top, keys, words over the picture |
+| `shapes.ts` | Discs and slanted lines |
 | `fair.ts` | Whether a board of Mines can be won without a guess |
 | `cards.ts` | Solitaire's cards as small pictures, each worked out once |
 | `sounds.ts` | Every sound, as lists of notes |
@@ -185,7 +188,7 @@ true of it (Alex, 2026-12-28).
 | `pen.ts` | Drawing: boxes, buttons, small pictures, text |
 | `wallpaper.ts` | The marble behind the icons, worked out once |
 | `font.ts` | The pixel letters, drawn for it, and breaking lines |
-| `notepad.ts`, `paint.ts`, `snake.ts`, `bricks.ts`, `mines.ts`, `pacman.ts`, `tetris.ts`, `solitaire.ts` | The programs. Each keeps its rules in plain functions, apart from its drawing |
+| `notepad.ts`, `paint.ts`, `snake.ts`, `bricks.ts`, `mines.ts`, `pacman.ts`, `tetris.ts`, `solitaire.ts`, `invaders.ts`, `asteroids.ts`, `frogger.ts`, `skiing.ts`, `golf.ts`, `pong.ts` | The programs (and `checkers.ts`, `chess.ts`, `connect.ts`, the rules alone). Each keeps its rules in plain functions, apart from its drawing |
 
 - **The `Disk` is saved** by `scene.ts` a second after a change, and as the
   window closes or hides. Two tabs keep the better of their scores and the further of their levels; the note and
@@ -208,15 +211,18 @@ true of it (Alex, 2026-12-28).
 
 1. Write `desktop/<name>.ts` with a `create…` function returning a `Program`
    (`program.ts` says what each part is for). Rules in plain functions, with
-   tests in `programs.test.ts`.
-2. Add it to `PROGRAMS` in `desktop.ts`, with an icon in `icons`, and to
-   `DESKTOP_ICONS`: five to a column, from the right. An open window can cover
-   the second column; the apple menu lists them all.
+   tests in `programs.test.ts` (`arcade.test.ts`, `boards.test.ts` for a board).
+2. Add it to `PROGRAMS` in `desktop.ts`, with an icon in `icons`. A game also
+   goes in `GAMES` (`program.ts`), and in `LEVEL_GAMES` if it has levels: Games
+   has room for fifteen, so a sixteenth needs smaller tiles. Its window may not
+   reach the icons on the right; the tests check.
 3. A game also gives `playing` (it can be paused), `loud` (it has sounds, from
    `sounds.ts`) and `pad` (its buttons on a phone, six at most to fit a row). P
-   and M are taken by then. Anything else should work with a mouse alone.
-4. Add its title to the list in `computer-check.mjs`. A game also goes by name
-   in the README, Finder's note (`finderFiles.ts`) and `computer-games.md`;
+   and M are taken by then, and L with levels. `shared` says two players have a
+   finger each, so a second is no pinch (`input.ts`). Anything else should work
+   with a mouse alone.
+4. Look at it with `computer-pictures.mjs`, and write it a player in
+   `computer-bots.mjs`. A game also goes by name in the README, Finder's note (`finderFiles.ts`) and `computer-games.md`;
    `desktop.test.ts` fails until it does.
 
 ## 6. Rules to keep
@@ -262,10 +268,8 @@ sound, can't be proved there: ask Alex to try them. Know-how's `machines.md` has
    place (Alex, 2026-12-28).
 7. **A long cord, wound up neatly** (Alex, 2026-12-28): the first one was a
    short stub and looked too small.
-
 8. **Detailed, with a glass CRT** (Alex, 2026-12-28): the first model "looked
    like a placeholder" and its screen was flat.
-
 9. **Measured against photos of the real one** (Alex asked, 2026-12-28; Wikimedia
    Commons, Category:IMac G3, has every side): it leans back 15°, narrows to an
    arched top, has upright pinstripes, a white cap with three vents and a white

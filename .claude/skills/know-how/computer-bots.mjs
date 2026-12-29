@@ -1,12 +1,13 @@
-// Players that make mistakes, at Computer's Snake, Bricks and Pac-Man, to see
+// Players that make mistakes, at Computer's games, to see
 // what a change does to how hard each level is. The same every run. Compare
 // one version with another: they say nothing about how hard it feels.
 // It loads the games' rules through Vite, with no browser and no dev server.
 //
-//   node .claude/skills/know-how/computer-bots.mjs [snake] [bricks] [pacman]
+//   node .claude/skills/know-how/computer-bots.mjs [snake] [bricks] [pacman] [invaders] … (all of them if none is named)
+//   … chess:4       only that opponent against the next one up
 import { createServer } from 'vite';
 
-const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman'];
+const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'asteroids', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess'];
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const load = name => vite.ssrLoadModule(`/src/components/Apps/Computer/desktop/${name}.ts`);
 
@@ -134,9 +135,244 @@ const pacman = async () => {
   }
 };
 
-const play = { snake, bricks, pacman };
+const TICK = 1 / 60;
+/** Plays each level a few times and says how many were passed and what was lost on the way */
+const levels = async (name, last, games, one) => {
+  for (let level = 1; level <= last; level++) {
+    let passed = 0, lost = 0;
+    const points = [], seconds = [];
+    for (let n = 1; n <= games; n++) {
+      const end = one(level, dice(n * 31 + level));
+      if (end.passed) {
+        passed++;
+        seconds.push(end.time);
+      }
+      lost += end.lost;
+      points.push(end.score);
+    }
+    console.log(`${name} ${level}: passed ${passed}/${games}, ${(lost / games).toFixed(1)} lives lost, about ${middle(points)} points${seconds.length ? ` and ${middle(seconds).toFixed(0)} s` : ''}`);
+  }
+};
+/** Runs a game until its level is passed or it is over. A life given back at the end isn't counted */
+const run = (game, level, step, score = g => g.score) => {
+  let time = 0, lost = 0;
+  while (game.level === level && game.state !== 'over' && time < 400) {
+    const { lives } = game;
+    step(time);
+    time += TICK;
+    if (game.lives < lives) lost++;
+  }
+  return { passed: game.level > level, lost, time, score: score(game) };
+};
+
+/** Under a column that is coming, a fifth of a second behind; steps out of the way of a bomb it notices */
+const invaders = async () => {
+  const { moveShip, newInvaders, SPACE, shoot, stepInvaders } = await load('invaders');
+  await levels('Invaders', 8, 12, (level, chance) => {
+    const game = newInvaders(level, chance);
+    let think = 0, to = game.ship;
+    game.state = 'playing';
+    return run(game, level, () => {
+      if ((think -= TICK) <= 0) {
+        think = 0.2;
+        const danger = game.bombs.filter(b => b.y > 85 && Math.abs(b.x - game.ship - 6.5) < 13 && chance() < 0.75).sort((a, b) => b.y - a.y)[0];
+        const low = [...game.bugs].sort((a, b) => b.row - a.row || Math.abs(game.x + a.column * 18 - game.ship) - Math.abs(game.x + b.column * 18 - game.ship))[0];
+        to = danger ? game.ship + (danger.x > game.ship + 6.5 ? -22 : 22) : low ? game.x + low.column * 18 + 3 + game.way * 5 + (chance() - 0.5) * 10 : SPACE.w / 2;
+      }
+      moveShip(game, game.ship + Math.max(-2.6, Math.min(2.6, to - game.ship)));
+      shoot(game);
+      stepInvaders(game, TICK, chance);
+    });
+  });
+};
+/** Turns to the nearest rock and shoots, a little off, and moves only from a star */
+const asteroids = async () => {
+  const { fieldOf, newAsteroids, SKY, stepAsteroids } = await load('asteroids');
+  await levels('Asteroids', 8, 12, (level, chance) => {
+    const game = newAsteroids(level, chance);
+    let think = 0, toward = 0;
+    game.state = 'playing';
+    return run(game, level, () => {
+      if ((think -= TICK) <= 0) {
+        think = 0.25;
+        const { ship } = game, near = [...game.rocks, ...(game.saucer ? [{ ...game.saucer, vy: 0 }] : [])].map(r => ({ r, far: Math.hypot(r.x - ship.x, r.y - ship.y) })).sort((a, b) => a.far - b.far)[0];
+        if (near) toward = Math.atan2(near.r.y + near.r.vy * (near.far / 175) - ship.y, near.r.x + near.r.vx * (near.far / 175) - ship.x) + (chance() - 0.5) * 0.25;
+      }
+      // Away from a star that is pulling it in
+        const { x, y } = game.ship, near = fieldOf(level).star && Math.hypot(x - SKY.w / 2, y - SKY.h / 2) < 38;
+        stepAsteroids(game, TICK, { turn: 0, push: near, fire: !near, toward: near ? Math.atan2(y - SKY.h / 2, x - SKY.w / 2) : toward }, chance);
+    });
+  });
+};
+/** Looks a few hops ahead before each, four or five a second, and one in twenty-five is a slip */
+const frogger = async () => {
+  const { DOORS, hop, newFrogger, stepFrogger } = await load('frogger'), copy = g => ({ ...g, homes: [...g.homes], lost: undefined, note: undefined });
+  await levels('Frogger', 8, 8, (level, chance) => {
+    const game = newFrogger(level), pause = () => 0.2 + chance() * 0.06;
+    let wait = 0.3;
+    game.state = 'playing';
+    /** How well it can do from there: the furthest row that a few hops or waits reach alive */
+    const look = (from, deep) => {
+      const free = DOORS.filter((_, i) => !from.homes[i]), off = Math.min(...free.map(d => Math.abs(d - from.x - 0.5)));
+      let best = -from.y * 10 - (from.y < 6 ? off * 2 : 0);
+      if (!deep) return best;
+      for (const way of ['up', undefined, 'left', 'right']) {
+        const g = copy(from), { lives, level: at, homes } = g, full = homes.filter(Boolean).length;
+        if (way) hop(g, way);
+        if (g.level > at || g.homes.filter(Boolean).length > full) return 500 + deep;
+        for (let t = 0; t < 0.24 && g.lives === lives; t += TICK) stepFrogger(g, TICK);
+        if (g.lives === lives) best = Math.max(best, look(g, deep - 1));
+      }
+      return best;
+    };
+    return run(game, level, () => {
+      if (!game.lost && (wait -= TICK) <= 0) {
+        wait = pause();
+        const ways = ['up', undefined, 'left', 'right', 'down'].map(way => {
+          const g = copy(game), { lives, level: at, homes } = g, full = homes.filter(Boolean).length;
+          if (way) hop(g, way);
+          if (g.level > at || g.homes.filter(Boolean).length > full) return { way, worth: 1000 };
+          for (let t = 0; t < 0.24 && g.lives === lives; t += TICK) stepFrogger(g, TICK);
+          return { way, worth: g.lives < lives ? -999 : look(g, 4) + chance() * 0.1 };
+        }).sort((a, b) => b.worth - a.worth);
+        const { way } = chance() < 0.04 ? ways[1] : ways[0];
+        if (way) hop(game, way);
+      }
+      stepFrogger(game, TICK);
+    });
+  });
+};
+/** Looks a second ahead for the clearest way down, late, and leans too far or too little */
+const skiing = async () => {
+  const { newSkiing, scoreOf, SLOPE, stepSkiing } = await load('skiing');
+  await levels('Skiing', 8, 12, (level, chance) => {
+    const game = newSkiing(level, chance);
+    let think = 0, to = SLOPE.w / 2;
+    game.state = 'playing';
+    return run(game, level, () => {
+      if ((think -= TICK) <= 0) {
+        think = 0.18;
+        const ahead = game.things.filter(t => t.y > game.y - 2 && t.y < game.y + 95 && t.kind !== 'jump'), gate = ahead.find(t => t.kind === 'gate');
+        let best = -Infinity;
+        for (let x = 8; x < SLOPE.w - 6; x += 6) {
+          const clear = Math.min(60, ...ahead.filter(t => t.kind !== 'gate').map(t => {
+            // Where it would be by then, on its way across
+            const at = game.x + Math.sign(x - game.x) * Math.min(Math.abs(x - game.x), t.y - game.y);
+            return Math.abs(t.x - at) + (t.y - game.y) * 0.25;
+          }));
+          const worth = Math.min(clear, 24) * 3 - Math.abs(x - game.x) * 0.25 - (gate ? Math.abs(gate.x - x) * 0.4 : 0);
+          if (worth > best) [best, to] = [worth, x + (chance() - 0.5) * 12];
+        }
+      }
+      const off = to - game.x;
+      stepSkiing(game, TICK, Math.abs(off) < 2 ? 0 : Math.max(-1, Math.min(1, off / 22)), chance);
+    }, scoreOf);
+  });
+};
+/** Tries a few hundred shots in its head and takes the one that ends nearest, on foot, but its hand isn't as good as its eye */
+const golf = async () => {
+  const { GREEN, hit, holeOf, HOLES, inside, newGolf, stepGolf } = await load('golf'), CELL = 4, W = GREEN.w / CELL, H = GREEN.h / CELL;
+  for (let level = 1; level <= HOLES.length; level++) {
+    const hole = holeOf(level), wet = (x, y) => hole.water?.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h);
+    const free = (i, j) => { const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL; return inside(hole.edge, x, y) && !hole.blocks?.some(b => inside(b, x, y)) && !wet(x, y); };
+    const far = new Map(), queue = [[Math.floor(hole.cup[0] / CELL), Math.floor(hole.cup[1] / CELL)]];
+    far.set(queue[0].join(), 0);
+    for (const [i, j] of queue) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const key = `${i + a},${j + b}`;
+      if (i + a < 0 || j + b < 0 || i + a >= W || j + b >= H || far.has(key) || !free(i + a, j + b)) continue;
+      far.set(key, far.get(`${i},${j}`) + 1);
+      queue.push([i + a, j + b]);
+    }
+    const roll = (game, dx, dy) => {
+      hit(game, dx, dy);
+      for (let t = 0; t < 12 && game.state === 'rolling'; t += TICK) stepGolf(game, TICK);
+      return game.state === 'in' ? -10 : far.get(`${Math.floor(game.ball.x / CELL)},${Math.floor(game.ball.y / CELL)}`) ?? 99;
+    };
+    const line = [['a perfect hand', 0], ['a good one', 0.035], ['a poor one', 0.1]].map(([who, slip]) => {
+      const took = [];
+      for (let n = 1; n <= 9; n++) {
+        const chance = dice(n * 17 + level), game = newGolf(level);
+        for (; game.state !== 'in' && game.strokes < 15;) {
+          let best = Infinity, shot = [0, 0];
+          for (let k = 0; k < 160; k++) {
+            const way = chance() * Math.PI * 2, back = 8 + chance() * 57, dx = Math.cos(way) * back, dy = Math.sin(way) * back;
+            const end = roll({ ...game, ball: { ...game.ball }, from: { ...game.from } }, dx, dy);
+            if (end < best) [best, shot] = [end, [way, back]];
+            if (best < 0) break;
+          }
+          const way = shot[0] + (chance() - 0.5) * 2 * slip, back = shot[1] * (1 + (chance() - 0.5) * 3 * slip);
+          roll(game, Math.cos(way) * back, Math.sin(way) * back);
+        }
+        took.push(game.state === 'in' ? game.strokes : 99);
+      }
+      return `${who} ${middle(took)} (${Math.min(...took)} to ${Math.max(...took)})`;
+    });
+    console.log(`Golf ${level}, par ${hole.par}: ${line.join(', ')}`);
+  }
+};
+/** Follows the ball a sixth of a second late, and meets it a little off */
+const pong = async () => {
+  const { moveBat, newPong, RIVALS, stepPong } = await load('pong');
+  for (const [who, slip] of [['a poor player', 13], ['a fair one', 10], ['a good one', 7]]) {
+    const line = RIVALS.map((_, i) => {
+      let won = 0, seconds = 0;
+      for (let n = 1; n <= 20; n++) {
+        const chance = dice(n * 13), game = newPong(false, i + 1, chance), seen = [];
+        let off = 0;
+        for (let time = 0; !game.over && time < 600; time += TICK) {
+          seen.push({ y: game.ball.y, coming: game.ball.vx < 0 });
+          const { y, coming } = seen.length > 10 ? seen.shift() : seen[0];
+          if (chance() < 0.03) off = (chance() + chance() - 1) * 2 * slip;
+          const to = coming ? y + off : 80;
+          moveBat(game, 0, game.bats[0] + Math.max(-3.5, Math.min(3.5, to - game.bats[0])));
+          stepPong(game, TICK, chance);
+          seconds += TICK;
+        }
+        if (game.score[0] > game.score[1]) won++;
+      }
+      return `${won}/20 in ${(seconds / 20).toFixed(0)} s`;
+    });
+    console.log(`Pong, ${who} against each of the five: ${line.join(', ')}`);
+  }
+};
+
+/** Each opponent against the next one up, taking turns to begin: the higher should win most, and never all by a mile */
+const board = (name, games) => async only => {
+  const [{ think }, module] = await Promise.all([load('think'), load(name)]), rules = module[name.toUpperCase()], skills = module[`${name.toUpperCase()}_SKILLS`];
+  const play = (one, two, chance) => {
+    let s = rules.start(), slowest = 0;
+    const seen = new Map();
+    for (let n = 0; n < 160; n++) {
+      const moves = rules.moves(s), end = rules.ended(s, moves);
+      if (end) return { won: end.lost ? 1 - rules.turn(s) : undefined, slowest };
+      const thinking = think(rules, s, rules.turn(s) ? two : one, chance, p => (rules.same && seen.get(rules.same(p))) || 0), began = performance.now();
+      let step = thinking.next();
+      while (!step.done) step = thinking.next();
+      slowest = Math.max(slowest, performance.now() - began);
+      s = rules.play(s, step.value);
+      if (!rules.same) continue;
+      const same = rules.same(s);
+      seen.set(same, (seen.get(same) ?? 0) + 1);
+      if (seen.get(same) > 2) break;
+    }
+    return { won: undefined, slowest };
+  };
+  for (let level = only ?? 1; level < (only ? only + 1 : skills.length); level++) {
+    let won = 0, lost = 0, slow = 0;
+    for (let n = 1; n <= games; n++) {
+      const higher = n % 2, end = play(...(higher ? [skills[level - 1], skills[level]] : [skills[level], skills[level - 1]]), dice(n));
+      if (end.won === higher) won++;
+      else if (end.won !== undefined) lost++;
+      slow = Math.max(slow, end.slowest);
+    }
+    console.log(`${name}: ${level + 1} beat ${level} in ${won} of ${games}, and lost ${lost}; the longest thought took ${slow.toFixed(0)} ms`);
+  }
+};
+
+const play = { snake, bricks, pacman, invaders, asteroids, frogger, skiing, golf, pong, checkers: board('checkers', 30), connect: board('connect', 30), chess: board('chess', 12) };
 for (const name of asked.length ? asked : GAMES) {
-  if (play[name]) await play[name]();
+  const [game, level] = name.split(':');
+  if (play[game]) await play[game](level && Number(level));
   else console.log(`No bot for ${name}: ${GAMES.join(', ')}`);
 }
 await vite.close();

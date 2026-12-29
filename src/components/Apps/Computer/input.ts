@@ -22,6 +22,8 @@ export interface Controls {
   typeCode: (code: string, shift: boolean) => void;
   /** Whether the screen fills the window, so the mouse is the small desktop's */
   isSeated: () => boolean;
+  /** Whether two players each have a finger on the screen: then a second one is no pinch, and `second` on it says it is the other's */
+  isShared: () => boolean;
   sit: () => void;
   /** Taps something in the room */
   tap: (name: string) => void;
@@ -151,7 +153,19 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
     if (was !== undefined) controls.lift(was);
   };
 
+  // Two players at one phone: each finger is one of them, by the order they came down
+  const players = new Map<number, boolean>();
+
   on('pointerdown', e => {
+    if (e.pointerType === 'touch' && controls.isShared() && controls.spotAt(e.clientX, e.clientY)?.kind === 'screen') {
+      if (players.size > 1) return;
+      const other = [...players.values()].includes(false);
+      el.focus({ preventScroll: true });
+      el.setPointerCapture(e.pointerId);
+      players.set(e.pointerId, other);
+      controls.screen('down', e.clientX, e.clientY, other);
+      return;
+    }
     if (controls.isPlaying()) {
       if (e.button !== 0) return;
       el.focus({ preventScroll: true });
@@ -203,6 +217,11 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
   });
 
   on('pointermove', e => {
+    const player = players.get(e.pointerId);
+    if (player !== undefined) {
+      controls.screen('move', e.clientX, e.clientY, player);
+      return;
+    }
     if (fingers.has(e.pointerId)) {
       moveFinger(e.pointerId, controls.noteAt(e.clientX, e.clientY));
       return;
@@ -265,6 +284,13 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
   });
 
   const lift = (e: PointerEvent) => {
+    const player = players.get(e.pointerId);
+    if (player !== undefined) {
+      players.delete(e.pointerId);
+      controls.screen('up', e.clientX, e.clientY, player);
+      if (!players.size) controls.leaveScreen(false);
+      return;
+    }
     if (fingers.has(e.pointerId)) {
       moveFinger(e.pointerId);
       fingers.delete(e.pointerId);

@@ -36,6 +36,15 @@ export const SOUNDS = {
   land: [beep(130, 0.08, 0.6, 0, 60, 'triangle')],
   row: tune([523, 659, 784], 0.07, 0.45),
   four: tune([523, 659, 784, 1047, 784, 1047], 0.07, 0.5),
+  // Space Invaders and Asteroids
+  shot: [beep(980, 0.09, 0.3, 0, 260)],
+  blast: [beep(0, 0.16, 0.5, 0, undefined, 'noise'), beep(190, 0.14, 0.35, 0, 60, 'triangle')],
+  // Frogger
+  hop: [beep(300, 0.05, 0.4, 0, 520, 'triangle')],
+  splash: [beep(0, 0.35, 0.4, 0, undefined, 'noise'), beep(420, 0.3, 0.35, 0, 110, 'triangle')],
+  // Mini Golf
+  putt: [beep(700, 0.03, 0.5, 0, 420, 'triangle')],
+  cup: [beep(300, 0.05, 0.45, 0, 220, 'triangle'), beep(260, 0.05, 0.4, 0.07, 190, 'triangle'), ...tune([523, 659, 784], 0.08, 0.35).map(n => ({ ...n, at: n.at + 0.18 }))],
   // Things in the room
   switch: [beep(1500, 0.012, 0.3), beep(900, 0.02, 0.2, 0.012)],
   whoosh: [beep(0, 0.9, 0.5, 0, undefined, 'noise'), beep(160, 0.9, 0.2, 0, 330, 'triangle')],
