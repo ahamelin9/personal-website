@@ -19,7 +19,7 @@ for an existing entry and update it instead.
 
 | What you learned | Where it goes | Example |
 |---|---|---|
-| How Alex wants to work on this site: a preference, a correction, a "do it this way" | **`CLAUDE.md`**, **How a change goes** (one or two lines) | Alex makes the commits; Claude gets them ready |
+| How Alex wants to work on this site: a preference, a correction, a "do it this way" | **`CLAUDE.md`**, **How a change goes** (one or two lines) | Which changes may go straight to `main` |
 | Something personal that doesn't belong in a public repo, or about Alex beyond this site | **Memory** (see below) | |
 | A link to something outside the repo | The skill that uses it (`apis` for services) | The Brave Search worker's URL |
 | A problem that took troubleshooting: symptom, cause, fix, check | **`know-how`**: an entry in the topic file that fits, plus a row in its index. If it's about an outside API, the entry goes in that service's file in the **`apis` skill**, with a row in know-how's index | iNaturalist's 429 shows up as "Failed to fetch" |

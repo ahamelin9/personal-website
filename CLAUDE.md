@@ -76,6 +76,10 @@ Each skill opens with its own contents list. To search all of them at once:
    - you suggest a short message in the style of `git log`.
 
    Don't commit or push unless Alex asks, and then only for that work.
+   **One exception** (Alex, 2026-12-29): a small tweak to the Computer app that
+   Alex asked for goes straight to `main` once `npm run check -- computer` and
+   the build pass. Say when it's live. Ask first for anything bigger, or
+   outside that app.
 6. When a piece of work is done, or Alex says "wrap up", follow the `wrap-up`
    skill so nothing learned is lost.
 
