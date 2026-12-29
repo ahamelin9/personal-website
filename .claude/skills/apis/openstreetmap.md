@@ -1,3 +1,8 @@
+---
+name: openstreetmap
+description: "Nominatim (place search), Photon (type-ahead) and the map tiles, for Planes and the Field Guide: each server's rules, and the credit a map must show."
+---
+
 # OpenStreetMap: Nominatim, Photon and the map tiles
 
 Part of the `apis` skill. Used by Planes (its map, place box and "over"

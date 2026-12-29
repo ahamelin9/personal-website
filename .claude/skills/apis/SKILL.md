@@ -23,7 +23,7 @@ All of these are free, and only Spotify needs a key (a secret one). Planes' `/ap
 | PokeAPI | Pokémon | No | Cache what you can; 37 species are filed under a form name | [pokeapi.md](pokeapi.md) |
 | iNaturalist | Field Guide | No | About 60 requests a minute; bursts get 429 | [inaturalist.md](inaturalist.md) |
 | Wikipedia, Wikidata | Field Guide, Planes (card pictures) | No | About 1 request a second from scripts, with a User-Agent | [wikipedia.md](wikipedia.md) |
-| Nominatim, Photon, OSM tiles | Field Guide | No | Nominatim: 1 a second, never type-ahead. Tiles: show the credit | [openstreetmap.md](openstreetmap.md) |
+| Nominatim, Photon, OSM tiles | Field Guide, Planes | No | Nominatim: 1 a second, never type-ahead. Tiles: show the credit | [openstreetmap.md](openstreetmap.md) |
 | Brave Search | Safari | In Alex's worker | 1 search a second, 2,000 a month | [brave-search.md](brave-search.md) |
 | Spotify | Music, the menu bar | Yes, **secret** | No 30-second previews any more; dev mode allows listed users only | [spotify.md](spotify.md) |
 | iTunes Search | Music (guest previews) | No | About 20 requests a minute: look up on play, never a whole playlist | [itunes.md](itunes.md) |
@@ -33,7 +33,7 @@ All of these are free, and only Spotify needs a key (a secret one). Planes' `/ap
 
 Where the code is: each file names it. The Spotify login's two backends are
 in `system-map`, section 6. What iNaturalist's fields mean is in the
-`field-guide` skill, section 3.
+`field-guide` skill, `data.md`, section 1.
 
 ## 2. Rules every API call follows
 

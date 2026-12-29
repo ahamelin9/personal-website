@@ -1,3 +1,8 @@
+---
+name: os-themes
+description: "An OS theme's look (the Wii): what its token file may change, its font, buttons, fields, scroll bars and pointers, its chrome's stylesheet, and proving it. How a theme works is system-map's themes.md."
+---
+
 # OS themes: their tokens
 
 Part of the `design` skill. The index is in `SKILL.md`. What a theme is, its

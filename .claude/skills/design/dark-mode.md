@@ -1,3 +1,8 @@
+---
+name: dark-mode
+description: "Dark mode: how it switches, which token to use for text, fills and borders, an app's own colours, the rule for a new app, and proving it with the contrast scan."
+---
+
 # Dark mode
 
 Part of the `design` skill. The index is in `SKILL.md`.
@@ -20,7 +25,7 @@ in both themes.
 ## 1. How it switches
 
 System Preferences' Appearance pane offers System (the default), Light and
-Dark, saved as `theme` (`system-map`, section 3). The look is two blocks at
+Dark, saved as `theme` (`system-map`, `settings.md`). The look is two blocks at
 the end of `tokens.css`'s Settings block:
 
 - `:root[data-theme="dark"]`: Dark, whatever the computer says.

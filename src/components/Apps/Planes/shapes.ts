@@ -1,7 +1,7 @@
 /**
  * The shape a plane is drawn with on the map: one of six kinds, told apart
  * by what the plane itself sends (its ICAO type code, then its ADS-B size
- * category), so the map costs no extra requests. The `apis` skill, adsb.md.
+ * category), so the map costs no extra requests. The `system-map` skill, planes.md.
  */
 import type { Plane } from './aircraft';
 

@@ -1,3 +1,8 @@
+---
+name: species-names
+description: "The name sources New Species is built from, never called by the site: QLever (Wikidata), Catalogue of Life, GBIF, IPNI and Crossref; their limits and problems."
+---
+
 # Species names: QLever (Wikidata), Catalogue of Life, GBIF, IPNI, Crossref
 
 Part of the `apis` skill. **The site never calls these.** Only the build

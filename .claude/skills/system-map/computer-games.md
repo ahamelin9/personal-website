@@ -1,3 +1,8 @@
+---
+name: computer-games
+description: "Computer's games (Snake, Bricks, Mines, Pac-Man, Tetris, Solitaire): rules, levels, scores, saved games, how levels work in the code, and changing how hard one is."
+---
+
 # Computer's games
 
 The rules, levels, points and saved games of the games on Computer's small

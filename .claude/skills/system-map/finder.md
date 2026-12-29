@@ -1,3 +1,8 @@
+---
+name: finder
+description: "Finder, the \"about me\": the pretend disk, each project's note and keeping it true, opening documents and apps, and its layouts."
+---
+
 # Finder
 
 Part of the `system-map` skill. The index is in `SKILL.md`.

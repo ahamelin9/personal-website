@@ -45,7 +45,7 @@ values: `node scripts/design-check.mjs --status`.
 ### Settings reach the styles through tokens
 
 System Preferences puts each choice on `<html>` as a `data-*` attribute
-(`system-map`, section 3), and the **Settings** block at the end of
+(`system-map`, `settings.md`), and the **Settings** block at the end of
 `tokens.css` turns it into token values. An app never reads a setting; it
 uses the tokens, and follows every setting for free.
 

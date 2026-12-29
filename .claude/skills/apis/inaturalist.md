@@ -1,3 +1,8 @@
+---
+name: inaturalist
+description: "iNaturalist's limits and problems for the Field Guide: \"Failed to fetch\", 429s, pages of Unknown badges, fields that are always empty. What its fields mean is field-guide's data.md."
+---
+
 # iNaturalist
 
 Part of the `apis` skill. Used by the Field Guide
@@ -5,7 +10,7 @@ Part of the `apis` skill. Used by the Field Guide
 `RangeMap.tsx`, `establishmentStatus.ts`).
 
 **Which endpoints the app calls, and what their fields really mean, live in
-the `field-guide` skill, section 3.** This file is the service's rules and
+the `field-guide` skill, `data.md`, section 1.** This file is the service's rules and
 problems.
 
 ## Setup and limits
@@ -49,8 +54,8 @@ are to Wikipedia, Wikidata and Nominatim.
 *2026-11-09*
 
 - **Symptom:** a UI piece never appears. The conservation chip was one: the
-  code read `conservation_status`, which has no usable value (`field-guide`,
-  section 3).
+  code read `conservation_status`, which has no usable value (the `field-guide`
+  skill, `data.md`, section 1).
 - **Fix:** before trusting a field name, look at a raw response for a case
   whose answer you know. For the giant panda:
 

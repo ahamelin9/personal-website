@@ -11,30 +11,22 @@ file first.
 
 ## Table of contents: where things live
 
+**To find something: `npm run notes -- iphone sound`** (any few words) gives the
+sections about it in every skill, best first, with file and line. `npm run notes`
+alone lists every file with what it is for. Each file opens with the same
+description, so its first five lines say whether to read on.
+
 | For | Read |
 |---|---|
-| How the site fits together: desktop, windows (minimize, the buttons), the Dock, every app, the Spotify login, deploy and the live address | the `system-map` skill |
-| The Apple menu (🍎): About This Mac, Force Quit, Sleep, Restart, and `showApp`, which brings an app's window forward or opens one | the `system-map` skill, `apple-menu.md` |
-| Any outside API (NASA, PokeAPI, iNaturalist, Wikipedia, OpenStreetMap, Brave, Spotify, iTunes, adsb.lol and adsbdb, The Session): setup, keys and env vars, limits, known issues, live probes, the API audit | the `apis` skill (an index, one file per service) |
-| Planes: where the positions, routes and photos come from, the `/api/planes` proxy, when a route is shown, the map's shapes, What's overhead?, Follow, the Spotter's Log, Spotter's Picks | the `apis` skill, `adsb.md` |
-| Finder (the "about me"): the pretend disk, each project's note, opening documents and apps | the `system-map` skill, `finder.md` |
-| Adding a new app to the dock | the `system-map` skill, **Adding an app** |
-| Computer: the 3D late-90s computer you can sit down at, its small desktop (Note Pad, Paint, Snake, Bricks, Mines, Pac-Man, Tetris, Solitaire), adding a program to it, how three.js is loaded only when it opens | the `system-map` skill, `computer.md` |
-| That computer's games: their rules, levels, scores and saved games, and changing how hard one is | the `system-map` skill, `computer-games.md` |
-| The room round that computer: the desk, plants and windows, the piano you can play, its two sounds, sheet music and folk tune search, the countryside outside by season, what is hidden in it, day and night, what melts out of the way, adding something to it | the `system-map` skill, `computer-room.md` |
-| System Preferences and its settings: the store, the early script in `index.html`, the desktop picture, the theme, adding a setting | the `system-map` skill, **Settings** |
-| OS themes (Mac OS and the Wii): the shell, full-screen windows, the Wii Menu, channels and banners, the HOME button, each theme's Settings screen, adding a theme | the `system-map` skill, `themes.md` |
-| Anything in the Field Guide: places, species, tabs, native/endemic/introduced, maps, Back, the inspector | the `field-guide` skill |
-| New Species, Search Species' 📅 gallery: its list of newly named species, rebuilding it (`npm run new-species`), checking it | the `field-guide` skill, `new-species.md` |
-| Any CSS or visual change: the shared tokens, base and kit, skeleton loaders, the design check, before-and-after screenshots | the `design` skill |
-| Dark mode: how it switches, which token to use, an app's own colours, the contrast scan | the `design` skill, `dark-mode.md` |
-| An OS theme's tokens: what its file may change, its font, its controls (buttons, fields, scroll bars), its pointers, its chrome's stylesheet | the `design` skill, `os-themes.md` |
-| Checking a change: `npm run check`, what it picks, canned API replies, timing | the `know-how` skill, `checking.md` |
-| A problem that may have been solved before, or proving a change in a real browser | the `know-how` skill (an index pointing into topic files) |
+| How the site fits together: the desktop, every app, the Spotify login, deploy and the live address, adding an app | the `system-map` skill |
+| One part of it | `system-map`: `windows.md` (and the Dock), `apple-menu.md`, `settings.md` (System Preferences), `themes.md` (the Wii), `finder.md`, `planes.md`, `computer.md`, `computer-games.md`, `computer-room.md` (and its piano) |
+| Any outside API: keys and env vars, limits, known issues, live probes | the `apis` skill, one file per service |
+| The Field Guide | the `field-guide` skill; `data.md` (what the data means, checking it is right), `new-species.md` |
+| Any CSS or visual change | the `design` skill; `dark-mode.md`, `os-themes.md`, `decisions.md` |
+| A problem that may have been solved before | the `know-how` skill, an index by symptom |
+| Checking a change, and proving it in a real browser | `know-how`: `checking.md`, then the app's own in `feature-checks.md`, `computer-checks.md` or `shell-checks.md` |
+| Working in a cloud session, on the Mac, or with a phone | `know-how`: `machines.md`. **In the cloud, read it first** |
 | Where a learning, preference or decision goes; the end of a session | the `wrap-up` skill |
-
-Each skill opens with its own contents list. To search all of them at once:
-`grep -rn '^## ' .claude/skills/`.
 
 ## Running and checking
 
@@ -44,9 +36,10 @@ Each skill opens with its own contents list. To search all of them at once:
 | Spotify backend (local) | `npm run backend` or `npm run dev:all` | FastAPI on port 8000. Only Music needs it. It runs from its own Python environment, `backend/.venv`; set it up once with `npm run backend:setup` (the `apis` skill, `spotify.md`). |
 | Unit tests | `npm test` | Vitest. Test files sit next to the code (`*.test.ts`). |
 | Type check | `npx tsc -b` | Its cache, `tsconfig.tsbuildinfo`, is gitignored. |
-| Lint | `npm run lint` | ESLint, then the design check (`scripts/design-check.mjs`, the `design` skill). Both pass; keep it that way. |
+| Lint | `npm run lint` | ESLint, the design check (`scripts/design-check.mjs`, the `design` skill), then the notes check (`scripts/notes.mjs`: broken links, missing files, no front matter). All pass; keep it that way. |
 | **Check a change** | `npm run check` | Tests, types and lint, plus the browser checks for the files `git diff` shows, side by side, with canned API replies. One summary line; details only on failure. `--all` before a push. Options: the `know-how` skill, `checking.md`. |
 | Live API probes | `npm run probe` | One small live call per outside service (the `apis` skill). Browser checks never call the live APIs unless asked. |
+| Is it live yet? | `npm run live` | After a push to `main`: waits until the live site serves this version, about two minutes. |
 | Build | `npm run build` | Runs `tsc -b`, then `vite build` into `dist/`. A type error stops the deploy. |
 
 ## How a change goes
@@ -67,7 +60,7 @@ Each skill opens with its own contents list. To search all of them at once:
    - unit tests for logic;
    - a real-browser check for anything you can see (know-how);
    - for anything that shows facts, spot-checks against the live source
-     (the `field-guide` skill, **Checking the data is right**). Alex wants
+     (the `field-guide` skill, `data.md`, **Checking the data is right**). Alex wants
      what the site shows to be correct, not just plausible.
 4. Report what changed, how you checked it, and what you could not check.
 5. **Git: Alex commits.** "Get ready for a commit" means:
@@ -78,7 +71,7 @@ Each skill opens with its own contents list. To search all of them at once:
    Don't commit or push unless Alex asks, and then only for that work.
    **One exception** (Alex, 2026-12-29): a small tweak to the Computer app that
    Alex asked for goes straight to `main` once `npm run check -- computer` and
-   the build pass. Say when it's live. Ask first for anything bigger, or
+   the build pass. Say when it's live (`npm run live`). Ask first for anything bigger, or
    outside that app.
 6. When a piece of work is done, or Alex says "wrap up", follow the `wrap-up`
    skill so nothing learned is lost.

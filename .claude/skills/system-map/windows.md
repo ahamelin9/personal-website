@@ -1,3 +1,8 @@
+---
+name: windows
+description: The window manager (useWindows), a window's buttons, dragging, resizing and full screen, minimize and the Scale effect, and the Dock.
+---
+
 # Windows, minimize and the Dock
 
 Part of the `system-map` skill. The index is in `SKILL.md`.

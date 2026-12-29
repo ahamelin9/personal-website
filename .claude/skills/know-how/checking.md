@@ -1,3 +1,8 @@
+---
+name: checking
+description: "npm run check: what it picks, canned API replies, timing. Also proving a change in a real browser (cdp.mjs), every app still opening, windows, faint text, and lint failing."
+---
+
 # Know-how: checking your work
 
 Part of the `know-how` skill. The index is in `SKILL.md`.
@@ -65,16 +70,11 @@ as Nominatim turns away HeadlessChrome from Node; pictures and video load in
 Chrome and only their status is kept (a missing sprite's 404 arrives as a
 failed load, as Chrome blocks GitHub's text reply).
 
-**Timing.** The summary line ends with the total. On 2026-11-15, with
-Alex's dev server on 5173: every browser check one after another, live and
-with screenshots, took 415 s and printed about 40 KB; `npm run check --
---all` takes about 75 s and prints one line (about 80 s on 2026-11-16, with
-the Planes check). A one-area change (Pokémon:
-its forms check and `app-check`) went from about 110 s to 36 s, and
-`--fast` takes 3 s. By 2026-12-28, with Computer, the Wii and Planes
-grown, `--all` took 163 s; it now takes 130 to 140 s, and `computer` alone
-went from 86 s to under a minute. Retime with `--all --times`, twice: one
-run can be 40 s off.
+**Timing.** The summary line ends with the total. On Alex's Mac on
+2026-12-28, `--fast` took 3 s, `computer` alone under a minute, and `--all`
+130 to 140 s; in the cloud it is about three times that
+([machines.md](machines.md#in-a-cloud-session)). Retime with `--all --times`,
+twice: one run can be 40 s off.
 
 ## Proving a change in a real browser
 
@@ -183,25 +183,6 @@ Lessons from writing these:
   `launch` sets the viewport directly; under 500 wide it also acts as a touch
   phone. Pass the real phone width (390).
 
-## Trying it on an iPhone, in the iOS Simulator
-
-*2026-12-28*
-
-Alex's Mac has Xcode with iOS 27. It shows what headless Chrome can't: real
-Safari, its toolbar, and touch (a tap that leaves `:hover` on). Attach an
-iPhone with the simulator tool, then open the dev server's
-`http://127.0.0.1:<port>/`, which it reaches as the Mac does, or the live site.
-
-- **The first load of Computer after the simulator starts can take 40
-  seconds**; the next took under two. Speed there says nothing about a phone,
-  least of all while `npm run check` runs.
-- **What shows only while a finger is down** (a pressed button, the magnifying
-  glass): start a loop of `xcrun simctl io <id> screenshot` in the background,
-  then a long tap.
-- **Every tap ignored** may be the page frozen, not the tap lost: compare the
-  menu bar's clock with the phone's, and look for a `WebContent` process at
-  100% in `ps`.
-
 ## Does every app still open?
 
 *2026-11-15*
@@ -296,17 +277,6 @@ trusting this.
 - **Fix:** `touch vite.config.ts` (Vite restarts), or restart the dev
   server. And don't `git stash` while Alex's dev server is running.
 - **Check:** the same `curl` answers 200 with JSON.
-
-## The dev server isn't on the port the preview says
-
-*2026-11-09*
-
-- **Symptom:** `preview_start` reported port 5174, but nothing worked there.
-- **Cause:** Vite was really listening on `127.0.0.1:5173`. The dev script
-  binds `127.0.0.1` (for Spotify), and Alex's own server already held the
-  port.
-- **Fix and check:** `lsof -nP -iTCP -sTCP:LISTEN | grep node` shows the
-  real ports. Use `127.0.0.1`, not `localhost`.
 
 ## `npm run lint` fails
 

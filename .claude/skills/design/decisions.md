@@ -1,3 +1,8 @@
+---
+name: decisions
+description: "Why the shared styles are the way they are, with dates, so a choice isn't argued again: plain CSS, tokens, layers, dark mode and the rest."
+---
+
 # Design decisions
 
 Part of the `design` skill. The index is in `SKILL.md`. Each decision says

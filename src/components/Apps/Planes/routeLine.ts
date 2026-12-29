@@ -1,7 +1,7 @@
 /**
  * The chosen plane's usual route as a line on the map and a progress bar:
  * the shortest way over the globe, by way of where the plane is now. Sums
- * only, no calls. The `apis` skill, adsb.md.
+ * only, no calls. The `system-map` skill, planes.md.
  */
 import { distanceNm, type Airport } from './aircraft';
 

@@ -1,3 +1,8 @@
+---
+name: itunes
+description: "Apple's iTunes Search: where Music's guest previews (30-second clips) come from, and its limit of about 20 a minute."
+---
+
 # iTunes Search (Apple)
 
 Part of the `apis` skill. The source of Music's guest previews, now that

@@ -1,3 +1,8 @@
+---
+name: apps
+description: "Solved problems in the smaller apps: Camera's webcam staying on, Pokémon blaming the wifi, Music's volume and guest previews, and two files whose names differ only by capitals."
+---
+
 # Know-how: the smaller apps
 
 Part of the `know-how` skill. The index is in `SKILL.md`. For checking these

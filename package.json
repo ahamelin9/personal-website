@@ -9,10 +9,12 @@
     "backend:setup": "python3 -m venv backend/.venv && backend/.venv/bin/pip install -r backend/requirements.txt",
     "dev:all": "concurrently \"npm run backend\" \"npm run dev\"",
     "build": "tsc -b && vite build",
-    "lint": "eslint . && node scripts/design-check.mjs",
+    "lint": "eslint . && node scripts/design-check.mjs && node scripts/notes.mjs --check",
     "preview": "vite preview",
     "test": "vitest run",
     "check": "node scripts/check.mjs",
+    "live": "node scripts/live.mjs",
+    "notes": "node scripts/notes.mjs",
     "probe": "node .claude/skills/apis/probe.mjs",
     "new-species": "node .claude/skills/field-guide/new-species.mjs"
   },

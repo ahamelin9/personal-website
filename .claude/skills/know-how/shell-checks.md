@@ -1,3 +1,8 @@
+---
+name: shell-checks
+description: "The browser checks for System Preferences, dark mode, the Apple menu, minimize, the Wii theme and the Wii's Settings: the command, what each covers, and what was learned writing it."
+---
+
 # Know-how: checking the shell
 
 Part of the `know-how` skill. The index is in `SKILL.md`. Each entry is a

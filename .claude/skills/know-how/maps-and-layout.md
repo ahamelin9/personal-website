@@ -1,18 +1,28 @@
+---
+name: maps-and-layout
+description: "Solved problems in maps, CSS and layout: Leaflet errors and grey maps, things cut off in the 400px window or on a phone, one app's CSS changing others, unreadable text in dark mode."
+---
+
 # Know-how: maps and layout
 
 Part of the `know-how` skill. The index is in `SKILL.md`.
 
 ## Leaflet throws `_leaflet_pos` after the map closes
 
-*2026-11-09*
+*2026-11-09, again 2026-12-23*
 
 - **Symptom:** `TypeError: Cannot read properties of undefined (reading
-  '_leaflet_pos')` from `_onZoomTransitionEnd`. It happened when you clicked
-  away within about a quarter second of a range map loading.
-- **Cause:** an animated zoom finished after the map had been removed.
-- **Fix:** `fitBounds` / `setView` with `{ animate: false }` (`RangeMap.tsx`).
-- **Check:** in a browser script, jump away right after the map appears.
-  `finish()` must report no page errors.
+  '_leaflet_pos')` from `_onZoomTransitionEnd`, now and then, after an app
+  with a map closes or changes view. Harmless, but it fails a check's "no page
+  errors".
+- **Cause:** a zoom was still playing. Leaflet ends one on a 250 ms timer that
+  `map.remove()` doesn't cancel.
+- **Fix:** Field Guide's range map never animates (`fitBounds` / `setView`
+  with `{ animate: false }`, `RangeMap.tsx`). Planes does, so it takes its maps
+  down with `removeMap` (`Planes/marker.ts`), which says no zoom is playing
+  first. Use that anywhere else it shows.
+- **Check:** press + on the map and close the window at once
+  (`planes-check.mjs` does).
 
 ## A map is half grey or the wrong size after a resize or being hidden
 
@@ -222,17 +232,3 @@ Part of the `know-how` skill. The index is in `SKILL.md`.
   bars at every size, and on the phone shrinks the overlay by 160px, as the
   browser's bars do: the old CSS fails that (its top 34px above the
   screen), the new passes.
-
-## "Cannot read properties of undefined (reading '_leaflet_pos')"
-
-*2026-12-23*
-
-- **Symptom:** a page error now and then after an app with a map closes.
-- **Cause:** the map was closed while a zoom was playing. Leaflet ends a
-  zoom on a 250 ms timer that `map.remove()` doesn't cancel. Harmless, but
-  it fails a check's "no page errors".
-- **Fix:** Planes takes its maps down with `removeMap` (`Planes/marker.ts`),
-  which says no zoom is playing first. Field Guide's maps still use
-  `map.remove()`; do the same there if it ever shows.
-- **Check:** press + on the map and close the window at once
-  (`planes-check.mjs` does).

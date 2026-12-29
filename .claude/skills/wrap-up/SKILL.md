@@ -26,9 +26,10 @@ for an existing entry and update it instead.
 | A reusable test or check script | **`.claude/skills/know-how/`**, next to `cdp.mjs`, never the scratchpad (it's deleted after the session) | `smoke-check.mjs` |
 | How the site fits together: a new app, a moved file | **`system-map` skill**: the apps table, the Spotify table | A new dock app gets a row |
 | An outside API: a new service, a key or env var, a limit, a usage rule, a known issue | **`apis` skill**: that service's file (a new file and an index row for a new service), and its audit table | Brave allows 1 search a second |
-| Field Guide data facts, decisions and their reasons, spot-check answers | **`field-guide` skill** (sections 3 to 6) | "All Species sends no group filter" |
+| Field Guide data facts, decisions and their reasons, spot-check answers | **`field-guide` skill**, `data.md` | "All Species sends no group filter" |
 | A shared colour, size or pattern, or a decision about how the site looks | **`tokens.css`** for the value, **`design` skill** for the rule or decision | "Snap to the nearest token" |
-| An idea raised but not built, or a question still open | The **"ideas not done yet"** list in that app's skill (`field-guide` section 8), or system-map's **Known rough edges** for the whole site | Bird sounds |
+| An idea raised but not built, or a question still open | The **"ideas not done yet"** list in that app's skill (`field-guide` section 4), or system-map's **Known rough edges** for the whole site | Bird sounds |
+| A new topic file in a skill | Front matter (`name`, and a `description` in a line or two that says what is in it), and a link to it in that skill's `SKILL.md` | `machines.md` |
 | A new skill, or a new kind of thing to look up | **`CLAUDE.md`**: a row in **Table of contents** | A `pokemon` skill once that app grows |
 | A rule every change must keep | **`CLAUDE.md`**, **Guardrails** | No secrets in `VITE_*` vars |
 | Something the code or git history already says | **Nowhere**: don't save it | The file list of `src/` |
@@ -41,10 +42,11 @@ What each place costs:
 - **`CLAUDE.md`** is loaded every session, here and in cloud sessions, and
   Alex can read it. Keep it short: rules and pointers only.
 - **A skill** is loaded only when its topic comes up, and holds the long
-  version: steps, tables, scripts. A skill that grows past about 300 lines
-  should become an index plus topic files, the way `know-how` is.
-- **Memory** is loaded every session but only on this Mac, and Alex can't
-  easily see it. Use it only for what can't go in the repo. Never copy what
+  version: steps, tables, scripts. Its `SKILL.md` is read whole each time, so
+  it stays under 300 lines, as an index plus topic files. A topic file is read
+  only when needed: split one when it covers two subjects, not by its length.
+- **Memory** is loaded every session but only on Alex's Mac, never in a
+  cloud session, and Alex can't easily see it. Use it only for what can't go in the repo. Never copy what
   `CLAUDE.md` or a skill already says. (On 2026-11-15, memories that
   repeated `CLAUDE.md` were removed for that reason.)
 
@@ -72,8 +74,12 @@ prompt names it):
    service or env var, or changed a Field Guide rule, update `system-map`
    or `field-guide` to match. Add any new skill to `CLAUDE.md`.
 4. **Stale notes.** Fix or delete memory or skill text that today proved
-   wrong.
+   wrong. `npm run lint` finds broken links, missing files and wrong section
+   numbers (`scripts/notes.mjs`); it can't see a wrong fact, so search for what
+   changed: `npm run notes -- <a few words>`.
 5. **Ready for a commit** (CLAUDE.md, step 5). Check that `git status`
    shows only the files the work meant to change: no stray
    `.claude/launch.json` and no scratch files.
+   In a cloud session, what isn't pushed is lost with it, so ask Alex about
+   pushing before the end (know-how, `machines.md`).
 6. **Report.** Give a short list of what went where, so Alex can check it.

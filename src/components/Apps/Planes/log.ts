@@ -2,7 +2,7 @@
  * The Spotter's Log: the kinds of aircraft someone has seen for themselves,
  * like a birdwatcher's life list. Kept in this browser only. A sighting is
  * added by pressing "I saw it", never by the app's own guess at what is
- * overhead. The `apis` skill, adsb.md.
+ * overhead. The `system-map` skill, planes.md.
  */
 import { readRenamed, writeStored } from '../../../contexts/storage';
 import type { Kind } from './shapes';

@@ -6,20 +6,22 @@ description: Solved problems and how-tos for Alex's personal site, so nothing is
 # Know-how
 
 This is the index of problems we've already solved. **Check here before
-troubleshooting.** Find the symptom below, then read only the file it points
-to. The entries live in topic files next to this one, so the index stays
+troubleshooting.** `npm run notes -- <a few words>` finds an entry in any skill;
+or find the symptom below. Then read only the file it points to. The entries live in topic files next to this one, so the index stays
 short however much the list grows.
 
 ## Index
 
-**Checking your work**: [checking.md](checking.md); one app's own check in [feature-checks.md](feature-checks.md), and the shell's (System Preferences, dark mode, the Apple menu, minimize, the Wii) in [shell-checks.md](shell-checks.md)
+**Checking your work**: [checking.md](checking.md); one app's own check in [feature-checks.md](feature-checks.md), Computer's in [computer-checks.md](computer-checks.md), where the work runs (the cloud, the Mac, a phone) in [machines.md](machines.md), and the shell's (System Preferences, dark mode, the Apple menu, minimize, the Wii) in [shell-checks.md](shell-checks.md)
 
 | Symptom or task | Entry |
 |---|---|
 | Check a change: what to run, canned API replies, quiet output, timing | [`npm run check`: the one command](checking.md#npm-run-check-the-one-command) |
 | A check says replies were "fetched live once and saved", or an API changed shape | [`npm run check`](checking.md#npm-run-check-the-one-command): commit the saved file, or re-record with `--record` |
 | Prove a change works in a real browser | [Proving a change in a real browser](checking.md#proving-a-change-in-a-real-browser) |
-| Try the site on an iPhone without one: the iOS Simulator | [Trying it on an iPhone](checking.md#trying-it-on-an-iphone-in-the-ios-simulator) |
+| Working in a cloud session: what is slower, what is lost, starting a server | [In a cloud session](machines.md#in-a-cloud-session) |
+| See whether a push is on the live site yet | `npm run live` (`scripts/live.mjs`) |
+| Try the site on an iPhone without one: the iOS Simulator | [Trying it on an iPhone](machines.md#trying-it-on-an-iphone-in-the-ios-simulator) |
 | Check every app still opens after a shared change | [Does every app still open?](checking.md#does-every-app-still-open) |
 | Check the windows, Camera, Safari, Pokémon or Music volume still work | [Do the windows and the smaller apps still behave?](checking.md#do-the-windows-and-the-smaller-apps-still-behave) |
 | Check Finder: folders, Back and Forward, the info pane, documents, projects opening their apps, as List | [Does Finder still work?](feature-checks.md#does-finder-still-work) |
@@ -30,11 +32,11 @@ short however much the list grows.
 | Check dark mode: System following the computer live, Light and Dark, the first paint, reloads, the Appearance tiles | [Does dark mode still work?](shell-checks.md#does-dark-mode-still-work) |
 | Check the Apple menu: opening and closing, the keyboard, every row, Sleep, Restart, the phone | [Does the Apple menu still work?](shell-checks.md#does-the-apple-menu-still-work) |
 | Check Planes: the map, the chosen plane's panel, Follow, What's overhead?, the Spotter's Log, refreshing, place search, Find a Plane | [Does Planes still work?](feature-checks.md#does-planes-still-work) |
-| Check Computer: turning it, sitting down, its programs, typing, pausing, sound, saving, the power, drawing only when needed, closing cleanly, no 3D, a phone, the Wii | [Does Computer still work?](feature-checks.md#does-computer-still-work) |
-| On an iPhone: no sound with the silent switch on, or after leaving Safari and coming back, a magnifying glass over buttons, or something flips to and fro | [Does Computer still work?](feature-checks.md#does-computer-still-work), iPhones |
-| Computer's games slow down after a while, or to time a change to its room | [Why did its games slow down?](feature-checks.md#why-did-computers-games-slow-down) |
+| Check Computer: turning it, sitting down, its programs, typing, pausing, sound, saving, the power, drawing only when needed, closing cleanly, no 3D, a phone, the Wii | [Does Computer still work?](computer-checks.md#does-computer-still-work) |
+| On an iPhone: no sound with the silent switch on, or after leaving Safari and coming back, a magnifying glass over buttons, or something flips to and fro | [On a real iPhone](machines.md#on-a-real-iphone) |
+| Computer's games slow down after a while, or to time a change to its room | [Why did its games slow down?](computer-checks.md#why-did-computers-games-slow-down) |
 | Change how hard one of Computer's games is, or see a level without playing to it | `system-map` skill, `computer-games.md`, section 4 |
-| Two screenshots of the same thing differ by a few pixels along a window's bottom edge, or by one shade over a gradient | [Does Computer still work?](feature-checks.md#does-computer-still-work), lessons |
+| Two screenshots of the same thing differ by a few pixels along a window's bottom edge, or by one shade over a gradient | [Does Computer still work?](computer-checks.md#does-computer-still-work), lessons |
 | Check minimize: apps keep their state, the Dock's tiles and triangles, Dock clicks, the Scale effect, the window buttons, the phone | [Does minimize still work?](shell-checks.md#does-minimize-still-work) |
 | A playing `<audio>` barely moves in headless Chrome, Music has no `<audio>`, a check comes out dark, or a double-click never arrives | [Does minimize still work?](shell-checks.md#does-minimize-still-work), lessons |
 | Check the Wii theme: choosing it, the HOME Menu, the grid with mouse, keys and touch, channels full screen, state kept, back to the Mac, reloads, dark, the phone | [Does the Wii theme still work?](shell-checks.md#does-the-wii-theme-still-work) |
@@ -42,9 +44,8 @@ short however much the list grows.
 | A finger slide in a check lights nothing past the first touch, or closing a menu on pointerdown leaves the focus on `<body>` or presses what was behind it | [Does the Wii theme still work?](shell-checks.md#does-the-wii-theme-still-work), lessons |
 | A highlight or colour looks missing in a screenshot | [Does the Apple menu still work?](shell-checks.md#does-the-apple-menu-still-work), lessons |
 | Find text too faint to read, in dark or light; what's left over | [Is any text too faint to read?](checking.md#is-any-text-too-faint-to-read) |
-| "reading '_leaflet_pos'" after a map closes | [maps-and-layout.md](maps-and-layout.md#cannot-read-properties-of-undefined-reading-_leaflet_pos) |
 | Planes says the plane data isn't answering, but only in dev | [Planes says the plane data isn't answering, in dev only](checking.md#planes-says-the-plane-data-isnt-answering-in-dev-only) |
-| Nothing works on the port the preview reported | [The dev server isn't on the port the preview says](checking.md#the-dev-server-isnt-on-the-port-the-preview-says) |
+| Nothing works on the port the preview reported | [The dev server isn't on the port the preview says](machines.md#the-dev-server-isnt-on-the-port-the-preview-says) |
 | `npm run lint` reports a problem | [`npm run lint` fails](checking.md#npm-run-lint-fails) |
 
 **APIs and backends**: their own skill now, **`apis`**, one file per service
@@ -64,7 +65,7 @@ short however much the list grows.
 | Symptom or task | Entry |
 |---|---|
 | A window drag or resize stops a little short of where the pointer was let go | `system-map` skill, `windows.md`, section 2 (the frame comes from the release) |
-| `TypeError … '_leaflet_pos'` | [Leaflet throws `_leaflet_pos` after the map closes](maps-and-layout.md#leaflet-throws-_leaflet_pos-after-the-map-closes) |
+| `TypeError … reading '_leaflet_pos'` after a map closes | [Leaflet throws `_leaflet_pos` after the map closes](maps-and-layout.md#leaflet-throws-_leaflet_pos-after-the-map-closes) |
 | A map is part grey after a resize or after being hidden | [A map is half grey or the wrong size](maps-and-layout.md#a-map-is-half-grey-or-the-wrong-size-after-a-resize-or-being-hidden) |
 | A map gets wider with its window but no taller | [A map stays small when the window is made big](maps-and-layout.md#a-map-stays-small-when-the-window-is-made-big) |
 | The window's resize handle is covered, or shows only as slivers | [The window's resize handle is hidden behind an app](maps-and-layout.md#the-windows-resize-handle-is-hidden-behind-an-app) |
@@ -93,44 +94,30 @@ short however much the list grows.
 
 | Symptom | Where |
 |---|---|
-| A Field Guide tab, or All Species, is missing species | `field-guide` skill, sections 3 and 4 (`Animalia` means "other animals") |
-| A spot-check gives the wrong status for a well-known species | `field-guide` skill, section 3 (autocomplete can return a "complex") and section 6 |
-| The Wikipedia summary is about the wrong thing | `field-guide` skill, section 4 (the Wikipedia guard) |
+| A Field Guide tab, or All Species, is missing species | `field-guide` skill, `data.md`, sections 1 and 2 (`Animalia` means "other animals") |
+| A spot-check gives the wrong status for a well-known species | `field-guide` skill, `data.md`, section 1 (autocomplete can return a "complex") and section 4 |
+| The Wikipedia summary is about the wrong thing | `field-guide` skill, `data.md`, section 2 (the Wikipedia guard) |
 
 ## Scripts in this folder
 
 `npm run check` (`scripts/check.mjs`) runs the `*-check.mjs` ones for you,
-picked from what changed. Run one by hand with
+picked from what changed. What each covers is with its entry in the index above,
+so only the others are listed here. Run one by hand with
 `node .claude/skills/know-how/<script> <appUrl> <outDir>`.
 
 | Script | What it does |
 |---|---|
 | `cdp.mjs` | Headless Chrome helper for browser checks, with canned API replies, `settle()` and opt-in screenshots (see `checking.md`) |
 | `fixtures/` | The canned API replies, one gzipped file per check (`npm run check -- --record <check>` remakes one) |
-| `smoke-check.mjs` | Opens every dock app at desktop and phone width; fails on any page error |
-| `window-check.mjs` | Drags, resizes, minimizes and maximizes windows; checks phone fit (`checking.md`). Minimize itself: `minimize-check.mjs` |
-| `app-check.mjs` | Camera, Safari, Pokémon and Music volume (`checking.md`) |
-| `planes-check.mjs` | Planes with a made-up sky: markers, shapes, the panel with its photo and its route test, gliding, refreshing, quiet while minimized, place search, Near Me, Find a Plane and Spotter's Picks (`feature-checks.md`) |
-| `nasa-check.mjs` | NASA News's sidebar at three sizes (`feature-checks.md`) |
-| `finder-check.mjs` | Finder at three sizes: folders, Back and Forward, the info pane, documents, projects opening their apps, as List (`feature-checks.md`) |
-| `new-species-check.mjs` | Field Guide's New Species (📅 Newly named) in the window, maximized, on a phone, in dark and under the Wii: order, tab counts, Named in, the toggle, contrast, the inspector and Back (`feature-checks.md`) |
-| `pokemon-forms-check.mjs` | Pokémon's Megas, Gigantamax and Other forms at three sizes, with spot-checks (`feature-checks.md`) |
-| `computer-check.mjs` | Computer: turning it, sitting down, its programs, typing, pausing, sound, saving, the power, drawing only when needed, ten opens and closes, no 3D, its code missing, every size, dark, the Wii (`feature-checks.md`) |
-| `computer-speed.mjs` | How fast Computer draws: turning the room, and Pac-Man flat out and at 60 a second, with what each picture costs. Run nothing else meanwhile (`feature-checks.md`) |
+| `computer-speed.mjs` | How fast Computer draws: turning the room, and Pac-Man flat out and at 60 a second, with what each picture costs. Run nothing else meanwhile (`computer-checks.md`) |
 | `computer-pictures.mjs` | One picture of any of Computer's games, at any level, after any keys, without the 3D (`system-map` skill, `computer-games.md`) |
 | `computer-bots.mjs` | Players that make mistakes, at Snake, Bricks and Pac-Man: how far they get, how long it takes, how fast it goes. For before and after a change to how hard a game is |
-| `webkit-run.swift` | Runs a script in a page in Apple's engine, for what headless Chrome can't show; needs only Xcode. With `computer-sound.js` it measures how loud Computer's piano comes out (`feature-checks.md`) |
+| `webkit-run.swift` | Runs a script in a page in Apple's engine, for what headless Chrome can't show; needs only Xcode. With `computer-sound.js` it measures how loud Computer's piano comes out (`computer-checks.md`) |
 | `computer-closeup.mjs` | Close-up pictures of the furniture in Computer's room, by day or night, from a camera of its own |
 | `style-diff.mjs` | Snapshots every button's computed style, to diff before and after a CSS change (`maps-and-layout.md`) |
 | `app-shots.mjs` | Before-and-after screenshots of every app on a laptop and a phone, with a pixel diff; `--settings` shoots with a setting on (`{"os":"wii"}`: every channel full screen), `--scheme dark` fakes a dark computer (`design` skill, section 4) |
-| `preferences-check.mjs` | System Preferences: every setting, reloads, the early script, uploads, Restore Defaults, blocked storage, sizes (`shell-checks.md`) |
-| `dark-mode-check.mjs` | Dark mode: System following the computer live, Light and Dark, the first paint, reloads, Graphite, Restore Defaults, the Appearance tiles (`shell-checks.md`) |
 | `contrast-scan.mjs` | Every app's text against what's behind it, the Apple menu and the windows it opens too (or, under the Wii, its menu, channel screen and HOME Menu), in dark or light, with the failures listed (`checking.md`) |
 | `load-timing.mjs` | How fast a first visit draws the desktop on broadband, good 4G and slow 4G, and how many kB came down; run it on a build or the live site, not the dev server (`system-map` skill, `themes.md`, **Loading themes on demand**) |
-| `apple-menu-check.mjs` | The Apple menu: mouse, keyboard and touch, every row, `showApp`, Sleep, Restart, the phone, and screenshots in each look (`shell-checks.md`) |
-| `minimize-check.mjs` | Minimize: state kept, Music, Camera, Field Guide's map, the Dock's tiles and triangles, Dock clicks, the Scale effect, double-click, the window buttons, the phone; pass/fail only (`shell-checks.md`) |
-| `wii-check.mjs` | The Wii theme: choosing it, the HOME Menu, the grid with mouse, keys and touch, channels full screen, state kept and Reset, the round buttons, back to the Mac, the reload before React, dark and Graphite, the phone; pass/fail only (`shell-checks.md`) |
-| `wii-settings-check.mjs` | System Preferences as the Wii's Settings: its pages, each setting, Back, Restore Defaults, dark, a phone both ways up; pass/fail only (`shell-checks.md`) |
 
 ## Adding an entry
 
@@ -142,7 +129,8 @@ a tool that misbehaved. Skip routine fixes.
    built belongs in `system-map`. If the home is elsewhere, add only an
    **Answered elsewhere** row here.
 2. **Pick the topic file that fits.** Start a new one (say, `pokemon.md`) for
-   a new area, or when a file passes about 10 entries or 300 lines.
+   a new area, or when a file has come to cover two subjects. Give it front
+   matter, and link to it above.
 3. **Write the entry under a heading named for the symptom** as Alex would
    describe it, not after the code. Use four short parts: **Symptom**,
    **Cause**, **Fix**, **Check**. Name the files and commands, and add the

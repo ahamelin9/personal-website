@@ -1,8 +1,14 @@
+---
+name: feature-checks
+description: "The browser checks for NASA News, Finder, New Species, Pokémon's forms and Planes: the command, what each covers, and what was learned writing it."
+---
+
 # Know-how: checking one app
 
 Part of the `know-how` skill. The index is in `SKILL.md`. Each entry is a
 browser check for one app's feature: the command, what it covers, and what
-was learned writing it. The shell's checks (System Preferences, dark mode,
+was learned writing it. Computer's is in
+[computer-checks.md](computer-checks.md). The shell's checks (System Preferences, dark mode,
 the Apple menu, minimize, the Wii theme) are in
 [shell-checks.md](shell-checks.md). How to run any of them, and the checks
 every change needs, are in [checking.md](checking.md). Day to day they run
@@ -190,114 +196,3 @@ Lessons from writing it:
   a real flight, and a military aircraft whose callsign was `@@@@@@@@`
   (`apis` skill, adsb.md). After a change to what the panel
   shows, open the app against the real services once and read a few planes.
-
-## Does Computer still work?
-
-*2026-12-28*
-
-```bash
-node .claude/skills/know-how/computer-check.mjs http://127.0.0.1:5173 <outDir>
-# only some of it, by the names at the end of the script
-node .claude/skills/know-how/computer-check.mjs http://127.0.0.1:5173 <outDir> --part room,music
-```
-
-It drives the 3D computer with real mouse, key and touch events, in nine
-browsers, four at a time (the outside; the room, its weather and piano; the
-sheet music; sitting at it; the desk's mouse; the games; a phone; swipes on
-a phone; the Wii). Its header lists every
-check. It calls no outside service.
-
-Lessons from writing it:
-
-- **Headless Chrome draws WebGL**, in software where there is no graphics
-  card (`--enable-unsafe-swiftshader`), so a screenshot shows the real
-  scene. That is slow, and says nothing about speed on a phone.
-- **In the cloud, wait for a thing to happen, not for a time** (2026-12-29).
-  Six of Computer's checks failed there, with nothing wrong on the site. A glide
-  moves a twentieth of a second at most with each picture, so at three
-  pictures a second it takes ten times as long: `arrived` waits for it, and
-  `still` for whatever a press draws. And Chrome there says it has no mouse, so
-  what `(any-pointer: fine)` shows was missing: `cdp.mjs` now says it has one.
-  Nor is there room for a second 3D browser beside it: a script of mine run at
-  the same time made it time out on "the view to come to rest", and alone it
-  passed. To tell such a failure from a real one, run the same part on the last commit
-  in a `git worktree`.
-- **"Is it drawing?" is counted**, by wrapping `drawElements` and
-  `drawArrays` before the app opens. "Did it move?" is two screenshots
-  compared, once the counting says it is still.
-- **Hold the weather still to compare pictures.** Snow and the mill never
-  rest, so every browser but the room's asks for reduced motion (`media`).
-  Each `setEmulatedMedia` replaces the one before, so say dark and motion
-  together.
-- **Leave out a window's rounded corners when comparing pictures.** Chrome
-  smooths them a hair differently from one shot to the next: 24 values were
-  out by up to 6 in 255 along the last rows, and nothing in the scene.
-- **…and put plain white behind it.** Chrome draws a CSS gradient one shade in
-  255 lighter or darker from one shot to the next, over the whole picture.
-  This made "Reset puts it back exactly" fail now and then (2026-12-28).
-- **Wait for stillness in frames, not milliseconds.** With other checks
-  running, 250 ms can pass without a single frame, which looks like rest.
-- **A clock in the picture is stopped** (`getMinutes` answers 41), or a new
-  minute between two shots looks like a change.
-- **"It is still there" compares with the picture from before**, then changes
-  it to show there was something: only looking for a change passes on an
-  empty page too.
-- **The phone part opens the app wide, then shrinks the screen**, because the
-  checks of its missing code come first. `smoke-check.mjs` opens it from the
-  phone's Dock.
-
-What only a real iPhone showed (Alex, 2026-12-28 and 29):
-
-- **The magnifying glass** comes up on a tap and then a hold, whatever
-  `user-select` says. Only `preventDefault` on `touchstart` stops it, from a
-  listener that isn't passive, which React's `onTouchStart` is. It also
-  cancels the click, so only do it where pointer events do the work.
-- **The silent switch mutes a page's Web Audio**, though not an `<audio>`.
-  `navigator.audioSession.type = 'playback'` says it is music (`speaker.ts`).
-  It stops other apps' music, so only the piano and the record ask for it.
-- **The piano was silent on Alex's iPhone, switch or no switch.** Fixed: Alex
-  heard it on the phone the same day. Several changes went in at once, so which
-  one did it isn't known: keep them all. What Apple's engine showed
-  (`webkit-run.swift`): a context made as a finger *lands* is `interrupted`
-  with its clock still, since only a finger that *lifts* gives leave. So
-  `speaker.ts` makes it only when `navigator.userActivation` says so, and
-  makes a new one if the clock hasn't moved since the last press (WebKit bug
-  263627: "running", but frozen). **On the phone, open the site with `?sound`**:
-  Computer then shows a line with the sound's state, clock, level and errors.
-- **The sound stopped after leaving Safari and coming back** (Alex,
-  2026-12-29). An iPhone can bring a context back "running", even with its
-  clock moving, and silent. Nothing on the page can tell, so on a phone
-  `speaker.ts` makes a new one at the first press after the page was hidden,
-  and after a call or Siri (`interrupted`). `speaker.test.ts` acts it out; only
-  a real iPhone can prove it, and Alex heard it there the same day. With
-  `?sound`, "restarts" goes up by one.
-- **Test at the size Safari leaves**, not the phone's own: 393x660, not
-  393x852. The sideways piano made its toolbar taller, which made the view too
-  short to be sideways, which made the toolbar shorter, 30 times a second.
-  Never let a layout decide by a size that it changes itself.
-
-## Why did Computer's games slow down?
-
-*2026-12-28*
-
-Alex: "it starts to slow down quite a bit after playing a game for awhile".
-It looked like a leak and wasn't one: memory, textures and buffers were flat.
-The app was doing far too much all the time, which heats a laptop until it
-slows itself. For each picture of a game it drew the whole room and its
-shadows again, drew the wallpaper dot by dot, and sent the card a blown-up
-copy of the screen. Now it draws the glass alone (`computer.md`, **The
-screen**).
-
-| Pac-Man, sitting, 1440×900 at 2×, M2 | Before | After |
-|---|---|---|
-| Flat out, a picture | 9.3 ms | 3.7 ms |
-| Page busy at 60 a second | 20% | 11% |
-| Triangles a picture | 805,000 | 215,000 |
-| Sent to the card | 664 MB a second | 18 MB a second |
-
-- **Measure at 60 a second as well as flat out**: flat out says how fast it
-  can go, and at 60 how hot it runs. `computer-speed.mjs` does both.
-- **Time one thing three times.** One run in five came out half as slow again,
-  for no reason of ours.
-- **Fewer corners made no difference** to the time on an M2 (lumps outside now
-  share theirs), nor did the finer furniture: the pixels cost more.

@@ -1,3 +1,8 @@
+---
+name: pokeapi
+description: "PokeAPI for Pokémon: species, varieties and forms (Megas, Gigantamax), caching, and Pokémon that \"don't exist\" or lose their evolution sprite."
+---
+
 # PokeAPI
 
 Part of the `apis` skill. Used by Pokémon

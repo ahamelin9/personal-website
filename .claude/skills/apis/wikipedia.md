@@ -1,3 +1,8 @@
+---
+name: wikipedia
+description: "Wikipedia and Wikidata for the Field Guide's inspector and Planes' aircraft pages: which calls, the limits, 403s and 429s, and the User-Agent."
+---
+
 # Wikipedia and Wikidata
 
 Part of the `apis` skill. Used by the Field Guide's Specimen Inspector
@@ -17,7 +22,7 @@ sizes from Wikidata (one more): [adsb.md](adsb.md), **Spotter's Picks**.
 - `https://www.wikidata.org/w/api.php?action=wbgetclaims&entity={Q-id}&property=P225&format=json&origin=*`:
   the article's taxon name (P225), when the summary doesn't name the
   species. `origin=*` is what lets a browser call it.
-- Why the guard exists, and how it decides: `field-guide` skill, section 4.
+- Why the guard exists, and how it decides: `field-guide` skill, `data.md`, section 2.
 
 ## Setup and limits
 

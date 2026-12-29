@@ -1,3 +1,8 @@
+---
+name: nasa
+description: "NASA News's picture of the day (APOD, on science.nasa.gov): fetching a post, the sidebar's past days and search, NASA's stand-in picture, and the page showing an error, loading forever or a NASA logo."
+---
+
 # NASA APOD (Astronomy Picture of the Day)
 
 Part of the `apis` skill. Used by NASA News

@@ -1,3 +1,8 @@
+---
+name: computer
+description: "The 3D late-90s Computer: its files, how the 3D part works and loads on demand, its small desktop, adding a program to it, the rules to keep, and its decisions."
+---
+
 # Computer
 
 A late-90s all-in-one in 3D, with its keyboard and round mouse, that a
@@ -233,9 +238,9 @@ true of it (Alex, 2026-12-28).
 ## 7. Checks
 
 `know-how/computer-check.mjs` (`npm run check -- computer`; know-how,
-`feature-checks.md`), and unit tests beside the code. Touch and Safari: try them
-in the iOS Simulator (`checking.md`). Speed on a real phone, and how the sounds
-sound, can't be proved there: ask Alex to try them. Know-how's `feature-checks.md` has what only a real iPhone showed, and
+`computer-checks.md`), and unit tests beside the code. Touch and Safari: try them
+in the iOS Simulator (`machines.md`). Speed on a real phone, and how the sounds
+sound, can't be proved there: ask Alex to try them. Know-how's `machines.md` has what only a real iPhone showed, and
 `?sound`, which has Computer say how its sound is doing.
 
 ## 8. Decisions

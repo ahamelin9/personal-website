@@ -1,8 +1,8 @@
 /**
  * "What's overhead?": which plane someone just saw or heard, worked out from
  * where they are and what is in the air, and where to look for it. No calls
- * of its own: it reads the planes aircraft.ts fetched. The `apis` skill,
- * adsb.md.
+ * of its own: it reads the planes aircraft.ts fetched. The `system-map` skill,
+ * planes.md.
  */
 import { distanceNm, MAX_COAST_SECONDS, wrapLon, type Plane } from './aircraft';
 

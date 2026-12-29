@@ -1,3 +1,8 @@
+---
+name: themes
+description: "OS themes, Mac OS and the Wii: the shell, full-screen windows, the Wii Menu, channels and banners, the HOME button, the Wii's Settings, and adding a theme."
+---
+
 # OS themes: the Mac and the Wii
 
 Part of the `system-map` skill. The index is in `SKILL.md`.

@@ -1,3 +1,8 @@
+---
+name: apple-menu
+description: "The Apple menu: About This Mac, Force Quit, Sleep, Restart, its keyboard and submenu, and showApp, which brings an app's window forward or opens one."
+---
+
 # The Apple menu
 
 Part of the `system-map` skill. The index is in `SKILL.md`.

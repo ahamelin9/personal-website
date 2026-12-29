@@ -1,3 +1,8 @@
+---
+name: brave-search
+description: "Safari's search: Brave Search through Alex's Cloudflare worker, its limits (1 a second, 2,000 a month), and \"No results found\" for a real search."
+---
+
 # Brave Search (through Alex's worker)
 
 Part of the `apis` skill. Used by Safari (`src/components/Apps/Safari/Safari.tsx`).

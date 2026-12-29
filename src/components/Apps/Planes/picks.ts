@@ -3,7 +3,7 @@
  * ICAO type code (what adsb.lol's type lookup takes), a line about it, and
  * its Wikipedia article, which gives the card its picture. A card is looked
  * up only when clicked. Every code here was checked against adsb.lol; the
- * `apis` skill, adsb.md, says how to check a new one.
+ * `system-map` skill, planes.md, says how to check a new one.
  */
 export interface Pick {
   /** ICAO type code, or 'mil' for the feed of every military aircraft */

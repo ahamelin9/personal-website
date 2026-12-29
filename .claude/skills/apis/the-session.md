@@ -1,3 +1,8 @@
+---
+name: the-session
+description: "The Session, the folk tunes Computer's piano searches. Read it before touching that search: its tunes must never go through an AI, Claude included."
+---
+
 # The Session: folk tunes for Computer's piano
 
 [thesession.org](https://thesession.org/api) is a free library of folk tunes,

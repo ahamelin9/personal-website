@@ -1,3 +1,8 @@
+---
+name: new-species
+description: "The 📅 Newly named gallery: what it shows, where its list comes from, rebuilding it (npm run new-species, monthly by itself), checking it, its decisions, and the plan to go back to 1940."
+---
+
 # New Species
 
 Part of the `field-guide` skill. The index is in `SKILL.md`.

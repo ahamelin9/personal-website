@@ -1,10 +1,15 @@
+---
+name: spotify
+description: "Spotify for Music: keys, the local backend, guest mode playing nothing, playlists stopping at 100 tracks, \"Guest fetch error\", and the Premium token. How the login works is in system-map."
+---
+
 # Spotify
 
 Part of the `apis` skill. Used by Music (`src/components/Apps/Music/Music.tsx`),
 `SpotifyContext.tsx`, the menu bar's Disconnect item, and the login routes.
 **How the login works, and the two backends that must match
 (`backend/main.py` locally, `functions/api/*.js` live): `system-map`,
-section 5.**
+section 6.**
 
 ## What the site uses
 
@@ -75,7 +80,7 @@ section 5.**
 
 ### The Premium player's token after an hour
 
-In `system-map`, section 8. Needs a Premium login to test.
+In `system-map`, section 9. Needs a Premium login to test.
 
 ## Probe
 

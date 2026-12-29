@@ -1,3 +1,8 @@
+---
+name: computer-room
+description: "The room round Computer: desk, plants, windows and seasons, day and night, the piano (its sounds, sheet music, song search), what is hidden, and adding something to it."
+---
+
 # Computer's room
 
 The boho study the 3D computer stands in: a maple desk, a lot of plants, a
