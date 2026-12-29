@@ -202,6 +202,10 @@ the `os` setting. How the Wii works: the `system-map` skill, `themes.md`.
 
 Lessons from writing it:
 
+- **A slide along the channels could leave the site** (2026-12-29). Chrome with
+  a touchscreen, on Linux at least, took it for its swipe back a page; on a Mac
+  the check never showed it. `touch-action: pan-y pinch-zoom` on the grid stops
+  that. A page that is suddenly blank: look at `location.href` first.
 - **A finger slide needs small steps and a moment.** Once Chrome takes the
   slide for a pan (the page gets a `pointercancel`), each touchmove reaches
   the page a little after `Input.dispatchTouchEvent` returns, so reading

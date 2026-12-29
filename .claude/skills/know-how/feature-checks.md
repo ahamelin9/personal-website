@@ -212,6 +212,14 @@ Lessons from writing it:
 - **Headless Chrome draws WebGL**, in software where there is no graphics
   card (`--enable-unsafe-swiftshader`), so a screenshot shows the real
   scene. That is slow, and says nothing about speed on a phone.
+- **In the cloud, wait for a thing to happen, not for a time** (2026-12-29).
+  Six of Computer's checks failed there, with nothing wrong on the site. A glide
+  moves a twentieth of a second at most with each picture, so at three
+  pictures a second it takes ten times as long: `arrived` waits for it, and
+  `still` for whatever a press draws. And Chrome there says it has no mouse, so
+  what `(any-pointer: fine)` shows was missing: `cdp.mjs` now says it has one.
+  To tell such a failure from a real one, run the same part on the last commit
+  in a `git worktree`.
 - **"Is it drawing?" is counted**, by wrapping `drawElements` and
   `drawArrays` before the app opens. "Did it move?" is two screenshots
   compared, once the counting says it is still.

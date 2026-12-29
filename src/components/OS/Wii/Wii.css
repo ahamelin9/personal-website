@@ -152,6 +152,9 @@
   container-type: size;
   overflow-x: hidden;
   overflow-y: auto;
+  /* A finger sliding along the channels lights them. Without this, Chrome takes it for its swipe back a page and leaves
+     the site. (overscroll-behavior does nothing here: the grid never scrolls sideways) */
+  touch-action: pan-y pinch-zoom;
   display: flex;
 }
 

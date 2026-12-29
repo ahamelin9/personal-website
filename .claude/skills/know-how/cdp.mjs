@@ -143,7 +143,9 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
   const profile = mkdtempSync(join(tmpdir(), 'cdp-profile-'));
   const chrome = spawn(CHROME, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', `--window-size=${width},${height}`, ...chromeArgs, 'about:blank'
+    '--no-first-run', '--no-default-browser-check',
+    // It has a mouse, as a Mac does: on a cloud computer without one, Chrome says so, and the site hides what is for a mouse and keys
+    '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4', `--window-size=${width},${height}`, ...chromeArgs, 'about:blank'
   ], { stdio: 'ignore' });
   // A check that crashes or is stopped must not leave its Chrome running: fifteen left behind once made the next run fail
   process.on('exit', () => chrome.kill());

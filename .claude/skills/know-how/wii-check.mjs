@@ -341,6 +341,7 @@ try {
   const afterLift = await litNow('');
   t.check('a finger sliding along a row lights each channel in turn', seen.join() === ids.slice(0, 4).join(), seen.join(' -> '));
   t.check('…and lifting it puts the light out, opening nothing', afterLift === '' && !(await t.ev(`!!document.querySelector('.wii-preview')`)), afterLift);
+  t.check('…and isn\'t taken for a swipe back a page, which leaves the site', await t.ev(`!!document.querySelector('.wii-shell')`), await t.ev('location.href'));
   await t.s('Emulation.setTouchEmulationEnabled', { enabled: false });
 
   // ---- A channel's screen
