@@ -16,7 +16,7 @@ app a channel.
 | Music | Spotify playlists: 30-second previews, or full songs with Spotify Premium |
 | Camera | Webcam snapshots you can download |
 | System Preferences | The theme, wallpaper, text size, light or dark, the Dock and the clock |
-| Computer | A late-90s all-in-one in 3D with a small desktop you can use: a notepad, a paint app and five games (three.js) |
+| Computer | A late-90s all-in-one in 3D, in a room full of plants, with a small desktop you can use: a notepad, a paint app and five games. There is a piano to play, with sheet music that follows along and a song search, and outside it is whatever season it is (three.js) |
 | Calculator, Terminal | Toys |
 
 Built with React 19, TypeScript and Vite. Hosted on Cloudflare Pages, with

@@ -419,7 +419,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       pen.rect(101, 131, Math.round(118 * Math.min(1, starting / BOOT_SECONDS)), 7, 'purple');
       return;
     }
-    pen.picture(wallpaper(SCREEN.w, SCREEN.h), SCREEN.w, SCREEN.h, 0, 0);
+    pen.picture(wallpaper(SCREEN.w, SCREEN.h), SCREEN.w, SCREEN.h, 0, 0, true);
     DESKTOP_ICONS.forEach((id, i) => {
       const { title, icon } = PROGRAMS[id], { x, y } = iconSpot(i);
       const on = hold?.kind === 'icon' && hold.id === id;

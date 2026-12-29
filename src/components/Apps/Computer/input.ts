@@ -6,8 +6,9 @@
 // window or scrolls the page.
 import { hasKey } from './layout';
 
-/** What is drawn at a point: a key, the computer's screen, a power button, or the mouse on the desk (its button, or the rest of it) */
-export type Spot = { kind: 'key'; code: string } | { kind: 'screen' } | { kind: 'power' } | { kind: 'mouse'; button: boolean } | undefined;
+/** What is drawn at a point: a key, the computer's screen, a power button, the mouse on the desk (its button, or the rest of it), the piano across the room, or something else there that does something */
+export type Spot = { kind: 'key'; code: string } | { kind: 'screen' } | { kind: 'power' } | { kind: 'mouse'; button: boolean }
+  | { kind: 'piano' } | { kind: 'thing'; name: string } | undefined;
 
 export interface Controls {
   spotAt: (clientX: number, clientY: number) => Spot;
@@ -22,6 +23,16 @@ export interface Controls {
   /** Whether the screen fills the window, so the mouse is the small desktop's */
   isSeated: () => boolean;
   sit: () => void;
+  /** Taps something in the room */
+  tap: (name: string) => void;
+  /** Over to the piano; there, every press and key is the piano's */
+  play: () => void;
+  isPlaying: () => boolean;
+  noteAt: (clientX: number, clientY: number) => number | undefined;
+  strike: (note: number) => void;
+  lift: (note: number) => void;
+  /** A real key at the piano: a note, the pedal (Space), or an octave down or up (Z and X, or the arrows) */
+  pianoKey: (code: string, down: boolean) => void;
   togglePower: () => void;
   /** The mouse on the small desktop, in the page's pixels */
   screen: (kind: 'down' | 'move' | 'up', clientX: number, clientY: number, second: boolean) => void;
@@ -34,6 +45,8 @@ export interface Controls {
   drag: (dx: number, dy: number) => void;
   /** The pointer let go while moving, in pixels a second: the view glides on */
   fling: (vx: number, vy: number) => void;
+  /** Which thing in the room a mouse is over, if any */
+  reachFor: (name?: string) => void;
   /** Closer (under 1) or further (over 1) */
   zoomBy: (factor: number) => void;
   /** Any press: stop gliding */
@@ -128,7 +141,25 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
     }
   };
 
+  // At the piano each finger plays, and slides from key to key
+  const fingers = new Map<number, number | undefined>();
+  const moveFinger = (id: number, note?: number) => {
+    const was = fingers.get(id);
+    if (was === note) return;
+    fingers.set(id, note);
+    if (note !== undefined) controls.strike(note);
+    if (was !== undefined) controls.lift(was);
+  };
+
   on('pointerdown', e => {
+    if (controls.isPlaying()) {
+      if (e.button !== 0) return;
+      el.focus({ preventScroll: true });
+      el.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId, undefined);
+      moveFinger(e.pointerId, controls.noteAt(e.clientX, e.clientY));
+      return;
+    }
     const first = pointers.size === 1 && spot?.kind === 'key' && controls.isSeated() ? [...pointers.keys()][0] : undefined;
     if (first !== undefined && !turning && controls.spotAt(e.clientX, e.clientY)?.kind === 'key') {
       // Typing with two thumbs: the next key is often down before the last is up
@@ -172,13 +203,23 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
   });
 
   on('pointermove', e => {
+    if (fingers.has(e.pointerId)) {
+      moveFinger(e.pointerId, controls.noteAt(e.clientX, e.clientY));
+      return;
+    }
+    if (controls.isPlaying() && !pointers.has(e.pointerId)) {
+      if (e.pointerType !== 'touch' && controls.noteAt(e.clientX, e.clientY) !== undefined) el.dataset.over = 'note';
+      else delete el.dataset.over;
+      return;
+    }
     const p = pointers.get(e.pointerId);
     if (!p) {
       if (e.pointerType === 'touch') return;
       const under = controls.spotAt(e.clientX, e.clientY);
-      const over = under?.kind === 'mouse' && under.button ? 'button' : under?.kind;
+      const over = under?.kind === 'mouse' && under.button ? 'button' : under?.kind === 'thing' ? under.name : under?.kind;
       if (over === 'screen' && controls.isSeated()) controls.screen('move', e.clientX, e.clientY, false);
       else if (el.dataset.over === 'screen' && controls.isSeated()) controls.leaveScreen(false);
+      controls.reachFor(under?.kind === 'thing' ? under.name : undefined);
       if (over) el.dataset.over = over;
       else delete el.dataset.over;
       return;
@@ -218,11 +259,17 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
   });
   on('pointerleave', () => {
     if (using) return;
+    controls.reachFor();
     if (el.dataset.over === 'screen' && controls.isSeated()) controls.leaveScreen(false);
     delete el.dataset.over;
   });
 
   const lift = (e: PointerEvent) => {
+    if (fingers.has(e.pointerId)) {
+      moveFinger(e.pointerId);
+      fingers.delete(e.pointerId);
+      return;
+    }
     if (!pointers.delete(e.pointerId)) return;
     if (using) {
       if (e.type === 'pointerup') {
@@ -242,6 +289,8 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
     if (!turning && pointers.size === 0 && e.type === 'pointerup') {
       if (spot?.kind === 'screen') controls.sit();
       if (spot?.kind === 'power') controls.togglePower();
+      if (spot?.kind === 'piano') controls.play();
+      if (spot?.kind === 'thing') controls.tap(spot.name);
     }
     spot = undefined;
     const first = trail[0], last = trail.at(-1);
@@ -271,6 +320,12 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
     // With ⌘ down a Mac never says when the other keys come up, so let go of them all now
     if (e.key === 'Meta') controls.releaseAll();
     const code = typedKey(e);
+    if (controls.isPlaying()) {
+      if (!code || browserKeeps(code)) return;
+      e.preventDefault();
+      if (!e.repeat) controls.pianoKey(code, true);
+      return;
+    }
     if (!code) {
       // A key this keyboard hasn't got still types, if it is a letter of some kind
       if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -291,6 +346,7 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
     controls.setCapsLight(e.getModifierState('CapsLock'));
   });
   on('keyup', e => {
+    if (controls.isPlaying()) controls.pianoKey(e.code, false);
     if (e.code === 'CapsLock') {
       if (!e.getModifierState('CapsLock')) controls.setCapsLight(false);
       return;

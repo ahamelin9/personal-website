@@ -2,8 +2,8 @@
  * The 3D computer's colours. The scene is drawn by the graphics card, which
  * can't read the stylesheet's tokens, so the values are here, each a marked
  * design exception (the `design` skill, rule 5). They are the object's own
- * colours, so they stay the same in light and dark; what is behind it is
- * Computer.css's and follows the theme. The toolbar's swatches are
+ * colours, so they stay the same in light and dark: only the light on them
+ * changes (room.ts). The toolbar's swatches are
  * --computer-<id> there: change the two together.
  */
 export interface CaseColour {
@@ -78,6 +78,143 @@ export const SCENE_COLOURS = {
   wire: '#d5382f', // design-exception: a WebGL material's colour
   steel: '#d4d8dc', // design-exception: a WebGL material's colour
   shadow: '#000000' // design-exception: a WebGL material's colour
+} as const;
+
+/** The room the desk is in, by day and by night (room.ts, plants.ts) */
+export const ROOM_COLOURS = {
+  wallpaper: '#f2e8d8', // design-exception: a WebGL material's colour
+  skirting: '#faf6ee', // design-exception: a WebGL material's colour
+  floorboard: '#a87b50', // design-exception: a WebGL material's colour
+  floorDark: '#6f4a2c', // design-exception: a WebGL material's colour
+  floorLight: '#c49a6c', // design-exception: a WebGL material's colour
+  maple: '#dfb682', // design-exception: a WebGL material's colour
+  mapleDark: '#b98652', // design-exception: a WebGL material's colour
+  mapleLight: '#f0d3a6', // design-exception: a WebGL material's colour
+  rattan: '#c79a5e', // design-exception: a WebGL material's colour
+  rattanDark: '#8a6236', // design-exception: a WebGL material's colour
+  terracotta: '#bd6b47', // design-exception: a WebGL material's colour
+  soil: '#3a2a1f', // design-exception: a WebGL material's colour
+  glaze: '#5f7f7b', // design-exception: a WebGL material's colour
+  cream: '#f1e8d6', // design-exception: a WebGL material's colour
+  leaf: '#3f8a45', // design-exception: a WebGL material's colour
+  leafDark: '#24613a', // design-exception: a WebGL material's colour
+  leafLight: '#79b85a', // design-exception: a WebGL material's colour
+  leafPale: '#d6dc8c', // design-exception: a WebGL material's colour
+  stem: '#5c8a45', // design-exception: a WebGL material's colour
+  cactus: '#4f8f62', // design-exception: a WebGL material's colour
+  flower: '#e08a86', // design-exception: a WebGL material's colour
+  pampas: '#e2cda6', // design-exception: a WebGL material's colour
+  day: '#7fbdee', // design-exception: a WebGL material's colour
+  haze: '#dff0fa', // design-exception: a WebGL material's colour
+  brass: '#c9a052', // design-exception: a WebGL material's colour
+  bulb: '#ffe2a8', // design-exception: a WebGL material's colour
+  lampLight: '#ffc27a', // design-exception: a WebGL material's colour
+  moonlight: '#8fa8ff', // design-exception: a WebGL material's colour
+  screenLight: '#7fd0dc', // design-exception: a WebGL material's colour
+  linen: '#ece2cf', // design-exception: a WebGL material's colour
+  rust: '#b4573a', // design-exception: a WebGL material's colour
+  mustard: '#cf9a3c', // design-exception: a WebGL material's colour
+  teal: '#3d6b68', // design-exception: a WebGL material's colour
+  ink: '#2e2f3a', // design-exception: a WebGL material's colour
+  paper: '#f3ead7', // design-exception: a WebGL material's colour
+  shadeRim: '#d2c6b4', // design-exception: a WebGL material's colour
+  shadeDeep: '#ffffff', // design-exception: a WebGL material's colour
+  fold: '#00000033', // design-exception: a WebGL material's colour
+  sheenPink: '#f0a8c0', // design-exception: a WebGL material's colour
+  plum: '#6b4a55', // design-exception: a WebGL material's colour
+  olive: '#767a48' // design-exception: a WebGL material's colour
+} as const;
+
+/** What is outside the room's windows in every season (outside.ts) */
+export const OUTSIDE = {
+  bark: '#7a5238', // design-exception: a WebGL material's colour
+  barkDark: '#5b3c2a', // design-exception: a WebGL material's colour
+  plank: '#b9834f', // design-exception: a WebGL material's colour
+  plankDark: '#8f6038', // design-exception: a WebGL material's colour
+  roof: '#c8553d', // design-exception: a WebGL material's colour
+  roofDark: '#9c3f2f', // design-exception: a WebGL material's colour
+  door: '#2f7f8c', // design-exception: a WebGL material's colour
+  glass: '#bfe6ee', // design-exception: a WebGL material's colour
+  lit: '#ffd27a', // design-exception: a WebGL material's colour
+  stone: '#a9a7b0', // design-exception: a WebGL material's colour
+  rock: '#8b93ad', // design-exception: a WebGL material's colour
+  rockDark: '#6b7492', // design-exception: a WebGL material's colour
+  ice: '#cfe0f5', // design-exception: a WebGL material's colour
+  snow: '#f4f8ff', // design-exception: a WebGL material's colour
+  castle: '#f3b6c8', // design-exception: a WebGL material's colour
+  castleTwo: '#f8e7cf', // design-exception: a WebGL material's colour
+  spire: '#8d6bb8', // design-exception: a WebGL material's colour
+  spireTwo: '#4aa3a8', // design-exception: a WebGL material's colour
+  path: '#d9bd8c', // design-exception: a WebGL material's colour
+  water: '#5fb4cf', // design-exception: a WebGL material's colour
+  cloud: '#ffffff', // design-exception: a WebGL material's colour
+  cloudShade: '#dfe6f2', // design-exception: a WebGL material's colour
+  lilac: '#8f7fd6', // design-exception: a WebGL material's colour
+  horn: '#f7ead2', // design-exception: a WebGL material's colour
+  eye: '#ffffff', // design-exception: a WebGL material's colour
+  blush: '#f08aa5', // design-exception: a WebGL material's colour
+  red: '#d94f45', // design-exception: a WebGL material's colour
+  yellow: '#f4c542', // design-exception: a WebGL material's colour
+  blue: '#4f86d9', // design-exception: a WebGL material's colour
+  green: '#4fa35a', // design-exception: a WebGL material's colour
+  orange: '#ec8a35', // design-exception: a WebGL material's colour
+  black: '#2b2830', // design-exception: a WebGL material's colour
+  beak: '#f6a12b', // design-exception: a WebGL material's colour
+  sun: '#fff2da', // design-exception: a WebGL material's colour
+  shade: '#a9c4ee', // design-exception: a WebGL material's colour
+  bounce: '#8d9a7a', // design-exception: a WebGL material's colour
+  moon: '#b4c4f4', // design-exception: a WebGL material's colour
+  nightSky: '#46527f', // design-exception: a WebGL material's colour
+  nightHigh: '#1a2150', // design-exception: a WebGL material's colour
+  nightLow: '#5a4b93', // design-exception: a WebGL material's colour
+  nightHaze: '#474d86' // design-exception: a WebGL material's colour
+} as const;
+/** …and what each season changes. `leafA` to `leafC` are the round trees' leaves, or blossom */
+export const SEASON_COLOURS = {
+  spring: {
+    grass: '#8fcf6a', // design-exception: a WebGL material's colour
+    grassTwo: '#b4dd79', // design-exception: a WebGL material's colour
+    leafA: '#f6b7cf', // design-exception: a WebGL material's colour
+    leafB: '#fbd8e4', // design-exception: a WebGL material's colour
+    leafC: '#a5d873', // design-exception: a WebGL material's colour
+    pine: '#4f9a63', // design-exception: a WebGL material's colour
+    high: '#6fb9ec', // design-exception: a WebGL material's colour
+    low: '#e6f4f7', // design-exception: a WebGL material's colour
+    haze: '#cfe6ef' // design-exception: a WebGL material's colour
+  },
+  summer: {
+    grass: '#6fbb4b', // design-exception: a WebGL material's colour
+    grassTwo: '#93cd57', // design-exception: a WebGL material's colour
+    leafA: '#4c9f45', // design-exception: a WebGL material's colour
+    leafB: '#69b84f', // design-exception: a WebGL material's colour
+    leafC: '#3f8f4f', // design-exception: a WebGL material's colour
+    pine: '#33784d', // design-exception: a WebGL material's colour
+    high: '#3f9fe8', // design-exception: a WebGL material's colour
+    low: '#d4eefa', // design-exception: a WebGL material's colour
+    haze: '#bcdcf0' // design-exception: a WebGL material's colour
+  },
+  autumn: {
+    grass: '#b3ac52', // design-exception: a WebGL material's colour
+    grassTwo: '#c9b45c', // design-exception: a WebGL material's colour
+    leafA: '#e2762b', // design-exception: a WebGL material's colour
+    leafB: '#efa630', // design-exception: a WebGL material's colour
+    leafC: '#c4452e', // design-exception: a WebGL material's colour
+    pine: '#4d7a4b', // design-exception: a WebGL material's colour
+    high: '#79aedb', // design-exception: a WebGL material's colour
+    low: '#fbe6c6', // design-exception: a WebGL material's colour
+    haze: '#ecd5ba' // design-exception: a WebGL material's colour
+  },
+  winter: {
+    grass: '#eef4fd', // design-exception: a WebGL material's colour
+    grassTwo: '#dde9f8', // design-exception: a WebGL material's colour
+    leafA: '#eef4fd', // design-exception: a WebGL material's colour
+    leafB: '#e2ecf9', // design-exception: a WebGL material's colour
+    leafC: '#d6e4f5', // design-exception: a WebGL material's colour
+    pine: '#3f7560', // design-exception: a WebGL material's colour
+    high: '#8fbfe6', // design-exception: a WebGL material's colour
+    low: '#eef3fa', // design-exception: a WebGL material's colour
+    haze: '#dbe7f5' // design-exception: a WebGL material's colour
+  }
 } as const;
 
 /**

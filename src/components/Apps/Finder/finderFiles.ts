@@ -185,14 +185,15 @@ const UTILITIES: AppNode[] = [
     name: 'Computer',
     summary: 'A late-90s computer in 3D that works',
     about:
-      'A see-through all-in-one from the late 90s, with its keyboard and round mouse. Drag to look round it, then sit down and use it: it has a small desktop of its own with a notepad, a paint app, Snake, Bricks, Mines, Pac-Man and Tetris. Type on your own keyboard and the same keys go down, or click the 3D ones. The case comes in teal, grape, strawberry, tangerine and graphite.',
+      'A see-through all-in-one from the late 90s, with its keyboard and round mouse. Drag to look round it, then sit down and use it: it has a small desktop of its own with a notepad, a paint app, Snake, Bricks, Mines, Pac-Man and Tetris. Type on your own keyboard and the same keys go down, or click the 3D ones. The case comes in teal, grape, strawberry, tangerine and graphite. It stands on a maple desk in a room full of plants, where dark mode is night, the windows show the season it is, and the piano can be played: from sheet music that follows along, with songs to search for. A few things in the room do more than they seem to.',
     built: [
-      'Built in code with three.js, not downloaded as a model, so every key is its own part',
+      'Built in code with three.js, not downloaded as a model, so every key is its own part, and so is every leaf and all 88 keys of the piano',
       'Its desktop is drawn dot by dot on a 320 by 240 canvas, pixel lettering included, and that canvas is the picture on the 3D glass',
       'The 3D code loads only when the app opens, so the rest of the site stays as quick',
+      'The piano has two sounds: thirty notes of a real Steinway, recorded by the University of Iowa, and one worked out from the overtones of a string',
       'Draws only when something moves, and not at all while the window is minimized'
     ],
-    services: []
+    services: ['The Session']
   },
   {
     id: 'project-safari',

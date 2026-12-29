@@ -1,19 +1,23 @@
 // React
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 // Context
-import { useOwnWindow } from '../../../contexts/useWindows';
+import { useOwnWindow, useWindows } from '../../../contexts/useWindows';
 import { CASE_COLOURS, type CaseColourId } from './palette';
 // Types only: scene.ts brings three with it, so it is loaded with import() below
 import type { ComputerScene, Now } from './scene';
 // Styling
 import './Computer.css';
 
+/** Only whoever goes over to the piano needs it */
+const SheetMusic = lazy(() => import('./SheetMusic'));
+/** The sheet music's share of the height over the keys (Computer.css has it from here) */
+const MUSIC = { upright: 0.4, sideways: 0.37 };
+
 /** `failed`: scene.ts didn't load. `none`: this browser has no 3D. `lost`: the graphics card took it back */
 type State = 'loading' | 'ready' | 'failed' | 'none' | 'lost';
 
-const LESS_MOTION = '(prefers-reduced-motion: reduce)';
-const TURN = Math.PI / 8;
-const STANDING: Now = { seated: false, typing: false, loud: false, muted: false, paused: false, canPause: false };
+const LESS_MOTION = '(prefers-reduced-motion: reduce)', DARK = '(prefers-color-scheme: dark)';
+const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, low: false, sideways: false, typing: false, loud: false, muted: false, paused: false, canPause: false };
 
 /** The toolbar's pictures, drawn here: ◀ and its kin turn into emoji on a phone */
 const Icon = ({ d }: { d: string }) => (
@@ -30,6 +34,10 @@ const ICONS = {
   go: 'M4 2.5 13 8l-9 5.5z',
   sound: 'M2 6h2.5L8 3v10L4.5 10H2zM10 5.2l1-1.2a5 5 0 0 1 0 8l-1-1.2a3.4 3.4 0 0 0 0-5.6z',
   muted: 'M2 6h2.5L8 3v10L4.5 10H2zM9.6 6.6l1-1L12.2 7.2l1.6-1.6 1 1L13.2 8.2l1.6 1.6-1 1-1.6-1.6-1.6 1.6-1-1 1.6-1.6z',
+  // Two notes joined
+  notes: 'M6 2.5 13 1v9.8a2 1.6 0 1 1-1.4-1.5V4.4L7.4 5.3v7.2A2 1.6 0 1 1 6 11z',
+  // A phone on its side, and an arrow round to it
+  sideways: 'M1.5 8.5h13v6h-13zM3.5 10v3H11v-3zM3 7a5 5 0 0 1 7.2-4.6l.8-1.4L13 5 8.7 5.2l.7-1.3A3.3 3.3 0 0 0 4.7 7z',
   // A turn back to where it started
   reset: 'M8 2.2a5.8 5.8 0 1 1-5.6 4.3l2 .5A3.8 3.8 0 1 0 8 4.2v2.3L3.9 3.3 8 .1z'
 };
@@ -74,8 +82,14 @@ const Computer: React.FC = () => {
   const [attempt, setAttempt] = useState(0);
   const [colour, setColour] = useState<CaseColourId>(CASE_COLOURS[0].id);
   const [now, setNow] = useState(STANDING);
-  const { seated, pad } = now;
+  const { seated, playing, pad } = now;
+  // Up unless there is no room for it, or as was last asked
+  const [wanted, setWanted] = useState<boolean>();
+  const music = wanted ?? !now.low, share = now.sideways ? MUSIC.sideways : MUSIC.upright;
   const { minimized } = useOwnWindow();
+  // A book on the shelf opens its app. In a ref, as the 3D part is made only once
+  const { showApp } = useWindows(), showRef = useRef(showApp);
+  useEffect(() => { showRef.current = showApp; }, [showApp]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -84,7 +98,8 @@ const Computer: React.FC = () => {
     // given its 3D context back can't be used again
     const canvas = document.createElement('canvas');
     canvas.className = 'computer-canvas';
-    const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
+    // Kept between pictures, so a game can draw the glass alone over the last one (scene.ts)
+    const context = canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true });
     if (!context) {
       setState('none');
       return;
@@ -105,7 +120,7 @@ const Computer: React.FC = () => {
       if (closed) return;
       try {
         stage.append(canvas);
-        made = createScene(stage, canvas, context, setNow);
+        made = createScene(stage, canvas, context, setNow, app => showRef.current(app));
         setScene(made);
         setState('ready');
       } catch (err) {
@@ -127,6 +142,7 @@ const Computer: React.FC = () => {
   }, [attempt]);
 
   useEffect(() => scene?.setColour(colour), [scene, colour]);
+  useEffect(() => scene?.setMusic(playing && music ? share : 0), [scene, playing, music, share]);
 
   // Nothing is drawn while the window is minimized (or hidden under the Wii) or the browser tab is
   useEffect(() => {
@@ -144,6 +160,20 @@ const Computer: React.FC = () => {
     follow();
     query.addEventListener('change', follow);
     return () => query.removeEventListener('change', follow);
+  }, [scene]);
+
+  // It is night in the room in dark mode, however that was turned on (tokens.css says so with color-scheme)
+  useEffect(() => {
+    if (!scene) return;
+    const follow = () => scene.setNight(getComputedStyle(document.documentElement).colorScheme === 'dark');
+    follow();
+    const query = window.matchMedia(DARK), watcher = new MutationObserver(follow);
+    query.addEventListener('change', follow);
+    watcher.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+    return () => {
+      query.removeEventListener('change', follow);
+      watcher.disconnect();
+    };
   }, [scene]);
 
   // Ready to type on as it opens and as it comes back from the Dock
@@ -164,21 +194,29 @@ const Computer: React.FC = () => {
   const colourName = CASE_COLOURS.find(c => c.id === colour)!.name.toLowerCase();
 
   return (
-    <div className={`computer-app${seated ? ' computer-seated' : ''}`}>
+    <div className={`computer-app${seated || playing ? ' computer-seated' : ''}`}>
       {/* A press here leaves the focus on the keyboard, so typing goes on working */}
       <div className="kit-toolbar computer-toolbar" onMouseDown={e => e.preventDefault()}>
-        <div className="computer-group computer-standing" role="group" aria-label="Turn">
-          {button('Turn left', 'left', s => s.turn(-TURN, 0))}
-          {button('Turn right', 'right', s => s.turn(TURN, 0))}
-          {button('Tilt up', 'up', s => s.turn(0, -TURN))}
-          {button('Tilt down', 'down', s => s.turn(0, TURN))}
-        </div>
         <div className="computer-group computer-standing" role="group" aria-label="Zoom">
           {button('Zoom out', 'out', s => s.zoom(1.25))}
           {button('Zoom in', 'in', s => s.zoom(0.8))}
           {button('Reset', 'reset', s => s.reset())}
         </div>
-        <button className="computer-tool computer-sit" disabled={state !== 'ready'} onClick={() => scene?.sit(!seated)}>{seated ? 'Step Back' : 'Sit Down'}</button>
+        <button className="computer-tool computer-sit" disabled={state !== 'ready'} onClick={() => (playing ? scene?.play(false) : scene?.sit(!seated))}>{seated || playing ? 'Step Back' : 'Sit Down'}</button>
+        {!seated && !playing && <button className="computer-tool" title="Go over to the piano" disabled={state !== 'ready'} onClick={() => scene?.play(true)}>Piano</button>}
+        {playing && (
+          <div className="computer-group computer-game" role="group" aria-label="Piano">
+            {button('Octave down', 'left', s => s.octave(-1))}
+            {button('Octave up', 'right', s => s.octave(1))}
+            <button className="computer-tool" aria-pressed={now.pedal} title="Notes ring on, as with a foot on the pedal (or hold Space)" onClick={() => scene?.pedal()}>Pedal</button>
+            <button className="computer-tool" aria-pressed={now.grand} title={now.grand ? 'Recorded from a real grand piano. Press for the made-up sound' : 'Made up by the browser. Press for the recorded piano'} onClick={() => scene?.grand()}>Grand</button>
+            {now.labels !== undefined && <button className="computer-tool" aria-label="Key letters" title={now.labels ? 'Hide the letters on the piano, which are your keyboard’s' : 'Show which of your keyboard’s letters play the piano'} aria-pressed={now.labels} onClick={() => scene?.labels()}>Keys</button>}
+            <button className="computer-tool" aria-label="Sheet music" title="Sheet music" aria-pressed={music} onClick={() => setWanted(!music)}><Icon d={ICONS.notes} /></button>
+            {/* The way back: Play sideways, under the keys, is the way there */}
+            {now.sideways && <button className="computer-tool" aria-label="Sideways" title="Turn the piano upright again" aria-pressed onClick={() => scene?.sideways(false)}><Icon d={ICONS.sideways} /></button>}
+            {button(now.muted ? 'Sound on' : 'Sound off', now.muted ? 'muted' : 'sound', s => s.mute())}
+          </div>
+        )}
         {seated && now.loud && (
           <div className="computer-group computer-game" role="group" aria-label="Game">
             {now.canPause && button(now.paused ? 'Go on' : 'Pause', now.paused ? 'go' : 'pause', s => s.pause())}
@@ -200,15 +238,25 @@ const Computer: React.FC = () => {
         </div>
       </div>
 
-      <div className="computer-view">
+      <div className="computer-view" style={{ '--computer-music': share } as React.CSSProperties}>
         <div
           ref={stageRef}
           className="computer-stage"
           // It takes every key but Tab and Escape, which "application" tells a screen reader
           role="application"
           tabIndex={0}
-          aria-label={`A ${colourName} late-90s computer in 3D, with a small desktop you can use. Sit down at it to use its screen, type to press its keys, drag to turn it.`}
+          aria-label={playing
+            ? 'A piano. The letters from A to K play the white keys and the row above plays the black ones, Z and X move by an octave, and Space is the pedal.'
+            : `A ${colourName} late-90s computer in 3D, with a small desktop you can use, in a room with a piano. Sit down at it to use its screen, type to press its keys, drag to turn it.`}
         />
+        {/* Shown by Computer.css when the mouse is over the piano; for a finger, whenever the piano is in the picture */}
+        {scene && <button ref={scene.float} className="computer-float" tabIndex={-1} aria-hidden="true" onClick={() => scene.play(true)}>♪ Play</button>}
+        {playing && scene && music && (
+          <Suspense fallback={null}>
+            <SheetMusic scene={scene} sideways={now.sideways} />
+          </Suspense>
+        )}
+        {playing && now.upright && !now.sideways && <button className="computer-turn" onClick={() => scene?.sideways(true)}><Icon d={ICONS.sideways} /> Play sideways</button>}
         {state !== 'ready' && (
           <div className="computer-message kit-message" role="status">
             {state === 'loading' && <p>Loading…</p>}

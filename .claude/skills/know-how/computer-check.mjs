@@ -25,11 +25,31 @@
 //     page that doesn't scroll), in dark, and full screen under the Wii;
 //   - sitting down on a phone shows the keyboard and mouse under the screen,
 //     and they work; a game has thumb-sized buttons; sideways it still fits;
+//   - the room: it is night in dark mode, the view stops level with the desk,
+//     what melts out of the way comes back, and a slow device draws less
+//     sharply while it moves;
+//   - outside the windows it snows (or its season's like) and the mill turns
+//     with nothing touched, and nothing is drawn for them sitting down, out
+//     of sight or minimized;
+//   - the piano: its floating button and the toolbar's walk over to it, keys
+//     and letters play, several at once, the pedal and octaves work;
+//   - its sheet music: following along moves the mark on, to the next page and
+//     round to the start; pages turn; a picture of your own goes up, is there
+//     after the page loads again, and can be taken down;
+//   - a folk tune can be found, put up, followed and is kept; one by a living
+//     composer is not shown. The Session's replies are made up here: its tunes
+//     must never go through an AI (the apis skill, the-session.md), so never
+//     record them;
+//   - the recorded piano comes down only at the piano, and can be switched off;
+//   - on a phone the piano turns sideways: low keys at the top, more of them,
+//     the music along the side, and everything still fits;
+//   - what is hidden in the room can be found by hovering, and answers;
 //   - without 3D, or with its code missing, it says so, and Try Again works;
 //   - no page errors.
 // What the programs themselves do is unit-tested (Computer/desktop/*.test.ts).
 //
-//   node .claude/skills/know-how/computer-check.mjs http://127.0.0.1:5199 [outDir]
+//   node .claude/skills/know-how/computer-check.mjs http://127.0.0.1:5199 [outDir] [--part room,phone]
+import { writeFileSync } from 'node:fs';
 import { launch, sleep } from './cdp.mjs';
 
 const [appUrl = 'http://127.0.0.1:5199', outDir] = process.argv.slice(2);
@@ -38,8 +58,16 @@ const chromeArgs = ['--enable-unsafe-swiftshader'];
 const APP = '.window:not(.window-hidden) .computer-app';
 const STAGE = `document.querySelector('${APP} .computer-stage')`;
 
-/** Counts what is drawn, and every 3D context made; call before the app opens */
-const spy = (t) => t.ev(`(() => {
+/** The weather never rests, so two pictures would never match: reduced motion holds it still, unless `moving`.
+ *  Each call replaces the one before, so both are always said */
+const media = (t, { dark = false, moving = false } = {}) => t.s('Emulation.setEmulatedMedia', { features: [
+  { name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }, { name: 'prefers-reduced-motion', value: moving ? 'no-preference' : 'reduce' }
+] });
+
+/** Counts what is drawn, and every 3D context made, with the weather held still; call before the app opens */
+const spy = async (t) => {
+  await media(t);
+  await t.ev(`(() => {
   window.__draws = 0;
   window.__contexts = [];
   // The small desktop's clock stands still, or a new minute between two pictures would look like a change
@@ -57,7 +85,13 @@ const spy = (t) => t.ev(`(() => {
     return c;
   };
 })()`);
+};
 
+/** Whether two pictures are the same. If not, both are kept in outDir, to see where they differ */
+const alike = (name, a, b) => {
+  if (a !== b && outDir) for (const [i, data] of [a, b].entries()) writeFileSync(`${outDir}/differs-${name}-${i + 1}.png`, Buffer.from(data, 'base64'));
+  return a === b;
+};
 const helpers = (t) => {
   const ready = () => t.waitFor(`document.querySelector('${APP} .computer-canvas') && !document.querySelector('${APP} .computer-message')`, 'the computer', 20000);
   const draws = () => t.ev('window.__draws');
@@ -95,12 +129,22 @@ const helpers = (t) => {
   const box = (expr = STAGE) => t.ev(`(() => { const b = (${expr}).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, cx: b.x + b.width / 2, cy: b.y + b.height / 2 }; })()`);
   const mouse = (type, x, y, held = type !== 'mouseReleased') => t.s('Input.dispatchMouseEvent', { type, x, y, button: held || type === 'mouseReleased' ? 'left' : 'none', buttons: held ? 1 : 0, clickCount: 1 });
   const click = async (x, y) => { await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); };
+  /** Drags the view by so much, and holds still before letting go, so it doesn't glide on. It starts up on the wall or low on the left, never on the desk's mouse, which would slide */
+  const drag = async (dx, dy) => {
+    const b = await box(), x = dx ? b.cx - dx / 2 : b.x + b.w * 0.08, y = dy ? b.y + b.h * 0.92 : b.y + b.h * 0.08;
+    await mouse('mousePressed', x, y);
+    for (let i = 1; i <= 8; i++) await mouse('mouseMoved', x + (dx * i) / 8, y + (dy * i) / 8);
+    await sleep(120);
+    await mouse('mouseReleased', x + dx, y + dy);
+  };
   /** Somewhere the mouse is over a `kind` (key, screen, power, mouse, button: the last is the mouse's), looked for from the bottom up: `skip` finds so many first */
   const find = async (kind, skip = 0) => {
     const b = await box();
     // The desk's mouse is only ever to the right of the keyboard
     const left = kind === 'mouse' || kind === 'button' ? 0.65 : 0.2;
-    for (let y = b.h * 0.94; y > b.h * 0.1; y -= Math.max(2, b.h * 0.017)) for (let x = b.w * left; x < b.w * 0.8; x += b.w * 0.017) {
+    // The power button is the smallest, and on the computer, so above the keyboard
+    const step = kind === 'power' ? 0.008 : 0.017, from = kind === 'power' ? 0.75 : 0.94;
+    for (let y = b.h * from; y > b.h * 0.1; y -= Math.max(2, b.h * step)) for (let x = b.w * left; x < b.w * 0.8; x += b.w * step) {
       await mouse('mouseMoved', b.x + x, b.y + y, false);
       if ((await t.ev(`${STAGE}.dataset.over`)) === kind && !skip--) return { x: b.x + x, y: b.y + y };
     }
@@ -146,7 +190,7 @@ const helpers = (t) => {
     if (content.scrollHeight > content.clientHeight + 1 || content.scrollWidth > content.clientWidth + 1) problems.push('it scrolls');
     return problems.join('; ');
   })()`);
-  return { ready, draws, drawing, still, picture, down, showing, seated, key, tapKey, button, box, mouse, click, find, dot, clickDot, icon, sit, fits, arrow, slideTo };
+  return { ready, draws, drawing, still, picture, down, showing, seated, key, tapKey, button, box, mouse, click, drag, find, dot, clickDot, icon, sit, fits, arrow, slideTo };
 };
 const checkFits = async (t, h, where) => { await h.still(); const wrong = await h.fits(); t.check(`${where}: it fits`, wrong === '', wrong); };
 const isDrawn = (t) => t.ev('window.__draws > 0');
@@ -214,7 +258,7 @@ const outside = async () => {
 
     // ---- The toolbar
     const same = [];
-    for (const label of ['Turn left', 'Turn right', 'Tilt up', 'Tilt down', 'Zoom out', 'Zoom in', 'Sit Down']) {
+    for (const label of ['Zoom out', 'Zoom in', 'Sit Down']) {
       await h.button('Reset');
       await h.still();
       await h.button(label);
@@ -236,11 +280,397 @@ const outside = async () => {
     await t.ev(`document.querySelector('.window-maximize').click()`);
     await t.settle();
     await checkFits(t, h, 'maximized');
-    await t.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+
+    // ---- The room round it
+    await h.button('Reset');
+    /** How bright the whole picture is, from 0 to 255 */
+    const brightness = async () => t.ev(`(async () => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,${await h.picture()}';
+      await image.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: 40, height: 30 }).getContext('2d');
+      c.drawImage(image, 0, 0, 40, 30);
+      const { data } = c.getImageData(0, 0, 40, 30);
+      return Math.round(data.reduce((sum, v, i) => (i % 4 === 3 ? sum : sum + v), 0) / (data.length * 0.75));
+    })()`);
+    const day = await h.picture(), light = await brightness();
+    await h.drag(0, -300);
+    const level = await h.picture();
+    await h.drag(0, -200);
+    t.check('it tilts no lower than level with the desk', (await h.picture()) === level && level !== day);
+    // All the way round, and back to the same view: everything that melted is back
+    await h.button('Reset');
+    await h.still();
+    for (let i = 0; i < 6; i++) await h.drag(300, 0);
+    await h.still();
+    await h.button('Reset');
+    t.check('what melts out of the way as it turns all comes back', alike('melts', day, await h.picture()));
+
+    await media(t, { dark: true });
     const mat = await t.ev(`getComputedStyle(${STAGE}).backgroundImage`);
     t.check('dark: what is behind it is dark', Math.max(...mat.match(/rgb\([^)]*\)/g).flatMap(c => c.match(/\d+/g).map(Number))) < 90, mat);
+    await sleep(1200);
+    const dark = await brightness();
+    t.check('dark: it is night in the room', dark < light * 0.6, `${light} by day, ${dark} by night`);
+    await media(t);
+    await sleep(1200);
+    t.check('…and light again is the same day as before', (await h.picture()) === day);
+    await media(t, { dark: true });
+    await sleep(1200);
     await t.shot('computer-dark.png');
   } catch (e) { t.check('outside script', false, e.message); }
+  finally { t.finish(); await t.close(); }
+};
+
+// The room with everything moving: the weather, the piano, what is hidden in it
+const room = async () => {
+  const t = await launch(appUrl, outDir, { width: 1400, height: 900, chromeArgs });
+  const h = helpers(t);
+  const data = (name) => t.ev(`${STAGE}.dataset.${name}`);
+  /** Everything the mouse is over somewhere in the view, and a place where it is: the middle one found */
+  const around = () => t.ev(`(() => {
+    const s = ${STAGE}, b = s.getBoundingClientRect(), found = {};
+    const over = (type, x, y) => s.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 99, pointerType: 'mouse', bubbles: true }));
+    for (let y = 6; y < b.height; y += 14) for (let x = 6; x < b.width; x += 14) {
+      over('pointermove', b.left + x, b.top + y);
+      if (s.dataset.over) (found[s.dataset.over] ??= []).push([b.left + x, b.top + y]);
+    }
+    return Object.fromEntries(Object.entries(found).map(([name, at]) => [name, at[at.length >> 1]]));
+  })()`);
+  const floating = () => t.ev(`(() => { const f = document.querySelector('${APP} .computer-float'); return !!f && getComputedStyle(f).visibility === 'visible' && Number(getComputedStyle(f).opacity) > 0.5; })()`);
+  try {
+    await spy(t);
+    await media(t, { moving: true });
+    await t.openApp('Computer');
+    await h.ready();
+    await sleep(1500);
+
+    // ---- The weather. Not maximized: past the sides of the computer a wide window still shows some, sitting
+    t.check('the weather moves with nothing touched', await h.drawing(500));
+    await h.button('Sit Down');
+    await sleep(1500);
+    t.check('…and draws nothing while you sit at the screen', !(await h.drawing(500)));
+    await h.button('Step Back');
+    await sleep(1500);
+    t.check('…and is there again when you step back', await h.drawing(500));
+    await media(t);
+    t.check('…and holds still with reduced motion', await h.still());
+    await media(t, { moving: true });
+    await t.ev(`document.querySelector('.window-minimize').click()`);
+    await sleep(600);
+    t.check('…and minimized', !(await h.drawing(700)));
+    await t.ev(`[...document.querySelectorAll('.dock-item')].find(d => d.textContent.trim() === 'Computer').click()`);
+    await sleep(600);
+
+    await t.ev(`document.querySelector('.window-maximize').click()`);
+    await sleep(800);
+
+    // ---- What is hidden: found by hovering, and each answers without a page error
+    for (let i = 0; i < 3; i++) await h.button('Zoom out');
+    await sleep(900);
+    const seen = await around();
+    const missing = ['lamp', 'window', 'cactus', 'calendar', 'piano'].filter(name => !seen[name]);
+    t.check('hovering finds what is hidden in the opening view', missing.length === 0, missing.length ? `no ${missing.join(', ')}` : Object.keys(seen).join(' '));
+    for (const name of ['lamp', 'cactus', 'calendar', 'window']) if (seen[name]) { await h.click(...seen[name]); await sleep(300); }
+    await sleep(2500);
+    t.check('…and a click on one leaves you where you were', !(await h.seated()) && (await data('playing')) === undefined);
+
+    // ---- The piano
+    await t.ev(`${STAGE}.dispatchEvent(new PointerEvent('pointerleave', { pointerId: 99, pointerType: 'mouse' }))`);
+    if (seen.piano) await h.mouse('mouseMoved', ...seen.piano, false);
+    await sleep(400);
+    t.check('hovering over the piano shows its button', await floating());
+    await t.ev(`document.querySelector('${APP} .computer-float').click()`);
+    await sleep(1500);
+    t.check('…which walks you over to it', (await data('playing')) !== undefined && !(await floating()));
+    const wrong = await h.fits();
+    t.check('…and it fits', wrong === '', wrong);
+    await t.ev(`${STAGE}.focus()`);
+    await h.key('down', 'KeyA', 'a');
+    await h.key('down', 'KeyT', 't');
+    await sleep(100);
+    const chord = (await data('notes'))?.split(' ').map(Number) ?? [];
+    await h.key('up', 'KeyA', 'a');
+    await h.key('up', 'KeyT', 't');
+    await sleep(100);
+    t.check('two letters play two notes at once, and letting go ends them', chord.length === 2 && chord[1] - chord[0] === 6 && !(await data('notes')), chord.join(' '));
+    await h.button('Octave up');
+    await sleep(900);
+    await h.key('down', 'KeyA', 'a');
+    await sleep(100);
+    const higher = Number(await data('notes'));
+    await h.key('up', 'KeyA', 'a');
+    t.check('an octave up is twelve notes higher', higher === chord[0] + 12, `${chord[0]} then ${higher}`);
+    const key = (await around()).note;
+    if (key) await h.mouse('mousePressed', ...key);
+    const clicked = await data('notes');
+    if (key) await h.mouse('mouseReleased', ...key);
+    t.check('a click on a key plays it', /^\d+$/.test(clicked ?? ''), clicked);
+    await t.shot('computer-piano.png');
+    await h.button('Step Back');
+    await sleep(1500);
+    t.check('and you can step back from it', (await data('playing')) === undefined);
+
+    // ---- A device that can't keep up draws less sharply while it turns, never at rest
+    await h.button('Reset');
+    await sleep(900);
+    const wide = () => t.ev(`document.querySelector('.computer-canvas').width`);
+    const full = await wide();
+    // Slowed until its pictures really come late: at 20 times an M2 still kept up, once games stopped redrawing the room.
+    // Every frame is looked at, as it is sharp again a moment after the hand stops
+    await t.s('Emulation.setCPUThrottlingRate', { rate: 60 });
+    await t.ev(`(() => { window.least = Infinity; const look = () => { window.least = Math.min(window.least, document.querySelector('.computer-canvas').width); if (window.least) requestAnimationFrame(look); }; look(); })()`);
+    let least = full;
+    const mid = await h.box();
+    await h.mouse('mousePressed', mid.cx, mid.cy);
+    for (let i = 0; i < 150 && least === full; i++) {
+      await h.mouse('mouseMoved', mid.cx + (i % 2 ? 60 : -60), mid.cy);
+      least = await t.ev('window.least');
+    }
+    await t.ev('window.least = 0');
+    await h.mouse('mouseReleased', mid.cx, mid.cy);
+    await t.s('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await h.button('Reset');
+    await sleep(1500);
+    t.check('a slow device draws less sharply while it moves', least < full, `${least} of ${full}`);
+    t.check('…and sharply again once only the weather moves', (await wide()) === full);
+
+    // ---- The books that open an app, on the bookcase behind the visitor
+    const from = await h.box();
+    await h.mouse('mousePressed', from.x + 200, from.y + 60);
+    for (let i = 1; i <= 10; i++) await h.mouse('mouseMoved', from.x + 200 + i * 21.5, from.y + 60);
+    await sleep(200);
+    await h.mouse('mouseReleased', from.x + 415, from.y + 60);
+    await sleep(900);
+    const shelf = Object.entries(await around()).filter(([name]) => name.startsWith('book-')), opens = shelf.map(([name]) => name.split('-')[1]).sort().join(' ');
+    t.check('the bookcase has a book for each of four apps', opens === 'fieldguide music nasa planes', opens);
+    const sky = shelf.find(([name]) => name.includes('nasa'));
+    if (sky) await h.click(...sky[1]);
+    await sleep(900);
+    const front = await t.ev(`[...document.querySelectorAll('.window')].sort((a, b) => b.style.zIndex - a.style.zIndex)[0].textContent.slice(0, 9)`);
+    t.check('…and a click on The Night Sky opens NASA News in front', front === 'Nasa News', front);
+  } catch (e) { t.check('room script', false, e.message); }
+  finally { t.finish(); await t.close(); }
+};
+
+// What The Session would say, made up
+const TUNES = {
+  popular: { pages: 2, tunes: [{ id: 101, name: 'The Test Card', type: 'jig' }, { id: 102, name: 'The Living Composer', type: 'reel' }] },
+  search: { pages: 1, tunes: [{ id: 103, name: 'The Blank Page', type: 'reel' }, { id: 101, name: 'The Test Card', type: 'jig' }] },
+  101: { name: 'The Test Card', type: 'jig', settings: [{ key: 'Gmajor', abc: '|:GAB c2d|1e3 d3:|2g3 G3||' }] },
+  102: { name: 'The Living Composer', type: 'reel', composer: 'Someone Living', settings: [{ key: 'Gmajor', abc: 'G4' }] },
+  103: { name: 'The Blank Page', type: 'reel', settings: [{ key: 'Gmajor', abc: '???' }] }
+};
+const fakeSession = (t) => t.ev(`(() => {
+  const real = window.fetch, tunes = ${JSON.stringify(TUNES)};
+  window.asked = [];
+  window.brought = 0;
+  window.fetch = async (what, how) => {
+    const at = new URL(what.url ?? what, location.href);
+    if (at.pathname.endsWith('.m4a')) window.brought++;
+    if (at.host !== 'thesession.org') return real(what, how);
+    window.asked.push(at.pathname + at.search);
+    return new Response(JSON.stringify(tunes[at.pathname.split('/').pop()]));
+  };
+})()`);
+
+// The piano's sheet music, and the piano sideways on a phone
+const music = async () => {
+  const t = await launch(appUrl, outDir, { width: 1000, height: 844, chromeArgs });
+  const h = helpers(t);
+  const has = (selector) => t.ev(`!!document.querySelector('${APP} ${selector}')`);
+  const label = () => t.ev(`document.querySelector('${APP} .computer-music canvas')?.getAttribute('aria-label')`);
+  /** Puts something up from the song screen, by its name there */
+  const choose = async (name) => {
+    await h.button('Find a Song');
+    await sleep(60);
+    await t.ev(`[...document.querySelectorAll('${APP} .computer-tunes-list button')].find(b => (b.querySelector('span') ?? b).textContent.startsWith(${JSON.stringify(name)})).click()`);
+    await sleep(60);
+  };
+  /** Of the piano's recordings, how many have been asked for */
+  const recordings = () => t.ev('window.brought');
+  let early = 0;
+  const open = async () => {
+    await spy(t);
+    await fakeSession(t);
+    await t.openApp('Computer');
+    await h.ready();
+    await t.ev(`document.querySelector('.window-maximize').click()`);
+    early = await recordings();
+    await h.button('Piano');
+    await t.waitFor(`document.querySelector('${APP} .computer-music canvas, ${APP} .computer-music img')`, 'the sheet music', 5000);
+    await h.still();
+  };
+  const ink = () => t.ev(`document.querySelector('${APP} .computer-music canvas').toDataURL()`);
+  try {
+    await open();
+    t.check('at the piano there is sheet music', /Satie/.test(await label()), await label());
+    await choose('Twinkle');
+    await sleep(150);
+    const start = await ink(), first = await label();
+    await h.tapKey('KeyD', 'd');
+    await sleep(100);
+    t.check('a wrong note moves nothing on', (await ink()) === start);
+    await h.tapKey('KeyA', 'a');
+    await sleep(100);
+    t.check('…and the right one does', (await ink()) !== start);
+    // The rest of it: its tune is all in reach of the letters
+    const rest = 'A G G H H G F F D D S S A G G F F D D S G G F F D D S A A G G H H G F F D D S S A'.split(' ');
+    const pages = new Set();
+    for (const key of rest) {
+      await h.tapKey(`Key${key}`, key.toLowerCase());
+      await sleep(30);
+      pages.add(await label());
+    }
+    t.check('it turns the pages as it is played, and starts again at the end', pages.size > 1 && (await label()) === first && (await ink()) === start, [...pages].join(' / '));
+    await h.button('Next page');
+    await sleep(100);
+    t.check('a page can be turned by hand', (await label()) !== first, await label());
+
+    // ---- The keyboard's letters on the piano's keys
+    await h.still();
+    const labelled = await h.picture();
+    await h.button('Key letters');
+    await h.still();
+    const plain = await h.picture(), kept = await t.ev(`localStorage.getItem('computer-key-letters-v1')`);
+    await h.button('Key letters');
+    await h.still();
+    t.check('the letters on the keys can be hidden, which is remembered, and shown', plain !== labelled && kept === 'off' && alike('key-letters', labelled, await h.picture()), kept);
+
+    // ---- Each note's letter under it
+    const lettered = await ink();
+    await h.button('Note letters');
+    await sleep(100);
+    const bare = await ink();
+    await h.button('Note letters');
+    await sleep(100);
+    t.check('the notes have their letters under them, until they are switched off', bare !== lettered && (await ink()) === lettered);
+
+    // ---- A picture of the visitor's own
+    await t.ev(`(async () => {
+      const c = Object.assign(document.createElement('canvas'), { width: 600, height: 800 });
+      c.getContext('2d').fillRect(100, 100, 300, 20);
+      const file = new File([await new Promise(r => c.toBlob(r))], 'My song.png', { type: 'image/png' }), put = new DataTransfer();
+      put.items.add(file);
+      const input = document.querySelector('${APP} .computer-music input');
+      input.files = put.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    const mine = `document.querySelector('${APP} .computer-music img[alt="My song"]')?.naturalWidth === 600`;
+    await t.waitFor(mine, 'the picture', 5000).catch(() => {});
+    t.check('a picture of your own goes up, by its name', await t.ev(mine));
+    await sleep(500);
+    await t.ev('location.reload()');
+    await sleep(600);
+    await t.waitFor(`document.querySelector('.dock-item')`, 'the desktop', 20000);
+    await open();
+    await t.waitFor(mine, 'the picture again', 5000).catch(() => {});
+    t.check('…and is there after the page loads again', await t.ev(mine));
+    await choose('Remove My Picture');
+    await h.button('Cancel');
+    await sleep(200);
+    t.check('…until it is removed', !(await has('.computer-music img')) && /Satie/.test(await label()));
+    await h.button('Sheet music');
+    t.check('the music can be put away', !(await has('.computer-music')));
+    await h.button('Sheet music');
+
+    // ---- The recorded piano
+    await t.waitFor('window.brought >= 30', 'the recordings', 5000).catch(() => {});
+    t.check('the recordings come down at the piano, and not before', early === 0 && (await recordings()) === 30, `${early}, then ${await recordings()}`);
+    const grand = () => t.ev(`[...document.querySelectorAll('${APP} button')].find(b => b.textContent === 'Grand').ariaPressed`);
+    const at = await grand();
+    await h.button('Grand');
+    await sleep(60);
+    t.check('…and can be switched for the made-up sound', at === 'true' && (await grand()) === 'false');
+    await t.ev(`localStorage.getItem('computer-piano-v1')`).then(kept => t.check('…which is remembered', kept === 'made', kept));
+    await h.button('Grand');
+
+    // ---- Finding a folk tune
+    const list = () => t.ev(`[...document.querySelectorAll('${APP} .computer-tunes-folk button > span')].map(b => b.textContent).join()`);
+    const note = () => t.ev(`document.querySelector('${APP} .computer-tunes-note')?.textContent ?? ''`);
+    const pick = (name) => t.ev(`[...document.querySelectorAll('${APP} .computer-tunes-list button')].find(b => b.textContent.startsWith(${JSON.stringify(name)})).click()`);
+    await h.button('Find a Song');
+    const known = () => t.ev(`[...document.querySelectorAll('${APP} .computer-tunes-known span')].map(b => b.textContent)`);
+    const all = await known();
+    t.check('looking for a song starts with ones people know, asking no one', all[0] === 'Happy Birthday' && all.length > 15 && (await t.ev('window.asked.length')) === 0, `${all.length} songs`);
+    await h.button('Browse folk tunes too');
+    await t.waitFor(`document.querySelector('${APP} .computer-tunes-folk button')`, 'the tunes', 5000);
+    t.check('…and has the folk tunes for the asking', (await list()) === 'The Test Card,The Living Composer', await list());
+    await t.ev(`document.querySelector('${APP} .computer-tunes input').focus()`);
+    const struck = await t.ev(`${STAGE}.dataset.notes`);
+    for (const key of ['A', 'S', 'D']) await h.tapKey(`Key${key}`, key.toLowerCase());
+    t.check('typing a name plays no notes', (await t.ev(`${STAGE}.dataset.notes`)) === struck);
+    await t.ev(`(() => { const i = document.querySelector('${APP} .computer-tunes input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'a & b'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(60);
+    await h.button('Search');
+    await t.waitFor(`document.querySelector('${APP} .computer-tunes-folk').textContent.startsWith('The Blank')`, 'what was found', 5000);
+    t.check('…and finds none of the known ones by those', (await known()).length === 0);
+    t.check('a search asks once, for the words', (await t.ev('window.asked.filter(a => a.includes("search")).join()')).endsWith('q=a+%26+b'), await t.ev('window.asked.join()'));
+    await pick('The Blank Page');
+    await sleep(150);
+    t.check('a tune that can’t be read says so', /can’t read/.test(await note()), await note());
+    await h.button('Search');
+    await sleep(150);
+    await pick('The Test Card');
+    await sleep(300);
+    t.check('one that can goes up on the piano', !(await has('.computer-tunes')) && /The Test Card, by Traditional jig/.test(await label()), await label());
+    const before = await ink();
+    await h.tapKey('KeyG', 'g');
+    await sleep(100);
+    t.check('…and is followed as it is played, with the letters at once', (await ink()) !== before);
+    await h.button('Find a Song');
+    await h.button('Browse folk tunes too');
+    await t.waitFor(`document.querySelector('${APP} .computer-tunes-folk button')`, 'the tunes', 5000);
+    await pick('The Living Composer');
+    await sleep(150);
+    t.check('one by a living composer is not shown', /Someone Living wrote/.test(await note()) && (await has('.computer-tunes')), await note());
+    await pick('Für Elise');
+    await sleep(200);
+    t.check('a known song goes up at a press', !(await has('.computer-tunes')) && /Für Elise/.test(await label()), await label());
+    await choose('The Test Card');
+    await t.ev('location.reload()');
+    await sleep(600);
+    await t.waitFor(`document.querySelector('.dock-item')`, 'the desktop', 20000);
+    await open();
+    t.check('a tune found is still there after the page loads again', /The Test Card/.test(await label()), await label());
+
+    // ---- A phone, upright and then sideways
+    await t.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
+    await t.s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await t.settle();
+    await checkFits(t, h, 'phone, at the piano');
+    /** The notes down the screen's left side or along its foot, by pressing there */
+    const keys = (sideways) => t.ev(`(() => {
+      const s = ${STAGE}, b = s.getBoundingClientRect(), found = [];
+      s.setPointerCapture = () => {};
+      for (let i = 0.01; i < 1; i += 0.01) {
+        const at = { clientX: b.left + b.width * (${sideways} ? 0.1 : i), clientY: b.top + b.height * (${sideways} ? i : 0.8), pointerId: 5, pointerType: 'touch', bubbles: true };
+        s.dispatchEvent(new PointerEvent('pointerdown', at));
+        if (s.dataset.notes) found.push(Number(s.dataset.notes));
+        s.dispatchEvent(new PointerEvent('pointerup', at));
+      }
+      return [...new Set(found)];
+    })()`);
+    const upright = await keys(false);
+    await h.button(' Play sideways');
+    await sleep(900);
+    const sideways = await keys(true);
+    t.check('phone: sideways, the low keys are at the top, and there are more of them', sideways.length > upright.length * 1.5 && sideways.every((n, i) => !i || n > sideways[i - 1]), `${upright.length} white keys, then ${sideways.length}`);
+    const beside = await t.ev(`(() => { const m = document.querySelector('${APP} .computer-music').getBoundingClientRect(), s = ${STAGE}.getBoundingClientRect(); return Math.abs(m.right - s.right) < 1.5 && Math.abs(m.height - s.height) < 1.5 && m.width < s.width / 2; })()`);
+    t.check('…with the music along the side', beside);
+    await checkFits(t, h, 'phone, sideways');
+    await t.shot('computer-piano-phone.png');
+    await h.button('Find a Song');
+    await sleep(700);
+    t.check('looking for a tune turns it upright, for the phone’s keyboard', !(await t.ev(`${STAGE}.hasAttribute('data-sideways')`)));
+    await checkFits(t, h, 'phone, looking for a tune');
+    await h.button('Cancel');
+    await sleep(700);
+    t.check('…and back again after', await t.ev(`${STAGE}.hasAttribute('data-sideways')`));
+    await h.button('Sideways');
+    await sleep(700);
+    t.check('…and upright again', !(await t.ev(`${STAGE}.hasAttribute('data-sideways')`)) && (await keys(false)).length === upright.length);
+  } catch (e) { t.check('music script', false, e.message); }
   finally { t.finish(); await t.close(); }
 };
 
@@ -291,11 +721,19 @@ const inside = async () => {
     t.check('typing writes in Note Pad, and delete takes it back', written !== blank && (await h.picture()) === blank);
     await h.button('Step Back');
     const empty = await h.picture();
-    const at = await h.find('key', 40);
-    await h.click(at.x, at.y);
+    // A letter: the ones lower down are Space, Escape and the like, which write nothing
+    let typed = '';
+    for (let skip = 45; skip > 20 && !/^Key/.test(typed); skip -= 3) {
+      const at = await h.find('key', skip);
+      await h.mouse('mousePressed', at.x, at.y);
+      typed = await h.down();
+      await h.mouse('mouseReleased', at.x, at.y);
+      // Whatever another key wrote
+      if (!/^Key/.test(typed)) await h.tapKey('Backspace', 'Backspace');
+    }
     const pressed = await h.picture();
     await h.tapKey('Backspace', 'Backspace');
-    t.check('a clicked 3D key types too', pressed !== empty && (await h.picture()) === empty);
+    t.check('a clicked 3D key types too', pressed !== empty && (await h.picture()) === empty, typed);
     await h.tapKey('KeyH', 'h');
 
     // ---- A game moves by itself, and waits while another app has the keys
@@ -360,7 +798,7 @@ const inside = async () => {
 
     // ---- Reduced motion
     await t.closeApps();
-    await t.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await media(t);
     await t.openApp('Computer');
     await h.ready();
     await h.still();
@@ -371,7 +809,7 @@ const inside = async () => {
     await h.icon(0);
     await h.still();
     t.check('with reduced motion it sits down in one step', once > 0 && once < 1500, `${once} draws`);
-    await t.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    await media(t, { moving: true });
 
     // ---- Ten times over
     await t.closeApps();
@@ -541,7 +979,8 @@ const phone = async () => {
     await touch('touchEnd');
     t.check('phone: a pinch zooms, pressing nothing', (await h.picture()) !== home && (await h.down()) === '' && (await t.ev('visualViewport.scale')) === 1);
     await h.button('Reset');
-    t.check('phone: Reset puts it back exactly', (await h.picture()) === home);
+    await h.still();
+    t.check('phone: Reset puts it back exactly', alike('phone-reset', await h.picture(), home));
     await t.shot('computer-phone.png');
     const glass = await h.find('screen', 60);
     await touch('touchStart', [glass.x, glass.y]);
@@ -626,4 +1065,6 @@ const wii = async () => {
   finally { t.finish(); await t.close(); }
 };
 
-await Promise.all([outside(), inside(), deskMouse(), games(), phone(), wii()]);
+// `--part room,phone` runs only those
+const parts = { outside, room, music, inside, deskMouse, games, phone, wii }, named = process.argv.indexOf('--part');
+await Promise.all((named > 0 ? process.argv[named + 1].split(',') : Object.keys(parts)).map(name => parts[name]()));

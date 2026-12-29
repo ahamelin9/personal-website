@@ -15,11 +15,12 @@ file first.
 |---|---|
 | How the site fits together: desktop, windows (minimize, the buttons), the Dock, every app, the Spotify login, deploy and the live address | the `system-map` skill |
 | The Apple menu (🍎): About This Mac, Force Quit, Sleep, Restart, and `showApp`, which brings an app's window forward or opens one | the `system-map` skill, `apple-menu.md` |
-| Any outside API (NASA, PokeAPI, iNaturalist, Wikipedia, OpenStreetMap, Brave, Spotify, iTunes, adsb.lol and adsbdb): setup, keys and env vars, limits, known issues, live probes, the API audit | the `apis` skill (an index, one file per service) |
+| Any outside API (NASA, PokeAPI, iNaturalist, Wikipedia, OpenStreetMap, Brave, Spotify, iTunes, adsb.lol and adsbdb, The Session): setup, keys and env vars, limits, known issues, live probes, the API audit | the `apis` skill (an index, one file per service) |
 | Planes: where the positions, routes and photos come from, the `/api/planes` proxy, when a route is shown, the map's shapes, What's overhead?, Follow, the Spotter's Log, Spotter's Picks | the `apis` skill, `adsb.md` |
 | Finder (the "about me"): the pretend disk, each project's note, opening documents and apps | the `system-map` skill, `finder.md` |
 | Adding a new app to the dock | the `system-map` skill, **Adding an app** |
 | Computer: the 3D late-90s computer you can sit down at, its small desktop (Note Pad, Paint, Snake, Bricks, Mines, Pac-Man, Tetris), adding a program to it, how three.js is loaded only when it opens | the `system-map` skill, `computer.md` |
+| The room round that computer: the desk, plants and windows, the piano you can play, its two sounds, sheet music and folk tune search, the countryside outside by season, what is hidden in it, day and night, what melts out of the way, adding something to it | the `system-map` skill, `computer-room.md` |
 | System Preferences and its settings: the store, the early script in `index.html`, the desktop picture, the theme, adding a setting | the `system-map` skill, **Settings** |
 | OS themes (Mac OS and the Wii): the shell, full-screen windows, the Wii Menu, channels and banners, the HOME button, each theme's Settings screen, adding a theme | the `system-map` skill, `themes.md` |
 | Anything in the Field Guide: places, species, tabs, native/endemic/introduced, maps, Back, the inspector | the `field-guide` skill |

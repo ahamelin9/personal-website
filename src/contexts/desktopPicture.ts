@@ -1,6 +1,6 @@
-// The visitor's own desktop picture: checking the file, shrinking it, and
-// keeping it in IndexedDB (localStorage holds a few MB of text at most). It
-// never leaves the browser.
+// The visitor's own pictures, for the desktop and for Computer's piano: checking the file, shrinking it, and
+// keeping it in IndexedDB (localStorage holds a few MB of text at most). They
+// never leave the browser.
 
 /** Larger files are turned away before they're read */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -21,8 +21,9 @@ export const fitWithin = (width: number, height: number, max = MAX_SIDE) => {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 };
 
-/** Decode a picture file, shrink it with a canvas and return it as a JPEG */
-export const shrinkPicture = async (file: Blob): Promise<Blob> => {
+/** Decode a picture file, shrink it with a canvas and return it as a JPEG. JPEG has no
+ *  see-through parts: they are filled with `behind`, or the desktop's colour */
+export const shrinkPicture = async (file: Blob, behind?: string): Promise<Blob> => {
   const url = URL.createObjectURL(file);
   try {
     // An <img> decodes everything the browser can show (SVG too) and turns
@@ -37,8 +38,7 @@ export const shrinkPicture = async (file: Blob): Promise<Blob> => {
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('no canvas');
-    // JPEG has no see-through parts: fill them with the desktop's colour
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--color-desktop').trim();
+    ctx.fillStyle = behind ?? getComputedStyle(document.documentElement).getPropertyValue('--color-desktop').trim();
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(img, 0, 0, width, height);
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
@@ -49,11 +49,13 @@ export const shrinkPicture = async (file: Blob): Promise<Blob> => {
   }
 };
 
-// ---- IndexedDB: one database, one store, one record
+// ---- IndexedDB: one database, one store, a record for each picture
 const DB_NAME = 'site';
 const OLD_DB_NAME = 'macos-1999'; // its name until 2026-12-28
 const STORE = 'desktop';
 const RECORD = 'picture';
+/** The visitor's own sheet music, on Computer's piano */
+const SHEET = 'sheet';
 
 const openDb = () =>
   new Promise<IDBDatabase>((resolve, reject) => {
@@ -125,3 +127,11 @@ export const deletePicture = () =>
   withStore('readwrite', store => store.delete(RECORD)).then(() => {
     window.indexedDB.deleteDatabase(OLD_DB_NAME);
   });
+
+/** The saved sheet music, or null. These three throw when IndexedDB can't be used here */
+export const loadSheet = async (): Promise<Blob | null> => {
+  const value = await withStore<unknown>('readonly', store => store.get(SHEET));
+  return value instanceof Blob ? value : null;
+};
+export const saveSheet = (blob: Blob) => withStore('readwrite', store => store.put(blob, SHEET)).then(() => undefined);
+export const deleteSheet = () => withStore('readwrite', store => store.delete(SHEET)).then(() => undefined);

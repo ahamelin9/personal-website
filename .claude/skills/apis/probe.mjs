@@ -86,6 +86,17 @@ const PROBES = {
     const route = (await res.json()).response?.flightroute;
     expect(route?.callsign_icao === 'BAW117' && typeof route?.origin?.latitude === 'number' && route?.destination?.iata_code, `adsbdb route for BAW117: ${JSON.stringify(route)?.slice(0, 120)}`);
   },
+  // Its licence keeps its tunes away from AIs, so this says only whether the fields are there (the-session.md)
+  thesession: async () => {
+    const res = await get('https://thesession.org/tunes/popular?format=json&perpage=1');
+    expect(res.ok, `status ${res.status}`);
+    expect(res.headers.get('access-control-allow-origin') === '*', 'it no longer answers browsers from any site');
+    const id = (await res.json()).tunes?.[0]?.id;
+    expect(Number.isInteger(id), 'no list of tunes');
+    await new Promise(r => setTimeout(r, 1000));
+    const settings = (await json(`https://thesession.org/tunes/${id}?format=json`)).settings;
+    expect(settings?.length && settings.every(s => typeof s.abc === 'string' && typeof s.key === 'string'), 'a tune has no abc or key');
+  },
   spotify: async () => {
     // A guest token from the live site, never printed
     const { access_token } = await json('https://old-macos-2vr.pages.dev/api/client_credentials');

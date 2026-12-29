@@ -86,10 +86,10 @@ export const createBatch = () => {
   return {
     /** The batch takes the geometry over */
     put: (geometry: BufferGeometry, material: Material, at: Place = [0, 0, 0], turn: Turn = [0, 0, 0]) => {
-      const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-      if (flat !== geometry) geometry.dispose();
-      flat.applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), one));
-      parts.set(material, [...(parts.get(material) ?? []), flat]);
+      // All of them must have an index to be joined. Kept, not undone, as it is what lets the card work out a corner that several faces share only once
+      if (!geometry.index) geometry.setIndex(Array.from({ length: geometry.attributes.position.count }, (_, i) => i));
+      geometry.applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), one));
+      parts.set(material, [...(parts.get(material) ?? []), geometry]);
     },
     /** Hands back what frees the lot */
     build: (parent: Object3D) => {

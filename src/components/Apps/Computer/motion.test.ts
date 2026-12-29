@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHORTEST_PRESS, ease, nearestTurn, stepKey, type KeyMotion } from './motion';
+import { SHORTEST_PRESS, createSharpness, ease, nearestTurn, stepKey, type KeyMotion } from './motion';
 
 const pressed = (): KeyMotion => ({ down: 0, speed: 0, held: true, since: 0 });
 /** Runs a key for a while; how high and how low it went, and whether it came to rest */
@@ -71,5 +71,29 @@ describe('the view', () => {
     expect(nearestTurn(0, 6)).toBeCloseTo(Math.PI * 2);
     expect(nearestTurn(0, 1)).toBeCloseTo(0);
     expect(nearestTurn(0.5, -13)).toBeCloseTo(0.5 - Math.PI * 4);
+  });
+});
+
+describe('how sharply it is drawn while it moves', () => {
+  const pictures = (count: number, seconds: number, sharpness = createSharpness()) => {
+    for (let i = 0; i < count; i++) sharpness.took(seconds);
+    return sharpness;
+  };
+
+  it('stays full where pictures come in time, with a slow one now and then', () => {
+    const sharpness = createSharpness();
+    for (let i = 0; i < 300; i++) sharpness.took(i % 4 ? 1 / 60 : 1 / 15);
+    expect(sharpness.share()).toBe(1);
+  });
+
+  it('drops a step at a time where they keep coming late, and never under half', () => {
+    const sharpness = pictures(12, 1 / 20);
+    expect(sharpness.share()).toBe(0.75);
+    expect(pictures(12, 1 / 20, sharpness).share()).toBe(0.5);
+    expect(pictures(200, 1 / 20, sharpness).share()).toBe(0.5);
+  });
+
+  it('stays down once it has dropped, rather than going back and forth', () => {
+    expect(pictures(300, 1 / 60, pictures(12, 1 / 20)).share()).toBe(0.75);
   });
 });

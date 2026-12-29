@@ -5,6 +5,10 @@
   --computer-strawberry: #e02a63;
   --computer-tangerine: #f27a1a;
   --computer-graphite: #4b5058;
+  /* The sheet music's, as on the paper on the 3D stand */
+  --computer-paper: #f7f0e0;
+  --computer-ink: #26262c;
+  --computer-mark: #0a98a840;
 
   flex: 1;
   min-height: 0;
@@ -132,6 +136,29 @@
   cursor: var(--computer-arrow, default);
 }
 
+/* Floats over the piano, wherever that is in the picture (scene.ts moves it) */
+.computer-float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 5px 14px;
+  border-radius: var(--radius-pill);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s, visibility 0.15s;
+}
+
+.computer-stage[data-over="piano"]:not([data-turning]) ~ .computer-float[data-near],
+.computer-float[data-near]:hover {
+  opacity: 1;
+  visibility: visible;
+}
+
+.computer-tool[aria-pressed="true"] {
+  color: var(--color-text-on-accent);
+  background: var(--color-accent);
+}
+
 /* It has the focus nearly always, so the ring is for whoever tabs to it */
 .computer-stage:focus {
   outline: none;
@@ -161,6 +188,313 @@
 .computer-message-buttons {
   display: flex;
   gap: 8px;
+}
+
+/* The sheet music, over the keys. Its own height comes from Computer.tsx, which tells the scene the same */
+.computer-music {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100cqw;
+  height: calc(var(--computer-music) * 100cqh);
+  color: var(--computer-ink);
+  background: var(--computer-paper);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  container: computer-music / size;
+}
+
+/* On its side: as wide as the view is tall, along its right-hand edge, reading down */
+.computer-stage[data-sideways] ~ .computer-music {
+  left: 100cqw;
+  width: 100cqh;
+  height: calc(var(--computer-music) * 100cqw);
+  transform-origin: top left;
+  rotate: 90deg;
+}
+
+.computer-music-inside {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.computer-music-bar {
+  display: flex;
+  gap: 4px;
+  padding: 3px 5px;
+}
+
+.computer-music-title {
+  order: 1;
+  flex: 1;
+  min-width: 0;
+  margin: 0 4px;
+  overflow: hidden;
+  align-self: center;
+  font-size: var(--text-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.computer-music-bar .computer-tool {
+  height: 28px;
+}
+
+.computer-find {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  font-size: var(--text-lg);
+}
+
+.computer-music-paper {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.computer-music-paper canvas {
+  --computer-music-mark: var(--computer-mark);
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A long low strip has its buttons beside the music, not over it */
+@container computer-music (max-height: 180px) and (min-width: 380px) {
+  .computer-music-inside {
+    flex-direction: row-reverse;
+  }
+
+  .computer-music-bar {
+    flex-flow: row wrap;
+    align-content: center;
+    justify-content: center;
+    width: 104px;
+  }
+
+  .computer-music-title {
+    order: -1;
+    flex: 0 0 100%;
+    margin: 0;
+    text-align: center;
+  }
+
+  .computer-music-title span {
+    display: none;
+  }
+
+  .computer-find {
+    flex: 0 0 100%;
+    justify-content: center;
+  }
+
+  /* All in one row under the two that fill theirs */
+  .computer-music-bar .computer-tool {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 2px;
+    font-size: var(--text-md);
+  }
+
+  .computer-find-more {
+    display: none;
+  }
+}
+
+/* A picture of the visitor's own fills the width and scrolls */
+.computer-music-own {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.computer-music-own img {
+  display: block;
+  width: 100%;
+}
+
+.computer-music-problem {
+  margin: 0;
+  padding: 0 8px 3px;
+  font-size: var(--text-sm);
+}
+
+/* Looking for a tune, over the whole piano */
+.computer-music-searching {
+  z-index: 1;
+  height: 100cqh;
+}
+
+.computer-tunes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.computer-tunes-bar {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.computer-tunes-bar input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  font-size: var(--text-xl);
+}
+
+.computer-tunes-bar button {
+  height: 34px;
+  font-size: var(--text-lg);
+}
+
+.computer-tunes-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.computer-tunes-list h3 {
+  margin: 0;
+  padding: 14px 12px 6px;
+  font-size: var(--text-xl);
+}
+
+.computer-tunes-list ul {
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.computer-tunes-list button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  padding: 10px 4px;
+  font-size: var(--text-xl);
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-light);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.computer-tunes-list button:hover,
+.computer-tunes-list button:focus-visible {
+  background: var(--color-surface-alt);
+}
+
+.computer-tunes-list small {
+  font-size: var(--text-base);
+  font-weight: normal;
+  color: var(--color-text-muted);
+}
+
+/* The one that is up now */
+.computer-tunes-list button[aria-current] {
+  color: var(--color-link);
+}
+
+.computer-tunes-own {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 12px 0;
+}
+
+.computer-tunes-list .computer-tunes-own button {
+  width: auto;
+  max-width: 100%;
+  padding: 6px 12px;
+  font-size: var(--text-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* Whose it is goes under its name, as some are long */
+.computer-tunes-known button {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.computer-tunes-list .computer-tunes-more {
+  justify-content: center;
+  color: var(--color-link);
+}
+
+.computer-tunes-note,
+.computer-tunes-credit {
+  margin: 0;
+  padding: 4px 16px 10px;
+  font-size: var(--text-lg);
+  color: var(--color-text-muted);
+}
+
+.computer-tunes-credit {
+  padding-block: 14px;
+}
+
+/* With room to spare: two or three to a row, and the search no wider than reads well */
+@container computer-music (min-width: 620px) {
+  .computer-tunes-bar {
+    padding-inline: max(20px, 50% - 320px);
+  }
+
+  .computer-tunes-own,
+  .computer-tunes-list h3,
+  .computer-tunes-note,
+  .computer-tunes-credit {
+    padding-inline: max(24px, 50% - 476px);
+  }
+
+  .computer-tunes-list ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    column-gap: 24px;
+    padding-inline: max(20px, 50% - 480px);
+  }
+}
+
+/* Under the keys, where an upright phone has room to spare */
+.computer-turn {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: var(--radius-pill);
+}
+
+/* The buttons turn with the piano, for a head on its side */
+.computer-app:has(.computer-stage[data-sideways]) .computer-toolbar .computer-tool {
+  writing-mode: vertical-rl;
+  width: auto;
+  height: auto;
+  min-height: 34px;
+  padding: 6px 4px;
+}
+
+.computer-app:has(.computer-stage[data-sideways]) .computer-toolbar .computer-icon {
+  rotate: 90deg;
 }
 
 /* The thumbs' buttons. Someone with a mouse has keys, so never sees them */
@@ -207,6 +541,12 @@
 
 /* Bigger buttons for a finger */
 @media (pointer: coarse) {
+  .computer-float[data-near] {
+    padding: 10px 18px;
+    opacity: 1;
+    visibility: visible;
+  }
+
   .computer-pad {
     display: flex;
     justify-content: space-between;
@@ -241,6 +581,22 @@
   .computer-tool {
     min-width: 36px;
     height: 34px;
+  }
+
+  /* 16px at least, or an iPhone zooms the page in as it is touched */
+  .computer-music-bar .computer-tool {
+    height: 34px;
+  }
+
+  .computer-find {
+    height: 34px;
+    font-size: max(16px, var(--text-base)); /* design-exception: a floor set by iPhones, not a size */
+  }
+
+  @container computer-music (max-height: 180px) and (min-width: 380px) {
+    .computer-music-bar {
+      width: 120px;
+    }
   }
 
   .computer-swatch,

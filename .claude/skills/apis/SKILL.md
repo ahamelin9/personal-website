@@ -1,6 +1,6 @@
 ---
 name: apis
-description: Every outside API Alex's personal site calls (NASA APOD, PokeAPI, iNaturalist, Wikipedia and Wikidata, OpenStreetMap's Nominatim, Photon and map tiles, Brave Search through Alex's Cloudflare worker, Spotify, Apple's iTunes Search, adsb.lol, adsbdb and planespotters.net for live planes), plus the name sources Field Guide's New Species list is built from (QLever's Wikidata, Catalogue of Life, GBIF, IPNI, Crossref), with one file per service covering what the site uses, setup and keys, limits and usage rules, known issues and how to probe it live. Also the rules every API call follows, the env vars, and the latest API audit with its WSJF ranking. Read it before touching any fetch, adding a service, or troubleshooting an app that loads data.
+description: Every outside API Alex's personal site calls (NASA APOD, PokeAPI, iNaturalist, Wikipedia and Wikidata, OpenStreetMap's Nominatim, Photon and map tiles, Brave Search through Alex's Cloudflare worker, Spotify, Apple's iTunes Search, adsb.lol, adsbdb and planespotters.net for live planes, The Session for the piano's folk tunes), plus the name sources Field Guide's New Species list is built from (QLever's Wikidata, Catalogue of Life, GBIF, IPNI, Crossref), with one file per service covering what the site uses, setup and keys, limits and usage rules, known issues and how to probe it live. Also the rules every API call follows, the env vars, and the latest API audit with its WSJF ranking. Read it before touching any fetch, adding a service, or troubleshooting an app that loads data.
 ---
 
 # APIs: every outside service the site calls
@@ -29,6 +29,7 @@ All of these are free, and only Spotify needs a key (a secret one). Planes' `/ap
 | iTunes Search | Music (guest previews) | No | About 20 requests a minute: look up on play, never a whole playlist | [itunes.md](itunes.md) |
 | QLever (Wikidata), Catalogue of Life, GBIF, IPNI, Crossref | Only the build script for Field Guide's New Species list, never the site | No | QLever: 600 s of query time an hour per client | [species-names.md](species-names.md) |
 | adsb.lol, adsbdb, planespotters.net | Planes | No | adsb.lol answers no browser, so it goes through `/api/planes`, and it answers a burst with 429s; a photo must link back and credit its photographer | [adsb.md](adsb.md) |
+| The Session | Computer (the piano's folk tunes) | No | **Its tunes must never go through an AI, Claude included**; search on Enter, never as one types | [the-session.md](the-session.md) |
 
 Where the code is: each file names it. The Spotify login's two backends are
 in `system-map`, section 6. What iNaturalist's fields mean is in the

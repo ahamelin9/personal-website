@@ -13,6 +13,24 @@ export interface KeyMotion {
 /** A tap shorter than this still goes down and comes back, or a quick one would hardly show */
 export const SHORTEST_PRESS = 0.075;
 
+/** A picture that took longer than this, in seconds, is a slow one; this many of them among the last few mean the device can't keep up */
+const SLOW = 1 / 40, SLOW_ENOUGH = 12, LAST_FEW = 20;
+
+/** Tells how sharply to draw while things move, as a share of full: less each time the pictures come too slowly, and it stays there. Still pictures are always sharp */
+export const createSharpness = () => {
+  let share = 1, slow: boolean[] = [];
+  return {
+    share: () => share,
+    /** After each picture that follows straight on from another: how long since that one */
+    took: (dt: number) => {
+      slow = [...slow, dt > SLOW].slice(-LAST_FEW);
+      if (share <= 0.5 || slow.filter(Boolean).length < SLOW_ENOUGH) return;
+      share -= 0.25;
+      slow = [];
+    }
+  };
+};
+
 const STEP = 1 / 480;
 
 /**

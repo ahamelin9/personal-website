@@ -1,22 +1,48 @@
-// Plays the small desktop's sounds (desktop/sounds.ts) with the browser's own
-// synthesiser, so there is nothing to download. A browser lets a page make a
-// sound only once the visitor has pressed something, so nothing is set up
-// until `wake`, which the scene calls after every press.
+// Plays the small desktop's sounds (desktop/sounds.ts), the piano and the
+// record. All but the piano's recordings (grand.ts) are made up as they are
+// needed (music.ts), and the piano is too until those have come. A browser lets
+// a page make a sound only once the visitor has pressed something, so nothing
+// is set up until `wake`, which the scene calls after every press.
 import { SOUNDS, type Note, type SoundName } from './desktop/sounds';
+import { createGrand } from './grand';
+import { RATE, RECORD, TEMPO, room, strike } from './music';
 
 export interface Speaker {
   /** Call from a press or a key: before the first one a browser allows no sound */
   wake: () => void;
   play: (name: SoundName) => void;
+  /** A piano key goes down; call what it returns when the string is to stop */
+  strike: (note: number, loud: number) => () => void;
+  /** Works out these strings now, while nothing else is happening, so the first press of each is on time */
+  tune: (notes: number[]) => void;
+  /** The recorded piano, or the made-up one. It brings the recordings, those for these notes first */
+  grand: (on: boolean, notes: number[]) => void;
+  /** The record, round and round until it is stopped */
+  record: (on: boolean) => void;
+  /** The piano and the record, silent or not */
+  hush: (on: boolean) => void;
   /** Silent while the window or the browser tab is hidden */
   rest: (on: boolean) => void;
   dispose: () => void;
 }
 
-const VOLUME = 0.16;
+/** `KEPT`: how many worked-out strings to hold on to, at up to 0.9 MB each */
+const VOLUME = 0.16, MUSIC = 0.5, ECHO = 0.34, GRAND_ECHO = 0.2, KEPT = 48;
+
+/** The same sound at another number of samples a second */
+const atRate = (sound: AudioBuffer, rate: number) => {
+  const c = new OfflineAudioContext(sound.numberOfChannels, Math.ceil(sound.duration * rate), rate), source = c.createBufferSource();
+  source.buffer = sound;
+  source.connect(c.destination);
+  source.start();
+  return c.startRendering();
+};
 
 export const createSpeaker = (): Speaker => {
   let context: AudioContext | undefined, out: GainNode | undefined, hiss: AudioBuffer | undefined;
+  let music: GainNode | undefined, wet: GainNode | undefined, hushed = false;
+  const grand = createGrand();
+  let recorded = false;
   let resting = false, closed = false;
   /** Asked for by the very press that wakes it */
   let waiting: { name: SoundName; asked: number } | undefined;
@@ -58,6 +84,74 @@ export const createSpeaker = (): Speaker => {
     source.start(start);
     source.stop(end + 0.01);
   };
+  // ---- The piano and the record
+  const strings = new Map<number, AudioBuffer>();
+  const stringFor = (note: number) => {
+    let string = strings.get(note);
+    if (!string) {
+      const wave = strike(note);
+      string = new AudioBuffer({ length: wave.length, sampleRate: RATE });
+      string.copyToChannel(wave, 0);
+    }
+    // The latest used last, so the first is the one to forget
+    strings.delete(note);
+    strings.set(note, string);
+    if (strings.size > KEPT) strings.delete(strings.keys().next().value!);
+    return string;
+  };
+  /** Sounds a string at a time on the browser's own clock; hands back what damps it */
+  const pluck = (c: AudioContext, to: AudioNode, note: number, loud: number, at: number) => {
+    const source = c.createBufferSource(), gain = c.createGain(), felt = c.createBiquadFilter(), place = c.createStereoPanner();
+    const real = recorded ? grand.get(note) : undefined;
+    source.buffer = real?.sound ?? stringFor(note);
+    source.playbackRate.value = real?.speed ?? 1;
+    // No two presses are quite alike
+    const touch = loud * (0.92 + Math.random() * 0.16);
+    gain.gain.value = touch;
+    // Played softly, a piano is duller as well as quieter
+    felt.type = 'lowpass';
+    felt.frequency.value = real ? 2500 + touch * 17000 : 900 + touch * 9000;
+    felt.Q.value = 0.3;
+    // The low strings to the left, as whoever plays hears them
+    place.pan.value = ((note - 64) / 44) * (real ? 0.3 : 0.45);
+    source.connect(felt).connect(gain).connect(place).connect(to);
+    source.onended = () => place.disconnect();
+    source.start(at);
+    return (when = c.currentTime) => {
+      // The top strings have no dampers: they ring on
+      if (note > 88) return;
+      gain.gain.setTargetAtTime(0, when, note < 45 ? 0.13 : 0.08);
+      source.stop(when + 0.9);
+    };
+  };
+  let spinning = 0, playing: { stop: (when?: number) => void; at: number }[] = [];
+  const stopRecord = () => {
+    window.clearInterval(spinning);
+    spinning = 0;
+    for (const { stop } of playing) stop();
+    playing = [];
+  };
+  const startRecord = () => {
+    const beat = 60 / TEMPO;
+    let next = 0;
+    // A round is put on the browser's clock just before it is due, so it never slips
+    const look = () => {
+      if (!context || !music || context.state !== 'running') return;
+      const now = context.currentTime;
+      if (next > now + 1.5) return;
+      const start = Math.max(next, now + 0.25);
+      playing = playing.filter(p => p.at > now - 6);
+      for (const { at, note, long, loud } of RECORD.notes) {
+        const when = start + at * beat, stop = pluck(context, music, note, loud * 0.7, when);
+        stop(when + long * beat);
+        playing.push({ stop, at: when });
+      }
+      next = start + RECORD.beats * beat;
+    };
+    spinning = window.setInterval(look, 300);
+    look();
+  };
+
   const play = (name: SoundName) => {
     if (closed || resting) return;
     if (!context || !out || context.state !== 'running') {
@@ -74,6 +168,27 @@ export const createSpeaker = (): Speaker => {
 
   return {
     play,
+    strike: (note, loud) => {
+      if (closed || resting || !context || !music) return () => {};
+      const stop = pluck(context, music, note, loud, context.currentTime);
+      return () => stop();
+    },
+    // With the recordings on their way there is nothing to work out
+    tune: notes => { if (!closed && !recorded) notes.forEach(stringFor); },
+    grand: (on, notes) => {
+      recorded = on;
+      if (on && !closed) grand.load(notes);
+      if (context && wet) wet.gain.setTargetAtTime(on ? GRAND_ECHO : ECHO, context.currentTime, 0.05);
+    },
+    record: on => {
+      if (on === !!spinning || closed) return;
+      if (on) startRecord();
+      else stopRecord();
+    },
+    hush: on => {
+      hushed = on;
+      if (context && music) music.gain.setTargetAtTime(on ? 0 : MUSIC, context.currentTime, 0.02);
+    },
     wake: () => {
       if (closed || resting || context?.state === 'running') return;
       try {
@@ -82,7 +197,19 @@ export const createSpeaker = (): Speaker => {
           out = context.createGain();
           out.gain.value = VOLUME;
           // Two at once never crackle
-          out.connect(context.createDynamicsCompressor()).connect(context.destination);
+          const press = context.createDynamicsCompressor();
+          out.connect(press).connect(context.destination);
+          music = context.createGain();
+          music.gain.value = hushed ? 0 : MUSIC;
+          music.connect(press);
+          const echo = context.createConvolver(), sides = room();
+          wet = context.createGain();
+          const heard = new AudioBuffer({ length: sides[0].length, sampleRate: RATE, numberOfChannels: 2 });
+          sides.forEach((side, i) => heard.copyToChannel(side, i));
+          // The convolver wants its echoes at the speed the sound card runs at, which RATE may not be
+          void atRate(heard, context.sampleRate).then(fit => { echo.buffer = fit; }, () => {});
+          wet.gain.value = recorded ? GRAND_ECHO : ECHO;
+          music.connect(echo).connect(wet).connect(press);
         }
         void context.resume().then(catchUp, () => {});
       } catch {
@@ -97,6 +224,7 @@ export const createSpeaker = (): Speaker => {
       void (on ? context.suspend() : context.resume()).catch(() => {});
     },
     dispose: () => {
+      stopRecord();
       closed = true;
       void context?.close().catch(() => {});
     }

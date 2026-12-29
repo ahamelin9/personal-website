@@ -381,7 +381,7 @@ export const createPacMan = ({ disk, play }: Host): Program => {
       for (let i = 0; i < game.lives - (state === 'waiting' ? 0 : 1); i++) drawPac(pen, WIDTH - 9 - i * 13, 7, WAYS[1], 0.6);
       pen.within(0, BAR, WIDTH, HEIGHT, maze => {
         const flash = state === 'cleared' && Math.floor(clock * 5) % 2 === 1;
-        maze.picture(walls(flash ? 'white' : 'blue'), WIDTH, HEIGHT, 0, 0);
+        maze.picture(walls(flash ? 'white' : 'blue'), WIDTH, HEIGHT, 0, 0, true);
         maze.rect(HOME.x * CELL, 8 * CELL + 3, CELL, 2, 'pink');
         game.dots.forEach((dot, i) => {
           const x = (i % SIZE.w) * CELL + 4, y = Math.floor(i / SIZE.w) * CELL + 4;

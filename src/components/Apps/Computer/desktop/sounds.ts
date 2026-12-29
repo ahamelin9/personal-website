@@ -35,6 +35,14 @@ export const SOUNDS = {
   turn: [beep(480, 0.03, 0.25)],
   land: [beep(130, 0.08, 0.6, 0, 60, 'triangle')],
   row: tune([523, 659, 784], 0.07, 0.45),
-  four: tune([523, 659, 784, 1047, 784, 1047], 0.07, 0.5)
+  four: tune([523, 659, 784, 1047, 784, 1047], 0.07, 0.5),
+  // Things in the room
+  switch: [beep(1500, 0.012, 0.3), beep(900, 0.02, 0.2, 0.012)],
+  whoosh: [beep(0, 0.9, 0.5, 0, undefined, 'noise'), beep(160, 0.9, 0.2, 0, 330, 'triangle')],
+  squawk: [beep(520, 0.12, 0.35, 0, 380, 'triangle'), beep(560, 0.12, 0.35, 0.2, 360, 'triangle'), beep(500, 0.2, 0.35, 0.4, 330, 'triangle')],
+  shimmer: tune([784, 988, 1175, 1568, 1976], 0.11, 0.25, 'sine'),
+  cha: [0, 0.32, 0.64, 0.8, 0.96, 1.28, 1.6, 1.76, 1.92].map((at, i) => beep(i % 5 > 1 ? 392 : 294, 0.09, 0.35, at, undefined, 'triangle')),
+  burner: [beep(0, 0.7, 0.22, 0, undefined, 'noise'), beep(0, 0.8, 0.26, 1.2, undefined, 'noise')],
+  page: [beep(0, 0.09, 0.22, 0, undefined, 'noise'), beep(196, 0.07, 0.25, 0.05, 150, 'triangle')]
 } as const satisfies Record<string, Note[]>;
 export type SoundName = keyof typeof SOUNDS;

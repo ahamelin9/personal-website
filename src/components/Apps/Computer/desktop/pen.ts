@@ -20,8 +20,8 @@ export interface Pen {
   button: (label: string, x: number, y: number, w: number, h: number, on?: boolean) => void;
   /** Rows of characters, each a dot of the ink `key` gives it; any other character is clear */
   sprite: (rows: readonly string[], x: number, y: number, key: Record<string, Ink>) => void;
-  /** A picture of ink numbers, one per dot */
-  picture: (dots: Uint8Array, w: number, h: number, x: number, y: number) => void;
+  /** A picture of ink numbers, one per dot. `fixed`: its dots never change, so it is turned into colours only once */
+  picture: (dots: Uint8Array, w: number, h: number, x: number, y: number, fixed?: boolean) => void;
   /** A pen for one part of the screen: its own corner, and nothing drawn outside it */
   within: (x: number, y: number, w: number, h: number, draw: (pen: Pen) => void) => void;
 }
@@ -30,7 +30,7 @@ const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2
 const RGB = INKS.map(ink => channels(SCREEN_COLOURS[ink]));
 
 export const createPen = (c: CanvasRenderingContext2D): Pen => {
-  const scratch = document.createElement('canvas');
+  const scratch = document.createElement('canvas'), kept = new WeakMap<Uint8Array, HTMLCanvasElement>();
   const pen: Pen = {
     rect: (x, y, w, h, ink) => {
       c.fillStyle = SCREEN_COLOURS[ink];
@@ -73,10 +73,16 @@ export const createPen = (c: CanvasRenderingContext2D): Pen => {
         }
       });
     },
-    picture: (dots, w, h, x, y) => {
-      scratch.width = w;
-      scratch.height = h;
-      const s = scratch.getContext('2d');
+    picture: (dots, w, h, x, y, fixed = false) => {
+      const ready = kept.get(dots);
+      if (ready) {
+        c.drawImage(ready, x, y);
+        return;
+      }
+      const own = fixed ? document.createElement('canvas') : scratch;
+      own.width = w;
+      own.height = h;
+      const s = own.getContext('2d');
       if (!s) return;
       const image = s.createImageData(w, h);
       dots.forEach((dot, i) => {
@@ -87,7 +93,8 @@ export const createPen = (c: CanvasRenderingContext2D): Pen => {
         image.data[i * 4 + 3] = 255;
       });
       s.putImageData(image, 0, 0);
-      c.drawImage(scratch, x, y);
+      c.drawImage(own, x, y);
+      if (fixed) kept.set(dots, own);
     },
     within: (x, y, w, h, draw) => {
       c.save();

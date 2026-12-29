@@ -32,6 +32,8 @@ export interface MachineModel {
   tube: TubeUniforms;
   /** Where the keyboard plugs in, on its right side */
   socket: Vector3;
+  /** …and where its power lead does, at the back of the same side */
+  inlet: Vector3;
   setColour: (colour: CaseColour) => void;
   /** The light in the power button */
   setPower: (on: boolean) => void;
@@ -418,6 +420,7 @@ export const buildMachine = (picture: Texture): MachineModel => {
     screen,
     tube,
     socket: new Vector3(...cordHole).addScaledVector(facing, 0.05).applyMatrix4(body.matrix),
+    inlet: new Vector3(...inlet).applyMatrix4(body.matrix),
     setColour: colour => {
       for (const tinted of [shell, lining, accent, edging]) tinted.color.set(colour.tint);
     },

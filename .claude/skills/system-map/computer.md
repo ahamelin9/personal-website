@@ -3,7 +3,8 @@
 A late-90s all-in-one in 3D, with its keyboard and round mouse, that a
 visitor can sit down at and use: it runs a small desktop of its own. Built
 2026-12-28 on top of the keyboard that was called 3D Viewer. On the Wii it is
-a channel like any other.
+a channel like any other. The room round it has its own file,
+[`computer-room.md`](computer-room.md).
 
 ## Contents
 
@@ -20,7 +21,8 @@ a channel like any other.
 ## 1. What it does
 
 - It opens switched on, seen from the front and a little to one side. Drag to
-  turn it, wheel or pinch to zoom; the toolbar turns, tilts, zooms and resets.
+  turn it, wheel or pinch to zoom; the toolbar zooms and resets
+  (its four turn arrows went on 2026-12-28: Alex, "we don't need these").
 - **Sit Down** (or a click on the screen) moves in until the screen fills the
   window, and the mouse becomes the small desktop's. **Step Back**, the
   wheel, or a drag on the front goes back.
@@ -43,6 +45,8 @@ a channel like any other.
   the browser between visits.
 - Five case colours: Teal, Grape, Strawberry, Tangerine and Graphite. The
   choice isn't saved.
+- It stands on a maple desk in a boho study full of plants. It is day there in
+  light mode, and night in dark mode, with the desk lamp on.
 - With reduced motion the view jumps instead of gliding.
 
 It is on the Mac's Dock, last in the phone's, and a channel on the Wii.
@@ -55,7 +59,8 @@ In `src/components/Apps/Computer/`:
 |---|---|
 | `Computer.tsx`, `Computer.css` | The light part: the toolbar, loading, the messages, when to run. It gets the WebGL2 context itself, so a browser without 3D never downloads three |
 | `scene.ts` | Camera, lamps, the drawing loop, the picture on the screen, and what each control does. Loaded with `import()` |
-| `studio.ts` | The lamps, and the room every shiny surface reflects |
+| `studio.ts` | The lights, by day and by night, and what every shiny surface reflects |
+| `room.ts`, `house.ts`, `plants.ts`, `piano.ts`, `music.ts`, `roomArt.ts`, `pieces.ts`, `score.ts`, `abc.ts`, `folkTunes.ts`, `TuneSearch.tsx`, `grand.ts`, `SheetMusic.tsx`, `outside.ts`, `clay.ts`, `passers.ts`, `season.ts` | The room, and outside it ([`computer-room.md`](computer-room.md)) |
 | `machine.ts` | The computer: front, chin, white cap, see-through shell with its vents and handle, frosted belly, the door over the sockets, foot |
 | `crt.ts` | Its glass: the picture's glow, lines and fading corners, the window reflected in it, and the collapse to a dot |
 | `insides.ts` | What shows through the shell: the paints, the tube, its coil and labels, the board on its neck, the cables |
@@ -66,7 +71,7 @@ In `src/components/Apps/Computer/`:
 | `layout.ts` | Which keys there are, where each sits, and what a clicked one types. Pure, with tests |
 | `motion.ts` | A key's spring and the view's easing. Pure, with tests |
 | `input.ts` | Mouse, touch and the real keyboard. Its rules are tested |
-| `speaker.ts` | Plays the small desktop's sounds with the browser's own synthesiser |
+| `speaker.ts` | Plays the small desktop's sounds with the browser's own synthesiser, and the piano and record from `music.ts` |
 | `palette.ts` | The case colours, and the screen's sixteen. The toolbar's swatches in `Computer.css` mirror the first |
 | `desktop/` | The small desktop (section 4) |
 
@@ -74,19 +79,30 @@ In `src/components/Apps/Computer/`:
 
 ## 3. How the 3D part works
 
-- **Units are key widths** (19 mm), and the table is y = 0. The sizes follow
+- **Units are key widths** (19 mm), and the desk's top is y = 0. The sizes follow
   the real things, from photos.
 - **Drawing.** `wake()` asks for one frame; `tick` asks for another only
-  while something still has to move, and draws only if something changed.
+  while something still has to move, and draws only if something changed. The
+  weather outside always moves, so with a window in view it draws 24 times a
+  second (`DRIFTING`).
   `setRunning(false)` (minimized, behind the Wii Menu, or the browser tab
   hidden) stops it, games included.
-- **The screen** is a 320×240 canvas, copied two to six times bigger onto a
-  second one (`createPicture`), which is the glass's picture. The size is
-  chosen to match the window, so the dots stay sharp close up.
+- **The screen** is a 320×240 canvas (`createPicture`), sent to the card at
+  that size; the glass's shader keeps its dots square and sharp close up
+  (`dots` in `crt.ts`).
+- **Only the glass is drawn again when only the screen has changed**
+  (`drawGlass` in `scene.ts`), over the last whole picture, which the canvas
+  keeps (`preserveDrawingBuffer`). A game is nearly all such pictures. The room
+  is drawn when something in it moves, or at the weather's pace, and 3D keys
+  that are out of sight don't count (`keysHidden`). A change that should show
+  in the room must set `fresh`.
+- **A picture that never changes is coloured once** (`picture(…, true)` in
+  `pen.ts`): the wallpaper, Pac-Man's walls.
 - **The glass is one shader** (`crt.ts`). Its fine lines show only where a dot
   is several window pixels big, or they would beat against the window's own
   pixels (moiré). The glow is the picture's own smaller copies (mipmaps), so
-  it costs almost nothing. The reflected window goes when you sit down. Its
+  it costs almost nothing. The window reflected in it is the room's own, on
+  the left wall, seen only from the right of the desk. Its
   four panes look like the Windows logo on purpose (Alex, 2026-12-28).
 - **The picture's light on the plastic round it** is added to the front's
   material (`SPILL`), and follows whatever is on the screen.
@@ -99,11 +115,11 @@ In `src/components/Apps/Computer/`:
   while it collapses. With reduced motion it is at once.
 - **The mouse on the screen** is a ray from the camera to the bulging glass
   (`onGlass` and `sag`). Change the bulge in `sag` only, and both follow.
-- **Plastic looks real because it reflects something.** The room in
-  `studio.ts` is turned into one small picture when the app opens
+- **Plastic looks real because it reflects something.** The pale studio in
+  `studio.ts`, never seen itself, is turned into one small picture when the app opens
   (`scene.environment`); without it every surface is flat.
 - **The view moves, not the desk**, so the shadows are redrawn only when a
-  key moves or the colour changes (`shadowMap.needsUpdate`).
+  key moves, the colour changes or night falls (`shadowMap.needsUpdate`).
 - **The body** is a skin over a few slices from front to back (`SLICES`), each
   between an ellipse and a rectangle (`square`). Change the shape there. The
   dip under the handle is pushed into it (`dipAt`), and `warp` narrows and
@@ -137,7 +153,7 @@ In `src/components/Apps/Computer/`:
   far enough to be a drag. A tap in the crack between two caps counts for the
   key whose place it is (`keyAt`).
 - The stage's `data-keys-down`, `data-showing`, `data-seated`, `data-over`,
-  `data-arrow` and `data-desk` are for the check and the pointer's look.
+  `data-arrow`, `data-desk`, `data-playing`, `data-notes` and `data-sideways` are for the check and the pointer's look.
 
 ## 4. The small desktop
 
@@ -164,8 +180,8 @@ true of it (Alex, 2026-12-28).
   repeat. A program for writing sets `repeats` to get the repeats.
 - **A program is moved on only while its window is in front** and the app has
   the keyboard focus, so a game waits while you use another app.
-- Nothing blinks, and the clock draws only as the minute changes: anything
-  that moved by itself would keep the 3D scene drawing for ever.
+- Nothing blinks, and the clock draws only as the minute changes. Sitting at
+  it in a small window, or on a phone, nothing else moves either, and it rests.
 
 ## 5. Adding a program
 

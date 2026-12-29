@@ -1,9 +1,10 @@
 // The picture tube's glass: the small desktop's picture as a late-90s screen
 // showed it. The glass bulges, the picture glows a little and is made of fine
-// lines close up, its corners fall off, a window across the room is reflected
-// in it, and it collapses to a dot when it goes off. Only machine.ts imports
+// lines close up, its corners fall off, the window over the sofa is reflected
+// in it from where it would be, and it collapses to a dot when it goes off. Only machine.ts imports
 // this (it touches three).
 import { Color, PlaneGeometry, ShaderMaterial, Vector2, type IUniform, type Texture } from 'three';
+import { HOUSE, PANES } from './house';
 import { SCENE_COLOURS } from './palette';
 
 /** The picture on the glass, 4:3, in key widths, and the height of its middle on the front */
@@ -19,10 +20,20 @@ export const glassGeometry = (w: number, h: number) => {
   return plane;
 };
 
-/** GLSL: the picture blurred, `spread` halvings below one dot of the 320 */
+/**
+ * GLSL: the picture blurred, `spread` halvings below one dot of the 320, and the picture with its dots square and
+ * sharp however big they are drawn: only the last of the window's own pixels between two dots is a mix of both.
+ * So the card is sent the screen at its real size, not a bigger copy of it for every picture
+ */
 const BLUR = /* glsl */ `
 vec3 blurred(vec2 at, float spread) {
-  return textureLod(picture, at, log2(float(textureSize(picture, 0).x) / 320.0) + spread).rgb;
+  return textureLod(picture, at, spread).rgb;
+}`;
+const DOTS = /* glsl */ `
+vec3 dots(vec2 uv) {
+  vec2 all = vec2(textureSize(picture, 0)), at = uv * all, seam = floor(at + 0.5);
+  vec2 square = (seam + clamp((at - seam) / clamp(fwidth(at), 1e-4, 1.0), -0.5, 0.5)) / all;
+  return textureGrad(picture, square, dFdx(uv), dFdy(uv)).rgb;
 }`;
 
 const vertexShader = /* glsl */ `
@@ -38,6 +49,9 @@ void main() {
 }`;
 
 const fragmentShader = /* glsl */ `
+#define LEFT_WALL ${HOUSE.left.toFixed(1)}
+#define WINDOW vec2(${PANES.side.toFixed(1)}, ${((PANES.low + PANES.high) / 2).toFixed(1)})
+#define HALF vec2(${(PANES.wide / 2).toFixed(1)}, ${((PANES.high - PANES.low) / 2).toFixed(1)})
 uniform sampler2D picture;
 uniform vec2 size;
 uniform float power, seated, glare;
@@ -46,6 +60,7 @@ varying vec2 vSpot;
 varying vec3 vToEye;
 varying mat3 vTurn;
 ${BLUR}
+${DOTS}
 float box(vec2 p, vec2 half_, float round_) {
   vec2 q = abs(p) - half_ + round_;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - round_;
@@ -58,8 +73,7 @@ void main() {
   float edge = box(vSpot, size * 0.5 * open, 0.22 * min(open.x, open.y));
   float lit = (1.0 - smoothstep(-0.03, 0.03, edge)) * step(0.001, power);
 
-  // Sitting at it the dots are kept square and sharp
-  vec3 c = mix(texture2D(picture, uv).rgb, textureLod(picture, uv, 0.0).rgb, seated);
+  vec3 c = dots(uv);
   // Light spreads in the glass, so what is next to something bright glows
   vec2 on = clamp(uv, 0.02, 0.98);
   vec3 halo = blurred(on, 2.5) * 0.45 + blurred(on, 4.0) * 0.35 + blurred(on, 5.5) * 0.2;
@@ -82,14 +96,13 @@ void main() {
   vec3 eye = normalize(vToEye);
   float toward = max(dot(facing, eye), 0.0);
   vec3 seen = reflect(-eye, facing);
-  // A window of four panes, up behind the visitor's left shoulder. Yes, on that kind of computer: it's a joke
-  vec3 ahead = normalize(vec3(-0.16, 0.8, 0.72)), across = normalize(cross(vec3(0.0, 1.0, 0.0), ahead)), up = cross(ahead, across);
-  float depth = dot(seen, ahead);
-  vec2 w = vec2(dot(seen, across), dot(seen, up)) / max(depth, 0.01);
-  vec2 pane = abs(w) - 0.092;
-  float panes = 1.0 - smoothstep(-0.012, 0.014, box(pane, vec2(0.083), 0.004));
-  // Gone when you sit down: you are in its way
-  panes *= step(0.0, depth) * (0.4 + 2.4 * clamp(w.y + 0.2, 0.0, 0.4)) * (1.0 - seated);
+  // The window on the left wall, where the line from the eye really bounces to it: so only from the
+  // right of the desk. Four panes, and yes, on that kind of computer: it's a joke
+  vec3 spot = cameraPosition - vToEye;
+  float reach = (LEFT_WALL - spot.x) / min(seen.x, -0.001);
+  vec2 w = (spot + seen * reach).zy - WINDOW, quarter = HALF * 0.5;
+  float panes = 1.0 - smoothstep(-0.7, 0.7, box(abs(w) - quarter, quarter - 1.0, 0.3));
+  panes *= step(seen.x, 0.0) * (0.7 + 0.5 * clamp(w.y / HALF.y, -1.0, 1.0)) * (1.0 - seated);
   float ceiling = smoothstep(-0.1, 0.9, seen.y) * 0.1;
   float rim = pow(1.0 - toward, 4.0) * 0.4;
   colour += daylight * (panes * 0.24 + ceiling + rim) * glare;
