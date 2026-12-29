@@ -262,6 +262,12 @@ What only a real iPhone showed (Alex, 2026-12-28):
   makes a new one if the clock hasn't moved since the last press (WebKit bug
   263627: "running", but frozen). **On the phone, open the site with `?sound`**:
   Computer then shows a line with the sound's state, clock, level and errors.
+- **The sound stopped after leaving Safari and coming back** (Alex,
+  2026-12-29). An iPhone can bring a context back "running", even with its
+  clock moving, and silent. Nothing on the page can tell, so on a phone
+  `speaker.ts` makes a new one at the first press after the page was hidden,
+  and after a call or Siri (`interrupted`). `speaker.test.ts` acts it out; only
+  a real iPhone can prove it. With `?sound`, "restarts" goes up by one.
 - **Test at the size Safari leaves**, not the phone's own: 393x660, not
   393x852. The sideways piano made its toolbar taller, which made the view too
   short to be sideways, which made the toolbar shorter, 30 times a second.

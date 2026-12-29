@@ -54,6 +54,8 @@ export const createSpeaker = (): Speaker => {
   /** The last thing before the speakers, and what listens to it for `report` */
   let end: DynamicsCompressorNode | undefined, meter: AnalyserNode | undefined;
   let looked: { at: number; clock: number } | undefined, restarts = 0, trouble = '';
+  /** The phone took the sound away for a while. It can come back silent and say that all is well, so the next press starts a new one */
+  let stale = false;
   /** Asked for by the very press that wakes it */
   let waiting: { name: SoundName; asked: number } | undefined;
 
@@ -143,10 +145,16 @@ export const createSpeaker = (): Speaker => {
   };
   const startRecord = () => {
     const beat = 60 / TEMPO;
-    let next = 0;
+    let next = 0, on = context;
     // A round is put on the browser's clock just before it is due, so it never slips
     const look = () => {
       if (!context || !music || context.state !== 'running') return;
+      // A new sound's clock starts at nought again
+      if (on !== context) {
+        on = context;
+        next = 0;
+        playing = [];
+      }
       const now = context.currentTime;
       if (next > now + 1.5) return;
       const start = Math.max(next, now + 0.25);
@@ -164,6 +172,13 @@ export const createSpeaker = (): Speaker => {
 
   const build = () => {
     const c = new AudioContext();
+    let ran = false;
+    // A call, or Siri: only Safari has this state
+    c.onstatechange = () => {
+      if (c.state === 'running') ran = true;
+      else if (ran && c === context && (c.state as string) === 'interrupted') stale = true;
+    };
+    stale = false;
     out = c.createGain();
     out.gain.value = VOLUME;
     // Two at once never crackle
@@ -199,7 +214,7 @@ export const createSpeaker = (): Speaker => {
 
   const play = (name: SoundName) => {
     if (closed || resting) return;
-    if (!context || !out || context.state !== 'running') {
+    if (!context || !out || stale || context.state !== 'running') {
       waiting = { name, asked: performance.now() };
       return;
     }
@@ -244,7 +259,7 @@ export const createSpeaker = (): Speaker => {
       // A finger that lands gives no leave yet, only one that lifts. A context made too soon may never sound on an iPhone
       if (navigator.userActivation && !navigator.userActivation.isActive) return;
       try {
-        if (context && stuck(context)) {
+        if (context && (stale || stuck(context))) {
           void context.close().catch(() => {});
           context = undefined;
           restarts++;
@@ -278,6 +293,8 @@ export const createSpeaker = (): Speaker => {
       looked = undefined;
       waiting = undefined;
       if (!context || closed) return;
+      // A computer's sound does come back, and a record goes on by itself there
+      if (on && matchMedia('(pointer: coarse)').matches) stale = true;
       void (on ? context.suspend() : context.resume()).catch(() => {});
     },
     dispose: () => {

@@ -31,7 +31,7 @@ short however much the list grows.
 | Check the Apple menu: opening and closing, the keyboard, every row, Sleep, Restart, the phone | [Does the Apple menu still work?](shell-checks.md#does-the-apple-menu-still-work) |
 | Check Planes: the map, the chosen plane's panel, Follow, What's overhead?, the Spotter's Log, refreshing, place search, Find a Plane | [Does Planes still work?](feature-checks.md#does-planes-still-work) |
 | Check Computer: turning it, sitting down, its programs, typing, pausing, sound, saving, the power, drawing only when needed, closing cleanly, no 3D, a phone, the Wii | [Does Computer still work?](feature-checks.md#does-computer-still-work) |
-| On an iPhone: no sound with the silent switch on, a magnifying glass over buttons, or something flips to and fro | [Does Computer still work?](feature-checks.md#does-computer-still-work), iPhones |
+| On an iPhone: no sound with the silent switch on, or after leaving Safari and coming back, a magnifying glass over buttons, or something flips to and fro | [Does Computer still work?](feature-checks.md#does-computer-still-work), iPhones |
 | Computer's games slow down after a while, or to time a change to its room | [Why did its games slow down?](feature-checks.md#why-did-computers-games-slow-down) |
 | Two screenshots of the same thing differ by a few pixels along a window's bottom edge, or by one shade over a gradient | [Does Computer still work?](feature-checks.md#does-computer-still-work), lessons |
 | Check minimize: apps keep their state, the Dock's tiles and triangles, Dock clicks, the Scale effect, the window buttons, the phone | [Does minimize still work?](shell-checks.md#does-minimize-still-work) |
