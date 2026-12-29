@@ -1,6 +1,7 @@
 // Snake: eat, grow, and don't bite yourself or a wall. Enough apples and it is
 // on to the next level, with other walls and a short snake again.
-import { createLevels, LOCKED } from './levels';
+import { createLevels } from './levels';
+import type { Pen } from './pen';
 import type { Host, Program } from './program';
 import { createSwipes } from './swipe';
 
@@ -97,23 +98,34 @@ const DIRECTIONS: Record<string, Spot> = {
   w: { x: 0, y: -1 }, s: { x: 0, y: 1 }, a: { x: -1, y: 0 }, d: { x: 1, y: 0 }
 };
 
-export const createSnake = ({ disk, play, finger }: Host): Program => {
+/** A level's walls, a dot to a square */
+const drawSmall = (pen: Pen, level: number) => {
+  pen.rect(0, 0, FIELD.w, FIELD.h, 'black');
+  for (const [x, y, w, h] of wallsOf(level)) pen.rect(x, y, w, h, 'silver');
+  pen.rect(5, 8, 4, 1, 'lime');
+};
+
+export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
   const w = FIELD.w * CELL + 2, h = FIELD.h * CELL + 2;
-  const levels = createLevels(disk, 'snake', w / 2, BAR + 76);
+  const levels = createLevels(disk, 'snake', w / 2, BAR + 75, pick);
   let game = newSnake(levels.at()), wait = 0;
   const swipes = createSwipes();
   const fresh = () => {
-    levels.reach(levels.at());
     game = newSnake(levels.at());
     wait = 0;
   };
-  /** A locked level is only to look at */
-  const barred = () => game.state === 'waiting' && levels.locked();
-  const go = (to: Spot) => { if (!barred()) turnSnake(game, to); };
   return {
     width: w,
     height: h + BAR,
     fresh,
+    levels: {
+      ...levels,
+      start: level => {
+        levels.reach(level);
+        fresh();
+      },
+      picture: { ...FIELD, draw: drawSmall }
+    },
     loud: true,
     playing: () => game.state === 'playing' || game.state === 'ready',
     pad: { ways: ['Left', 'Right', 'Up', 'Down'], acts: [{ label: 'Go', key: ' ' }] },
@@ -121,28 +133,24 @@ export const createSnake = ({ disk, play, finger }: Host): Program => {
       const to = DIRECTIONS[key.length === 1 ? key.toLowerCase() : key];
       if (game.state === 'over') {
         if (key === ' ' || key === 'Enter') fresh();
-      } else if (game.state === 'waiting' && levels.key(key)) game = newSnake(levels.at());
-      else if (to) go(to);
-      else if ((key === ' ' || key === 'Enter') && game.state === 'waiting' && !barred()) game.state = 'playing';
+      } else if (to) turnSnake(game, to);
+      else if ((key === ' ' || key === 'Enter') && game.state === 'waiting') game.state = 'playing';
     },
     // A finger swipes the way to go. A tap, or a click, turns it towards where it lands, so it can be played without keys
     pointer: (kind, x, y) => {
       if (finger) {
         const swiped = swipes(kind, x, y);
-        if (swiped && swiped !== 'tap') go(swiped);
+        if (swiped && swiped !== 'tap') turnSnake(game, swiped);
         if (swiped !== 'tap') return;
       } else if (kind !== 'down') return;
       if (game.state === 'over') {
         fresh();
         return;
       }
-      if (game.state === 'waiting' && levels.press(x, y)) {
-        game = newSnake(levels.at());
-        return;
-      }
+      if (game.state === 'waiting' && levels.press(x, y)) return;
       const head = game.body[0], going = game.turns.at(-1) ?? game.going;
       const dx = (x - 1) / CELL - head.x - 0.5, dy = (y - 1 - BAR) / CELL - head.y - 0.5;
-      go(going.x ? { x: 0, y: dy < 0 ? -1 : 1 } : { x: dx < 0 ? -1 : 1, y: 0 });
+      turnSnake(game, going.x ? { x: 0, y: dy < 0 ? -1 : 1 } : { x: dx < 0 ? -1 : 1, y: 0 });
     },
     step: dt => {
       if (game.state === 'waiting' || game.state === 'over') return 'rest';
@@ -194,7 +202,7 @@ export const createSnake = ({ disk, play, finger }: Host): Program => {
         const over = game.state === 'over';
         field.box(26, 38, w - 52, over ? 44 : 60, 'mist');
         field.middle(over ? 'Game over' : 'Snake', w / 2, 45, 'black', true);
-        field.middle(barred() ? LOCKED : over ? (finger ? 'Tap to play again' : 'Space or a click to play again') : finger ? 'Swipe to start' : 'Press an arrow key to start', w / 2, 60, 'slate');
+        field.middle(over ? (finger ? 'Tap to play again' : 'Space or a click to play again') : finger ? 'Swipe to start' : 'Press an arrow key to start', w / 2, 60, 'slate');
       });
       if (game.state === 'waiting') levels.draw(pen);
     }

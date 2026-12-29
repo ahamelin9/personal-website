@@ -2,7 +2,7 @@
 // after a big dot. The rules are plain functions, apart from the drawing. The
 // mazes are our own, sized for this screen: a level has its own, its own
 // colour and its own fruit.
-import { createLevels, LOCKED } from './levels';
+import { createLevels } from './levels';
 import { INKS, type Ink, type Pen } from './pen';
 import type { Host, Program } from './program';
 import { createSwipes } from './swipe';
@@ -335,6 +335,7 @@ export const stepPacMan = (game: PacGame, dt: number, chance: Chance = Math.rand
 const WIDTH = SIZE.w * CELL, HEIGHT = SIZE.h * CELL;
 /** Each maze's own colour */
 const MAZE_INKS: Ink[] = ['blue', 'green', 'purple', 'orange'];
+const inkOf = (level: number) => MAZE_INKS[(level - 1) % MAZE_INKS.length];
 /** The walls as a thin line round them, two dots inside their squares, in ink numbers; worked out once for each maze and ink */
 const drawn = new Map<string, Uint8Array>();
 const walls = (level: number, ink: Ink) => {
@@ -401,18 +402,18 @@ const KEYS: Record<string, Way> = {
   ArrowUp: WAYS[0], ArrowLeft: WAYS[1], ArrowDown: WAYS[2], ArrowRight: WAYS[3], w: WAYS[0], a: WAYS[1], s: WAYS[2], d: WAYS[3]
 };
 
-export const createPacMan = ({ disk, play, finger }: Host): Program => {
+/** A level's maze, a dot to a square */
+const drawSmall = (pen: Pen, level: number) => {
+  pen.rect(0, 0, SIZE.w, SIZE.h, 'black');
+  mazeOf(level).forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') pen.rect(x, y, 1, 1, inkOf(level)); }));
+};
+
+export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
   const swipes = createSwipes();
-  const levels = createLevels(disk, 'pacman', WIDTH / 2, BAR + 92);
+  const levels = createLevels(disk, 'pacman', WIDTH / 2, BAR + 91, pick);
   let game = newPacMan(levels.at()), held = false;
-  const fresh = () => {
-    levels.reach(levels.at());
-    game = newPacMan(levels.at());
-  };
-  /** A locked level is only to look at */
-  const barred = () => game.state === 'waiting' && levels.locked();
+  const fresh = () => { game = newPacMan(levels.at()); };
   const go = (to: Way) => {
-    if (barred()) return;
     if (game.state === 'waiting') play('ready');
     turnPac(game, to);
   };
@@ -420,6 +421,14 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
     width: WIDTH,
     height: HEIGHT + BAR,
     fresh,
+    levels: {
+      ...levels,
+      start: level => {
+        levels.reach(level);
+        fresh();
+      },
+      picture: { ...SIZE, draw: drawSmall }
+    },
     loud: true,
     playing: () => game.state !== 'waiting' && game.state !== 'over',
     pad: { ways: ['Left', 'Right', 'Up', 'Down'], acts: [{ label: 'Go', key: ' ' }] },
@@ -427,8 +436,7 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
       const to = KEYS[key.length === 1 ? key.toLowerCase() : key];
       if (game.state === 'over') {
         if (key === ' ' || key === 'Enter') fresh();
-      } else if (game.state === 'waiting' && levels.key(key)) game = newPacMan(levels.at());
-      else if (to) go(to);
+      } else if (to) go(to);
       else if ((key === ' ' || key === 'Enter') && game.state === 'waiting') go(WAYS[1]);
     },
     // A finger swipes the way to go. Tapped, or with a mouse pressed or held, it heads for the pointer, so it can be played without keys
@@ -441,10 +449,7 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
       if (finger && !swiped) return;
       if (kind === 'up') held = false;
       if (kind === 'down' || swiped) {
-        if (game.state === 'waiting' && levels.press(x, y)) {
-          game = newPacMan(levels.at());
-          return;
-        }
+        if (game.state === 'waiting' && levels.press(x, y)) return;
         held = true;
         if (game.state === 'over') {
           fresh();
@@ -480,7 +485,7 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
       for (let i = 0; i < game.lives - (state === 'waiting' ? 0 : 1); i++) drawPac(pen, WIDTH - 9 - i * 13, 7, WAYS[1], 0.6);
       pen.within(0, BAR, WIDTH, HEIGHT, maze => {
         const flash = state === 'cleared' && Math.floor(clock * 5) % 2 === 1;
-        maze.picture(walls(game.level, flash ? 'white' : MAZE_INKS[(game.level - 1) % MAZE_INKS.length]), WIDTH, HEIGHT, 0, 0, true);
+        maze.picture(walls(game.level, flash ? 'white' : inkOf(game.level)), WIDTH, HEIGHT, 0, 0, true);
         maze.rect(HOME.x * CELL, 8 * CELL + 3, CELL, 2, 'pink');
         game.dots.forEach((dot, i) => {
           const x = (i % SIZE.w) * CELL + 4, y = Math.floor(i / SIZE.w) * CELL + 4;
@@ -506,7 +511,7 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
         if (state !== 'waiting' && state !== 'over') return;
         maze.box(12, 58, WIDTH - 24, state === 'over' ? 44 : 56, 'mist');
         maze.middle(state === 'over' ? 'Game over' : 'Pac-Man', WIDTH / 2, state === 'over' ? 66 : 63, 'black', true);
-        maze.middle(barred() ? LOCKED : state === 'over' ? (finger ? 'Tap to play again' : 'Space or a click: again') : finger ? 'Swipe to start' : 'Arrow keys, or click', WIDTH / 2, state === 'over' ? 83 : 78, 'slate');
+        maze.middle(state === 'over' ? (finger ? 'Tap to play again' : 'Space or a click: again') : finger ? 'Swipe to start' : 'Arrow keys, or click', WIDTH / 2, state === 'over' ? 83 : 78, 'slate');
       });
       if (state === 'waiting') levels.draw(pen);
     }

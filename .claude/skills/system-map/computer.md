@@ -38,9 +38,12 @@ a channel like any other. The room round it has its own file,
   themselves when you go to another app, tab or window. They make sounds;
   M, the title's other button or the toolbar's turns those off.
 - **Levels** in Bricks, Pac-Man, Snake and Tetris, each different from the last.
-  A game's first screen picks where to start, ◀ Level 3 ▶ or a number key: any
-  level reached before. The ones ahead show a padlock and don't start. After a
-  game over it is set to the level that was lost on; the score starts at 0.
+  The **level select** is a grid of them, each with a small picture; the ones
+  not reached yet are in grey with a padlock, and don't start. It opens from the four-tile
+  button in the game's title or the toolbar, the Level button on the first
+  screen, L, or the game's menu. It pauses the game under it, and Back returns
+  to that. After a game over the first screen is set to the level that was lost
+  on; the score starts at 0.
 - **Solitaire**: drag a card, or tap it and it goes where it best fits. Undo goes
   all the way back. With every card open it finishes by itself.
 - **On a phone**, sitting down puts the screen at the top and shows the
@@ -172,7 +175,7 @@ true of it (Alex, 2026-12-28).
 | `desktop.ts` | The menu bar, icons, windows, starting and shutting down |
 | `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, the levels, the Solitaire wins and whether the sound is off |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
-| `levels.ts` | Picking the level to start at, and the padlock |
+| `levels.ts` | The level to start at, and the level select with its padlocks. `desktop.ts` opens it over the game |
 | `cards.ts` | Solitaire's cards as small pictures, each worked out once |
 | `sounds.ts` | Every sound, as lists of notes |
 | `swipe.ts` | Reads a finger as swipes and taps, for Snake and Pac-Man |
@@ -197,7 +200,8 @@ true of it (Alex, 2026-12-28).
   - Mines has none: its best time would mean nothing across sizes.
 - **A game with levels** makes a `createLevels` for its first screen (state
   `waiting`), asks it `at()` for a new game, tells it `reach` as a level begins,
-  and doesn't start while it is `locked`.
+  and hands the desktop its `levels`: how to start one, and a small picture of
+  each, 26 by 30 dots at most, so ten fit in Tetris's narrow window.
 - **A held key**: `key` comes once for each press, and `held` in the `Host` says
   what is down now, so a game slides at its own pace instead of the keyboard's
   repeat. A program for writing sets `repeats` to get the repeats.
@@ -290,7 +294,10 @@ sound, can't be proved there: ask Alex to try them. Know-how's `feature-checks.m
 12. **Levels that change the arrangement, a choice of where to start, and
    padlocks on those ahead** (Alex, 2026-12-29), so that losing doesn't mean
    level 1 again. Solitaire came with them: the other games are about being
-   quick, and it needs no keys.
+   quick, and it needs no keys. The choice was ◀ ▶ arrows on the first screen
+   at first; Alex looked for a button and a grid the same day, so there is one
+   way to pick, and it can be reached mid-game. A level ahead shows its
+   picture in grey (Alex): something to play towards.
 
 ## 9. Ideas not done yet
 

@@ -17,7 +17,7 @@ const MUSIC = { upright: 0.4, sideways: 0.37 };
 type State = 'loading' | 'ready' | 'failed' | 'none' | 'lost';
 
 const LESS_MOTION = '(prefers-reduced-motion: reduce)', DARK = '(prefers-color-scheme: dark)';
-const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, low: false, sideways: false, typing: false, loud: false, muted: false, paused: false, canPause: false };
+const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, low: false, sideways: false, typing: false, loud: false, muted: false, paused: false, canPause: false, canPick: false, picking: false };
 
 /** The toolbar's pictures, drawn here: ◀ and its kin turn into emoji on a phone */
 const Icon = ({ d }: { d: string }) => (
@@ -32,6 +32,8 @@ const ICONS = {
   in: 'M7 3h2v4h4v2H9v4H7V9H3V7h4z',
   pause: 'M4 3h3v10H4zM9 3h3v10H9z',
   go: 'M4 2.5 13 8l-9 5.5z',
+  // Four tiles, for the level select
+  levels: 'M2.5 2.5H7V7H2.5zM9 2.5h4.5V7H9zM2.5 9H7v4.5H2.5zM9 9h4.5v4.5H9z',
   sound: 'M2 6h2.5L8 3v10L4.5 10H2zM10 5.2l1-1.2a5 5 0 0 1 0 8l-1-1.2a3.4 3.4 0 0 0 0-5.6z',
   muted: 'M2 6h2.5L8 3v10L4.5 10H2zM9.6 6.6l1-1L12.2 7.2l1.6-1.6 1 1L13.2 8.2l1.6 1.6-1 1-1.6-1.6-1.6 1.6-1-1 1.6-1.6z',
   // Two notes joined
@@ -236,6 +238,7 @@ const Computer: React.FC = () => {
         )}
         {seated && now.loud && (
           <div className="computer-group computer-game" role="group" aria-label="Game">
+            {now.canPick && <button className="computer-tool" aria-label="Levels" title="Levels" aria-pressed={now.picking} onClick={() => scene?.levels()}><Icon d={ICONS.levels} /></button>}
             {now.canPause && button(now.paused ? 'Go on' : 'Pause', now.paused ? 'go' : 'pause', s => s.pause())}
             {button(now.muted ? 'Sound on' : 'Sound off', now.muted ? 'muted' : 'sound', s => s.mute())}
           </div>

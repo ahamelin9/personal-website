@@ -1,7 +1,7 @@
 // Bricks: keep the ball up and clear the wall. The mouse or the arrow keys
 // move the bat. Every level has its own wall, and some bricks drop something
 // worth catching.
-import { createLevels, LOCKED } from './levels';
+import { createLevels } from './levels';
 import type { Ink, Pen } from './pen';
 import type { Host, Program } from './program';
 
@@ -181,38 +181,43 @@ const drawWall = (pen: Pen, game: BricksGame) => {
   });
 };
 
-export const createBricks = ({ disk, held, play, finger }: Host): Program => {
-  const levels = createLevels(disk, 'bricks', ROOM.w / 2, BAR + 104);
+/** A level's wall, three dots to a brick */
+const drawSmall = (pen: Pen, level: number) => {
+  pen.rect(0, 0, 30, 21, 'black');
+  wallOf(level).forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') pen.rect(x * 3, y * 3, 2, 2, BRICK_INKS[c]); }));
+};
+
+export const createBricks = ({ disk, held, play, finger, pick }: Host): Program => {
+  const levels = createLevels(disk, 'bricks', ROOM.w / 2, BAR + 103, pick);
   let game = newBricks(levels.at());
-  const fresh = () => {
-    levels.reach(levels.at());
-    game = newBricks(levels.at());
-  };
-  /** A locked level is only to look at */
-  const barred = () => game.state === 'waiting' && levels.locked();
+  const fresh = () => { game = newBricks(levels.at()); };
   const go = () => {
     if (game.state === 'over') fresh();
-    else if (!barred()) launch(game);
+    else launch(game);
   };
   return {
     width: ROOM.w,
     height: ROOM.h + BAR,
     fresh,
+    levels: {
+      ...levels,
+      start: level => {
+        levels.reach(level);
+        fresh();
+      },
+      picture: { w: 30, h: 21, draw: drawSmall }
+    },
     loud: true,
     playing: () => game.state === 'playing',
     pad: { ways: ['Left', 'Right'], acts: [{ label: 'Go', key: ' ' }] },
     key: key => {
-      if (game.state === 'waiting' && levels.key(key)) game = newBricks(levels.at());
       if (key === ' ' || key === 'Enter') go();
       // A nudge for a tap; held, it goes on in step
       if (LEFT.includes(key)) moveBat(game, game.bat - 6);
       if (RIGHT.includes(key)) moveBat(game, game.bat + 6);
     },
     pointer: (kind, x, y) => {
-      if (kind === 'down' && game.state === 'waiting' && levels.press(x, y)) {
-        game = newBricks(levels.at());
-        return;
-      }
+      if (kind === 'down' && game.state === 'waiting' && levels.press(x, y)) return;
       moveBat(game, x - batWidth(game) / 2);
       if (kind === 'down') go();
     },
@@ -250,7 +255,7 @@ export const createBricks = ({ disk, held, play, finger }: Host): Program => {
         room.box(Math.round(game.bat), BAT.y, batWidth(game), BAT.h, lit(game.wide) ? 'sky' : 'silver');
         for (const ball of game.balls) room.rect(Math.round(ball.x), Math.round(ball.y), BALL, BALL, lit(game.slow) ? 'lime' : 'white');
         if (game.state === 'playing') return;
-        const start = barred() ? LOCKED : `${finger ? 'Tap' : 'Click or press space'} to ${game.state === 'over' ? 'play again' : 'start'}`;
+        const start = `${finger ? 'Tap' : 'Click or press space'} to ${game.state === 'over' ? 'play again' : 'start'}`;
         if (game.state !== 'waiting') room.middle(game.state === 'over' ? 'Game over' : `Level ${game.level}`, ROOM.w / 2, 88, 'white', true);
         room.middle(start, ROOM.w / 2, game.state === 'waiting' ? 90 : 104, 'silver');
       });

@@ -15,12 +15,25 @@ export interface Host {
   play: (sound: SoundName) => void;
   /** Played with a finger, not a mouse: games take swipes, and say "tap" */
   finger: boolean;
+  /** Opens the level select over it, for a game with `levels` */
+  pick: () => void;
 }
 
 /** What a phone, which has no keys, shows beside the screen: ways to go, and other buttons. Each presses a key */
 export interface Pad {
   ways: readonly ('Left' | 'Right' | 'Up' | 'Down')[];
   acts: readonly { label: string; key: string }[];
+}
+
+/** What the level select shows of a game (levels.ts) */
+export interface Levels {
+  /** The one it is at, and the furthest that can be picked */
+  at: () => number;
+  reached: () => number;
+  /** A new game at that level, waiting to begin */
+  start: (level: number) => void;
+  /** A small picture of a level, and its size: 26 by 30 dots at most */
+  picture: { w: number; h: number; draw: (pen: Pen, level: number) => void };
 }
 
 /**
@@ -46,6 +59,7 @@ export interface Program {
   /** It makes sounds, so its window has a button to turn them off */
   loud?: boolean;
   pad?: Pad;
+  levels?: Levels;
   /** New, in its menu */
   fresh?: () => void;
 }

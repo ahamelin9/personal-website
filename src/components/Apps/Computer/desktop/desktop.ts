@@ -5,6 +5,7 @@
 import { createBricks } from './bricks';
 import { suitSprite } from './cards';
 import { CAPITAL, textWidth } from './font';
+import { choose, chooseByKey, drawSelect, openSelect, targetAt, type Select, type Target } from './levels';
 import { createMines } from './mines';
 import { createNotePad } from './notepad';
 import { createPacMan } from './pacman';
@@ -123,8 +124,8 @@ const ICON = { x: SCREEN.w - 50, y: BAR + 6, w: 48, h: 43 };
 /** Down the right-hand side, five to a column, then the next column in */
 const iconSpot = (i: number) => ({ x: ICON.x - Math.floor(i / 5) * 50, y: ICON.y + (i % 5) * ICON.h, w: ICON.w, h: ICON.h - 3 });
 
-interface OpenWindow { id: ProgramId; program: Program; x: number; y: number; paused?: boolean }
-type TitleBox = 'close' | 'pause' | 'mute';
+interface OpenWindow { id: ProgramId; program: Program; x: number; y: number; paused?: boolean; /** Its level select, while that is open over it */ select?: Select }
+type TitleBox = 'close' | 'pause' | 'mute' | 'levels';
 interface MenuItem { label: string; act: () => void }
 interface Menu { title: string; items: (MenuItem | null)[]; x: number; w: number }
 
@@ -133,6 +134,7 @@ type Hold =
   | { kind: 'title'; dx: number; dy: number }
   | { kind: 'box'; does: TitleBox; inside: boolean }
   | { kind: 'inside'; window: OpenWindow }
+  | { kind: 'level'; window: OpenWindow; target: Target; inside: boolean }
   | { kind: 'icon'; id: ProgramId }
   | { kind: 'menu' };
 
@@ -146,6 +148,9 @@ export interface Front {
   paused: boolean;
   /** It is a game that is going on, or paused */
   canPause: boolean;
+  /** It has levels, and whether its level select is open */
+  canPick: boolean;
+  picking: boolean;
 }
 
 export interface Desktop {
@@ -160,6 +165,8 @@ export interface Desktop {
   /** Pauses the game in front, or goes on with it: whichever it isn't, unless told */
   pause: (on?: boolean) => void;
   mute: () => void;
+  /** Opens the level select of the game in front, or closes it */
+  levels: () => void;
   step: (dt: number) => Stepped;
   draw: (pen: Pen, now?: Date) => void;
   /** On, or off at once */
@@ -188,7 +195,20 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   const close = (w: OpenWindow | undefined) => { windows = windows.filter(o => o !== w); };
   /** Starts it again if it is paused already; only a game that is going on can be */
   const pause = (w: OpenWindow | undefined, on = !w?.paused) => {
-    if (w) w.paused = on && (w.paused || !!w.program.playing?.());
+    // It stays paused under its level select
+    if (w && (on || !w.select)) w.paused = on && (w.paused || !!w.program.playing?.());
+  };
+  /** The game waits under it, and is still paused once it closes, for the player to go on when ready */
+  const pickLevel = (w: OpenWindow | undefined) => {
+    if (!w?.program.levels) return;
+    pause(w, true);
+    w.select = w.select ? undefined : openSelect(w.program.levels);
+  };
+  const chosen = (w: OpenWindow, close: boolean, picked: boolean) => {
+    if (!close) return;
+    w.select = undefined;
+    // A new game has nothing to go on with
+    if (picked) w.paused = false;
   };
   const bringForward = (w: OpenWindow) => {
     // A game waits behind whatever is in front of it
@@ -203,7 +223,8 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     }
     const { create, at } = PROGRAMS[id];
     pause(front(), true);
-    windows.push({ id, program: create({ disk, held, play, finger }), x: at[0], y: at[1] });
+    const w: OpenWindow = { id, program: create({ disk, held, play, finger, pick: () => pickLevel(w) }), x: at[0], y: at[1] };
+    windows.push(w);
   };
   const setPower = (on: boolean) => {
     if (on === (power !== 'off')) return;
@@ -229,11 +250,12 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     }];
     const w = front();
     if (w) {
-      const { fresh } = w.program;
+      const { fresh, levels } = w.program;
       list.push({ title: PROGRAMS[w.id].title, items: [...(fresh ? [{ label: 'New', act: () => {
         w.paused = false;
+        w.select = undefined;
         fresh();
-      } }] : []), { label: 'Close', act: () => close(w) }] });
+      } }] : []), ...(levels ? [{ label: 'Levels', act: () => pickLevel(w) }] : []), { label: 'Close', act: () => close(w) }] });
     }
     let x = 4;
     return list.map(menu => {
@@ -264,17 +286,20 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     return i < 0 ? undefined : i;
   };
   const iconAt = (x: number, y: number) => DESKTOP_ICONS.find((_, i) => inside(x, y, iconSpot(i)));
-  /** The little boxes in its title: close on the left, and a game's pause and sound on the right */
+  /** The little boxes in its title: close on the left, and a game's levels, pause and sound on the right */
   const titleBoxes = (w: OpenWindow) => {
-    const { program: { loud, playing }, x, y } = w, right = x + outer(w).w - 15;
+    const { program: { loud, playing, levels }, x, y } = w, right = x + outer(w).w - 15;
     const list: { does: TitleBox; x: number; y: number; w: number; h: number }[] = [{ does: 'close', x: x + 5, y: y + 3, w: 10, h: 10 }];
     if (loud) list.push({ does: 'mute', x: right, y: y + 3, w: 10, h: 10 });
     if (playing) list.push({ does: 'pause', x: right - 13, y: y + 3, w: 10, h: 10 });
+    if (levels) list.push({ does: 'levels', x: right - 26, y: y + 3, w: 10, h: 10 });
     return list;
   };
   const boxAt = (w: OpenWindow, x: number, y: number) => titleBoxes(w).find(b => inside(x, y, b))?.does;
+  const levelAt = (w: OpenWindow, x: number, y: number) =>
+    w.select && targetAt(w.program.levels!, w.select, w.program.width, w.program.height, x - w.x - EDGE, y - w.y - TITLE - EDGE + 1);
   const toProgram = (w: OpenWindow, kind: PointerKind, x: number, y: number, second: boolean) =>
-    !w.paused && w.program.pointer?.(kind, x - w.x - EDGE, y - w.y - TITLE - EDGE + 1, second);
+    !w.paused && !w.select && w.program.pointer?.(kind, x - w.x - EDGE, y - w.y - TITLE - EDGE + 1, second);
 
   const press = (x: number, y: number, second: boolean) => {
     if (open !== undefined || y < BAR) {
@@ -297,7 +322,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     const box = boxAt(w, x, y);
     if (box) hold = { kind: 'box', does: box, inside: true };
     else if (y < w.y + TITLE + 1) hold = { kind: 'title', dx: x - w.x, dy: y - w.y };
-    else if (w.paused) w.paused = false;
+    else if (w.select) {
+      const target = levelAt(w, x, y);
+      if (target !== undefined) hold = { kind: 'level', window: w, target, inside: true };
+    } else if (w.paused) w.paused = false;
     else {
       hold = { kind: 'inside', window: w };
       toProgram(w, 'down', x, y, second);
@@ -328,8 +356,15 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         if (kind !== 'up' || !hold.inside) break;
         if (hold.does === 'close') close(w);
         else if (hold.does === 'pause') pause(w);
+        else if (hold.does === 'levels') pickLevel(w);
         else mute();
         break;
+      case 'level': {
+        const { window: over, target } = hold;
+        hold.inside = levelAt(over, x, y) === target;
+        if (kind === 'up' && hold.inside) chosen(over, choose(over.program.levels!, over.select!, target), target !== 'back');
+        break;
+      }
       case 'icon':
         if (kind === 'up' && iconAt(x, y) === hold.id) start(hold.id);
         break;
@@ -371,14 +406,18 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         pen.rect(at.x - 1, at.y, 12, 11, 'mist');
         pen.box(at.x, at.y, 10, 10, down ? 'slate' : 'mist', down);
         pen.frame(at.x, at.y, 10, 10, 'black');
-        const sign = at.does === 'close' ? CROSS : at.does === 'mute' ? (disk.muted ? MUTED : SPEAKER) : w.paused ? GO : PAUSE;
+        const sign = at.does === 'close' ? CROSS : at.does === 'mute' ? (disk.muted ? MUTED : SPEAKER) : at.does === 'levels' ? LEVELS : w.paused ? GO : PAUSE;
         // Nothing to pause before it starts or once it is over
-        const idle = at.does === 'pause' && !w.paused && !w.program.playing?.();
+        const idle = at.does === 'pause' && (!!w.select || (!w.paused && !w.program.playing?.()));
         pen.sprite(sign, at.x + 2, at.y + 2, { x: down ? 'white' : idle ? 'silver' : 'black', r: down ? 'white' : 'red' });
       }
     }
-    pen.within(box.x + EDGE, box.y + TITLE + EDGE - 1, w.program.width, w.program.height, w.program.draw);
-    if (!w.paused) return;
+    pen.within(box.x + EDGE, box.y + TITLE + EDGE - 1, w.program.width, w.program.height, pen => {
+      const { select, program: { levels, width, height } } = w;
+      if (select && levels) drawSelect(pen, levels, select, width, height, hold?.kind === 'level' && hold.window === w && hold.inside ? hold.target : undefined);
+      else w.program.draw(pen);
+    });
+    if (!w.paused || w.select) return;
     const middle = Math.round(box.x + box.w / 2), top = Math.round(box.y + box.h / 2) - 14;
     pen.box(middle - 50, top, 100, 36, 'mist');
     pen.frame(middle - 50, top, 100, 36, 'black');
@@ -453,7 +492,11 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       if (!repeat) held.add(plain);
       if (open !== undefined) open = picked = undefined;
       if (!w || (repeat && !w.program.repeats)) return;
-      if (plain === 'p' && w.program.playing) pause(w);
+      if (plain === 'l' && w.program.levels) pickLevel(w);
+      else if (w.select) {
+        if (plain === 'm') mute();
+        else chosen(w, chooseByKey(w.program.levels!, w.select, plain), true);
+      } else if (plain === 'p' && w.program.playing) pause(w);
       else if (plain === 'm' && w.program.loud) mute();
       else if (!w.paused) w.program.key?.(key);
       else if (key === ' ' || key === 'Enter') w.paused = false;
@@ -462,9 +505,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     keysUp: () => held.clear(),
     pause: on => pause(front(), on),
     mute,
+    levels: () => pickLevel(front()),
     step: dt => {
       if (power === 'off') return 'rest';
-      if (power === 'on') return (!front()?.paused && front()?.program.step?.(dt)) || 'rest';
+      if (power === 'on') return (!front()?.paused && !front()?.select && front()?.program.step?.(dt)) || 'rest';
       starting += dt;
       if (starting >= BOOT_SECONDS) power = 'on';
       return 'changed';
@@ -480,7 +524,8 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       const w = front();
       return {
         pad: w?.program.pad, typing: !!w?.program.repeats, loud: !!w?.program.loud, muted: disk.muted,
-        paused: !!w?.paused, canPause: !!w && (!!w.paused || !!w.program.playing?.())
+        paused: !!w?.paused, canPause: !!w && !w.select && (!!w.paused || !!w.program.playing?.()),
+        canPick: !!w?.program.levels, picking: !!w?.select
       };
     }
   };
@@ -490,6 +535,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
 const CROSS = ['x....x', '.x..x.', '..xx..', '..xx..', '.x..x.', 'x....x'];
 const PAUSE = ['xx..xx', 'xx..xx', 'xx..xx', 'xx..xx', 'xx..xx', 'xx..xx'];
 const GO = ['xx....', 'xxxx..', 'xxxxxx', 'xxxxxx', 'xxxx..', 'xx....'];
+const LEVELS = ['xx..xx', 'xx..xx', '......', '......', 'xx..xx', 'xx..xx'];
 const SPEAKER = ['..x..x', '.xx.x.', 'xxx.x.', 'xxx.x.', '.xx.x.', '..x..x'];
 const MUTED = ['r.x..r', '.rx.r.', 'xxrr..', 'xxrr..', '.rx.r.', 'r.x..r'];
 const plainKey = (key: string) => (key.length === 1 ? key.toLowerCase() : key);

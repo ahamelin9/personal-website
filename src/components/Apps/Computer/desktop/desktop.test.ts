@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createBricks } from './bricks';
 import { createDesktop, SCREEN } from './desktop';
 import type { Pen } from './pen';
 import { createDisk } from './program';
@@ -129,7 +130,7 @@ describe('the small desktop', () => {
     // Its button is second from the right of the title
     const { pen } = reader(), signs: number[][] = [];
     desktop.draw({ ...pen, sprite: (rows, x, y) => { if (rows.length === 6) signs.push([x, y]); } });
-    expect(signs).toHaveLength(3);
+    expect(signs).toHaveLength(4);
     const [x, y] = signs[2];
     click(x + 2, y + 2);
     expect(desktop.about().paused).toBe(true);
@@ -141,6 +142,44 @@ describe('the small desktop', () => {
     desktop.key('p');
     icon(6);
     expect(desktop.about().paused).toBe(true);
+  });
+
+  it('opens the level select over a game, which waits under it', () => {
+    const { disk, desktop, click, icon } = make(), said = () => {
+      const { pen, said } = reader();
+      desktop.draw(pen);
+      return said;
+    };
+    disk.levels.bricks = { at: 1, reached: 2 };
+    icon(3);
+    expect(desktop.about()).toMatchObject({ canPick: true, picking: false });
+    desktop.key(' ');
+    desktop.step(0.1);
+    // Its button in the title: the third from the right
+    const { width } = createBricks({ disk, held: new Set(), play: () => {}, finger: false, pick: () => {} });
+    const right = 34 + width + 6;
+    click(right - 36, 36);
+    expect(desktop.about()).toMatchObject({ picking: true, canPause: false });
+    expect(said()).toContain('Pick a level');
+    expect(desktop.step(0.1)).toBe('rest');
+    // Back to the same game, which waits until the player goes on
+    desktop.levels();
+    expect(desktop.about()).toMatchObject({ picking: false, paused: true });
+    expect(said()).toContain('Paused');
+    desktop.key('l');
+    desktop.key('ArrowRight');
+    desktop.key('ArrowRight');
+    desktop.key(' ');
+    expect(said()).toContain('Not reached yet');
+    desktop.key('ArrowLeft');
+    desktop.key(' ');
+    expect(desktop.about()).toMatchObject({ picking: false, paused: false, canPause: false });
+    expect(disk.levels.bricks).toEqual({ at: 2, reached: 2 });
+    // And from the first screen's own button
+    click(34 + 3 + width / 2, 170);
+    expect(desktop.about().picking).toBe(true);
+    icon(0);
+    expect(desktop.about().canPick).toBe(false);
   });
 
   it('is silent once the sound is off, and P and M still write in Note Pad', () => {

@@ -73,6 +73,8 @@ export interface ComputerScene {
   /** Pauses the game in front, or goes on with it */
   pause: () => void;
   mute: () => void;
+  /** Opens the level select of the game in front, or closes it */
+  levels: () => void;
   /** How the sound is doing, for `?sound` */
   sound: () => string;
   /** A button on the page that stands for a key: ' ', a letter or an arrow's name */
@@ -1061,6 +1063,10 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     reset: () => moveTo(facing()),
     pause: () => {
       desktop.pause();
+      changed();
+    },
+    levels: () => {
+      desktop.levels();
       changed();
     },
     sound: () => speaker.report(),

@@ -1,60 +1,138 @@
-// Picking the level a game starts at: any that has been reached before. The
-// ones ahead can be looked at too, with a padlock on them (Alex, 2026-12-29).
-// It shows on a game's first screen, as ◀ Level 3 ▶. Pure but for the pen.
-import type { Pen } from './pen';
-import type { Disk, LevelGame } from './program';
+// Levels: which one a game starts at, and the level select, a grid of them
+// all, with those not reached yet in grey beside a padlock: a look at what is
+// ahead, to play towards (Alex, 2026-12-29). A game has a
+// button for it on its first screen; desktop.ts opens it, over the game. Pure
+// but for the pen.
+import { textWidth } from './font';
+import type { Ink, Pen } from './pen';
+import type { Disk, LevelGame, Levels } from './program';
 
-/** How big it is, in dots. A press may miss it by a little */
-export const PICKER = { w: 84, h: 15 };
-const ARROW = 17, SLACK = 3;
-/** How many levels show, if no more than that have been reached. A game itself goes on for ever */
-const SHOWN = 10;
+const SQUARES = ['xxx.xxx', 'xxx.xxx', 'xxx.xxx', '.......', 'xxx.xxx', 'xxx.xxx', 'xxx.xxx'];
+const LOCK = ['..xxx..', '.x...x.', '.x...x.', 'xxxxxxx', 'xxx.xxx', 'xxx.xxx', 'xxxxxxx'];
 const BACK = ['...x', '..xx', '.xxx', 'xxxx', '.xxx', '..xx', '...x'];
 const ON = BACK.map(row => [...row].reverse().join(''));
-const LOCK = ['..xxx..', '.x...x.', '.x...x.', 'xxxxxxx', 'xxx.xxx', 'xxx.xxx', 'xxxxxxx'];
 
-/** `middle` and `top`: where the game draws it */
-export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: number) => {
+/** The button on a first screen, in dots. A press may miss it by a little */
+const BUTTON = { w: 84, h: 17 }, SLACK = 3;
+
+/** `middle` and `top`: where the game draws its button. `pick` opens the level select */
+export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: number, pick: () => void) => {
   const kept = disk.levels[game];
-  let shown = kept.at;
-  const last = () => Math.max(SHOWN, kept.reached + 1);
-  const show = (level: number) => {
-    shown = Math.min(last(), Math.max(1, level));
-    if (shown <= kept.reached) kept.at = shown;
-  };
   return {
-    /** The one to start at: the last one picked or played. Never a locked one */
+    /** The one to start at: the last one picked or played */
     at: () => kept.at,
-    /** The one showing hasn't been reached, so the game must not begin */
-    locked: () => shown > kept.reached,
-    /** A level has begun, so it can be started from after this */
+    reached: () => kept.reached,
+    /** A level has begun, or was picked, so it can be started from after this */
     reach: (level: number) => {
+      kept.at = level;
       kept.reached = Math.max(kept.reached, level);
-      show(level);
     },
-    /** True if the press was on it */
+    /** True if the press was on the button */
     press: (x: number, y: number) => {
-      if (Math.abs(x - middle) > PICKER.w / 2 + SLACK || y < top - SLACK || y > top + PICKER.h + SLACK) return false;
-      show(shown + (x < middle ? -1 : 1));
-      return true;
-    },
-    /** A number key shows that level. True if it was one */
-    key: (key: string) => {
-      if (!/^[1-9]$/.test(key)) return false;
-      show(Number(key));
+      if (Math.abs(x - middle) > BUTTON.w / 2 + SLACK || y < top - SLACK || y > top + BUTTON.h + SLACK) return false;
+      pick();
       return true;
     },
     draw: (pen: Pen) => {
-      const left = middle - PICKER.w / 2, locked = shown > kept.reached;
-      pen.box(left, top, PICKER.w, PICKER.h, 'white', true);
-      pen.middle(`Level ${shown}`, middle - (locked ? 5 : 0), top + 4, locked ? 'slate' : 'black');
-      if (locked) pen.sprite(LOCK, middle + 15, top + 4, { x: 'slate' });
-      for (const [x, rows, end] of [[left, BACK, shown === 1], [left + PICKER.w - ARROW, ON, shown === last()]] as const) {
-        pen.box(x, top, ARROW, PICKER.h, 'mist');
-        pen.sprite(rows, x + 6, top + 4, { x: end ? 'silver' : 'black' });
-      }
+      const left = Math.round(middle - BUTTON.w / 2);
+      pen.box(left, top, BUTTON.w, BUTTON.h, 'mist');
+      pen.sprite(SQUARES, left + 7, top + 5, { x: 'purple' });
+      pen.middle(`Level ${kept.at}`, left + BUTTON.w / 2 + 8, top + 5, 'black', true);
     }
   };
 };
-/** Said instead of how to start, while a locked level shows */
-export const LOCKED = 'Not reached yet';
+
+// ---- The level select
+const ACROSS = 5, DOWN = 2;
+/** Levels to a page */
+export const PAGE = ACROSS * DOWN;
+const GAP = 2, HEAD = 17, FOOT = 21;
+
+/** The level select while it is open: the page it shows, the level marked, and a locked one that was just pressed */
+export interface Select { page: number; marked: number; refused?: boolean }
+/** What there is to press in it: a level, or a button */
+export type Target = number | 'back' | 'before' | 'after';
+export const openSelect = (levels: Levels): Select => ({ page: Math.floor((levels.at() - 1) / PAGE), marked: levels.at() });
+
+/** The next one to reach always shows, so there is always something ahead */
+const pages = (levels: Levels) => Math.floor(levels.reached() / PAGE) + 1;
+/** The boxes in a window of that size */
+const boxes = (levels: Levels, { page }: Select, width: number, height: number) => {
+  const w = Math.floor((width - 6 + GAP) / ACROSS) - GAP, h = Math.min(58, Math.floor((height - HEAD - FOOT + GAP) / DOWN) - GAP);
+  const left = Math.floor((width - ACROSS * (w + GAP) + GAP) / 2), top = HEAD + Math.floor((height - HEAD - FOOT - DOWN * (h + GAP) + GAP) / 2);
+  const list: { target: Target; x: number; y: number; w: number; h: number }[] = Array.from({ length: PAGE }, (_, i) => (
+    { target: page * PAGE + i + 1, x: left + (i % ACROSS) * (w + GAP), y: top + Math.floor(i / ACROSS) * (h + GAP), w, h }));
+  const foot = { y: height - FOOT + 2, h: FOOT - 4 };
+  list.push({ target: 'back', x: left, w: 48, ...foot });
+  if (page + 1 < pages(levels)) list.push({ target: 'after', x: width - left - 30, w: 30, ...foot });
+  if (page) list.push({ target: 'before', x: width - left - 62, w: 30, ...foot });
+  return list;
+};
+export const targetAt = (levels: Levels, select: Select, width: number, height: number, x: number, y: number) =>
+  boxes(levels, select, width, height).find(b => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h)?.target;
+
+/** Presses something in it. True if it is to close: it was sent back, or a level was picked, which starts */
+export const choose = (levels: Levels, select: Select, target: Target): boolean => {
+  select.refused = false;
+  if (target === 'back') return true;
+  if (target === 'before' || target === 'after') {
+    select.page += target === 'after' ? 1 : -1;
+    select.marked = select.page * PAGE + 1;
+    return false;
+  }
+  select.marked = target;
+  if (target > levels.reached()) {
+    select.refused = true;
+    return false;
+  }
+  levels.start(target);
+  return true;
+};
+const STEPS: Record<string, number> = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1, ArrowUp: -ACROSS, w: -ACROSS, ArrowDown: ACROSS, s: ACROSS };
+/** The same by keyboard, or by the buttons on a phone */
+export const chooseByKey = (levels: Levels, select: Select, key: string): boolean => {
+  if (key === ' ' || key === 'Enter') return choose(levels, select, select.marked);
+  const to = select.marked + (STEPS[key] ?? 0);
+  if (to < 1 || to > pages(levels) * PAGE) return false;
+  Object.assign(select, { marked: to, page: Math.floor((to - 1) / PAGE), refused: false });
+  return false;
+};
+
+/** A level still ahead, in greys: its ground pale, and what stands on it lighter or darker */
+const GREYS: Partial<Record<Ink, Ink>> = { black: 'silver', blue: 'slate', purple: 'slate', orange: 'slate', teal: 'slate', brown: 'slate', green: 'slate', red: 'slate', silver: 'white', yellow: 'white', white: 'white', lime: 'white', sky: 'white' };
+const grey = (ink: Ink): Ink => GREYS[ink] ?? 'mist';
+const greyed = (pen: Pen): Pen => {
+  const rect: Pen['rect'] = (x, y, w, h, ink) => pen.rect(x, y, w, h, grey(ink));
+  // Without the bright edge a box has in colour
+  return { ...pen, rect, box: (x, y, w, h, face) => {
+    rect(x, y, w, h, 'black');
+    rect(x, y, w - 1, h - 1, face);
+  } };
+};
+
+export const drawSelect = (pen: Pen, levels: Levels, select: Select, width: number, height: number, pressed?: Target) => {
+  pen.rect(0, 0, width, height, 'mist');
+  pen.middle(select.refused ? 'Not reached yet' : 'Pick a level', width / 2, 5, select.refused ? 'red' : 'black', true);
+  for (const { target, x, y, w, h } of boxes(levels, select, width, height)) {
+    if (target === 'back') pen.button('Back', x, y, w, h, pressed === target);
+    else if (typeof target === 'string') {
+      pen.box(x, y, w, h, 'mist', pressed === target);
+      pen.sprite(target === 'after' ? ON : BACK, x + 13, y + 5, { x: 'black' });
+    } else {
+      const open = target <= levels.reached(), marked = target === select.marked;
+      pen.box(x, y, w, h, open ? 'white' : 'mist', pressed === target || !open);
+      if (marked) {
+        pen.frame(x, y, w, h, 'purple');
+        pen.frame(x + 1, y + 1, w - 2, h - 2, 'purple');
+      }
+      const under = y + h - 12, { picture } = levels;
+      pen.within(Math.floor(x + (w - picture.w) / 2), Math.floor(y + 3 + (h - 15 - picture.h) / 2), picture.w, picture.h, small => picture.draw(open ? small : greyed(small), target));
+      if (open) pen.middle(`${target}`, x + w / 2, under, 'black', true);
+      else {
+        const left = Math.round(x + (w - 10 - textWidth(`${target}`, false)) / 2);
+        pen.sprite(LOCK, left, under, { x: 'slate' });
+        pen.text(`${target}`, left + 10, under, 'slate');
+      }
+    }
+  }
+};

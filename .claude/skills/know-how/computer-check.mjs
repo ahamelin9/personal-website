@@ -1003,13 +1003,22 @@ const games = async () => {
     await h.icon(6);
     const kept = await t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1'))`);
     t.check('after the page loads again: the score, the note, and the sound still off', score > 0 && kept.best.tetris === score && kept.note === 'm' && (await has('Sound on')), JSON.stringify({ ...kept, score }));
-    // The picker's right arrow: Tetris stands at 40, 22
-    await h.clickDot(120, 143);
+    const picking = () => t.ev(`document.querySelector('${APP} button[aria-label="Levels"]')?.getAttribute('aria-pressed') === 'true'`);
     await h.tapKey('ArrowLeft', 'ArrowLeft');
-    t.check('a level not reached yet is locked, and does not start', !(await has('Pause')));
-    await h.clickDot(57, 143);
+    await h.button('Levels');
+    t.check('the toolbar opens the level select, and the game waits', (await picking()) && !(await has('Pause')) && (await h.still()));
+    await t.shot('computer-levels.png', '.window');
+    await h.tapKey('ArrowRight', 'ArrowRight');
+    await h.tapKey('Space', ' ');
+    t.check('a level not reached yet is locked, and does not start', await picking());
+    await h.button('Levels');
+    t.check('…closed, the game is still there, paused', !(await picking()) && (await has('Go on')));
+    // Its title's own button: the third from the right
+    await h.clickDot(right - 36, 30);
+    await h.tapKey('Space', ' ');
+    t.check('its title\'s button opens it too, and a level reached starts a new game', !(await picking()) && !(await has('Go on')) && !(await has('Pause')));
     await h.tapKey('ArrowLeft', 'ArrowLeft');
-    t.check('…and back at one that has been, it does', await has('Pause'));
+    t.check('…which plays', await has('Pause'));
     await h.icon(0);
     await h.tapKey('KeyN', 'n');
     await sleep(1300);

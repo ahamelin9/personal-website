@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { batWidth, createBricks, launch, moveBalls, moveBat, newBricks, ROOM, WALL, WALLS } from './bricks';
 import { CARD, isRed, rankOf, suitOf, widestName } from './cards';
-import { createLevels } from './levels';
+import { choose, chooseByKey, openSelect, PAGE, targetAt } from './levels';
 import { BOARD, flagSquare, newMines, openSquare } from './mines';
 import { typeKey } from './notepad';
 import { createPacMan, isOpen, mazeOf, MAZES, newPacMan, SIZE, stepPacMan, turnPac, type PacGame, type Way } from './pacman';
@@ -293,48 +293,54 @@ describe('Tetris levels', () => {
 });
 
 describe('Picking a level', () => {
-  const make = () => {
-    const disk = createDisk();
-    return { disk, levels: createLevels(disk, 'bricks', 100, 50) };
-  };
-  it('shows the levels ahead locked, and never starts at one', () => {
-    const { disk, levels } = make();
-    expect(levels.locked()).toBe(false);
-    expect(levels.press(130, 55)).toBe(true);
-    expect(levels.locked()).toBe(true);
-    expect(levels.at()).toBe(1);
-    levels.press(70, 55);
-    expect(levels.locked()).toBe(false);
-    levels.reach(3);
-    expect(disk.levels.bricks).toEqual({ at: 3, reached: 3 });
-    levels.key('2');
-    expect(levels.at()).toBe(2);
-    levels.key('7');
-    expect([levels.at(), levels.locked()]).toEqual([2, true]);
-    // Starting again lower loses nothing
-    levels.reach(2);
-    expect(disk.levels.bricks).toEqual({ at: 2, reached: 3 });
-    expect(levels.press(100, 90)).toBe(false);
-  });
   const host = (reached: number): Host => {
     const disk = createDisk();
     for (const game of Object.values(disk.levels)) Object.assign(game, { reached, at: reached });
-    return { disk, held: new Set<string>(), play: () => {}, finger: false };
+    return { disk, held: new Set<string>(), play: () => {}, finger: false, pick: () => {} };
   };
-  it.each([['Snake', createSnake, 'ArrowUp'], ['Bricks', createBricks, ' '], ['Pac-Man', createPacMan, 'ArrowLeft'], ['Tetris', createTetris, 'ArrowLeft']] as const)('%s begins only at a level that has been reached', (_, create, start) => {
-    const game = create(host(3));
-    game.key!('5');
-    game.key!(start);
-    game.key!(' ');
+  const GAMES = [['Snake', createSnake, 'ArrowUp'], ['Bricks', createBricks, ' '], ['Pac-Man', createPacMan, 'ArrowLeft'], ['Tetris', createTetris, 'ArrowLeft']] as const;
+  it.each(GAMES)('%s starts from the level select only at a level that has been reached', (_, create, start) => {
+    const { disk, ...rest } = host(3), game = create({ disk, ...rest }), levels = game.levels!, select = openSelect(levels);
+    expect(select).toEqual({ page: 0, marked: 3 });
+    expect(choose(levels, select, 4)).toBe(false);
+    expect(select).toMatchObject({ marked: 4, refused: true });
+    expect(levels.at()).toBe(3);
+    expect(choose(levels, select, 2)).toBe(true);
     expect(game.playing!()).toBe(false);
-    game.key!('2');
     game.key!(start);
     expect(game.playing!()).toBe(true);
+    // Starting again lower loses nothing
+    expect(Object.values(disk.levels)).toContainEqual({ at: 2, reached: 3 });
+  });
+  it.each(GAMES)('%s has room for the whole grid, and for a picture in each tile', (_, create) => {
+    const game = create(host(10)), levels = game.levels!, { width, height } = game, found = new Map<unknown, number>();
+    for (let x = 0; x < width; x++) for (let y = 0; y < height; y++) {
+      const target = targetAt(levels, { page: 0, marked: 1 }, width, height, x, y);
+      if (target !== undefined) found.set(target, (found.get(target) ?? 0) + 1);
+    }
+    expect([...found.keys()].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 'after', 'back'].sort());
+    for (let level = 1; level <= PAGE; level++) expect(found.get(level)).toBeGreaterThanOrEqual((levels.picture.w + 2) * (levels.picture.h + 15));
+  });
+  it('turns to the next page only once the last level on this one is reached, and works by keys', () => {
+    const nine = createBricks(host(9)).levels!, ten = createBricks(host(10)).levels!, select = openSelect(ten);
+    expect(targetAt(nine, openSelect(nine), 200, 156, 190, 150)).toBeUndefined();
+    expect(targetAt(ten, select, 200, 156, 190, 150)).toBe('after');
+    expect(chooseByKey(ten, select, 'ArrowRight')).toBe(false);
+    expect(select).toMatchObject({ page: 1, marked: 11 });
+    expect(chooseByKey(ten, select, ' ')).toBe(false);
+    expect(select.refused).toBe(true);
+    chooseByKey(ten, select, 'ArrowUp');
+    expect(select).toMatchObject({ page: 0, marked: 6, refused: false });
+    chooseByKey(ten, select, 'ArrowUp');
+    chooseByKey(ten, select, 'ArrowUp');
+    expect(select.marked).toBe(1);
+    expect(chooseByKey(ten, select, 'Enter')).toBe(true);
+    expect(ten.at()).toBe(1);
   });
   it('starts again at the level it ended on', () => {
     const { disk, ...rest } = host(1), bricks = createBricks({ disk, ...rest });
     disk.levels.bricks = Object.assign(disk.levels.bricks, { reached: 4 });
-    bricks.key!('4');
+    bricks.levels!.start(4);
     for (let life = 0; life < 3; life++) {
       bricks.key!(' ');
       bricks.pointer!('move', 0, 0, false);
@@ -433,7 +439,7 @@ describe('Solitaire', () => {
   });
   it('turns the pack with a tap, and Undo turns it back', () => {
     const heard: string[] = [];
-    const game = createSolitaire({ disk: createDisk(), held: new Set<string>(), play: name => heard.push(name), finger: false });
+    const game = createSolitaire({ disk: createDisk(), held: new Set<string>(), play: name => heard.push(name), finger: false, pick: () => {} });
     const seen = () => {
       let faces = 0;
       const nothing = () => {};
@@ -501,7 +507,7 @@ describe('Swipes', () => {
 });
 
 describe('Snake and Pac-Man under a finger', () => {
-  const host = (finger: boolean) => ({ disk: createDisk(), held: new Set<string>(), play: () => {}, finger });
+  const host = (finger: boolean) => ({ disk: createDisk(), held: new Set<string>(), play: () => {}, finger, pick: () => {} });
   it.each([['Snake', createSnake], ['Pac-Man', createPacMan]] as const)('%s starts with a swipe, and not as the finger lands', (_, create) => {
     const game = create(host(true));
     game.pointer!('down', 100, 60, false);
