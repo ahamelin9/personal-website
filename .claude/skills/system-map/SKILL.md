@@ -252,9 +252,8 @@ Spotify doesn't accept `localhost` redirect URIs, which is why dev runs on
   the old address.
 - `npx wrangler pages deployment list --project-name old-macos` shows recent
   deploys (Alex's Mac is signed in).
-- Pages appears to deploy on every push to `main`. The commit `c7960c8`
-  ("retrigger Cloudflare Pages deploy") was an empty push made just to start
-  a deploy.
+- Pages deploys on every push to `main`, and is live in about two minutes. For
+  a moment after, one address can still serve the old copy: ask again.
 - The build is `tsc -b && vite build`, so a type error fails the deploy.
   Run `npx tsc -b` before saying something is ready.
 - **A monthly job commits to `main` by itself** (New Species' list:

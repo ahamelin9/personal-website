@@ -216,7 +216,8 @@ true of it (Alex, 2026-12-28).
 `know-how/computer-check.mjs` (`npm run check -- computer`; know-how,
 `feature-checks.md`), and unit tests beside the code. Touch and speed on a
 real phone, Safari, and how the sounds sound can't be proved there: ask Alex to
-try them.
+try them. Know-how's `feature-checks.md` has what only a real iPhone showed, and
+`?sound`, which has Computer say how its sound is doing.
 
 ## 8. Decisions
 
@@ -263,3 +264,5 @@ try them.
 - **A Wii banner of its own** (`themes.md`, section 3): a picture or short
   loop, not live 3D, or the Wii Menu would load three for everyone.
 - Remembering the case colour.
+- The piano's keys marked with their notes' names (C, D, E), as a third choice
+  beside the computer keyboard's letters and none.

@@ -245,8 +245,9 @@ What only a real iPhone showed (Alex, 2026-12-28):
 - **The silent switch mutes a page's Web Audio**, though not an `<audio>`.
   `navigator.audioSession.type = 'playback'` says it is music (`speaker.ts`).
   It stops other apps' music, so only the piano and the record ask for it.
-- **The piano was silent on Alex's iPhone, switch or no switch.** Not proved
-  why, as there was no phone to look into. What Apple's engine showed
+- **The piano was silent on Alex's iPhone, switch or no switch.** Fixed: Alex
+  heard it on the phone the same day. Several changes went in at once, so which
+  one did it isn't known: keep them all. What Apple's engine showed
   (`webkit-run.swift`): a context made as a finger *lands* is `interrupted`
   with its clock still, since only a finger that *lifts* gives leave. So
   `speaker.ts` makes it only when `navigator.userActivation` says so, and

@@ -18,7 +18,10 @@ const level = async ms => { let top = 0; const end = Date.now() + ms, d = new Fl
 const press = l => { const b = [...document.querySelectorAll('.computer-app button')].find(b => (b.getAttribute('aria-label') ?? b.textContent).trim() === l); b?.click(); return !!b; };
 await until(() => document.querySelector('.dock-item, .dock [data-window-ids], .dock button'));
 const icon = [...document.querySelectorAll('.dock *')].find(e => /^Computer$/.test(e.getAttribute('aria-label') ?? e.textContent.trim())); icon.click(); 
-await sleep(6000);
+// Its 3D code has to come down first, and the Piano button is off until then
+const ready = await until(() => [...document.querySelectorAll('.computer-app button')].some(b => b.textContent === 'Piano' && !b.disabled), 25000);
+if (!ready) return 'Computer never got ready';
+await sleep(1500);
 
 const real = l => { const r = [...document.querySelectorAll('.computer-app button')].find(b => (b.getAttribute('aria-label') ?? b.textContent).trim() === l).getBoundingClientRect(); return webkit.messageHandlers.click.postMessage([r.x + r.width / 2, r.y + r.height / 2]); };
 const say = async w => { const c = window.__context, was = c?.currentTime; await sleep(300); out.push(w + ': ' + c?.state + '@' + c?.sampleRate + ' clock ' + (c && c.currentTime > was ? 'moving' : 'STILL')); };
