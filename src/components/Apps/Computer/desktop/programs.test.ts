@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { launch, moveBall, moveBat, newBricks, ROOM } from './bricks';
+import { batWidth, createBricks, launch, moveBalls, moveBat, newBricks, ROOM, WALL, WALLS } from './bricks';
+import { CARD, isRed, rankOf, suitOf, widestName } from './cards';
+import { createLevels } from './levels';
 import { BOARD, flagSquare, newMines, openSquare } from './mines';
 import { typeKey } from './notepad';
-import { createPacMan, isOpen, MAZE, newPacMan, SIZE, stepPacMan, turnPac, type PacGame, type Way } from './pacman';
+import { createPacMan, isOpen, mazeOf, MAZES, newPacMan, SIZE, stepPacMan, turnPac, type PacGame, type Way } from './pacman';
 import { blankPaper, fill, PAPER, stroke } from './paint';
-import { createDisk } from './program';
-import { createSnake, FIELD, moveSnake, newSnake, turnSnake } from './snake';
+import { createDisk, type Host } from './program';
+import { APPLES, createSnake, FIELD, isWall, moveSnake, newSnake, SNAKE_LEVELS, turnSnake } from './snake';
+import { bestPlace, canMove, cardsAt, cardTop, createSolitaire, deal, draw, finish, isEasy, isWon, move, type Place, type Table } from './solitaire';
 import { createSwipes } from './swipe';
-import { keep, newTetris, shift, slam, squares, stepTetris, turn, WELL } from './tetris';
+import { COLOURS, createTetris, keep, levelOf, newTetris, shift, slam, squares, stepTetris, turn, WELL } from './tetris';
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -16,7 +19,7 @@ const seeded = (seed: number) => () => {
 
 describe('Snake', () => {
   it('eats, grows and scores', () => {
-    const game = newSnake(() => 0);
+    const game = newSnake(1, () => 0);
     game.food = { x: 9, y: 8 };
     game.state = 'playing';
     moveSnake(game, () => 0);
@@ -24,7 +27,7 @@ describe('Snake', () => {
     expect(game.body).toHaveLength(5);
   });
   it('never turns back into its own neck, and keeps two quick turns', () => {
-    const game = newSnake(() => 0);
+    const game = newSnake(1, () => 0);
     turnSnake(game, { x: -1, y: 0 });
     expect(game.turns).toHaveLength(0);
     turnSnake(game, { x: 0, y: -1 });
@@ -33,40 +36,116 @@ describe('Snake', () => {
     expect(game.turns).toEqual([{ x: 0, y: -1 }, { x: -1, y: 0 }]);
   });
   it('ends at the wall and on itself, but may follow its own tail', () => {
-    const game = newSnake(() => 0);
+    const game = newSnake(1, () => 0);
     game.state = 'playing';
     for (let i = 0; i < FIELD.w; i++) moveSnake(game);
     expect(game.state).toBe('over');
-    const ring = newSnake(() => 0);
+    const ring = newSnake(1, () => 0);
     ring.body = [{ x: 5, y: 5 }, { x: 6, y: 5 }, { x: 6, y: 6 }, { x: 5, y: 6 }];
     ring.state = 'playing';
     ring.going = { x: 0, y: 1 };
     moveSnake(ring);
     expect(ring.state).toBe('playing');
   });
+  it('goes to a new level after enough apples, short again, and keeps the score', () => {
+    const game = newSnake(1, seeded(5));
+    game.state = 'playing';
+    for (let i = 0; i < APPLES; i++) {
+      game.food = { x: game.body[0].x + 1, y: 8 };
+      moveSnake(game, seeded(i + 1));
+    }
+    expect(game).toMatchObject({ level: 2, score: APPLES, eaten: 0, state: 'ready' });
+    expect(game.body).toHaveLength(4);
+    // The last keys of the level before don't turn it
+    turnSnake(game, { x: 0, y: 1 });
+    expect(game).toMatchObject({ state: 'ready', turns: [] });
+  });
+  it.each(Array.from({ length: SNAKE_LEVELS }, (_, i) => i + 1))('has a level %i with a clear start, no dead ends, and every square in reach', level => {
+    const near = ({ x, y }: { x: number; y: number }) => [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter(s => !isWall(level, s));
+    for (let x = 5; x < 16; x++) expect(isWall(level, { x, y: 8 })).toBe(false);
+    const seen = new Set(['5 8']), todo = [{ x: 5, y: 8 }];
+    for (let spot = todo.pop(); spot; spot = todo.pop()) for (const s of near(spot)) if (!seen.has(`${s.x} ${s.y}`)) {
+      seen.add(`${s.x} ${s.y}`);
+      todo.push(s);
+    }
+    for (let y = 0; y < FIELD.h; y++) for (let x = 0; x < FIELD.w; x++) {
+      if (isWall(level, { x, y })) continue;
+      expect(seen.has(`${x} ${y}`), `${x} ${y}`).toBe(true);
+      expect(near({ x, y }).length, `${x} ${y}`).toBeGreaterThan(1);
+    }
+    for (let i = 0; i < 40; i++) expect(isWall(level, newSnake(level, seeded(i + 1)).food)).toBe(false);
+  });
 });
 
 describe('Bricks', () => {
+  const never = () => 1;
   it('loses a life when the ball gets past, and ends after three', () => {
     const game = newBricks();
     for (let life = 2; life >= 0; life--) {
       launch(game);
-      Object.assign(game.ball, { x: 5, y: ROOM.h - 1, vx: 0, vy: 100 });
-      moveBall(game, 0.1);
+      Object.assign(game.balls[0], { x: 5, y: ROOM.h - 1, vx: 0, vy: 100 });
+      moveBalls(game, 0.1);
       expect(game.lives).toBe(life);
     }
     expect(game.state).toBe('over');
   });
-  it('can be cleared by a bat that follows the ball, which stays in the room', () => {
-    const game = newBricks(), chance = seeded(7);
-    for (let i = 0; i < 60 * 600 && game.level === 1; i++) {
-      launch(game);
-      moveBat(game, game.ball.x - 14 + (chance() - 0.5) * 24);
-      moveBall(game, 1 / 60);
-      expect(game.ball.x).toBeGreaterThanOrEqual(0);
-      expect(game.ball.x).toBeLessThanOrEqual(ROOM.w - 5);
+  it('has walls that fit, above the writing', () => {
+    for (const wall of WALLS) {
+      expect(wall.length).toBeLessThanOrEqual(7);
+      for (const row of wall) expect(row).toMatch(new RegExp(`^[royslpv#.]{${WALL.columns}}$`));
     }
-    expect(game).toMatchObject({ level: 2, lives: 3 });
+  });
+  it.each(WALLS.map((_, i) => i + 1))('level %i can be cleared by a bat that follows the ball, which stays in the room', level => {
+    const game = newBricks(level), chance = seeded(7);
+    for (let i = 0; i < 60 * 900 && game.level === level; i++) {
+      launch(game);
+      const next = game.balls.reduce((low, b) => (b.y > low.y ? b : low));
+      moveBat(game, next.x + 2.5 - batWidth(game) / 2 + (chance() - 0.5) * 24);
+      moveBalls(game, 1 / 60, chance);
+      for (const ball of game.balls) {
+        expect(ball.x).toBeGreaterThanOrEqual(0);
+        expect(ball.x).toBeLessThanOrEqual(ROOM.w - 5);
+      }
+    }
+    expect(game).toMatchObject({ level: level + 1, state: 'ready', prizes: [] });
+  });
+  it('takes two hits to break silver', () => {
+    const game = newBricks(4), at = 6 * WALL.columns;
+    expect(game.wall[at]).toBe(2);
+    launch(game);
+    for (const left of [1, 0]) {
+      game.balls = [{ x: 8, y: WALL.top + 7 * WALL.h + 1, vx: 0, vy: -200 }];
+      moveBalls(game, 0.016, never);
+      expect(game.wall[at]).toBe(left);
+    }
+  });
+  it('gives what is caught: a wider bat for a while, another ball, a slower one', () => {
+    const game = newBricks();
+    const drop = (kind: 'wide' | 'ball' | 'slow') => {
+      game.balls = [{ x: 100, y: 100, vx: 0, vy: 0.001 }];
+      game.prizes = [{ x: game.bat + 5, y: 125, kind }];
+      moveBalls(game, 0.1, never);
+      expect(game.prizes).toHaveLength(0);
+    };
+    launch(game);
+    const narrow = batWidth(game);
+    drop('wide');
+    expect(batWidth(game)).toBeGreaterThan(narrow);
+    drop('slow');
+    expect(game.slow).toBeGreaterThan(0);
+    drop('ball');
+    expect(game.balls).toHaveLength(2);
+    // One lost of two is no life lost
+    game.balls[0].y = ROOM.h + 1;
+    moveBalls(game, 0.01, never);
+    expect(game).toMatchObject({ lives: 3, state: 'playing' });
+    moveBalls(game, 13, never);
+    expect(game).toMatchObject({ wide: 0, slow: 0 });
+    expect(batWidth(game)).toBe(narrow);
+    // Missed, it is gone
+    game.prizes = [{ x: game.bat > 90 ? 0 : 180, y: 140, kind: 'wide' }];
+    moveBalls(game, 1, never);
+    expect(game).toMatchObject({ prizes: [], wide: 0 });
   });
 });
 
@@ -80,7 +159,7 @@ describe('Pac-Man', () => {
       const next: typeof edge = [];
       for (const { x, y, first, way } of edge) {
         const nx = (x + way.x + SIZE.w) % SIZE.w, ny = y + way.y;
-        if (!isOpen(nx, ny) || seen.has(`${nx} ${ny}`)) continue;
+        if (!isOpen(mazeOf(game.level), nx, ny) || seen.has(`${nx} ${ny}`)) continue;
         seen.add(`${nx} ${ny}`);
         if (game.dots[ny * SIZE.w + nx]) return first;
         for (const w of WAYS) next.push({ x: nx, y: ny, first, way: w });
@@ -89,41 +168,54 @@ describe('Pac-Man', () => {
     }
     return { x: 0, y: 0 };
   };
-  const playing = () => {
-    const game = newPacMan();
+  const playing = (level = 1) => {
+    const game = newPacMan(level);
     turnPac(game, { x: -1, y: 0 });
     while (game.state !== 'playing') stepPacMan(game, 0.05);
     return game;
   };
 
-  it('has a maze the same both ways, whose every dot can be reached', () => {
-    for (const row of MAZE) {
+  it.each(MAZES.map((_, i) => i + 1))('has a maze %i the same both ways, without dead ends, whose every dot can be reached', level => {
+    const maze = mazeOf(level);
+    expect(maze).toHaveLength(SIZE.h);
+    expect([...maze.join('')].filter(c => c === 'o')).toHaveLength(4);
+    maze.forEach((row, y) => {
       expect(row).toHaveLength(SIZE.w);
       expect([...row].reverse().join('')).toBe(row);
-    }
-    const game = playing();
+      for (let x = 0; x < SIZE.w; x++) {
+        if (!isOpen(maze, x, y)) continue;
+        expect(WAYS.filter(w => isOpen(maze, x + w.x, y + w.y)).length, `${x} ${y}`).toBeGreaterThan(1);
+        // Nor a wide open square, which looks like a room
+        expect([[1, 0], [0, 1], [1, 1]].every(([dx, dy]) => x + dx < SIZE.w && isOpen(maze, x + dx, y + dy)), `${x} ${y}`).toBe(false);
+      }
+    });
+    const game = playing(level);
+    // Enough for both fruits
+    expect(game.dots.filter(Boolean).length).toBeGreaterThan(120);
     for (let i = 0; i < 6000 && game.state === 'playing'; i++) {
       for (const ghost of game.ghosts) Object.assign(ghost, { mood: 'home', x: 9, y: 9, gone: 0 });
       game.clock = 0;
       // A quarter of a square at a time, so it stops at every one to look
       if (!game.pac.gone) turnPac(game, toDot(game));
-      stepPacMan(game, 1 / 28);
+      stepPacMan(game, 1 / 28 / (1 + 0.6 * Math.min(1.5, 0.25 * (level - 1)) / 7));
     }
     expect(game.state).toBe('cleared');
     for (let i = 0; i < 40; i++) stepPacMan(game, 0.05);
-    expect(game.level).toBe(2);
+    expect(game.level).toBe(level + 1);
     expect(game.dots.some(Boolean)).toBe(true);
   });
-  it('is caught three times by ghosts that all come out, and never leave the maze', () => {
-    const game = playing(), chance = seeded(3), out = new Set<string>();
-    for (let i = 0; i < 20000 && game.state !== 'over'; i++) {
+  it.each(MAZES.map((_, i) => i + 1))('is caught every time in maze %i by ghosts that all come out, and never leave it', level => {
+    const game = playing(level), maze = mazeOf(level), chance = seeded(3), out = new Set<string>();
+    // Enough lives that one of them lasts until the fourth ghost is due
+    game.lives = 60;
+    for (let i = 0; i < 100000 && game.state !== 'over'; i++) {
       if (i % 9 === 0) turnPac(game, WAYS[Math.floor(chance() * 4)]);
       stepPacMan(game, 0.04, chance);
       for (const g of game.ghosts) {
         if (g.mood === 'out') out.add(g.name);
-        expect(isOpen(g.x, g.y, true)).toBe(true);
+        expect(isOpen(maze, g.x, g.y, true)).toBe(true);
       }
-      expect(isOpen(game.pac.x, game.pac.y)).toBe(true);
+      expect(isOpen(maze, game.pac.x, game.pac.y)).toBe(true);
     }
     expect(game).toMatchObject({ state: 'over', lives: 0 });
     expect(out.size).toBe(4);
@@ -146,7 +238,7 @@ describe('Pac-Man', () => {
 
 describe('Tetris', () => {
   const start = (seed = 1) => {
-    const game = newTetris(seeded(seed));
+    const game = newTetris(1, seeded(seed));
     game.state = 'playing';
     return game;
   };
@@ -185,6 +277,178 @@ describe('Tetris', () => {
     const game = start();
     for (let i = 0; i < 40 && game.state === 'playing'; i++) slam(game);
     expect(game.state).toBe('over');
+  });
+});
+
+describe('Tetris levels', () => {
+  it('begins at the level picked, and goes up every ten rows', () => {
+    const game = newTetris(4, seeded(1));
+    expect(levelOf(game)).toBe(4);
+    game.lines = 10;
+    expect(levelOf(game)).toBe(5);
+  });
+  it('never gives two pieces the same colour', () => {
+    for (const set of COLOURS) expect(new Set(set).size).toBe(7);
+  });
+});
+
+describe('Picking a level', () => {
+  const make = () => {
+    const disk = createDisk();
+    return { disk, levels: createLevels(disk, 'bricks', 100, 50) };
+  };
+  it('shows the levels ahead locked, and never starts at one', () => {
+    const { disk, levels } = make();
+    expect(levels.locked()).toBe(false);
+    expect(levels.press(130, 55)).toBe(true);
+    expect(levels.locked()).toBe(true);
+    expect(levels.at()).toBe(1);
+    levels.press(70, 55);
+    expect(levels.locked()).toBe(false);
+    levels.reach(3);
+    expect(disk.levels.bricks).toEqual({ at: 3, reached: 3 });
+    levels.key('2');
+    expect(levels.at()).toBe(2);
+    levels.key('7');
+    expect([levels.at(), levels.locked()]).toEqual([2, true]);
+    // Starting again lower loses nothing
+    levels.reach(2);
+    expect(disk.levels.bricks).toEqual({ at: 2, reached: 3 });
+    expect(levels.press(100, 90)).toBe(false);
+  });
+  const host = (reached: number): Host => {
+    const disk = createDisk();
+    for (const game of Object.values(disk.levels)) Object.assign(game, { reached, at: reached });
+    return { disk, held: new Set<string>(), play: () => {}, finger: false };
+  };
+  it.each([['Snake', createSnake, 'ArrowUp'], ['Bricks', createBricks, ' '], ['Pac-Man', createPacMan, 'ArrowLeft'], ['Tetris', createTetris, 'ArrowLeft']] as const)('%s begins only at a level that has been reached', (_, create, start) => {
+    const game = create(host(3));
+    game.key!('5');
+    game.key!(start);
+    game.key!(' ');
+    expect(game.playing!()).toBe(false);
+    game.key!('2');
+    game.key!(start);
+    expect(game.playing!()).toBe(true);
+  });
+  it('starts again at the level it ended on', () => {
+    const { disk, ...rest } = host(1), bricks = createBricks({ disk, ...rest });
+    disk.levels.bricks = Object.assign(disk.levels.bricks, { reached: 4 });
+    bricks.key!('4');
+    for (let life = 0; life < 3; life++) {
+      bricks.key!(' ');
+      bricks.pointer!('move', 0, 0, false);
+      for (let i = 0; i < 600 && bricks.playing!(); i++) bricks.step!(0.05);
+    }
+    bricks.key!(' ');
+    expect(bricks.playing!()).toBe(false);
+    expect(disk.levels.bricks).toEqual({ at: 4, reached: 4 });
+  });
+});
+
+describe('Solitaire', () => {
+  const all = (t: Table) => [...t.pack, ...t.waste, ...t.homes.flatMap((n, suit) => Array.from({ length: n }, (_, i) => suit * 13 + i)), ...t.columns.flatMap(c => [...c.down, ...c.up])].sort((a, b) => a - b);
+  const whole = Array.from({ length: 52 }, (_, i) => i);
+  const column = (i: number, from = 0): Place => ({ at: 'column', column: i, from });
+  const [spade, heart] = [0, 13];
+  const empty = (): Table => ({ pack: [], waste: [], homes: [0, 0, 0, 0], columns: Array.from({ length: 7 }, () => ({ down: [], up: [] })) });
+
+  it('deals 28 cards into seven columns, only the last of each open', () => {
+    const t = deal(seeded(4));
+    expect(t.columns.map(c => [c.down.length, c.up.length])).toEqual([0, 1, 2, 3, 4, 5, 6].map(n => [n, 1]));
+    expect(t.pack).toHaveLength(24);
+    expect(all(t)).toEqual(whole);
+  });
+  it('goes through the pack one at a time, and round again in the same order', () => {
+    const t = deal(seeded(4)), order = [...t.pack].reverse();
+    for (const card of order) {
+      draw(t);
+      expect(t.waste.at(-1)).toBe(card);
+    }
+    draw(t);
+    expect(t).toMatchObject({ waste: [], pack: [...order].reverse() });
+  });
+  it('builds down in turns of red and black, and only a king on nothing', () => {
+    const t = empty();
+    t.columns[0].up = [heart + 11];
+    t.columns[1] = { down: [spade + 1], up: [spade + 10, heart + 9] };
+    t.columns[2].up = [spade + 11];
+    expect(canMove(t, column(1), column(2))).toBe(false);
+    expect(canMove(t, column(1), column(3))).toBe(false);
+    expect(move(t, column(1), column(0))).toBe(true);
+    expect(t.columns[0].up).toEqual([heart + 11, spade + 10, heart + 9]);
+    expect(t.columns[1]).toEqual({ down: [], up: [spade + 1] });
+    t.waste = [spade + 12];
+    expect(move(t, { at: 'waste' }, column(3))).toBe(true);
+    expect(bestPlace(t, column(3))).toBeUndefined();
+  });
+  it('sends a suit home from its ace up, and lets a card come back', () => {
+    const t = empty();
+    t.waste = [heart + 1, heart];
+    t.columns[0].up = [spade + 2];
+    expect(bestPlace(t, { at: 'waste' })).toEqual({ at: 'home', suit: 1 });
+    expect(move(t, { at: 'waste' }, { at: 'home', suit: 0 })).toBe(false);
+    expect(move(t, { at: 'waste' }, { at: 'home', suit: 1 })).toBe(true);
+    expect(move(t, { at: 'waste' }, { at: 'home', suit: 1 })).toBe(true);
+    expect(move(t, { at: 'home', suit: 1 }, column(0))).toBe(true);
+    expect(t.homes).toEqual([0, 1, 0, 0]);
+  });
+  it('never loses a card whatever is done, and can be won by a simple player', () => {
+    let won = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const t = deal(seeded(seed));
+      for (let idle = 0; idle < 60 && !isWon(t) && !isEasy(t);) {
+        const places: Place[] = [{ at: 'waste' }, ...t.columns.flatMap((c, i): Place[] => (c.up.length ? [column(i, c.up.length - 1), column(i)] : []))];
+        const from = places.find(p => {
+          const to = bestPlace(t, p);
+          // On to another column only if that turns a card over, or uses one of the pack's
+          return to && (to.at === 'home' || p.at === 'waste' || (p.at === 'column' && !p.from && t.columns[p.column].down.length));
+        });
+        if (from) {
+          move(t, from, bestPlace(t, from)!);
+          idle = 0;
+        } else {
+          draw(t);
+          idle++;
+        }
+        for (const c of t.columns) c.up.forEach((card, i) => {
+          if (i) expect(isRed(card) !== isRed(c.up[i - 1]) && rankOf(card) === rankOf(c.up[i - 1]) - 1).toBe(true);
+        });
+      }
+      expect(all(t)).toEqual(whole);
+      if (!isEasy(t) && !isWon(t)) continue;
+      won++;
+      // With every card open it finishes by itself
+      for (let i = 0; i < 2000 && !isWon(t); i++) finish(t);
+      expect(isWon(t)).toBe(true);
+    }
+    expect(won).toBeGreaterThan(5);
+  });
+  it('fits the longest column there can be, and every name on its card', () => {
+    const longest = { down: Array(6).fill(0) as number[], up: Array.from({ length: 13 }, (_, i) => i) };
+    expect(cardTop(longest, 12) + CARD.h).toBeLessThanOrEqual(200);
+    expect(cardTop(longest, 1) - cardTop(longest, 0)).toBeGreaterThanOrEqual(7);
+    expect(3 + widestName()).toBeLessThan(CARD.w - 10);
+    expect([suitOf(51), rankOf(51), cardsAt(empty(), { at: 'home', suit: 0 })]).toEqual([3, 13, []]);
+  });
+  it('turns the pack with a tap, and Undo turns it back', () => {
+    const heard: string[] = [];
+    const game = createSolitaire({ disk: createDisk(), held: new Set<string>(), play: name => heard.push(name), finger: false });
+    const seen = () => {
+      let faces = 0;
+      const nothing = () => {};
+      const pen: Parameters<typeof game.draw>[0] = { rect: nothing, frame: nothing, box: nothing, text: nothing, middle: nothing, button: nothing, sprite: nothing, picture: () => { faces++; }, within: (_x, _y, _w, _h, paint) => paint(pen) };
+      game.draw(pen);
+      return faces;
+    };
+    const before = seen();
+    game.pointer!('down', 10.3, 10.3, false);
+    game.pointer!('up', 10.3, 10.3, false);
+    expect(seen()).toBe(before + 1);
+    game.pointer!('down', 85, 20, false);
+    game.pointer!('up', 85, 20, false);
+    expect(seen()).toBe(before);
+    expect(heard).toEqual(['turn', 'turn']);
   });
 });
 

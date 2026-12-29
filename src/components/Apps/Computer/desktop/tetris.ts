@@ -1,5 +1,7 @@
 // Tetris: turn the falling pieces, fill whole rows. The rules are plain
-// functions, apart from the drawing.
+// functions, apart from the drawing. The well stays empty at every level: only
+// the pieces' colours change, and the speed (Alex, 2026-12-29).
+import { createLevels, LOCKED } from './levels';
 import type { Ink, Pen } from './pen';
 import type { Host, Program } from './program';
 
@@ -18,6 +20,14 @@ const PIECES = {
 } as const satisfies Record<string, { ink: Ink; rows: string[] }>;
 export type PieceId = keyof typeof PIECES;
 const IDS = Object.keys(PIECES) as PieceId[];
+/** The pieces' colours at each level, in the order above, then round again */
+export const COLOURS: Ink[][] = [
+  Object.values(PIECES).map(p => p.ink),
+  ['pink', 'white', 'orange', 'teal', 'purple', 'sky', 'yellow'],
+  ['lime', 'yellow', 'green', 'teal', 'sky', 'brown', 'white'],
+  ['yellow', 'orange', 'red', 'pink', 'brown', 'white', 'purple'],
+  ['sky', 'white', 'blue', 'teal', 'purple', 'silver', 'pink']
+];
 
 export interface Falling { id: PieceId; x: number; y: number; turns: number }
 export interface TetrisGame {
@@ -30,6 +40,8 @@ export interface TetrisGame {
   /** One swap for each piece */
   swapped: boolean;
   score: number;
+  /** The level it began at, and the rows filled since */
+  from: number;
   lines: number;
   state: 'waiting' | 'playing' | 'clearing' | 'over';
   /** Full rows, shown for a moment before they go */
@@ -45,7 +57,8 @@ export interface TetrisGame {
 }
 
 type Chance = () => number;
-export const levelOf = (game: TetrisGame) => 1 + Math.floor(game.lines / 10);
+export const levelOf = (game: TetrisGame) => game.from + Math.floor(game.lines / 10);
+const inkOf = (game: TetrisGame, id: PieceId) => COLOURS[(levelOf(game) - 1) % COLOURS.length][IDS.indexOf(id)];
 
 /** The squares a piece fills */
 export const squares = ({ id, x, y, turns }: Falling) => {
@@ -79,10 +92,10 @@ const bringNext = (game: TetrisGame, chance: Chance) => {
 };
 const emptyRow = () => Array<PieceId | undefined>(WELL.w).fill(undefined);
 
-export const newTetris = (chance: Chance = Math.random): TetrisGame => {
+export const newTetris = (from = 1, chance: Chance = Math.random): TetrisGame => {
   const [first, ...queue] = [...bag(chance), ...bag(chance)];
   return {
-    well: Array.from({ length: WELL.h }, emptyRow), piece: drop(first), queue, swapped: false, score: 0, lines: 0,
+    well: Array.from({ length: WELL.h }, emptyRow), piece: drop(first), queue, swapped: false, score: 0, from, lines: 0,
     state: 'waiting', full: [], fall: 0, rest: 0, clock: 0, fidgets: 0, landed: 0
   };
 };
@@ -187,19 +200,20 @@ const BUTTONS = [
 ] as const;
 const BUTTON = { w: 31, h: 18 };
 
-const drawPreview = (pen: Pen, id: PieceId | undefined, x: number, y: number) => {
+const drawPreview = (pen: Pen, game: TetrisGame, id: PieceId | undefined, x: number, y: number) => {
   pen.box(x, y, 64, 25, 'black', true);
   if (!id) return;
   const cells = squares({ id, x: 0, y: 0, turns: 0 }), xs = cells.map(s => s.x), ys = cells.map(s => s.y);
   const left = x + 32 - ((Math.min(...xs) + Math.max(...xs) + 1) * CELL) / 2, top = y + 12.5 - ((Math.min(...ys) + Math.max(...ys) + 1) * CELL) / 2;
-  for (const s of cells) pen.box(Math.round(left) + s.x * CELL, Math.round(top) + s.y * CELL, CELL, CELL, PIECES[id].ink);
+  for (const s of cells) pen.box(Math.round(left) + s.x * CELL, Math.round(top) + s.y * CELL, CELL, CELL, inkOf(game, id));
 };
 
 /** Held to one side, a piece waits this long and then slides a square this often; down has no wait */
 const SLIDE = { wait: 0.17, each: 0.045 };
 
 export const createTetris = ({ disk, held, play, finger }: Host): Program => {
-  let game = newTetris(), down: string | undefined;
+  const levels = createLevels(disk, 'tetris', WIDE / 2, FRAME + 97);
+  let game = newTetris(levels.at()), down: string | undefined;
   /** The side last asked for, and seconds until it slides again that way, and down */
   let side: -1 | 1 = 1, sideIn = 0, downIn = 0;
   const isHeld = (way: 'Left' | 'Right' | 'Down', letter: string) => held.has(`Arrow${way}`) || held.has(letter) || down === way;
@@ -220,7 +234,12 @@ export const createTetris = ({ disk, held, play, finger }: Host): Program => {
     else if (game.full.length) play(game.full.length === 4 ? 'four' : 'row');
     else play('land');
   };
-  const fresh = () => { game = newTetris(); };
+  const fresh = () => {
+    levels.reach(levels.at());
+    game = newTetris(levels.at());
+  };
+  /** A locked level is only to look at */
+  const barred = () => game.state === 'waiting' && levels.locked();
   /** Anything starts it, or starts it again; true if that is all it did */
   const begin = () => {
     if (game.state === 'over') {
@@ -228,6 +247,7 @@ export const createTetris = ({ disk, held, play, finger }: Host): Program => {
       return true;
     }
     if (game.state !== 'waiting') return false;
+    if (barred()) return true;
     game.state = 'playing';
     sideIn = downIn = SLIDE.wait;
     return true;
@@ -261,10 +281,15 @@ export const createTetris = ({ disk, held, play, finger }: Host): Program => {
     key: key => {
       const act = doing[key.length === 1 ? key.toLowerCase() : key];
       if (game.state === 'over' && key !== ' ' && key !== 'Enter') return;
+      if (game.state === 'waiting' && levels.key(key)) game = newTetris(levels.at());
       if ((act || key === 'Enter') && !begin()) act?.();
     },
     pointer: (kind, x, y) => {
       if (kind === 'up') down = undefined;
+      if (kind === 'down' && game.state === 'waiting' && levels.press(x, y)) {
+        game = newTetris(levels.at());
+        return;
+      }
       if (kind !== 'down' || begin()) return;
       const button = BUTTONS.find(b => x >= b.x && x < b.x + BUTTON.w && y >= b.y && y < b.y + BUTTON.h);
       down = button?.label;
@@ -282,7 +307,10 @@ export const createTetris = ({ disk, held, play, finger }: Host): Program => {
       if (isHeld('Down', 's')) for (downIn -= dt; downIn <= 0; downIn += SLIDE.each) softly();
       stepTetris(game, dt);
       heard(landed);
-      if (levelOf(game) > level) play('level');
+      if (levelOf(game) > level) {
+        levels.reach(levelOf(game));
+        play('level');
+      }
       disk.best.tetris = Math.max(disk.best.tetris, game.score);
       return game.state === 'clearing' || before !== look() ? 'changed' : 'busy';
     },
@@ -296,24 +324,25 @@ export const createTetris = ({ disk, held, play, finger }: Host): Program => {
             well.rect(0, y * CELL, WELL.w * CELL, CELL, 'white');
             return;
           }
-          row.forEach((id, x) => { if (id) well.box(x * CELL, y * CELL, CELL, CELL, PIECES[id].ink); });
+          row.forEach((id, x) => { if (id) well.box(x * CELL, y * CELL, CELL, CELL, inkOf(game, id)); });
         });
         if (game.state === 'playing') {
           // Where it would land, as an outline
           for (const s of squares({ ...game.piece, y: landing(game) })) well.frame(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2, 'slate');
         }
-        if (game.state !== 'clearing') for (const s of squares(game.piece)) well.box(s.x * CELL, s.y * CELL, CELL, CELL, PIECES[game.piece.id].ink);
+        if (game.state !== 'clearing') for (const s of squares(game.piece)) well.box(s.x * CELL, s.y * CELL, CELL, CELL, inkOf(game, game.piece.id));
         if (game.state !== 'waiting' && game.state !== 'over') return;
         const over = game.state === 'over';
-        well.box(3, 62, WELL.w * CELL - 6, 46, 'mist');
-        well.middle(over ? 'Game over' : 'Tetris', (WELL.w * CELL) / 2, 70, 'black', true);
-        well.middle(finger ? 'Tap' : over ? 'Click or space' : 'Press any arrow', (WELL.w * CELL) / 2, 84, 'slate');
-        well.middle(over ? 'to play again' : finger ? 'to start' : 'or click', (WELL.w * CELL) / 2, 95, 'slate');
+        well.box(1, 62, WELL.w * CELL - 2, over ? 46 : 54, 'mist');
+        well.middle(over ? 'Game over' : 'Tetris', (WELL.w * CELL) / 2, over ? 70 : 67, 'black', true);
+        well.middle(barred() ? LOCKED : over ? (finger ? 'Tap' : 'Click or space') : finger ? 'Tap to start' : 'Arrow or click', (WELL.w * CELL) / 2, over ? 84 : 81, 'slate');
+        if (over) well.middle('to play again', (WELL.w * CELL) / 2, 95, 'slate');
       });
+      if (game.state === 'waiting') levels.draw(pen);
       pen.text('Next', PANEL, 3, 'black', true);
-      drawPreview(pen, game.queue[0], PANEL, 14);
+      drawPreview(pen, game, game.queue[0], PANEL, 14);
       pen.text('Hold (C)', PANEL, 46, 'black', true);
-      drawPreview(pen, game.kept, PANEL, 57);
+      drawPreview(pen, game, game.kept, PANEL, 57);
       [`Score ${game.score}`, `Best ${disk.best.tetris}`, `Lines ${game.lines}`, `Level ${levelOf(game)}`].forEach((line, i) => pen.text(line, PANEL, 90 + i * 12, i === 1 ? 'slate' : 'black'));
       for (const b of BUTTONS) pen.button(b.label, b.x, b.y, BUTTON.w, BUTTON.h, down === b.label);
     }

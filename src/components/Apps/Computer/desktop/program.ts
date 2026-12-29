@@ -50,12 +50,24 @@ export interface Program {
   fresh?: () => void;
 }
 
+/** The games with levels */
+export const LEVEL_GAMES = ['snake', 'bricks', 'pacman', 'tetris'] as const;
+export type LevelGame = (typeof LEVEL_GAMES)[number];
+
 /** What the computer remembers, between visits too (save.ts) */
 export interface Disk {
   note: string;
   painting?: Uint8Array;
   best: { snake: number; bricks: number; pacman: number; tetris: number; mines?: number };
+  /** The level each game starts at, and the furthest one got to (levels.ts) */
+  levels: Record<LevelGame, { at: number; reached: number }>;
+  /** Games of Solitaire won */
+  wins: number;
   muted: boolean;
 }
 
-export const createDisk = (): Disk => ({ note: '', best: { snake: 0, bricks: 0, pacman: 0, tetris: 0 }, muted: false });
+const first = () => ({ at: 1, reached: 1 });
+export const createDisk = (): Disk => ({
+  note: '', best: { snake: 0, bricks: 0, pacman: 0, tetris: 0 }, muted: false, wins: 0,
+  levels: { snake: first(), bricks: first(), pacman: first(), tetris: first() }
+});

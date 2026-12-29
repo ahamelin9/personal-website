@@ -37,12 +37,18 @@ a channel like any other. The room round it has its own file,
 - **Games pause** with P, the button in their title, the toolbar's, or by
   themselves when you go to another app, tab or window. They make sounds;
   M, the title's other button or the toolbar's turns those off.
+- **Levels** in Bricks, Pac-Man, Snake and Tetris, each different from the last.
+  A game's first screen picks where to start, ◀ Level 3 ▶ or a number key: any
+  level reached before. The ones ahead show a padlock and don't start. After a
+  game over it is set to the level that was lost on; the score starts at 0.
+- **Solitaire**: drag a card, or tap it and it goes where it best fits. Undo goes
+  all the way back. With every card open it finishes by itself.
 - **On a phone**, sitting down puts the screen at the top and shows the
   keyboard and mouse under it, both working; for Note Pad it comes in close on
   the letters. A game has thumb-sized buttons, and where the phone is too short
   for both, they take the keyboard's place. Sideways, they are either side.
-- The note, the painting, the best scores and the sound being off are kept in
-  the browser between visits.
+- The note, the painting, the best scores, the levels reached, the games of
+  Solitaire won and the sound being off are kept in the browser between visits.
 - Five case colours: Teal, Grape, Strawberry, Tangerine and Graphite. The
   choice isn't saved.
 - It stands on a maple desk in a boho study full of plants. It is day there in
@@ -164,18 +170,34 @@ true of it (Alex, 2026-12-28).
 | File in `desktop/` | Holds |
 |---|---|
 | `desktop.ts` | The menu bar, icons, windows, starting and shutting down |
-| `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores and whether the sound is off |
+| `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, the levels, the Solitaire wins and whether the sound is off |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
+| `levels.ts` | Picking the level to start at, and the padlock |
+| `cards.ts` | Solitaire's cards as small pictures, each worked out once |
 | `sounds.ts` | Every sound, as lists of notes |
 | `swipe.ts` | Reads a finger as swipes and taps, for Snake and Pac-Man |
 | `pen.ts` | Drawing: boxes, buttons, small pictures, text |
 | `wallpaper.ts` | The marble behind the icons, worked out once |
 | `font.ts` | The pixel letters, drawn for it, and breaking lines |
-| `notepad.ts`, `paint.ts`, `snake.ts`, `bricks.ts`, `mines.ts`, `pacman.ts`, `tetris.ts` | The programs. Each keeps its rules in plain functions, apart from its drawing |
+| `notepad.ts`, `paint.ts`, `snake.ts`, `bricks.ts`, `mines.ts`, `pacman.ts`, `tetris.ts`, `solitaire.ts` | The programs. Each keeps its rules in plain functions, apart from its drawing |
 
 - **The `Disk` is saved** by `scene.ts` a second after a change, and as the
-  window closes or hides. Two tabs keep the better of their scores; the note and
+  window closes or hides. Two tabs keep the better of their scores and the further of their levels; the note and
   painting are the last one changed.
+- **What a level changes.** After the last arrangement they go round again.
+  - Bricks: a wall from `WALLS`, drawn in letters, seven rows at most; # is
+    silver and takes two hits. A brick may drop a prize: W a wider bat, B another
+    ball, S slower balls (`LUCK`, `LASTS`).
+  - Pac-Man: a maze from `HALVES`, its colour and its fruit. All share the rows
+    round the ghosts' house. The tests refuse a dead end, an open square of
+    four, or a dot out of reach.
+  - Snake: eight apples to a level, then walls from `WALLS` and a short snake
+    again. The row it starts along stays clear; the tests refuse dead ends.
+  - Tetris: the pieces' colours only. The empty well is the game.
+  - Mines has none: its best time would mean nothing across sizes.
+- **A game with levels** makes a `createLevels` for its first screen (state
+  `waiting`), asks it `at()` for a new game, tells it `reach` as a level begins,
+  and doesn't start while it is `locked`.
 - **A held key**: `key` comes once for each press, and `held` in the `Host` says
   what is down now, so a game slides at its own pace instead of the keyboard's
   repeat. A program for writing sets `repeats` to get the repeats.
@@ -265,11 +287,14 @@ sound, can't be proved there: ask Alex to try them. Know-how's `feature-checks.m
    view on a phone** (Alex, 2026-12-28, who uses the site on a phone a few times
    a week). The number pad goes in that view only: standing back it is still
    the real one's keyboard.
+12. **Levels that change the arrangement, a choice of where to start, and
+   padlocks on those ahead** (Alex, 2026-12-29), so that losing doesn't mean
+   level 1 again. Solitaire came with them: the other games are about being
+   quick, and it needs no keys.
 
 ## 9. Ideas not done yet
 
 - A clack for each key.
-- Falling power-ups in Bricks.
 - **A Wii banner of its own** (`themes.md`, section 3): a picture or short
   loop, not live 3D, or the Wii Menu would load three for everyone.
 - Remembering the case colour.

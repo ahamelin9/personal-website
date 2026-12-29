@@ -1,36 +1,101 @@
 // Pac-Man: eat every dot, keep away from the four ghosts, and turn on them
 // after a big dot. The rules are plain functions, apart from the drawing. The
-// maze is our own, sized for this screen.
+// mazes are our own, sized for this screen: a level has its own, its own
+// colour and its own fruit.
+import { createLevels, LOCKED } from './levels';
 import { INKS, type Ink, type Pen } from './pen';
 import type { Host, Program } from './program';
 import { createSwipes } from './swipe';
 
-/** The left half and the middle column; the right half is its mirror. # wall, . dot, o big dot, - the ghosts' door */
-const HALF = [
-  '##########',
-  '#........#',
-  '#o##.###.#',
-  '#.........',
-  '#.##.#.###',
-  '#....#...#',
-  '####.###.#',
+/** The left half and the middle column of each maze; the right half is its mirror. # wall, . dot, o big dot, - the
+ *  ghosts' door. The ghosts' house, the tunnel, and where the fruit and Pac-Man start are in the same place in all */
+const HOUSE = [
   '####.#    ',
   '####.# ##-',
   '    .  #  ',
   '####.# ###',
   '####.#    ',
-  '####.# ###',
-  '#........#',
-  '#.##.###.#',
-  '#o.#..... ',
-  '##.#.#.###',
-  '#....#...#',
-  '#.######.#',
-  '#.........',
-  '##########'
+  '####.# ###'
 ];
-export const MAZE = HALF.map(row => row + [...row.slice(0, -1)].reverse().join(''));
-export const SIZE = { w: MAZE[0].length, h: MAZE.length };
+const HALVES = [
+  [
+    '##########',
+    '#........#',
+    '#o##.###.#',
+    '#.........',
+    '#.##.#.###',
+    '#....#...#',
+    '####.###.#',
+    ...HOUSE,
+    '#........#',
+    '#.##.###.#',
+    '#o.#..... ',
+    '##.#.#.###',
+    '#....#...#',
+    '#.######.#',
+    '#.........',
+    '##########'
+  ],
+  [
+    '##########',
+    '#....#....',
+    '#.##.#.##.',
+    '#o##...##.',
+    '#....#....',
+    '####.#.###',
+    '####.#.###',
+    ...HOUSE,
+    '#....#....',
+    '#.##.#.##.',
+    '#o.#..... ',
+    '##.#.##.##',
+    '#....##...',
+    '#.######.#',
+    '#.........',
+    '##########'
+  ],
+  [
+    '##########',
+    '#.........',
+    '#.#.####.#',
+    '#o#.#....#',
+    '#...#.##.#',
+    '###...##..',
+    '####.###.#',
+    ...HOUSE,
+    '###....###',
+    '#...##.###',
+    '#o#...... ',
+    '#.#.##.#.#',
+    '#...#..#..',
+    '#.###.##.#',
+    '#.........',
+    '##########'
+  ],
+  [
+    '##########',
+    '#......#..',
+    '#.####.#.#',
+    '#o#......#',
+    '#.#.##.###',
+    '#....#...#',
+    '####.###.#',
+    ...HOUSE,
+    '#........#',
+    '#.###.##.#',
+    '#o....#.. ',
+    '#.##.##.##',
+    '#.#......#',
+    '#.#.####.#',
+    '#.........',
+    '##########'
+  ]
+];
+type Maze = readonly string[];
+/** One for each level, then round again */
+export const MAZES: Maze[] = HALVES.map(half => half.map(row => row + [...row.slice(0, -1)].reverse().join('')));
+export const mazeOf = (level: number) => MAZES[(level - 1) % MAZES.length];
+export const SIZE = { w: MAZES[0][0].length, h: MAZES[0].length };
 const CELL = 9, BAR = 14;
 
 export interface Way { x: number; y: number }
@@ -73,13 +138,13 @@ type Chance = () => number;
 const still: Way = { x: 0, y: 0 };
 const same = (a: Way, b: Way) => a.x === b.x && a.y === b.y;
 const wrap = (x: number) => (x + SIZE.w) % SIZE.w;
-const at = (x: number, y: number) => MAZE[y]?.[wrap(x)] ?? '#';
+const at = (maze: Maze, x: number, y: number) => maze[y]?.[wrap(x)] ?? '#';
 const inHouse = (x: number, y: number) => y === HOME.y && Math.abs(x - HOME.x) < 2;
 /** `door`: for a ghost on its way in or out */
-export const isOpen = (x: number, y: number, door = false) => at(x, y) !== '#' && (door || (at(x, y) !== '-' && !inHouse(wrap(x), y)));
+export const isOpen = (maze: Maze, x: number, y: number, door = false) => at(maze, x, y) !== '#' && (door || (at(maze, x, y) !== '-' && !inHouse(wrap(x), y)));
 export const placeOf = (w: Walker) => ({ x: w.x + w.way.x * w.gone, y: w.y + w.way.y * w.gone });
 
-const allDots = () => Uint8Array.from([...MAZE.join('')].map(c => (c === '.' ? 1 : c === 'o' ? 2 : 0)));
+const allDots = (level: number) => Uint8Array.from([...mazeOf(level).join('')].map(c => (c === '.' ? 1 : c === 'o' ? 2 : 0)));
 const place = (game: PacGame) => {
   game.pac = { ...START, way: still, gone: 0 };
   game.want = still;
@@ -92,22 +157,22 @@ const enter = (game: PacGame, state: PacGame['state']) => {
   game.state = state;
   game.clock = 0;
 };
-export const newPacMan = (): PacGame => {
+export const newPacMan = (level = 1): PacGame => {
   const game: PacGame = {
-    pac: { ...START, way: still, gone: 0 }, want: still, ghosts: [], dots: allDots(), eaten: 0, fruit: 0, scare: 0, streak: 0,
-    score: 0, lives: 3, level: 1, state: 'waiting', clock: 0
+    pac: { ...START, way: still, gone: 0 }, want: still, ghosts: [], dots: allDots(level), eaten: 0, fruit: 0, scare: 0, streak: 0,
+    score: 0, lives: 3, level, state: 'waiting', clock: 0
   };
   place(game);
   return game;
 };
 
 /** The first step of the shortest way from one square to another, doors and all */
-const wayTo = (from: Way, to: Way): Way => {
+const wayTo = (maze: Maze, from: Way, to: Way): Way => {
   const seen = new Set([to.y * SIZE.w + to.x]), queue = [to];
   for (let spot = queue.shift(); spot; spot = queue.shift()) {
     for (const way of WAYS) {
       const x = wrap(spot.x - way.x), y = spot.y - way.y;
-      if (!isOpen(x, y, true) || seen.has(y * SIZE.w + x)) continue;
+      if (!isOpen(maze, x, y, true) || seen.has(y * SIZE.w + x)) continue;
       if (x === from.x && y === from.y) return way;
       seen.add(y * SIZE.w + x);
       queue.push({ x, y });
@@ -133,19 +198,20 @@ const goalOf = (game: PacGame, ghost: Ghost): Way => {
 };
 
 const choose = (game: PacGame, ghost: Ghost, chance: Chance): Way => {
+  const maze = mazeOf(game.level);
   if (ghost.mood === 'home') return still;
   if (ghost.mood === 'eyes' && same(ghost, HOME)) {
     ghost.mood = 'leaving';
     ghost.scared = false;
   }
   if (ghost.mood === 'leaving' && same(ghost, OUTSIDE)) ghost.mood = 'out';
-  if (ghost.mood !== 'out') return wayTo(ghost, ghost.mood === 'eyes' ? HOME : OUTSIDE);
+  if (ghost.mood !== 'out') return wayTo(maze, ghost, ghost.mood === 'eyes' ? HOME : OUTSIDE);
   const back = { x: -ghost.way.x, y: -ghost.way.y };
   if (ghost.turnBack) {
     ghost.turnBack = false;
-    if (isOpen(ghost.x + back.x, ghost.y + back.y)) return back;
+    if (isOpen(maze, ghost.x + back.x, ghost.y + back.y)) return back;
   }
-  const open = WAYS.filter(w => isOpen(ghost.x + w.x, ghost.y + w.y)), ways = open.filter(w => !same(w, back));
+  const open = WAYS.filter(w => isOpen(maze, ghost.x + w.x, ghost.y + w.y)), ways = open.filter(w => !same(w, back));
   // Never back the way it came, unless there is no other
   if (!ways.length) return open[0] ?? still;
   if (ghost.scared) return ways[Math.floor(chance() * ways.length)];
@@ -231,7 +297,7 @@ export const stepPacMan = (game: PacGame, dt: number, chance: Chance = Math.rand
   if (game.state === 'cleared') {
     if (game.clock < 1.6) return;
     game.level++;
-    game.dots = allDots();
+    game.dots = allDots(game.level);
     game.eaten = 0;
     place(game);
     enter(game, 'ready');
@@ -242,9 +308,9 @@ export const stepPacMan = (game: PacGame, dt: number, chance: Chance = Math.rand
   if (game.prize && (game.prize.left -= dt) <= 0) game.prize = undefined;
   if (game.scare && (game.scare = Math.max(0, game.scare - dt)) === 0) for (const ghost of game.ghosts) ghost.scared = false;
 
-  const { pac } = game;
-  walk(pac, (7 + faster * 0.6) * dt, () => (isOpen(pac.x + game.want.x, pac.y + game.want.y) && !same(game.want, still) ? game.want
-    : isOpen(pac.x + pac.way.x, pac.y + pac.way.y) ? pac.way : still), () => eat(game));
+  const { pac } = game, maze = mazeOf(game.level);
+  walk(pac, (7 + faster * 0.6) * dt, () => (isOpen(maze, pac.x + game.want.x, pac.y + game.want.y) && !same(game.want, still) ? game.want
+    : isOpen(maze, pac.x + pac.way.x, pac.y + pac.way.y) ? pac.way : still), () => eat(game));
   game.ghosts.forEach((ghost, i) => {
     if (ghost.mood === 'home' && game.clock > LEAVES[i]) ghost.mood = 'leaving';
     // Slower in the tunnel, and while scared
@@ -267,14 +333,16 @@ export const stepPacMan = (game: PacGame, dt: number, chance: Chance = Math.rand
 
 // ---- Drawing
 const WIDTH = SIZE.w * CELL, HEIGHT = SIZE.h * CELL;
-/** The walls as a thin line round them, two dots inside their squares, in ink numbers; worked out once for each ink */
-const drawn = new Map<Ink, Uint8Array>();
-const walls = (ink: Ink) => {
-  const made = drawn.get(ink);
+/** Each maze's own colour */
+const MAZE_INKS: Ink[] = ['blue', 'green', 'purple', 'orange'];
+/** The walls as a thin line round them, two dots inside their squares, in ink numbers; worked out once for each maze and ink */
+const drawn = new Map<string, Uint8Array>();
+const walls = (level: number, ink: Ink) => {
+  const n = (level - 1) % MAZES.length, maze = MAZES[n], made = drawn.get(`${n} ${ink}`);
   if (made) return made;
   const wall = (x: number, y: number) => {
     const column = Math.floor(x / CELL), row = Math.floor(y / CELL);
-    return column < 0 || column >= SIZE.w || MAZE[row]?.[column] === undefined || MAZE[row][column] === '#';
+    return column < 0 || column >= SIZE.w || maze[row]?.[column] === undefined || maze[row][column] === '#';
   };
   const solid = (x: number, y: number) => [-2, 0, 2].every(dx => [-2, 0, 2].every(dy => wall(x + dx, y + dy)));
   const dots = new Uint8Array(WIDTH * HEIGHT).fill(INKS.indexOf('black')), line = INKS.indexOf(ink);
@@ -285,7 +353,7 @@ const walls = (ink: Ink) => {
     // An outside corner loses its dot, which rounds it
     if ((across || down || inner) && !(across && down)) dots[y * WIDTH + x] = line;
   }
-  drawn.set(ink, dots);
+  drawn.set(`${n} ${ink}`, dots);
   return dots;
 };
 
@@ -294,6 +362,16 @@ const FEET = [['bb.bbbbb.bb', 'b...bbb...b'], ['bbbb.b.bbbb', '.bb.....bb.']];
 const EYE = ['.ww.', 'wwww', 'wwww', '.ww.'];
 const SCARED = ['..f.....f..', '..f.....f..', '...........', '..f.f.f.f..', '.f.f.f.f.f.'];
 const CHERRY = ['......gg.', '....gg.g.', '...g...g.', '.rrr..g..', 'rrrrrrrr.', 'rwrrrrrrr', '.rrrrwrrr', '.....rrr.'];
+
+const FRUITS: string[][] = [
+  CHERRY,
+  // Strawberry
+  ['...ggg...', '.rrgggrr.', 'rrrrgrrrr', 'rwrrrrwrr', 'rrrrwrrrr', '.rrrrrrr.', '..rwrrr..', '....r....'],
+  // Orange
+  ['....gg...', '...g.....', '..ooooo..', '.ooooooo.', 'owooooooo', 'ooooooooo', '.ooooooo.', '..ooooo..'],
+  // Grapes
+  ['....g....', '...gg....', '.pp.pp.pp', '.pp.pp.pp', '...pp.pp.', '..pp.pp..', '....pp...', '....pp...']
+];
 
 const drawPac = (pen: Pen, x: number, y: number, way: Way, open: number, ink: Ink = 'yellow') => {
   const facing = Math.atan2(way.y, way.x);
@@ -325,9 +403,16 @@ const KEYS: Record<string, Way> = {
 
 export const createPacMan = ({ disk, play, finger }: Host): Program => {
   const swipes = createSwipes();
-  let game = newPacMan(), held = false;
-  const fresh = () => { game = newPacMan(); };
+  const levels = createLevels(disk, 'pacman', WIDTH / 2, BAR + 92);
+  let game = newPacMan(levels.at()), held = false;
+  const fresh = () => {
+    levels.reach(levels.at());
+    game = newPacMan(levels.at());
+  };
+  /** A locked level is only to look at */
+  const barred = () => game.state === 'waiting' && levels.locked();
   const go = (to: Way) => {
+    if (barred()) return;
     if (game.state === 'waiting') play('ready');
     turnPac(game, to);
   };
@@ -342,7 +427,8 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
       const to = KEYS[key.length === 1 ? key.toLowerCase() : key];
       if (game.state === 'over') {
         if (key === ' ' || key === 'Enter') fresh();
-      } else if (to) go(to);
+      } else if (game.state === 'waiting' && levels.key(key)) game = newPacMan(levels.at());
+      else if (to) go(to);
       else if ((key === ' ' || key === 'Enter') && game.state === 'waiting') go(WAYS[1]);
     },
     // A finger swipes the way to go. Tapped, or with a mouse pressed or held, it heads for the pointer, so it can be played without keys
@@ -355,6 +441,10 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
       if (finger && !swiped) return;
       if (kind === 'up') held = false;
       if (kind === 'down' || swiped) {
+        if (game.state === 'waiting' && levels.press(x, y)) {
+          game = newPacMan(levels.at());
+          return;
+        }
         held = true;
         if (game.state === 'over') {
           fresh();
@@ -368,8 +458,9 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
     },
     step: dt => {
       if (game.state === 'waiting' || game.state === 'over') return 'rest';
-      const { eaten, scare, streak, fruit, state, score } = game;
+      const { eaten, scare, streak, fruit, state, score, level } = game;
       stepPacMan(game, dt);
+      if (game.level > level) levels.reach(game.level);
       if (game.state !== state) {
         if (game.state === 'dying') play('caught');
         if (game.state === 'cleared') play('level');
@@ -389,7 +480,7 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
       for (let i = 0; i < game.lives - (state === 'waiting' ? 0 : 1); i++) drawPac(pen, WIDTH - 9 - i * 13, 7, WAYS[1], 0.6);
       pen.within(0, BAR, WIDTH, HEIGHT, maze => {
         const flash = state === 'cleared' && Math.floor(clock * 5) % 2 === 1;
-        maze.picture(walls(flash ? 'white' : 'blue'), WIDTH, HEIGHT, 0, 0, true);
+        maze.picture(walls(game.level, flash ? 'white' : MAZE_INKS[(game.level - 1) % MAZE_INKS.length]), WIDTH, HEIGHT, 0, 0, true);
         maze.rect(HOME.x * CELL, 8 * CELL + 3, CELL, 2, 'pink');
         game.dots.forEach((dot, i) => {
           const x = (i % SIZE.w) * CELL + 4, y = Math.floor(i / SIZE.w) * CELL + 4;
@@ -399,7 +490,7 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
             maze.rect(x - 1, y - 2, 4, 6, 'yellow');
           }
         });
-        if (game.fruit > 0) maze.sprite(CHERRY, FRUIT.x * CELL, FRUIT.y * CELL, { g: 'green', r: 'red', w: 'white' });
+        if (game.fruit > 0) maze.sprite(FRUITS[(game.level - 1) % FRUITS.length], FRUIT.x * CELL, FRUIT.y * CELL, { g: 'green', r: 'red', w: 'white', o: 'orange', p: 'purple' });
         const spot = (w: Walker) => {
           const p = placeOf(w);
           return [Math.round(p.x * CELL) + 4, Math.round(p.y * CELL) + 4] as const;
@@ -411,12 +502,13 @@ export const createPacMan = ({ disk, play, finger }: Host): Program => {
         }
         if (state !== 'cleared' && !(state === 'dying' && clock > 0.3)) for (const ghost of game.ghosts) drawGhost(maze, ghost, ...spot(ghost), clock, game.scare);
         if (game.prize) maze.middle(game.prize.text, game.prize.x * CELL + 5, game.prize.y * CELL + 1, 'sky', true);
-        if (state === 'ready') maze.middle('Ready!', WIDTH / 2, FRUIT.y * CELL + 1, 'yellow', true);
+        if (state === 'ready') maze.middle(`Level ${game.level}`, WIDTH / 2, FRUIT.y * CELL + 1, 'yellow', true);
         if (state !== 'waiting' && state !== 'over') return;
-        maze.box(12, 58, WIDTH - 24, 44, 'mist');
-        maze.middle(state === 'over' ? 'Game over' : 'Pac-Man', WIDTH / 2, 66, 'black', true);
-        maze.middle(state === 'over' ? (finger ? 'Tap to play again' : 'Space or a click: again') : finger ? 'Swipe to start' : 'Arrow keys, or click', WIDTH / 2, 83, 'slate');
+        maze.box(12, 58, WIDTH - 24, state === 'over' ? 44 : 56, 'mist');
+        maze.middle(state === 'over' ? 'Game over' : 'Pac-Man', WIDTH / 2, state === 'over' ? 66 : 63, 'black', true);
+        maze.middle(barred() ? LOCKED : state === 'over' ? (finger ? 'Tap to play again' : 'Space or a click: again') : finger ? 'Swipe to start' : 'Arrow keys, or click', WIDTH / 2, state === 'over' ? 83 : 78, 'slate');
       });
+      if (state === 'waiting') levels.draw(pen);
     }
   };
 };

@@ -3,6 +3,7 @@
 // scene.ts hands it the mouse and the keys and shows what it draws. Pure but
 // for the pen it is given, with tests (desktop.test.ts).
 import { createBricks } from './bricks';
+import { suitSprite } from './cards';
 import { CAPITAL, textWidth } from './font';
 import { createMines } from './mines';
 import { createNotePad } from './notepad';
@@ -11,6 +12,7 @@ import { createPaint } from './paint';
 import { INKS, type Ink, type Pen } from './pen';
 import type { Disk, Host, Pad, PointerKind, Program, Stepped } from './program';
 import { createSnake } from './snake';
+import { createSolitaire } from './solitaire';
 import type { SoundName } from './sounds';
 import { createTetris } from './tetris';
 import { wallpaper } from './wallpaper';
@@ -92,6 +94,14 @@ const icons = {
     for (const [dx, dy, ink] of [[1, 0, 'purple'], [0, 1, 'purple'], [1, 1, 'purple'], [2, 1, 'purple'], [0, 2, 'red'], [1, 2, 'red'], [3, 2, 'yellow'], [1, 3, 'red'], [2, 3, 'red'], [3, 3, 'yellow']] as [number, number, Ink][]) {
       pen.box(x + 2 + dx * 5, y + 1 + dy * 5, 5, 5, ink);
     }
+  },
+  solitaire: (pen: Pen, x: number, y: number) => {
+    // Two cards, one over the other
+    for (const [dx, dy, suit, ink] of [[2, 1, 0, 'black'], [9, 4, 1, 'red']] as [number, number, number, Ink][]) {
+      pen.rect(x + dx, y + dy, 13, 17, 'black');
+      pen.rect(x + dx + 1, y + dy + 1, 11, 15, 'white');
+      pen.sprite(suitSprite(suit), x + dx + 3, y + dy + (suit ? 5 : 2), { x: ink });
+    }
   }
 };
 
@@ -104,10 +114,11 @@ const PROGRAMS = {
   mines: { title: 'Mines', create: createMines, icon: 'mines', at: [60, 36] },
   pacman: { title: 'Pac-Man', create: createPacMan, icon: 'pacman', at: [30, 16] },
   tetris: { title: 'Tetris', create: createTetris, icon: 'tetris', at: [40, 22] },
+  solitaire: { title: 'Solitaire', create: createSolitaire, icon: 'solitaire', at: [4, 17] },
   about: { title: 'About', create: createAbout, at: [50, 60] }
 } as const satisfies Record<string, ProgramInfo>;
 export type ProgramId = keyof typeof PROGRAMS;
-const DESKTOP_ICONS = ['note', 'paint', 'snake', 'bricks', 'mines', 'pacman', 'tetris'] as const satisfies readonly ProgramId[];
+const DESKTOP_ICONS = ['note', 'paint', 'snake', 'bricks', 'mines', 'pacman', 'tetris', 'solitaire'] as const satisfies readonly ProgramId[];
 const ICON = { x: SCREEN.w - 50, y: BAR + 6, w: 48, h: 43 };
 /** Down the right-hand side, five to a column, then the next column in */
 const iconSpot = (i: number) => ({ x: ICON.x - Math.floor(i / 5) * 50, y: ICON.y + (i % 5) * ICON.h, w: ICON.w, h: ICON.h - 3 });

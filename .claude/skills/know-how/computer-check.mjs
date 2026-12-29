@@ -17,6 +17,8 @@
 //     another app; Shut Down and the power button turn it off and on;
 //   - a note is still there after the app is closed and opened, and a note, a
 //     score and the sound being off after the page is loaded again;
+//   - a level that hasn't been reached doesn't start, and one that has does;
+//     Solitaire turns a card, and Undo puts it back;
 //   - a game pauses and goes on (P, its title's button, the toolbar's), makes
 //     sounds, and none with the sound off;
 //   - nothing is drawn while minimized; ten opens and closes leave no canvas
@@ -366,6 +368,9 @@ const room = async () => {
     return Object.fromEntries(Object.entries(found).map(([name, at]) => [name, at[at.length >> 1]]));
   })()`);
   const floating = () => t.ev(`(() => { const f = document.querySelector('${APP} .computer-float'); return !!f && getComputedStyle(f).visibility === 'visible' && Number(getComputedStyle(f).opacity) > 0.5; })()`);
+  /** The view has stopped moving, however long that takes: a glide goes a twentieth of a second at most with each picture, so
+   *  on a computer that draws three a second it takes ten times as long. It is less sharp until then */
+  const arrived = () => t.waitFor(`(() => { const s = ${STAGE}; return Math.abs(s.querySelector('canvas').width - s.clientWidth * Math.min(2, devicePixelRatio)) <= 2; })()`, 'the view to come to rest', 25000);
   try {
     await spy(t);
     await media(t, { moving: true });
@@ -377,6 +382,8 @@ const room = async () => {
     t.check('the weather moves with nothing touched', await h.drawing(500));
     await h.button('Sit Down');
     await sleep(1500);
+    await arrived();
+    await h.still();
     t.check('…and draws nothing while you sit at the screen', !(await h.drawing(500)));
     await h.button('Step Back');
     await sleep(1500);
@@ -429,9 +436,8 @@ const room = async () => {
     await t.ev(`document.querySelector('${APP} .computer-float').click()`);
     await sleep(1500);
     t.check('…which walks you over to it', (await data('playing')) !== undefined && !(await floating()));
-    // Drawn less sharply while it moves, so give it as long as it needs
-    let wrong = await h.fits();
-    for (let i = 0; i < 16 && wrong; i++) { await sleep(250); wrong = await h.fits(); }
+    await arrived();
+    const wrong = await h.fits();
     t.check('…and it fits', wrong === '', wrong);
     await t.ev(`${STAGE}.focus()`);
     await h.key('down', 'KeyA', 'a');
@@ -462,6 +468,7 @@ const room = async () => {
     // ---- A device that can't keep up draws less sharply while it turns, never at rest
     await h.button('Reset');
     await sleep(900);
+    await arrived();
     const wide = () => t.ev(`document.querySelector('.computer-canvas').width`);
     const full = await wide();
     // Slowed until its pictures really come late: at 20 times an M2 still kept up, once games stopped redrawing the room.
@@ -480,6 +487,7 @@ const room = async () => {
     await t.s('Emulation.setCPUThrottlingRate', { rate: 1 });
     await h.button('Reset');
     await sleep(1500);
+    await arrived();
     t.check('a slow device draws less sharply while it moves', least < full, `${least} of ${full}`);
     t.check('…and sharply again once only the weather moves', (await wide()) === full);
 
@@ -546,7 +554,8 @@ const music = async () => {
     await t.waitFor(`document.querySelector('${APP} .computer-music canvas, ${APP} .computer-music img')`, 'the sheet music', 5000);
     await h.still();
   };
-  const ink = () => t.ev(`document.querySelector('${APP} .computer-music canvas').toDataURL()`);
+  /** The music as it looks once whatever was pressed has been drawn: a set wait is too short on a slow computer */
+  const ink = async () => { await h.still(); return t.ev(`document.querySelector('${APP} .computer-music canvas').toDataURL()`); };
   try {
     await open();
     t.check('at the piano there is sheet music', /Satie/.test(await label()), await label());
@@ -567,7 +576,7 @@ const music = async () => {
       await sleep(30);
       pages.add(await label());
     }
-    t.check('it turns the pages as it is played, and starts again at the end', pages.size > 1 && (await label()) === first && (await ink()) === start, [...pages].join(' / '));
+    t.check('it turns the pages as it is played, and starts again at the end', pages.size > 1 && (await ink()) === start && (await label()) === first, [...pages].join(' / '));
     await h.button('Next page');
     await sleep(100);
     t.check('a page can be turned by hand', (await label()) !== first, await label());
@@ -766,8 +775,17 @@ const inside = async () => {
 
     const opened = [];
     // The second column first: an open window can cover it
-    for (const i of [5, 6, 0, 1, 2, 3, 4]) { await h.icon(i); opened.push(await h.showing()); }
-    t.check('each icon opens its program', opened.join() === 'Pac-Man,Tetris,Note Pad,Paint,Snake,Bricks,Mines', opened.join());
+    for (const i of [5, 6, 7, 0, 1, 2, 3, 4]) {
+      await h.icon(i);
+      opened.push(await h.showing());
+      if (i !== 7) continue;
+      const dealt = await h.picture();
+      await h.clickDot(27, 56);
+      const turned = await h.picture();
+      await h.clickDot(99, 55);
+      t.check('Solitaire turns a card with a click on the pack, and Undo puts it back', !(await h.same(dealt, turned)) && (await h.same(dealt, await h.picture(), 'solitaire')));
+    }
+    t.check('each icon opens its program', opened.join() === 'Pac-Man,Tetris,Solitaire,Note Pad,Paint,Snake,Bricks,Mines', opened.join());
     await t.shot('computer-desktop.png', '.window');
 
     // ---- Writing
@@ -815,7 +833,7 @@ const inside = async () => {
     // ---- Off and on
     await t.ev(`${STAGE}.focus()`);
     await h.clickDot(12, 6);
-    await h.clickDot(40, 14 + 2 + 13 + 5 + 7 * 13 + 5 + 6);
+    await h.clickDot(40, 14 + 2 + 13 + 5 + 8 * 13 + 5 + 6);
     t.check('Shut Down turns it off', (await h.showing()) === 'off', await h.showing());
     t.check('…and nothing is drawn while it is', await h.still());
     await h.clickDot(160, 120);
@@ -962,7 +980,7 @@ const games = async () => {
     await h.button('Go on');
     t.check('…and the toolbar goes on with it', (await has('Pause')) && (await h.drawing(1200)));
     // The title's own two buttons: Tetris is 182 wide in all, 40 across and 22 down
-    const right = 40 + await t.ev(`import('/src/components/Apps/Computer/desktop/tetris.ts').then(m => m.createTetris({ disk: { best: {} }, held: new Set(), play() {} }).width)`) + 6;
+    const right = 40 + await t.ev(`Promise.all(['tetris', 'program'].map(f => import('/src/components/Apps/Computer/desktop/' + f + '.ts'))).then(([m, { createDisk }]) => m.createTetris({ disk: createDisk(), held: new Set(), play() {} }).width)`) + 6;
     await h.clickDot(right - 23, 30);
     t.check('its title\'s button pauses too', await has('Go on'));
     await h.clickDot(80, 120);
@@ -985,6 +1003,13 @@ const games = async () => {
     await h.icon(6);
     const kept = await t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1'))`);
     t.check('after the page loads again: the score, the note, and the sound still off', score > 0 && kept.best.tetris === score && kept.note === 'm' && (await has('Sound on')), JSON.stringify({ ...kept, score }));
+    // The picker's right arrow: Tetris stands at 40, 22
+    await h.clickDot(120, 143);
+    await h.tapKey('ArrowLeft', 'ArrowLeft');
+    t.check('a level not reached yet is locked, and does not start', !(await has('Pause')));
+    await h.clickDot(57, 143);
+    await h.tapKey('ArrowLeft', 'ArrowLeft');
+    t.check('…and back at one that has been, it does', await has('Pause'));
     await h.icon(0);
     await h.tapKey('KeyN', 'n');
     await sleep(1300);

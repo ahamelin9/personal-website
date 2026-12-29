@@ -1,19 +1,19 @@
 // What the computer keeps between visits, in this browser only: the note, the
-// painting, the best scores and whether the sound is off. Pure; scene.ts
+// painting, the best scores, the levels reached and whether the sound is off. Pure; scene.ts
 // stores it. What is read back may be old or damaged, so nothing is trusted.
 import { blankPaper } from './paint';
 import { INKS } from './pen';
-import { createDisk, type Disk } from './program';
+import { createDisk, LEVEL_GAMES, type Disk } from './program';
 
 /** Its name in localStorage */
 export const DISK_KEY = 'computer-disk-v1';
 
 const whole = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 
-export const packDisk = ({ note, painting, best, muted }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, wins, muted }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, wins, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -30,8 +30,14 @@ export const unpackDisk = (text: string | null): Disk => {
   if (typeof kept.note === 'string') disk.note = kept.note.slice(0, 4000);
   disk.muted = kept.muted === true;
   const best = (typeof kept.best === 'object' && kept.best !== null ? kept.best : {}) as Record<string, unknown>;
-  for (const game of ['snake', 'bricks', 'pacman', 'tetris'] as const) disk.best[game] = whole(best[game]) ?? 0;
+  for (const game of LEVEL_GAMES) disk.best[game] = whole(best[game]) ?? 0;
   disk.best.mines = whole(best.mines);
+  const levels = (typeof kept.levels === 'object' && kept.levels !== null ? kept.levels : {}) as Record<string, { at?: unknown; reached?: unknown } | null | undefined>;
+  for (const game of LEVEL_GAMES) {
+    const reached = Math.min(99, Math.max(1, whole(levels[game]?.reached) ?? 1));
+    disk.levels[game] = { reached, at: Math.min(reached, Math.max(1, whole(levels[game]?.at) ?? 1)) };
+  }
+  disk.wins = whole(kept.wins) ?? 0;
   const paper = blankPaper();
   if (typeof kept.painting === 'string' && kept.painting.length === paper.length && /^[0-9a-f]+$/.test(kept.painting)) {
     disk.painting = paper.map((_, i) => parseInt((kept.painting as string)[i], 16));
@@ -41,7 +47,9 @@ export const unpackDisk = (text: string | null): Disk => {
 
 /** Another tab may have done better since: the best of both */
 export const keepBest = (disk: Disk, other: Disk) => {
-  for (const game of ['snake', 'bricks', 'pacman', 'tetris'] as const) disk.best[game] = Math.max(disk.best[game], other.best[game]);
+  for (const game of LEVEL_GAMES) disk.best[game] = Math.max(disk.best[game], other.best[game]);
+  for (const game of LEVEL_GAMES) disk.levels[game].reached = Math.max(disk.levels[game].reached, other.levels[game].reached);
+  disk.wins = Math.max(disk.wins, other.wins);
   const times = [disk.best.mines, other.best.mines].filter(t => t !== undefined);
   if (times.length) disk.best.mines = Math.min(...times);
 };

@@ -30,7 +30,7 @@ const reader = () => {
 describe('the small desktop', () => {
   it('opens each program from its icon, once', () => {
     const { desktop, icon } = make();
-    for (const [i, title] of ['Note Pad', 'Paint', 'Snake', 'Bricks', 'Mines', 'Pac-Man', 'Tetris'].entries()) {
+    for (const [i, title] of ['Note Pad', 'Paint', 'Snake', 'Bricks', 'Mines', 'Pac-Man', 'Tetris', 'Solitaire'].entries()) {
       const d = make();
       d.icon(i);
       expect(d.desktop.showing()).toBe(title);

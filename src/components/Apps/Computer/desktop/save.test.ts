@@ -9,6 +9,8 @@ describe('what the computer keeps', () => {
     disk.note = 'Milk\n"eggs"';
     disk.muted = true;
     disk.best = { snake: 4, bricks: 90, pacman: 1200, tetris: 1766, mines: 41 };
+    disk.wins = 3;
+    disk.levels.snake = { at: 2, reached: 5 };
     disk.painting = blankPaper();
     disk.painting.forEach((_, i) => { disk.painting![i] = i % 16; });
     expect(unpackDisk(packDisk(disk))).toEqual(disk);
@@ -17,7 +19,7 @@ describe('what the computer keeps', () => {
   it('leaves out a painting with nothing on it', () => {
     const disk = createDisk();
     disk.painting = blankPaper();
-    expect(packDisk(disk).length).toBeLessThan(150);
+    expect(packDisk(disk).length).toBeLessThan(400);
   });
 
   it('starts afresh from nothing, and drops whatever is damaged', () => {
@@ -25,6 +27,16 @@ describe('what the computer keeps', () => {
     const odd = unpackDisk(JSON.stringify({ note: 5, muted: 'yes', best: { snake: -1, bricks: 'x', tetris: 9.7, mines: null }, painting: 'z'.repeat(PAPER.w * PAPER.h) }));
     expect(odd).toEqual({ ...createDisk(), best: { snake: 0, bricks: 0, pacman: 0, tetris: 9 } });
     expect(unpackDisk(JSON.stringify({ note: 'a'.repeat(9000) })).note).toHaveLength(4000);
+  });
+
+  it('never starts a game past the furthest level reached, and keeps the further of two tabs', () => {
+    const read = (levels: unknown) => unpackDisk(JSON.stringify({ levels })).levels;
+    expect(read({ snake: { at: 9, reached: 4 }, bricks: { at: 0, reached: -2 }, pacman: null, tetris: 'x' })).toEqual({ ...createDisk().levels, snake: { at: 4, reached: 4 } });
+    const mine = createDisk(), other = createDisk();
+    mine.levels.tetris = { at: 2, reached: 2 };
+    other.levels.tetris = { at: 1, reached: 6 };
+    keepBest(mine, other);
+    expect(mine.levels.tetris).toEqual({ at: 2, reached: 6 });
   });
 
   it('takes the better of two tabs: more points, but fewer seconds', () => {
