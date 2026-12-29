@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { batWidth, createBricks, launch, moveBalls, moveBat, newBricks, ROOM, WALL, WALLS } from './bricks';
 import { CARD, isRed, rankOf, suitOf, widestName } from './cards';
 import { textWidth } from './font';
-import { choose, chooseByKey, openSelect, PAGE, targetAt } from './levels';
+import { choose, chooseByKey, createLevels, openSelect, PAGE, short, targetAt } from './levels';
 import { BOARD, flagSquare, newMines, openSquare } from './mines';
 import { typeKey } from './notepad';
 import { createPacMan, isOpen, mazeOf, MAZES, newPacMan, SIZE, stepPacMan, turnPac, type PacGame, type Way } from './pacman';
@@ -12,7 +12,7 @@ import { packDisk, unpackDisk } from './save';
 import { APPLES, createSnake, FIELD, isWall, moveSnake, newSnake, SNAKE_LEVELS, turnSnake } from './snake';
 import { bestPlace, canMove, cardsAt, cardTop, createSolitaire, draw, finish, isEasy, isWon, lay, move, readGame, shuffle, type Place, type Table } from './solitaire';
 import { createSwipes } from './swipe';
-import { COLOURS, createTetris, keep, levelOf, newTetris, rowsToGo, shift, slam, squares, stepTetris, toGo, turn, WELL, type TetrisGame } from './tetris';
+import { COLOURS, countOf, createTetris, keep, levelOf, newTetris, rowsToGo, shift, slam, squares, stepTetris, toGo, turn, WELL, type TetrisGame } from './tetris';
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -307,6 +307,29 @@ describe('Tetris levels', () => {
     stepTetris(game, 0.4);
     expect([levelOf(game), messy(game)]).toEqual([3, 0]);
   });
+  it('stops at a new level and counts down, and nothing moves until it is done', () => {
+    const game = newTetris(1, seeded(1)), counts: number[] = [];
+    Object.assign(game, { state: 'clearing', full: [19], lines: 9 });
+    stepTetris(game, 0.4);
+    const { piece } = game;
+    let seconds = 0;
+    for (; game.state === 'level'; seconds += 0.05) {
+      if (counts.at(-1) !== countOf(game)) counts.push(countOf(game));
+      shift(game, 1);
+      turn(game);
+      slam(game);
+      keep(game);
+      expect(game.piece).toEqual(piece);
+      stepTetris(game, 0.05);
+    }
+    expect(counts).toEqual([3, 2, 1]);
+    expect(seconds).toBeCloseTo(2.4, 0);
+    expect(shift(game, 1)).toBe(true);
+    // Rows inside a level don't stop it
+    Object.assign(game, { state: 'clearing', full: [19], lines: 11 });
+    stepTetris(game, 0.4);
+    expect(game.state).toBe('playing');
+  });
   it('never gives two pieces the same colour', () => {
     for (const set of COLOURS) expect(new Set(set).size).toBe(7);
   });
@@ -339,7 +362,7 @@ describe('Picking a level', () => {
       if (target !== undefined) found.set(target, (found.get(target) ?? 0) + 1);
     }
     expect([...found.keys()].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 'after', 'back'].sort());
-    for (let level = 1; level <= PAGE; level++) expect(found.get(level)).toBeGreaterThanOrEqual((levels.picture.w + 2) * (levels.picture.h + 15));
+    for (let level = 1; level <= PAGE; level++) expect(found.get(level)).toBeGreaterThanOrEqual((levels.picture.w + 2) * (levels.picture.h + 24));
   });
   it('turns to the next page only once the last level on this one is reached, and works by keys', () => {
     const nine = createBricks(host(9)).levels!, ten = createBricks(host(10)).levels!, select = openSelect(ten);
@@ -356,6 +379,23 @@ describe('Picking a level', () => {
     expect(select.marked).toBe(1);
     expect(chooseByKey(ten, select, 'Enter')).toBe(true);
     expect(ten.at()).toBe(1);
+  });
+  it('keeps the best score for the level a game began at, however far it got', () => {
+    const { disk, ...rest } = host(4), levels = createLevels(disk, 'pacman', 0, 0, rest.pick);
+    levels.reach(3);
+    levels.begin();
+    levels.score(500);
+    levels.reach(4);
+    levels.score(900);
+    levels.score(200);
+    expect([1, 2, 3, 4].map(levels.bestFrom)).toEqual([0, 0, 900, 0]);
+    levels.begin();
+    levels.score(700);
+    expect(disk.bestFrom.pacman).toEqual([0, 0, 900, 700]);
+    expect(disk.best.pacman).toBe(900);
+  });
+  it('has room for a score in the narrowest tile', () => {
+    for (const points of [99999, 999999, 88000000]) expect(textWidth(short(points), false)).toBeLessThanOrEqual(30);
   });
   it('starts again at the level it ended on', () => {
     const { disk, ...rest } = host(1), bricks = createBricks({ disk, ...rest });

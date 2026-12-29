@@ -189,8 +189,8 @@ const drawSmall = (pen: Pen, level: number) => {
 
 export const createBricks = ({ disk, held, play, finger, pick }: Host): Program => {
   const levels = createLevels(disk, 'bricks', ROOM.w / 2, BAR + 103, pick);
-  let game = newBricks(levels.at());
-  const fresh = () => { game = newBricks(levels.at()); };
+  let game = newBricks(levels.begin());
+  const fresh = () => { game = newBricks(levels.begin()); };
   const go = () => {
     if (game.state === 'over') fresh();
     else launch(game);
@@ -234,7 +234,7 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
       else if (game.wide > wide || game.slow > slow || game.balls.length > many) play('cherry');
       else if (game.score > score) play('brick');
       else if (balls.some((b, i) => falling[i] && b.vy < 0)) play('bat');
-      disk.best.bricks = Math.max(disk.best.bricks, game.score);
+      levels.score(game.score);
       return 'changed';
     },
     draw: pen => {

@@ -17,11 +17,21 @@ const BUTTON = { w: 84, h: 17 }, SLACK = 3;
 
 /** `middle` and `top`: where the game draws its button. `pick` opens the level select */
 export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: number, pick: () => void) => {
-  const kept = disk.levels[game];
+  const kept = disk.levels[game], best = disk.bestFrom[game];
+  let from = kept.at;
   return {
     /** The one to start at: the last one picked or played */
     at: () => kept.at,
     reached: () => kept.reached,
+    bestFrom: (level: number) => best[level - 1] ?? 0,
+    /** The level for a new game, which its score then counts for however far it gets */
+    begin: () => (from = kept.at),
+    score: (points: number) => {
+      disk.best[game] = Math.max(disk.best[game], points);
+      if (points <= (best[from - 1] ?? 0)) return;
+      while (best.length < from) best.push(0);
+      best[from - 1] = points;
+    },
     /** A level has begun, or was picked, so it can be started from after this */
     reach: (level: number) => {
       kept.at = level;
@@ -110,12 +120,19 @@ const greyed = (pen: Pen): Pen => {
   } };
 };
 
+/** A score in the width of a tile */
+export const short = (points: number) => (points < 100000 ? `${points}` : points < 1e6 ? `${Math.floor(points / 1000)}k` : `${Math.floor(points / 1e6)}M`);
+
 export const drawSelect = (pen: Pen, levels: Levels, select: Select, width: number, height: number, pressed?: Target) => {
   pen.rect(0, 0, width, height, 'mist');
   pen.middle(select.refused ? 'Not reached yet' : 'Pick a level', width / 2, 5, select.refused ? 'red' : 'black', true);
+  const scored = Array.from({ length: levels.reached() }, (_, i) => levels.bestFrom(i + 1)).some(Boolean);
   for (const { target, x, y, w, h } of boxes(levels, select, width, height)) {
-    if (target === 'back') pen.button('Back', x, y, w, h, pressed === target);
-    else if (typeof target === 'string') {
+    if (target === 'back') {
+      pen.button('Back', x, y, w, h, pressed === target);
+      // What the small numbers are
+      if (scored) pen.text('Best scores', x + w + 5, y + 5, 'purple');
+    } else if (typeof target === 'string') {
       pen.box(x, y, w, h, 'mist', pressed === target);
       pen.sprite(target === 'after' ? ON : BACK, x + 13, y + 5, { x: 'black' });
     } else {
@@ -125,8 +142,9 @@ export const drawSelect = (pen: Pen, levels: Levels, select: Select, width: numb
         pen.frame(x, y, w, h, 'purple');
         pen.frame(x + 1, y + 1, w - 2, h - 2, 'purple');
       }
-      const under = y + h - 12, { picture } = levels;
-      pen.within(Math.floor(x + (w - picture.w) / 2), Math.floor(y + 3 + (h - 15 - picture.h) / 2), picture.w, picture.h, small => picture.draw(open ? small : greyed(small), target));
+      const under = y + h - 21, { picture } = levels, best = open ? levels.bestFrom(target) : 0;
+      pen.within(Math.floor(x + (w - picture.w) / 2), Math.floor(y + 3 + (h - 24 - picture.h) / 2), picture.w, picture.h, small => picture.draw(open ? small : greyed(small), target));
+      if (best) pen.middle(short(best), x + w / 2, y + h - 10, 'purple');
       if (open) pen.middle(`${target}`, x + w / 2, under, 'black', true);
       else {
         const left = Math.round(x + (w - 10 - textWidth(`${target}`, false)) / 2);

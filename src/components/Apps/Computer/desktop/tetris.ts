@@ -2,6 +2,7 @@
 // functions, apart from the drawing. A level changes the pieces' colours and the
 // speed, and from the third a game picked there begins with messy rows to dig
 // out of (Alex, 2026-12-29).
+import { glyph, textWidth } from './font';
 import { createLevels } from './levels';
 import type { Ink, Pen } from './pen';
 import type { Host, Program } from './program';
@@ -44,10 +45,11 @@ export interface TetrisGame {
   /** The level it began at, and the rows filled since */
   from: number;
   lines: number;
-  state: 'waiting' | 'playing' | 'clearing' | 'over';
+  /** `level`: the next one has begun, and a countdown runs before anything falls */
+  state: 'waiting' | 'playing' | 'clearing' | 'level' | 'over';
   /** Full rows, shown for a moment before they go */
   full: number[];
-  /** Seconds since it last fell, since it touched down, and into a clearing */
+  /** Seconds since it last fell, since it touched down, and into a clearing or a countdown */
   fall: number;
   rest: number;
   clock: number;
@@ -178,16 +180,28 @@ export const keep = (game: TetrisGame, chance: Chance = Math.random) => {
 /** Seconds to fall one row */
 const pace = (level: number) => Math.max(0.03, (0.8 - (level - 1) * 0.007) ** (level - 1));
 
+/** A new level stops the game to say so, then counts 3, 2, 1, this many seconds each (Alex) */
+const COUNT = 0.8;
+export const countOf = (game: TetrisGame) => 3 - Math.floor(game.clock / COUNT);
+
 export const stepTetris = (game: TetrisGame, dt: number, chance: Chance = Math.random) => {
   if (game.state === 'clearing') {
     game.clock += dt;
     if (game.clock < 0.3) return;
     game.well = game.well.filter((_, y) => !game.full.includes(y));
     while (game.well.length < WELL.h) game.well.unshift(emptyRow());
+    const level = levelOf(game);
     game.lines += game.full.length;
     game.full = [];
     game.state = 'playing';
     bringNext(game, chance);
+    // Not if that was the end of it
+    if (levelOf(game) > level && fits(game, game.piece)) Object.assign(game, { state: 'level', clock: 0 });
+    return;
+  }
+  if (game.state === 'level') {
+    game.clock += dt;
+    if (countOf(game) <= 0) game.state = 'playing';
     return;
   }
   if (game.state !== 'playing') return;
@@ -230,6 +244,16 @@ const drawSmall = (pen: Pen, level: number) => {
   rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') pen.rect(x * 3, y * 3, 2, 2, coloursOf(level)[Number(c)]); }));
 };
 
+/** Lettering with every dot that many across */
+const big = (pen: Pen, text: string, middle: number, y: number, size: number, ink: Ink) => {
+  let x = Math.round(middle - (textWidth(text, false) * size) / 2);
+  for (const letter of text) {
+    const { width, runs } = glyph(letter, false);
+    for (const [dx, dy, length] of runs) pen.rect(x + dx * size, y + dy * size, length * size, size, ink);
+    x += (width + 1) * size;
+  }
+};
+
 /** Under the level, in the narrow panel */
 export const toGo = (rows: number) => `${rows} ${rows === 1 ? 'row' : 'rows'} to go`;
 
@@ -238,7 +262,7 @@ const SLIDE = { wait: 0.17, each: 0.045 };
 
 export const createTetris = ({ disk, held, play, finger, pick }: Host): Program => {
   const levels = createLevels(disk, 'tetris', WIDE / 2, FRAME + 96, pick);
-  let game = newTetris(levels.at()), down: string | undefined;
+  let game = newTetris(levels.begin()), down: string | undefined;
   /** The side last asked for, and seconds until it slides again that way, and down */
   let side: -1 | 1 = 1, sideIn = 0, downIn = 0;
   const isHeld = (way: 'Left' | 'Right' | 'Down', letter: string) => held.has(`Arrow${way}`) || held.has(letter) || down === way;
@@ -259,7 +283,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
     else if (game.full.length) play(game.full.length === 4 ? 'four' : 'row');
     else play('land');
   };
-  const fresh = () => { game = newTetris(levels.at()); };
+  const fresh = () => { game = newTetris(levels.begin()); };
   /** Anything starts it, or starts it again; true if that is all it did */
   const begin = () => {
     if (game.state === 'over') {
@@ -303,7 +327,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
       picture: { ...SMALL, draw: drawSmall }
     },
     loud: true,
-    playing: () => game.state === 'playing' || game.state === 'clearing',
+    playing: () => game.state !== 'waiting' && game.state !== 'over',
     pad: { ways: ['Left', 'Right', 'Down'], acts: [{ label: 'Turn', key: 'ArrowUp' }, { label: 'Drop', key: ' ' }, { label: 'Hold', key: 'c' }] },
     key: key => {
       const act = doing[key.length === 1 ? key.toLowerCase() : key];
@@ -322,7 +346,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
     },
     step: dt => {
       if (game.state === 'waiting' || game.state === 'over') return 'rest';
-      const look = () => `${game.piece.x} ${game.piece.y} ${game.piece.id} ${game.state} ${game.score}`;
+      const look = () => `${game.piece.x} ${game.piece.y} ${game.piece.id} ${game.state} ${game.score} ${game.state === 'level' ? countOf(game) : ''}`;
       const before = look(), { landed } = game, level = levelOf(game);
       const left = isHeld('Left', 'a'), right = isHeld('Right', 'd');
       if (left !== right) side = left ? -1 : 1;
@@ -334,7 +358,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
         levels.reach(levelOf(game));
         play('level');
       }
-      disk.best.tetris = Math.max(disk.best.tetris, game.score);
+      levels.score(game.score);
       return game.state === 'clearing' || before !== look() ? 'changed' : 'busy';
     },
     draw: pen => {
@@ -354,6 +378,12 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
           for (const s of squares({ ...game.piece, y: landing(game) })) well.frame(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2, 'slate');
         }
         if (game.state !== 'clearing') for (const s of squares(game.piece)) well.box(s.x * CELL, s.y * CELL, CELL, CELL, inkOf(game, game.piece.id));
+        if (game.state === 'level') {
+          well.box(1, 48, WELL.w * CELL - 2, 62, 'mist');
+          well.frame(1, 48, WELL.w * CELL - 2, 62, 'purple');
+          big(well, `Level ${levelOf(game)}`, (WELL.w * CELL) / 2, 56, 2, 'purple');
+          big(well, `${countOf(game)}`, (WELL.w * CELL) / 2, 78, 3, 'black');
+        }
         if (game.state !== 'waiting' && game.state !== 'over') return;
         const over = game.state === 'over';
         well.box(1, 62, WELL.w * CELL - 2, over ? 46 : 54, 'mist');

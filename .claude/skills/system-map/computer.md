@@ -43,7 +43,9 @@ a channel like any other. The room round it has its own file,
   button in the game's title or the toolbar, the Level button on the first
   screen, L, or the game's menu. It pauses the game under it, and Back returns
   to that. After a game over the first screen is set to the level that was lost
-  on; the score starts at 0.
+  on; the score starts at 0. Under each level is the **best score of a game
+  begun there**, however far it got: points within a level would always be the
+  same in Snake.
 - **Solitaire**: drag a card, or tap it and it goes where it best fits. Undo goes
   all the way back. With every card open it finishes by itself. A game left part
   way is still there next time (without its Undo). New asks first: new cards, or
@@ -175,7 +177,7 @@ true of it (Alex, 2026-12-28).
 | File in `desktop/` | Holds |
 |---|---|
 | `desktop.ts` | The menu bar, icons, windows, starting and shutting down |
-| `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, the levels, the game of Solitaire, its wins and whether the sound is off |
+| `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, those for each level, the levels, the game of Solitaire, its wins and whether the sound is off |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
 | `levels.ts` | The level to start at, and the level select with its padlocks. `desktop.ts` opens it over the game |
 | `cards.ts` | Solitaire's cards as small pictures, each worked out once |
@@ -201,10 +203,12 @@ true of it (Alex, 2026-12-28).
   - Tetris: the pieces' colours and the speed. A game picked at level 3 or later
     begins with messy rows, two and then one more a level, up to five, a
     quarter of the well (Alex: seven looked too hard). Going up
-    in a game adds none. The panel counts down the rows to the next level.
+    in a game adds none. The panel counts down the rows to the next level, which
+    stops the game to say so and counts 3, 2, 1 before the faster fall (Alex).
   - Mines has none: its best time would mean nothing across sizes.
 - **A game with levels** makes a `createLevels` for its first screen (state
-  `waiting`), asks it `at()` for a new game, tells it `reach` as a level begins,
+  `waiting`), tells it `reach` as a level begins,
+  calls `begin()` as a new game is made and `score` with its points,
   and hands the desktop its `levels`: how to start one, and a small picture of
   each, 26 by 30 dots at most, so ten fit in Tetris's narrow window.
 - **A held key**: `key` comes once for each press, and `held` in the `Host` says

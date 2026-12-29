@@ -11,6 +11,7 @@ describe('what the computer keeps', () => {
     disk.best = { snake: 4, bricks: 90, pacman: 1200, tetris: 1766, mines: 41 };
     disk.wins = 3;
     disk.levels.snake = { at: 2, reached: 5 };
+    disk.bestFrom.snake = [12, 0, 7];
     disk.painting = blankPaper();
     disk.painting.forEach((_, i) => { disk.painting![i] = i % 16; });
     expect(unpackDisk(packDisk(disk))).toEqual(disk);
@@ -26,6 +27,7 @@ describe('what the computer keeps', () => {
     for (const text of [null, '', '{', 'null', '7', '[]', '{}']) expect(unpackDisk(text), String(text)).toEqual(createDisk());
     const odd = unpackDisk(JSON.stringify({ note: 5, muted: 'yes', best: { snake: -1, bricks: 'x', tetris: 9.7, mines: null }, painting: 'z'.repeat(PAPER.w * PAPER.h) }));
     expect(odd).toEqual({ ...createDisk(), best: { snake: 0, bricks: 0, pacman: 0, tetris: 9 } });
+    expect(unpackDisk(JSON.stringify({ bestFrom: { snake: [3, 'x', -1, null], bricks: 7, tetris: null } })).bestFrom).toEqual({ ...createDisk().bestFrom, snake: [3, 0, 0, 0] });
     expect(unpackDisk(JSON.stringify({ note: 'a'.repeat(9000) })).note).toHaveLength(4000);
   });
 
@@ -43,7 +45,10 @@ describe('what the computer keeps', () => {
     const mine = createDisk(), other = createDisk();
     mine.best = { snake: 5, bricks: 0, pacman: 10, tetris: 0, mines: 50 };
     other.best = { snake: 3, bricks: 7, pacman: 20, tetris: 0, mines: 30 };
+    mine.bestFrom.bricks = [5, 9];
+    other.bestFrom.bricks = [7, 2, 4];
     keepBest(mine, other);
+    expect(mine.bestFrom.bricks).toEqual([7, 9, 4]);
     expect(mine.best).toEqual({ snake: 5, bricks: 7, pacman: 20, tetris: 0, mines: 30 });
   });
 });

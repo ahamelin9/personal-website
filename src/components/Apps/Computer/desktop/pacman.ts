@@ -411,8 +411,8 @@ const drawSmall = (pen: Pen, level: number) => {
 export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
   const swipes = createSwipes();
   const levels = createLevels(disk, 'pacman', WIDTH / 2, BAR + 91, pick);
-  let game = newPacMan(levels.at()), held = false;
-  const fresh = () => { game = newPacMan(levels.at()); };
+  let game = newPacMan(levels.begin()), held = false;
+  const fresh = () => { game = newPacMan(levels.begin()); };
   const go = (to: Way) => {
     if (game.state === 'waiting') play('ready');
     turnPac(game, to);
@@ -474,7 +474,7 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
       else if (game.scare > scare) play('power');
       else if (fruit > dt && !game.fruit && game.score > score) play('cherry');
       else if (game.eaten > eaten) play(game.eaten % 2 ? 'munch' : 'crunch');
-      disk.best.pacman = Math.max(disk.best.pacman, game.score);
+      levels.score(game.score);
       return 'changed';
     },
     draw: pen => {

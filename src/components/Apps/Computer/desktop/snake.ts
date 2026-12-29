@@ -108,10 +108,10 @@ const drawSmall = (pen: Pen, level: number) => {
 export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
   const w = FIELD.w * CELL + 2, h = FIELD.h * CELL + 2;
   const levels = createLevels(disk, 'snake', w / 2, BAR + 75, pick);
-  let game = newSnake(levels.at()), wait = 0;
+  let game = newSnake(levels.begin()), wait = 0;
   const swipes = createSwipes();
   const fresh = () => {
-    game = newSnake(levels.at());
+    game = newSnake(levels.begin());
     wait = 0;
   };
   return {
@@ -173,7 +173,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
         wait = 0;
       } else if (game.score > score) play('bite');
       if ((game.state as string) === 'over') play('over');
-      disk.best.snake = Math.max(disk.best.snake, game.score);
+      levels.score(game.score);
       return 'changed';
     },
     draw: pen => {

@@ -12,10 +12,10 @@ export const DISK_KEY = 'computer-disk-v1';
 
 const whole = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 
-export const packDisk = ({ note, painting, best, levels, wins, solitaire, muted }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, bestFrom, wins, solitaire, muted }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, wins, solitaire, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, bestFrom, wins, solitaire, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -39,6 +39,11 @@ export const unpackDisk = (text: string | null): Disk => {
     const reached = Math.min(99, Math.max(1, whole(levels[game]?.reached) ?? 1));
     disk.levels[game] = { reached, at: Math.min(reached, Math.max(1, whole(levels[game]?.at) ?? 1)) };
   }
+  const from = (typeof kept.bestFrom === 'object' && kept.bestFrom !== null ? kept.bestFrom : {}) as Record<string, unknown>;
+  for (const game of LEVEL_GAMES) {
+    const list = from[game];
+    if (Array.isArray(list)) disk.bestFrom[game] = list.slice(0, 99).map(points => whole(points) ?? 0);
+  }
   disk.wins = whole(kept.wins) ?? 0;
   disk.solitaire = readGame(kept.solitaire);
   const paper = blankPaper();
@@ -52,6 +57,7 @@ export const unpackDisk = (text: string | null): Disk => {
 export const keepBest = (disk: Disk, other: Disk) => {
   for (const game of LEVEL_GAMES) disk.best[game] = Math.max(disk.best[game], other.best[game]);
   for (const game of LEVEL_GAMES) disk.levels[game].reached = Math.max(disk.levels[game].reached, other.levels[game].reached);
+  for (const game of LEVEL_GAMES) other.bestFrom[game].forEach((points, i) => { disk.bestFrom[game][i] = Math.max(disk.bestFrom[game][i] ?? 0, points); });
   disk.wins = Math.max(disk.wins, other.wins);
   const times = [disk.best.mines, other.best.mines].filter(t => t !== undefined);
   if (times.length) disk.best.mines = Math.min(...times);

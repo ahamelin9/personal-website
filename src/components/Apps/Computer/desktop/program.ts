@@ -31,6 +31,8 @@ export interface Levels {
   /** The one it is at, and the furthest that can be picked */
   at: () => number;
   reached: () => number;
+  /** The best score of a game begun there, 0 for none */
+  bestFrom: (level: number) => number;
   /** A new game at that level, waiting to begin */
   start: (level: number) => void;
   /** A small picture of a level, and its size: 26 by 30 dots at most */
@@ -76,6 +78,8 @@ export interface Disk {
   best: { snake: number; bricks: number; pacman: number; tetris: number; mines?: number };
   /** The level each game starts at, and the furthest one got to (levels.ts) */
   levels: Record<LevelGame, { at: number; reached: number }>;
+  /** The best score of a game begun at each level, the first level's first; 0 for none */
+  bestFrom: Record<LevelGame, number[]>;
   /** Games of Solitaire won */
   wins: number;
   /** The game of it left part way */
@@ -86,5 +90,6 @@ export interface Disk {
 const first = () => ({ at: 1, reached: 1 });
 export const createDisk = (): Disk => ({
   note: '', best: { snake: 0, bricks: 0, pacman: 0, tetris: 0 }, muted: false, wins: 0,
-  levels: { snake: first(), bricks: first(), pacman: first(), tetris: first() }
+  levels: { snake: first(), bricks: first(), pacman: first(), tetris: first() },
+  bestFrom: { snake: [], bricks: [], pacman: [], tetris: [] }
 });
