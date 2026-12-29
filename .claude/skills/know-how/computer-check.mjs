@@ -379,11 +379,31 @@ const room = async () => {
     await t.ev(`${STAGE}.dispatchEvent(new PointerEvent('pointerleave', { pointerId: 99, pointerType: 'mouse' }))`);
     if (seen.piano) await h.mouse('mouseMoved', ...seen.piano, false);
     await sleep(400);
+    t.check('no Play button while the sheet music is out of the picture', !(await floating()));
+    /** Turns the room by dragging the wall */
+    const turn = async (far) => {
+      const b = await h.box(), x = b.x + 200, y = b.y + 60;
+      await h.mouse('mousePressed', x, y);
+      for (let i = 1; i <= 10; i++) await h.mouse('mouseMoved', x + (far * i) / 10, y);
+      await sleep(200);
+      await h.mouse('mouseReleased', x + far, y);
+      await sleep(900);
+    };
+    await turn(135);
+    const over = (await around()).piano;
+    if (over) await h.mouse('mouseMoved', ...over, false);
+    await sleep(400);
     t.check('hovering over the piano shows its button', await floating());
+    const [bx, by] = await t.ev(`(() => { const b = document.querySelector('${APP} .computer-float').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
+    for (let i = 1; i <= 6; i++) await h.mouse('mouseMoved', over[0] + ((bx - over[0]) * i) / 6, over[1] + ((by - over[1]) * i) / 6, false);
+    await sleep(400);
+    t.check('…above it, and it stays as the mouse goes up to it', by < over[1] && (await floating()), JSON.stringify([over, bx, by]));
     await t.ev(`document.querySelector('${APP} .computer-float').click()`);
     await sleep(1500);
     t.check('…which walks you over to it', (await data('playing')) !== undefined && !(await floating()));
-    const wrong = await h.fits();
+    // Drawn less sharply while it moves, so give it as long as it needs
+    let wrong = await h.fits();
+    for (let i = 0; i < 16 && wrong; i++) { await sleep(250); wrong = await h.fits(); }
     t.check('…and it fits', wrong === '', wrong);
     await t.ev(`${STAGE}.focus()`);
     await h.key('down', 'KeyA', 'a');
@@ -436,12 +456,9 @@ const room = async () => {
     t.check('…and sharply again once only the weather moves', (await wide()) === full);
 
     // ---- The books that open an app, on the bookcase behind the visitor
-    const from = await h.box();
-    await h.mouse('mousePressed', from.x + 200, from.y + 60);
-    for (let i = 1; i <= 10; i++) await h.mouse('mouseMoved', from.x + 200 + i * 21.5, from.y + 60);
-    await sleep(200);
-    await h.mouse('mouseReleased', from.x + 415, from.y + 60);
+    await h.button('Reset');
     await sleep(900);
+    await turn(215);
     const shelf = Object.entries(await around()).filter(([name]) => name.startsWith('book-')), opens = shelf.map(([name]) => name.split('-')[1]).sort().join(' ');
     t.check('the bookcase has a book for each of four apps', opens === 'fieldguide music nasa planes', opens);
     const sky = shelf.find(([name]) => name.includes('nasa'));
@@ -670,6 +687,21 @@ const music = async () => {
     await h.button('Sideways');
     await sleep(700);
     t.check('…and upright again', !(await t.ev(`${STAGE}.hasAttribute('data-sideways')`)) && (await keys(false)).length === upright.length);
+
+    // An iPhone with Safari's own bars up: the piano's toolbar is taller sideways, which once turned it back, and so on, 30 times a second
+    for (const [width, height] of [[375, 610], [393, 640], [393, 660], [402, 670], [430, 690]]) {
+      await t.s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+      await sleep(400);
+      await h.button(' Play sideways');
+      const flips = await t.ev(`new Promise(done => { let n = 0; const m = new MutationObserver(l => { n += l.length; }); m.observe(${STAGE}, { attributeFilter: ['data-sideways'] }); setTimeout(() => { m.disconnect(); done(n); }, 600); })`);
+      t.check(`phone ${width}x${height}: sideways, it stays there`, flips === 0 && (await t.ev(`${STAGE}.hasAttribute('data-sideways')`)), `${flips} changes`);
+      await h.button('Sideways');
+      await sleep(300);
+    }
+    await h.button(' Play sideways');
+    await t.s('Emulation.setDeviceMetricsOverride', { width: 844, height: 340, deviceScaleFactor: 2, mobile: true });
+    await sleep(500);
+    t.check('phone: turning the phone itself puts the piano upright', !(await t.ev(`${STAGE}.hasAttribute('data-sideways')`)));
   } catch (e) { t.check('music script', false, e.message); }
   finally { t.finish(); await t.close(); }
 };
@@ -966,6 +998,15 @@ const phone = async () => {
     const tapped = await h.down();
     await touch('touchEnd');
     t.check('phone: a tap presses a key', tapped !== '', tapped);
+    const picker = await t.ev(`(() => { const one = (s) => document.querySelector('${APP} ' + s).getBoundingClientRect(), a = one('.computer-picker'), b = one('.computer-sit'); return { width: a.width, level: Math.abs(a.y - b.y) < 2, dots: one('.computer-swatch').width }; })()`);
+    t.check('phone: the colours are one menu, on the same row as the buttons', picker.width > 40 && picker.level && picker.dots === 0, JSON.stringify(picker));
+    const pick = (colour) => t.ev(`(() => { const s = document.querySelector('${APP} .computer-picker select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${colour}'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await pick('grape');
+    t.check('phone: …which changes the case', (await t.ev(`document.querySelector('${APP} .computer-swatch-grape[aria-pressed]').getAttribute('aria-pressed')`)) === 'true');
+    await pick('teal');
+    // An iPhone's magnifying glass comes up on a tap and then a hold unless the page takes the touch
+    const taken = (selector) => t.ev(`!document.querySelector('${APP} ${selector}').dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true }))`);
+    t.check('phone: a hold on the room brings up no magnifying glass', await taken('.computer-stage'));
     if (await h.down()) { await touch('touchStart', [at.x, at.y]); await touch('touchEnd'); }
     await touch('touchStart', [at.x, at.y]);
     for (let i = 1; i <= 6; i++) await touch('touchMove', [at.x + i * 4, at.y - i * 14]);
@@ -998,6 +1039,7 @@ const phone = async () => {
     const thumbs = await t.ev(`[...document.querySelectorAll('.computer-pad button')].map(b => { const r = b.getBoundingClientRect(); return { label: b.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, right: r.right }; })`);
     t.check('phone: a game has thumb-sized buttons', thumbs.length === 6 && thumbs.every(b => b.w >= 44 && b.h >= 44 && b.right <= 390), JSON.stringify(thumbs.map(b => [b.label, Math.round(b.w), Math.round(b.h)])));
     await checkFits(t, h, 'phone, playing');
+    t.check('phone: …or on a game\'s buttons', await taken('.computer-pad-button'));
     const thumb = async (label, ms) => { const b = thumbs.find(one => one.label === label); await tap(b.x, b.y, ms); };
     await thumb('Left');
     const left = thumbs.find(b => b.label === 'Left');

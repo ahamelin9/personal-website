@@ -308,6 +308,8 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
   on('pointercancel', lift);
   on('lostpointercapture', lift);
   on('contextmenu', e => e.preventDefault());
+  // A tap and then a hold is an iPhone's way to pick text, with its magnifying glass, whatever user-select says
+  on('touchstart', e => e.preventDefault());
 
   on('wheel', e => {
     e.preventDefault();

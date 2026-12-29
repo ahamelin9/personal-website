@@ -91,6 +91,10 @@
 .computer-swatch-tangerine { --computer-swatch: var(--computer-tangerine); }
 .computer-swatch-graphite { --computer-swatch: var(--computer-graphite); }
 
+.computer-picker {
+  display: none;
+}
+
 .computer-view {
   position: relative;
   flex: 1;
@@ -136,7 +140,7 @@
   cursor: var(--computer-arrow, default);
 }
 
-/* Floats over the piano, wherever that is in the picture (scene.ts moves it) */
+/* Floats above the piano's sheet music, wherever that is in the picture (scene.ts moves it) */
 .computer-float {
   position: absolute;
   top: 0;
@@ -497,6 +501,18 @@
   rotate: 90deg;
 }
 
+/* How the sound is doing, for ?sound: it lets every press through */
+.computer-sound {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  padding: 4px 8px;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  background: var(--color-chrome);
+  pointer-events: none;
+}
+
 /* The thumbs' buttons. Someone with a mouse has keys, so never sees them */
 .computer-pad {
   display: none;
@@ -541,8 +557,12 @@
 
 /* Bigger buttons for a finger */
 @media (pointer: coarse) {
-  .computer-float[data-near] {
+  .computer-float {
     padding: 10px 18px;
+  }
+
+  /* Out of the way while a finger moves the room */
+  .computer-stage:not([data-turning]) ~ .computer-float[data-near] {
     opacity: 1;
     visibility: visible;
   }
@@ -608,5 +628,54 @@
 
   .computer-colours {
     gap: 10px;
+  }
+
+  /* On a phone the dots took a row of their own, so they are one button instead: the phone's own menu, unseen, over the colour shown and an arrow */
+  @container computer (max-width: 519px) {
+    .computer-swatch {
+      display: none;
+    }
+
+    .computer-picker {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 54px;
+      height: 34px;
+      padding: 0 8px 0 6px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-button);
+      background: var(--gradient-platinum);
+      box-shadow: var(--shadow-button);
+    }
+
+    .computer-picker::before {
+      content: '';
+      width: 22px;
+      height: 22px;
+      border-radius: var(--radius-round);
+      background: radial-gradient(ellipse 60% 42% at 50% 24%, var(--white-a80), transparent), var(--computer-swatch);
+    }
+
+    .computer-picker::after {
+      content: '';
+      border: 4px solid transparent;
+      border-top: 5px solid var(--tone-0);
+      border-bottom: none;
+    }
+
+    .computer-picker:focus-within {
+      outline: 2px solid var(--color-accent);
+    }
+
+    .computer-picker select {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      font-size: max(16px, var(--text-base)); /* design-exception: a floor set by iPhones, not a size */
+    }
   }
 }

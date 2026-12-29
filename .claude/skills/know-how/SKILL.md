@@ -30,6 +30,7 @@ short however much the list grows.
 | Check the Apple menu: opening and closing, the keyboard, every row, Sleep, Restart, the phone | [Does the Apple menu still work?](shell-checks.md#does-the-apple-menu-still-work) |
 | Check Planes: the map, the chosen plane's panel, Follow, What's overhead?, the Spotter's Log, refreshing, place search, Find a Plane | [Does Planes still work?](feature-checks.md#does-planes-still-work) |
 | Check Computer: turning it, sitting down, its programs, typing, pausing, sound, saving, the power, drawing only when needed, closing cleanly, no 3D, a phone, the Wii | [Does Computer still work?](feature-checks.md#does-computer-still-work) |
+| On an iPhone: no sound with the silent switch on, a magnifying glass over buttons, or something flips to and fro | [Does Computer still work?](feature-checks.md#does-computer-still-work), iPhones |
 | Computer's games slow down after a while, or to time a change to its room | [Why did its games slow down?](feature-checks.md#why-did-computers-games-slow-down) |
 | Two screenshots of the same thing differ by a few pixels along a window's bottom edge, or by one shade over a gradient | [Does Computer still work?](feature-checks.md#does-computer-still-work), lessons |
 | Check minimize: apps keep their state, the Dock's tiles and triangles, Dock clicks, the Scale effect, the window buttons, the phone | [Does minimize still work?](shell-checks.md#does-minimize-still-work) |
@@ -114,6 +115,7 @@ picked from what changed. Run one by hand with
 | `pokemon-forms-check.mjs` | Pokémon's Megas, Gigantamax and Other forms at three sizes, with spot-checks (`feature-checks.md`) |
 | `computer-check.mjs` | Computer: turning it, sitting down, its programs, typing, pausing, sound, saving, the power, drawing only when needed, ten opens and closes, no 3D, its code missing, every size, dark, the Wii (`feature-checks.md`) |
 | `computer-speed.mjs` | How fast Computer draws: turning the room, and Pac-Man flat out and at 60 a second, with what each picture costs. Run nothing else meanwhile (`feature-checks.md`) |
+| `webkit-run.swift` | Runs a script in a page in Apple's engine, for what headless Chrome can't show; needs only Xcode. With `computer-sound.js` it measures how loud Computer's piano comes out (`feature-checks.md`) |
 | `computer-closeup.mjs` | Close-up pictures of the furniture in Computer's room, by day or night, from a camera of its own |
 | `style-diff.mjs` | Snapshots every button's computed style, to diff before and after a CSS change (`maps-and-layout.md`) |
 | `app-shots.mjs` | Before-and-after screenshots of every app on a laptop and a phone, with a pixel diff; `--settings` shoots with a setting on (`{"os":"wii"}`: every channel full screen), `--scheme dark` fakes a dark computer (`design` skill, section 4) |

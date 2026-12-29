@@ -49,6 +49,9 @@ export interface Piano {
   free: () => void;
 }
 
+/** Just above the middle of the open book, from the piano's: the room's box round the piano reaches it, so a mouse can go from one to the other */
+export const OVER_MUSIC: Place = [-1, 53, -7];
+
 /** The open book on the stand, in dots, and its colours */
 const BOOK = { w: 1400, h: 920 }, BOOK_INKS = { ink: C.ink, paper: C.paper, mark: C.rust, fold: C.fold };
 

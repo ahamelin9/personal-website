@@ -236,6 +236,28 @@ Lessons from writing it:
   checks of its missing code come first. `smoke-check.mjs` opens it from the
   phone's Dock.
 
+What only a real iPhone showed (Alex, 2026-12-28):
+
+- **The magnifying glass** comes up on a tap and then a hold, whatever
+  `user-select` says. Only `preventDefault` on `touchstart` stops it, from a
+  listener that isn't passive, which React's `onTouchStart` is. It also
+  cancels the click, so only do it where pointer events do the work.
+- **The silent switch mutes a page's Web Audio**, though not an `<audio>`.
+  `navigator.audioSession.type = 'playback'` says it is music (`speaker.ts`).
+  It stops other apps' music, so only the piano and the record ask for it.
+- **The piano was silent on Alex's iPhone, switch or no switch.** Not proved
+  why, as there was no phone to look into. What Apple's engine showed
+  (`webkit-run.swift`): a context made as a finger *lands* is `interrupted`
+  with its clock still, since only a finger that *lifts* gives leave. So
+  `speaker.ts` makes it only when `navigator.userActivation` says so, and
+  makes a new one if the clock hasn't moved since the last press (WebKit bug
+  263627: "running", but frozen). **On the phone, open the site with `?sound`**:
+  Computer then shows a line with the sound's state, clock, level and errors.
+- **Test at the size Safari leaves**, not the phone's own: 393x660, not
+  393x852. The sideways piano made its toolbar taller, which made the view too
+  short to be sideways, which made the toolbar shorter, 30 times a second.
+  Never let a layout decide by a size that it changes itself.
+
 ## Why did Computer's games slow down?
 
 *2026-12-28*

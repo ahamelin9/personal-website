@@ -72,7 +72,7 @@ In `src/components/Apps/Computer/`:
 | `motion.ts` | A key's spring and the view's easing. Pure, with tests |
 | `input.ts` | Mouse, touch and the real keyboard. Its rules are tested |
 | `speaker.ts` | Plays the small desktop's sounds with the browser's own synthesiser, and the piano and record from `music.ts` |
-| `palette.ts` | The case colours, and the screen's sixteen. The toolbar's swatches in `Computer.css` mirror the first |
+| `palette.ts` | The case colours, and the screen's sixteen. The toolbar's swatches in `Computer.css` mirror the first; on a phone they are one menu, to save a row (Alex) |
 | `desktop/` | The small desktop (section 4) |
 
 `public/computer-icon.png` is a picture of our own model.

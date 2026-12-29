@@ -44,6 +44,13 @@ const ICONS = {
 
 const WAYS = { Left: 'left', Right: 'right', Up: 'up', Down: 'down' } as const;
 
+/** Tapping and then holding brings up an iPhone's magnifying glass, whatever user-select says. React's own onTouchStart can't stop it */
+const noMagnifier = (el: HTMLElement | null) => {
+  const stop = (e: TouchEvent) => e.preventDefault();
+  el?.addEventListener('touchstart', stop, { passive: false });
+  return () => el?.removeEventListener('touchstart', stop);
+};
+
 /** Thumb-sized buttons for a phone, which has no keys: only a finger sees them (Computer.css) */
 const GamePad = ({ pad, onKey }: { pad: NonNullable<Now['pad']>; onKey: (key: string, down: boolean) => void }) => {
   const button = (key: string, label: string, name: string, face: React.ReactNode) => (
@@ -62,11 +69,21 @@ const GamePad = ({ pad, onKey }: { pad: NonNullable<Now['pad']>; onKey: (key: st
     </button>
   );
   return (
-    <div className="computer-pad" role="group" aria-label="Game controls" onMouseDown={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}>
+    <div ref={noMagnifier} className="computer-pad" role="group" aria-label="Game controls" onMouseDown={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}>
       <div className="computer-ways">{pad.ways.map(way => button(`Arrow${way}`, way, WAYS[way], <Icon d={ICONS[WAYS[way]]} />))}</div>
       <div className="computer-acts">{pad.acts.map(act => button(act.key, act.label, 'act', act.label))}</div>
     </div>
   );
+};
+
+/** With ?sound in the address: how the sound is doing, as a phone can't be looked into any other way */
+const SoundReport = ({ scene }: { scene: ComputerScene }) => {
+  const [line, setLine] = useState('');
+  useEffect(() => {
+    const timer = window.setInterval(() => setLine(scene.sound()), 250);
+    return () => window.clearInterval(timer);
+  }, [scene]);
+  return <output className="computer-sound">{line}</output>;
 };
 
 /**
@@ -235,6 +252,12 @@ const Computer: React.FC = () => {
               onClick={() => setColour(c.id)}
             />
           ))}
+          {/* On a phone, instead of the dots (Computer.css). The toolbar keeps the focus where it is, which would keep this shut */}
+          <label className={`computer-picker computer-swatch-${colour}`} onMouseDown={e => e.stopPropagation()}>
+            <select aria-label="Case colour" value={colour} disabled={state !== 'ready'} onChange={e => setColour(e.target.value as CaseColourId)}>
+              {CASE_COLOURS.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
         </div>
       </div>
 
@@ -249,8 +272,9 @@ const Computer: React.FC = () => {
             ? 'A piano. The letters from A to K play the white keys and the row above plays the black ones, Z and X move by an octave, and Space is the pedal.'
             : `A ${colourName} late-90s computer in 3D, with a small desktop you can use, in a room with a piano. Sit down at it to use its screen, type to press its keys, drag to turn it.`}
         />
-        {/* Shown by Computer.css when the mouse is over the piano; for a finger, whenever the piano is in the picture */}
+        {/* Shown by Computer.css when the mouse is over the piano; for a finger, whenever the sheet music is in the picture */}
         {scene && <button ref={scene.float} className="computer-float" tabIndex={-1} aria-hidden="true" onClick={() => scene.play(true)}>♪ Play</button>}
+        {scene && new URLSearchParams(location.search).has('sound') && <SoundReport scene={scene} />}
         {playing && scene && music && (
           <Suspense fallback={null}>
             <SheetMusic scene={scene} sideways={now.sideways} />

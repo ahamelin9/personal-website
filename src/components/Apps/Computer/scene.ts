@@ -15,7 +15,7 @@ import { createPen } from './desktop/pen';
 import { DISK_KEY, keepBest, packDisk, unpackDisk } from './desktop/save';
 import { listen, type Controls, type Spot } from './input';
 import { HAND, createEar, noteFor } from './music';
-import { KEY, alongOf } from './piano';
+import { KEY, OVER_MUSIC, alongOf } from './piano';
 import type { Piece } from './pieces';
 import { TRAVEL, buildKeyboard, layoutPoint } from './keyboard';
 import { FULL, SHORT, keyAt, typedBy } from './layout';
@@ -67,12 +67,14 @@ export interface ComputerScene {
   /** Calls back with every note as it is played; hands back what stops that */
   onNote: (heard: (note: number) => void) => () => void;
   celebrate: () => void;
-  /** The button that floats over the piano: kept over it, with `data-near` while the piano is in the picture */
+  /** The button that floats over the piano: kept above its sheet music, with `data-near` while that is in the picture */
   float: (button: HTMLElement | null) => void;
   reset: () => void;
   /** Pauses the game in front, or goes on with it */
   pause: () => void;
   mute: () => void;
+  /** How the sound is doing, for `?sound` */
+  sound: () => string;
   /** A button on the page that stands for a key: ' ', a letter or an arrow's name */
   hold: (key: string, down: boolean) => void;
   /** Off while the window or the browser tab is hidden: nothing is drawn, and a game waits */
@@ -307,6 +309,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     if (stage.dataset.showing !== desktop.showing()) stage.dataset.showing = desktop.showing();
     const now: Now = { ...desktop.about(), seated: seated(), playing: playing(), pedal, grand, labels: letters.matches ? labels : undefined, upright: height > width * 1.1, low: Math.max(height, turnedOver() ? width : 0) < 300, sideways: turnedOver() };
     speaker.hush(now.muted);
+    speaker.atPiano(now.playing);
     if (!told || (Object.keys(now) as (keyof Now)[]).some(k => now[k] !== told![k])) onChange((told = now));
     saving ||= window.setTimeout(() => {
       saving = 0;
@@ -321,7 +324,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   let grand = readStored(PIANO_KEY) !== 'made', labels = readStored(LABELS_KEY) !== 'off';
   let onSide = false, side = 0, music = 0, paper = 0;
   const listeners = new Set<(note: number) => void>();
-  const turnedOver = () => onSide && height > width * 1.1;
+  const turnedOver = () => onSide;
   /** Each note that is down: by how many fingers and keys, and what stops its string */
   const sounding = new Map<number, { by: number; stop: () => void }>();
   /** Let go of, but ringing on under the pedal */
@@ -516,23 +519,15 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     const shape = width / screen;
     room.lookFrom(camera, view.sit === 1 && (desk > 0 || (shape > 1.3 && shape < 1.7)));
   };
-  /** Keeps the button over as much of the piano as is in the picture */
+  /** Keeps the button just above the middle of the sheet music, and away while that is out of the picture */
   let floating: HTMLElement | null = null;
   const placeFloat = () => {
     if (!floating) return;
-    let x = 0, y = 0, count = 0;
-    if (!view.sit && !view.play) for (let i = -32; i <= 32; i += 8) {
-      from.set(i, 42, 4);
-      piano.home.localToWorld(from).project(camera);
-      if (from.z > 1 || Math.abs(from.x) > 1 || Math.abs(from.y) > 1) continue;
-      x += from.x;
-      y += from.y;
-      count++;
-    }
-    if (count && room.targets().some(t => t.name === 'piano')) {
-      const half = floating.offsetWidth / 2 + 8;
-      const left = clamp((x / count / 2 + 0.5) * width, { min: half, max: width - half }), top = clamp((0.5 - y / count / 2) * height, { min: 24, max: height - 24 });
-      floating.style.translate = `calc(${left.toFixed(1)}px - 50%) calc(${top.toFixed(1)}px - 50%)`;
+    const [x, y, z] = OVER_MUSIC, spot = piano.home.localToWorld(from.set(x, y, z)).project(camera);
+    const left = (spot.x / 2 + 0.5) * width, top = (0.5 - spot.y / 2) * height, half = floating.offsetWidth / 2 + 8;
+    const shows = !view.sit && !view.play && spot.z < 1 && left > half && left < width - half && top > floating.offsetHeight + 8 && top < height;
+    if (shows && room.targets().some(t => t.name === 'piano')) {
+      floating.style.translate = `calc(${left.toFixed(1)}px - 50%) calc(${top.toFixed(1)}px - 100%)`;
       floating.dataset.near = '';
     } else delete floating.dataset.near;
   };
@@ -719,6 +714,9 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     if (!w || !h) return;
     width = w;
     height = h;
+    // The phone itself was turned. Its toolbar is taller while the piano is sideways, so a view that is only a bit shorter
+    // than when it was asked for stays as it is: going back would make it taller again, and so on, many times a second
+    if (h < w * 0.8) onSide = false;
     renderer.setPixelRatio(finest());
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -823,7 +821,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     typed.delete(code);
   };
   // A browser allows sound only from a press (for a finger, as it lifts)
-  const WAKING = ['pointerdown', 'pointerup', 'keydown'] as const;
+  const WAKING = ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const;
   const wakeSpeaker = () => speaker.wake();
 
   const controls: Controls = {
@@ -1065,6 +1063,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       desktop.pause();
       changed();
     },
+    sound: () => speaker.report(),
     mute: () => {
       desktop.mute();
       changed();

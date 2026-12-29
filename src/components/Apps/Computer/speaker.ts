@@ -19,15 +19,22 @@ export interface Speaker {
   grand: (on: boolean, notes: number[]) => void;
   /** The record, round and round until it is stopped */
   record: (on: boolean) => void;
+  /** At the piano, or not. An iPhone's silent switch mutes the beeps, but music someone has sat down to play is meant to be heard */
+  atPiano: (on: boolean) => void;
   /** The piano and the record, silent or not */
   hush: (on: boolean) => void;
   /** Silent while the window or the browser tab is hidden */
   rest: (on: boolean) => void;
+  /** How the sound is doing, in a line, for a phone that can't be looked into any other way: open the site with ?sound */
+  report: () => string;
   dispose: () => void;
 }
 
 /** `KEPT`: how many worked-out strings to hold on to, at up to 0.9 MB each */
 const VOLUME = 0.16, MUSIC = 0.5, ECHO = 0.34, GRAND_ECHO = 0.2, KEPT = 48;
+
+/** Safari's say in how a page's sound is treated: `auto` obeys the silent switch, `playback` is music, and stops anyone else's */
+const session = () => (navigator as Navigator & { audioSession?: { type: 'auto' | 'playback' } }).audioSession;
 
 /** The same sound at another number of samples a second */
 const atRate = (sound: AudioBuffer, rate: number) => {
@@ -43,7 +50,10 @@ export const createSpeaker = (): Speaker => {
   let music: GainNode | undefined, wet: GainNode | undefined, hushed = false;
   const grand = createGrand();
   let recorded = false;
-  let resting = false, closed = false;
+  let resting = false, closed = false, seated = false;
+  /** The last thing before the speakers, and what listens to it for `report` */
+  let end: DynamicsCompressorNode | undefined, meter: AnalyserNode | undefined;
+  let looked: { at: number; clock: number } | undefined, restarts = 0, trouble = '';
   /** Asked for by the very press that wakes it */
   let waiting: { name: SoundName; asked: number } | undefined;
 
@@ -152,6 +162,41 @@ export const createSpeaker = (): Speaker => {
     look();
   };
 
+  const build = () => {
+    const c = new AudioContext();
+    out = c.createGain();
+    out.gain.value = VOLUME;
+    // Two at once never crackle
+    end = c.createDynamicsCompressor();
+    meter = undefined;
+    out.connect(end).connect(c.destination);
+    music = c.createGain();
+    music.gain.value = hushed ? 0 : MUSIC;
+    music.connect(end);
+    const echo = c.createConvolver(), sides = room();
+    wet = c.createGain();
+    const heard = new AudioBuffer({ length: sides[0].length, sampleRate: RATE, numberOfChannels: 2 });
+    sides.forEach((side, i) => heard.copyToChannel(side, i));
+    // The convolver wants its echoes at the speed the sound card runs at, which RATE may not be
+    void atRate(heard, c.sampleRate).then(fit => { echo.buffer = fit; }, () => {});
+    wet.gain.value = recorded ? GRAND_ECHO : ECHO;
+    music.connect(echo).connect(wet).connect(end);
+    looked = { at: performance.now(), clock: 0 };
+    return c;
+  };
+  /** An iPhone can say a context is running, or going to, when its clock has stopped (WebKit bug 263627): asked at each press, against the one before */
+  const stuck = (c: AudioContext) => {
+    const now = performance.now(), before = looked;
+    if (before && now - before.at < 700) return false;
+    looked = { at: now, clock: c.currentTime };
+    return !!before && c.currentTime === before.clock;
+  };
+
+  const claim = () => {
+    const s = session(), type = !closed && (seated || spinning) ? 'playback' : 'auto';
+    if (s && s.type !== type) s.type = type;
+  };
+
   const play = (name: SoundName) => {
     if (closed || resting) return;
     if (!context || !out || context.state !== 'running') {
@@ -184,41 +229,53 @@ export const createSpeaker = (): Speaker => {
       if (on === !!spinning || closed) return;
       if (on) startRecord();
       else stopRecord();
+      claim();
+    },
+    atPiano: on => {
+      seated = on;
+      claim();
     },
     hush: on => {
       hushed = on;
       if (context && music) music.gain.setTargetAtTime(on ? 0 : MUSIC, context.currentTime, 0.02);
     },
     wake: () => {
-      if (closed || resting || context?.state === 'running') return;
+      if (closed || resting) return;
+      // A finger that lands gives no leave yet, only one that lifts. A context made too soon may never sound on an iPhone
+      if (navigator.userActivation && !navigator.userActivation.isActive) return;
       try {
-        if (!context) {
-          context = new AudioContext();
-          out = context.createGain();
-          out.gain.value = VOLUME;
-          // Two at once never crackle
-          const press = context.createDynamicsCompressor();
-          out.connect(press).connect(context.destination);
-          music = context.createGain();
-          music.gain.value = hushed ? 0 : MUSIC;
-          music.connect(press);
-          const echo = context.createConvolver(), sides = room();
-          wet = context.createGain();
-          const heard = new AudioBuffer({ length: sides[0].length, sampleRate: RATE, numberOfChannels: 2 });
-          sides.forEach((side, i) => heard.copyToChannel(side, i));
-          // The convolver wants its echoes at the speed the sound card runs at, which RATE may not be
-          void atRate(heard, context.sampleRate).then(fit => { echo.buffer = fit; }, () => {});
-          wet.gain.value = recorded ? GRAND_ECHO : ECHO;
-          music.connect(echo).connect(wet).connect(press);
+        if (context && stuck(context)) {
+          void context.close().catch(() => {});
+          context = undefined;
+          restarts++;
         }
-        void context.resume().then(catchUp, () => {});
-      } catch {
+        if (context?.state === 'running') return;
+        const c = (context ??= build());
+        void c.resume().then(catchUp, () => {});
+        // One silent sample from the press itself, which is what opens an iPhone's sound
+        const nudge = c.createBufferSource();
+        nudge.buffer = new AudioBuffer({ length: 1, sampleRate: RATE });
+        nudge.connect(c.destination);
+        nudge.start();
+      } catch (e) {
         // No sound here: the games play on without
         closed = true;
+        trouble = String(e);
       }
+    },
+    report: () => {
+      if (!context || !end) return `not started${trouble && `, ${trouble}`}`;
+      if (!meter) end.connect((meter = context.createAnalyser()));
+      const wave = new Float32Array(meter.fftSize);
+      meter.getFloatTimeDomainData(wave);
+      return [
+        context.state, `${context.sampleRate} Hz`, `clock ${context.currentTime.toFixed(1)}`, `level ${wave.reduce((top, v) => Math.max(top, Math.abs(v)), 0).toFixed(3)}`,
+        hushed ? 'muted' : 'not muted', `as ${session()?.type ?? 'unknown'}`, `restarts ${restarts}`, trouble
+      ].filter(Boolean).join(' · ');
     },
     rest: on => {
       resting = on;
+      looked = undefined;
       waiting = undefined;
       if (!context || closed) return;
       void (on ? context.suspend() : context.resume()).catch(() => {});
@@ -226,6 +283,7 @@ export const createSpeaker = (): Speaker => {
     dispose: () => {
       stopRecord();
       closed = true;
+      claim();
       void context?.close().catch(() => {});
     }
   };

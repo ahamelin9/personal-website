@@ -324,7 +324,7 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
   right.put(new LatheGeometry(small.map(p => p.clone().multiplyScalar(0.96)), 32), playGlow, [PLAY_LAMP.x, PLAY_LAMP.y + 7.4, PLAY_LAMP.z]);
   const rightGroup = place(right, false, onWall([HOUSE.right, 0, 0], [-1, 0, 0]), piano.keys);
   far.push(rightGroup);
-  tappable(rightGroup, 'piano', [PIANO.deep + 3, 50, PIANO.wide], [PIANO_AT[0], HOUSE.floor + 25, PIANO_AT[2]]);
+  tappable(rightGroup, 'piano', [PIANO.deep + 3, 54, PIANO.wide], [PIANO_AT[0], HOUSE.floor + 27, PIANO_AT[2]]);
   tappable(rightGroup, 'plane', [2, 38, 29], [HOUSE.right - 1, 36, 7]);
   tappable(rightGroup, 'toucan', [2, 38, 29], [HOUSE.right - 1, 36, 45]);
 

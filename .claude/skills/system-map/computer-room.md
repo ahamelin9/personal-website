@@ -120,9 +120,11 @@ In `src/components/Apps/Computer/`, all loaded with `scene.ts`:
 
 ## 5. The piano
 
-- Hovering over it brings up a floating **♪ Play** button (`float` in
-  `scene.ts` keeps it over the piano); on a phone it is there whenever the
-  piano is in view. The toolbar has a Piano button too.
+- Hovering over it brings up a floating **♪ Play** button, always just above
+  the middle of the sheet music (`OVER_MUSIC`, `placeFloat` in `scene.ts`), and
+  not there when that is out of the picture: it used to follow whatever part of
+  the piano showed, and got in the way (Alex). On a phone it shows whenever the
+  music is in view and the room is still. The toolbar has a Piano button too.
 - There, a mouse or fingers play the keys, several at once, and sliding runs
   along them. Letters play as in most music programs (A is C, W is C sharp), Z
   and X move an octave, the space bar is the pedal.
@@ -143,7 +145,8 @@ In `src/components/Apps/Computer/`, all loaded with `scene.ts`:
 - **Sideways** (`side` in `scene.ts`) is for a phone held on its side with its
   screen kept upright: only the camera rolls, so touches need no sums, and
   `data-sideways` turns the music and the buttons in `Computer.css`. An iPhone
-  lets no page turn its screen.
+  lets no page turn its screen. Once asked for it stays until it is turned back
+  or the phone itself is (`resize`), as its own toolbar changes the view's height.
 - **The sheet music** is written in `pieces.ts` as `F#5:1 A5:1|…`. `follow` moves
   the mark on for the tune alone or both hands, in any octave, and waits at a
   wrong note. A window under 300 pixels tall starts with it put away.
