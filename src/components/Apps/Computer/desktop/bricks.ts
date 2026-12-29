@@ -1,7 +1,7 @@
 // Bricks: keep the ball up and clear the wall. The mouse or the arrow keys
 // move the bat. Every level has its own wall, and some bricks drop something
 // worth catching.
-import { createLevels } from './levels';
+import { createLevels, toGo } from './levels';
 import type { Ink, Pen } from './pen';
 import type { Host, Program } from './program';
 
@@ -137,12 +137,15 @@ const roll = (game: BricksGame, ball: Ball, h: number, chance: () => number) => 
   return ball.y <= ROOM.h;
 };
 
+/** A silver one counts as one until it is gone */
+export const bricksLeft = (game: BricksGame) => game.wall.filter(Boolean).length;
+
 /** Moves everything in steps shorter than a brick, so a ball can't pass through one */
 export const moveBalls = (game: BricksGame, dt: number, chance: () => number = Math.random) => {
   for (let left = dt; left > 1e-9 && game.state === 'playing'; left -= 0.008) {
     const h = Math.min(0.008, left);
     game.balls = game.balls.filter(ball => roll(game, ball, game.slow > 0 ? h * 0.65 : h, chance));
-    if (!game.wall.some(Boolean)) {
+    if (!bricksLeft(game)) {
       game.level++;
       game.wall = freshWall(game.level);
       serve(game);
@@ -205,6 +208,7 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
         levels.reach(level);
         fresh();
       },
+      goal: 'break every brick',
       picture: { w: 30, h: 21, draw: drawSmall }
     },
     loud: true,
@@ -240,7 +244,8 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
     draw: pen => {
       pen.rect(0, 0, ROOM.w, BAR, 'mist');
       pen.text(`Score ${game.score}`, 4, 4, 'black');
-      pen.text(`Best ${disk.best.bricks}`, 66, 4, 'slate');
+      if (game.state === 'playing' || game.state === 'ready') pen.text(toGo(bricksLeft(game)), 66, 4, 'black');
+      else pen.text(`Best ${disk.best.bricks}`, 66, 4, 'slate');
       pen.text(`Level ${game.level}`, 126, 4, 'black');
       for (let i = 0; i < game.lives; i++) pen.rect(ROOM.w - 9 - i * 8, 5, BALL, BALL, 'red');
       pen.within(0, BAR, ROOM.w, ROOM.h, room => {

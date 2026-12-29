@@ -3,7 +3,7 @@
 // speed, and from the third a game picked there begins with messy rows to dig
 // out of (Alex, 2026-12-29).
 import { glyph, textWidth } from './font';
-import { createLevels } from './levels';
+import { createLevels, toGo } from './levels';
 import type { Ink, Pen } from './pen';
 import type { Host, Program } from './program';
 
@@ -254,9 +254,6 @@ const big = (pen: Pen, text: string, middle: number, y: number, size: number, in
   }
 };
 
-/** Under the level, in the narrow panel */
-export const toGo = (rows: number) => `${rows} ${rows === 1 ? 'row' : 'rows'} to go`;
-
 /** Held to one side, a piece waits this long and then slides a square this often; down has no wait */
 const SLIDE = { wait: 0.17, each: 0.045 };
 
@@ -325,6 +322,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
         levels.reach(level);
         fresh();
       },
+      goal: 'clear 10 rows',
       picture: { ...SMALL, draw: drawSmall }
     },
     loud: true,
@@ -397,7 +395,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
       drawPreview(pen, game, game.queue[0], PANEL, 14);
       pen.text('Hold (C)', PANEL, 46, 'black', true);
       drawPreview(pen, game, game.kept, PANEL, 57);
-      [`Score ${game.score}`, `Best ${disk.best.tetris}`, `Level ${levelOf(game)}`, toGo(rowsToGo(game))].forEach((line, i) => pen.text(line, PANEL, 90 + i * 12, i === 1 ? 'slate' : 'black'));
+      [`Score ${game.score}`, `Best ${disk.best.tetris}`, `Level ${levelOf(game)}`, toGo(rowsToGo(game), 'row')].forEach((line, i) => pen.text(line, PANEL, 90 + i * 12, i === 1 ? 'slate' : 'black'));
       for (const b of BUTTONS) pen.button(b.label, b.x, b.y, BUTTON.w, BUTTON.h, down === b.label);
     }
   };

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { batWidth, createBricks, launch, moveBalls, moveBat, newBricks, ROOM, WALL, WALLS } from './bricks';
 import { CARD, isRed, rankOf, suitOf, widestName } from './cards';
 import { textWidth } from './font';
-import { choose, chooseByKey, createLevels, openSelect, PAGE, short, targetAt } from './levels';
+import { choose, chooseByKey, createLevels, goalLine, openSelect, PAGE, short, targetAt, toGo } from './levels';
 import { BOARD, flagSquare, newMines, openSquare } from './mines';
 import { typeKey } from './notepad';
 import { createPacMan, isOpen, mazeOf, MAZES, newPacMan, SIZE, stepPacMan, turnPac, type PacGame, type Way } from './pacman';
@@ -12,7 +12,7 @@ import { packDisk, unpackDisk } from './save';
 import { APPLES, createSnake, FIELD, isWall, moveSnake, newSnake, SNAKE_LEVELS, turnSnake } from './snake';
 import { bestPlace, canMove, cardsAt, cardTop, createSolitaire, draw, finish, isEasy, isWon, lay, move, readGame, shuffle, type Place, type Table } from './solitaire';
 import { createSwipes } from './swipe';
-import { COLOURS, countOf, createTetris, keep, levelOf, newTetris, rowsToGo, shift, slam, squares, stepTetris, toGo, turn, WELL, type TetrisGame } from './tetris';
+import { COLOURS, countOf, createTetris, keep, levelOf, newTetris, rowsToGo, shift, slam, squares, stepTetris, turn, WELL, type TetrisGame } from './tetris';
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -294,7 +294,7 @@ describe('Tetris levels', () => {
     expect(rowsToGo(game)).toBe(10);
     game.lines = 19;
     expect(rowsToGo(game)).toBe(1);
-    for (const rows of [1, 10]) expect(textWidth(toGo(rows), false)).toBeLessThanOrEqual(64);
+    for (const rows of [1, 10]) expect(textWidth(toGo(rows, 'row'), false)).toBeLessThanOrEqual(64);
   });
   it('begins with messy rows from the third level, never a full one, and adds none on the way up', () => {
     const messy = (game: TetrisGame) => game.well.filter(row => row.some(Boolean)).length;
@@ -361,6 +361,7 @@ describe('Picking a level', () => {
       const target = targetAt(levels, { page: 0, marked: 1 }, width, height, x, y);
       if (target !== undefined) found.set(target, (found.get(target) ?? 0) + 1);
     }
+    expect(textWidth(goalLine(levels), false)).toBeLessThanOrEqual(width - 6);
     expect([...found.keys()].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 'after', 'back'].sort());
     for (let level = 1; level <= PAGE; level++) expect(found.get(level)).toBeGreaterThanOrEqual((levels.picture.w + 2) * (levels.picture.h + 24));
   });
@@ -393,6 +394,25 @@ describe('Picking a level', () => {
     levels.score(700);
     expect(disk.bestFrom.pacman).toEqual([0, 0, 900, 700]);
     expect(disk.best.pacman).toBe(900);
+  });
+  it('counts down what is left of a level while it is played, and shows the best score otherwise', () => {
+    const start = { Snake: [createSnake, 'ArrowUp', '8 apples to go'], Bricks: [createBricks, ' ', '50 to go'], 'Pac-Man': [createPacMan, 'ArrowLeft', `${newPacMan(1).dots.filter(Boolean).length} to go`], Tetris: [createTetris, 'ArrowLeft', '10 rows to go'] } as const;
+    for (const [create, key, left] of Object.values(start)) {
+      const game = create(host(1)), said = () => {
+        const list: string[] = [], nothing = () => {};
+        const pen: Parameters<typeof game.draw>[0] = { rect: nothing, frame: nothing, box: nothing, button: nothing, sprite: nothing, picture: nothing, text: t => { list.push(t); }, middle: t => { list.push(t); }, within: (_x, _y, _w, _h, paint) => paint(pen) };
+        game.draw(pen);
+        return list;
+      };
+      expect(said()).toContain('Best 0');
+      game.key!(key);
+      expect(said()).toContain(left);
+    }
+    expect(toGo(1, 'apple')).toBe('1 apple to go');
+    // Beside a long score, and clear of Pac-Man's lives
+    expect(textWidth('Score 12480', false) + 4).toBeLessThan(66);
+    expect(textWidth(toGo(188), false)).toBeLessThanOrEqual(54);
+    expect(textWidth(toGo(70), false)).toBeLessThan(58);
   });
   it('has room for a score in the narrowest tile', () => {
     for (const points of [99999, 999999, 88000000]) expect(textWidth(short(points), false)).toBeLessThanOrEqual(30);

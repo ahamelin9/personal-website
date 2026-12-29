@@ -43,7 +43,9 @@ a channel like any other. The room round it has its own file,
   button in the game's title or the toolbar, the Level button on the first
   screen, L, or the game's menu. It pauses the game under it, and Back returns
   to that. After a game over the first screen is set to the level that was lost
-  on; the score starts at 0. Under each level is the **best score of a game
+  on; the score starts at 0. It says what ends a level
+  ("Next level: eat 8 apples"), and each game counts that down as it is played,
+  where its best score shows otherwise. Under each level is the **best score of a game
   begun there**, however far it got: points within a level would always be the
   same in Snake.
 - **Solitaire**: drag a card, or tap it and it goes where it best fits. Undo goes
@@ -210,7 +212,7 @@ true of it (Alex, 2026-12-28).
 - **A game with levels** makes a `createLevels` for its first screen (state
   `waiting`), tells it `reach` as a level begins,
   calls `begin()` as a new game is made and `score` with its points,
-  and hands the desktop its `levels`: how to start one, and a small picture of
+  and hands the desktop its `levels`: how to start one, what ends it, and a small picture of
   each, 26 by 30 dots at most, so ten fit in Tetris's narrow window.
 - **A held key**: `key` comes once for each press, and `held` in the `Host` says
   what is down now, so a game slides at its own pace instead of the keyboard's

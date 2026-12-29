@@ -2,7 +2,7 @@
 // after a big dot. The rules are plain functions, apart from the drawing. The
 // mazes are our own, sized for this screen: a level has its own, its own
 // colour and its own fruit.
-import { createLevels } from './levels';
+import { createLevels, toGo } from './levels';
 import { INKS, type Ink, type Pen } from './pen';
 import type { Host, Program } from './program';
 import { createSwipes } from './swipe';
@@ -427,6 +427,7 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
         levels.reach(level);
         fresh();
       },
+      goal: 'eat every dot',
       picture: { ...SIZE, draw: drawSmall }
     },
     loud: true,
@@ -481,7 +482,7 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
       const { state, clock, pac } = game;
       pen.rect(0, 0, WIDTH, BAR, 'black');
       pen.text(String(game.score), 5, 4, 'white', true);
-      pen.text(`Best ${disk.best.pacman}`, 62, 4, 'silver');
+      pen.text(state === 'waiting' || state === 'over' ? `Best ${disk.best.pacman}` : toGo(game.dots.filter(Boolean).length), 62, 4, 'silver');
       for (let i = 0; i < game.lives - (state === 'waiting' ? 0 : 1); i++) drawPac(pen, WIDTH - 9 - i * 13, 7, WAYS[1], 0.6);
       pen.within(0, BAR, WIDTH, HEIGHT, maze => {
         const flash = state === 'cleared' && Math.floor(clock * 5) % 2 === 1;

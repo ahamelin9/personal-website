@@ -1,6 +1,7 @@
 // Snake: eat, grow, and don't bite yourself or a wall. Enough apples and it is
 // on to the next level, with other walls and a short snake again.
-import { createLevels } from './levels';
+import { textWidth } from './font';
+import { createLevels, toGo } from './levels';
 import type { Pen } from './pen';
 import type { Host, Program } from './program';
 import { createSwipes } from './swipe';
@@ -124,6 +125,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
         levels.reach(level);
         fresh();
       },
+      goal: `eat ${APPLES} apples`,
       picture: { ...FIELD, draw: drawSmall }
     },
     loud: true,
@@ -180,7 +182,10 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
       pen.rect(0, 0, w, BAR, 'mist');
       pen.text(`Score ${game.score}`, 4, 4, 'black');
       pen.middle(`Level ${game.level}`, w / 2, 4, 'black');
-      pen.text(`Best ${disk.best.snake}`, w - 50, 4, 'slate');
+      if (game.state === 'playing' || game.state === 'ready') {
+        const left = toGo(APPLES - game.eaten, 'apple');
+        pen.text(left, w - 4 - textWidth(left, false), 4, 'black');
+      } else pen.text(`Best ${disk.best.snake}`, w - 50, 4, 'slate');
       pen.within(0, BAR, w, h, field => {
         field.box(0, 0, w, h, 'black', true);
         for (const [x, y, across, down] of wallsOf(game.level)) for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {

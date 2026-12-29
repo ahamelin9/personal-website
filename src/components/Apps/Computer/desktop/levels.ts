@@ -52,11 +52,14 @@ export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: n
   };
 };
 
+/** What is left of a level, shown while it is played in place of the best score (Alex) */
+export const toGo = (left: number, thing?: string) => `${left} ${thing ? `${thing}${left === 1 ? '' : 's'} ` : ''}to go`;
+
 // ---- The level select
 const ACROSS = 5, DOWN = 2;
 /** Levels to a page */
 export const PAGE = ACROSS * DOWN;
-const GAP = 2, HEAD = 17, FOOT = 21;
+const GAP = 2, HEAD = 28, FOOT = 21;
 
 /** The level select while it is open: the page it shows, the level marked, and a locked one that was just pressed */
 export interface Select { page: number; marked: number; refused?: boolean }
@@ -123,9 +126,13 @@ const greyed = (pen: Pen): Pen => {
 /** A score in the width of a tile */
 export const short = (points: number) => (points < 100000 ? `${points}` : points < 1e6 ? `${Math.floor(points / 1000)}k` : `${Math.floor(points / 1e6)}M`);
 
+/** Without it nobody could tell when a level would end (Alex) */
+export const goalLine = (levels: Levels) => `Next level: ${levels.goal}`;
+
 export const drawSelect = (pen: Pen, levels: Levels, select: Select, width: number, height: number, pressed?: Target) => {
   pen.rect(0, 0, width, height, 'mist');
   pen.middle(select.refused ? 'Not reached yet' : 'Pick a level', width / 2, 5, select.refused ? 'red' : 'black', true);
+  pen.middle(goalLine(levels), width / 2, 16, 'slate');
   const scored = Array.from({ length: levels.reached() }, (_, i) => levels.bestFrom(i + 1)).some(Boolean);
   for (const { target, x, y, w, h } of boxes(levels, select, width, height)) {
     if (target === 'back') {
