@@ -26,6 +26,8 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { gzipSync, gunzipSync } from 'node:zlib';
 
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.on(signal, () => process.exit(code));
+
 export const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 /** Chrome flags for a fake webcam (a test pattern) that needs no permission prompt */
@@ -143,6 +145,8 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', `--window-size=${width},${height}`, ...chromeArgs, 'about:blank'
   ], { stdio: 'ignore' });
+  // A check that crashes or is stopped must not leave its Chrome running: fifteen left behind once made the next run fail
+  process.on('exit', () => chrome.kill());
 
   let ws, nextId = 1;
   const pending = new Map();
@@ -304,7 +308,7 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
     const end = Date.now() + timeout;
     while (Date.now() < end) {
       if (await ev(`!!(${expression})`)) return true;
-      await sleep(300);
+      await sleep(100);
     }
     throw new Error(`timed out waiting for ${label}`);
   };
@@ -336,9 +340,13 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
     writeFileSync(path, Buffer.from(data, 'base64'));
     return path;
   };
+  let last = Date.now();
   const check = (name, ok, detail = '') => {
     results.push(!!ok);
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail !== '' ? `  (${detail})` : ''}`);
+    // CHECK_TIMES=1 says how long each step took, to find the slow ones
+    const took = process.env.CHECK_TIMES === '1' ? `  [${((Date.now() - last) / 1000).toFixed(1)}s, ${process.uptime().toFixed(0)}s in]` : '';
+    last = Date.now();
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail !== '' ? `  (${detail})` : ''}${took}`);
   };
   /** Type into a React-controlled input or textarea: set its value the way React notices, then fire input */
   const typeInto = (selector, text) => ev(`(() => {

@@ -43,6 +43,7 @@
 //   - the recorded piano comes down only at the piano, and can be switched off;
 //   - on a phone the piano turns sideways: low keys at the top, more of them,
 //     the music along the side, and everything still fits;
+//   - a finger's swipe turns the snake that way, wherever the finger is;
 //   - what is hidden in the room can be found by hovering, and answers;
 //   - without 3D, or with its code missing, it says so, and Try Again works;
 //   - no page errors.
@@ -87,11 +88,6 @@ const spy = async (t) => {
 })()`);
 };
 
-/** Whether two pictures are the same. If not, both are kept in outDir, to see where they differ */
-const alike = (name, a, b) => {
-  if (a !== b && outDir) for (const [i, data] of [a, b].entries()) writeFileSync(`${outDir}/differs-${name}-${i + 1}.png`, Buffer.from(data, 'base64'));
-  return a === b;
-};
 const helpers = (t) => {
   const ready = () => t.waitFor(`document.querySelector('${APP} .computer-canvas') && !document.querySelector('${APP} .computer-message')`, 'the computer', 20000);
   const draws = () => t.ev('window.__draws');
@@ -120,6 +116,27 @@ const helpers = (t) => {
     await t.ev(`${STAGE}.style.background = ''`);
     return data;
   };
+  /** Whether two pictures are the same to look at. Chrome shades a soft edge or a gradient a step of 255 lighter or
+   *  darker as it likes, more so on a busy computer, so two steps are let go. If they differ, both are kept in outDir */
+  const same = async (a, b, name = 'picture') => {
+    if (a === b) return true;
+    const most = await t.ev(`(async () => {
+      const [a, b] = await Promise.all(${JSON.stringify([a, b])}.map(async data => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const c = new OffscreenCanvas(image.width, image.height).getContext('2d');
+        c.drawImage(image, 0, 0);
+        return c.getImageData(0, 0, image.width, image.height);
+      }));
+      if (a.width !== b.width || a.height !== b.height) return 255;
+      let most = 0;
+      for (let i = 0; i < a.data.length; i++) most = Math.max(most, Math.abs(a.data[i] - b.data[i]));
+      return most;
+    })()`);
+    if (most > 2 && outDir) for (const [i, data] of [a, b].entries()) writeFileSync(`${outDir}/differs-${name}-${i + 1}.png`, Buffer.from(data, 'base64'));
+    return most <= 2;
+  };
   const down = () => t.ev(`${STAGE}.dataset.keysDown`);
   const showing = () => t.ev(`${STAGE}.dataset.showing`);
   const seated = () => t.ev(`${STAGE}.dataset.seated !== undefined`);
@@ -143,10 +160,21 @@ const helpers = (t) => {
     // The desk's mouse is only ever to the right of the keyboard
     const left = kind === 'mouse' || kind === 'button' ? 0.65 : 0.2;
     // The power button is the smallest, and on the computer, so above the keyboard
-    const step = kind === 'power' ? 0.008 : 0.017, from = kind === 'power' ? 0.75 : 0.94;
-    for (let y = b.h * from; y > b.h * 0.1; y -= Math.max(2, b.h * step)) for (let x = b.w * left; x < b.w * 0.8; x += b.w * step) {
-      await mouse('mouseMoved', b.x + x, b.y + y, false);
-      if ((await t.ev(`${STAGE}.dataset.over`)) === kind && !skip--) return { x: b.x + x, y: b.y + y };
+    const step = kind === 'power' ? 0.008 : 0.017, start = kind === 'power' ? 0.75 : 0.94;
+    // The page looks by itself, in the same order as a hand would: asking it after each of thousands of
+    // moves took most of this check's time. A real move then has to agree
+    for (let from = skip, tries = 0; tries < 20; from++, tries++) {
+      const at = await t.ev(`(() => {
+        const s = ${STAGE}, skip = ${from};
+        let found = 0;
+        for (let y = ${b.h * start}; y > ${b.h * 0.1}; y -= ${Math.max(2, b.h * step)}) for (let x = ${b.w * left}; x < ${b.w * 0.8}; x += ${b.w * step}) {
+          s.dispatchEvent(new PointerEvent('pointermove', { clientX: ${b.x} + x, clientY: ${b.y} + y, pointerId: 99, pointerType: 'mouse', bubbles: true }));
+          if (s.dataset.over === '${kind}' && found++ === skip) return { x: ${b.x} + x, y: ${b.y} + y };
+        }
+      })()`);
+      if (!at) break;
+      await mouse('mouseMoved', at.x, at.y, false);
+      if ((await t.ev(`${STAGE}.dataset.over`)) === kind) return at;
     }
     throw new Error(`no ${kind} found`);
   };
@@ -190,7 +218,7 @@ const helpers = (t) => {
     if (content.scrollHeight > content.clientHeight + 1 || content.scrollWidth > content.clientWidth + 1) problems.push('it scrolls');
     return problems.join('; ');
   })()`);
-  return { ready, draws, drawing, still, picture, down, showing, seated, key, tapKey, button, box, mouse, click, drag, find, dot, clickDot, icon, sit, fits, arrow, slideTo };
+  return { ready, draws, drawing, still, picture, same, down, showing, seated, key, tapKey, button, box, mouse, click, drag, find, dot, clickDot, icon, sit, fits, arrow, slideTo };
 };
 const checkFits = async (t, h, where) => { await h.still(); const wrong = await h.fits(); t.check(`${where}: it fits`, wrong === '', wrong); };
 const isDrawn = (t) => t.ev('window.__draws > 0');
@@ -216,7 +244,7 @@ const outside = async () => {
     t.check('typing a letter presses its key', (await h.down()) === 'KeyA', await h.down());
     const held = await h.picture();
     await h.key('up', 'KeyA', 'a');
-    t.check('the key is seen to move, and comes back', held !== rest && (await h.picture()) === rest && (await h.down()) === '');
+    t.check('the key is seen to move, and comes back', held !== rest && (await h.same(rest, await h.picture())) && (await h.down()) === '');
     await h.key('down', 'ShiftLeft', 'Shift', 8);
     await h.key('down', 'Numpad5', '5', 8);
     t.check('two keys at once, the number pad too', (await h.down()) === 'ShiftLeft Numpad5', await h.down());
@@ -235,26 +263,26 @@ const outside = async () => {
     // ---- Mouse
     await h.button('Reset');
     const home = await h.picture();
-    t.check('Reset is the view it opened on', home === rest);
+    t.check('Reset is the view it opened on', await h.same(home, rest));
     const at = await h.find('key', 40);
     await h.mouse('mousePressed', at.x, at.y);
     const clicked = await h.down();
     await h.mouse('mouseReleased', at.x, at.y);
     t.check('a click presses the key under it', clicked !== '' && (/^Shift/.test(clicked) || (await h.down()) === ''), clicked);
     if (/^Shift/.test(clicked)) await h.click(at.x, at.y);
-    t.check('…and it springs back, nothing else moved', (await h.picture()) === home);
+    t.check('…and it springs back, nothing else moved', (await h.same(home, await h.picture())));
     const windowBox = JSON.stringify(await h.box(`document.querySelector('.window')`));
     await h.mouse('mousePressed', at.x, at.y);
     for (let i = 1; i <= 6; i++) await h.mouse('mouseMoved', at.x + i * 12, at.y + i * 3);
     t.check('a drag lets go of the key', (await h.down()) === '' || /^Shift/.test(clicked));
     await sleep(120);
     await h.mouse('mouseReleased', at.x + 72, at.y + 18);
-    t.check('a drag turns the computer', (await h.picture()) !== home);
+    t.check('a drag turns the computer', !(await h.same(home, await h.picture())));
     t.check('…and leaves the window where it was', JSON.stringify(await h.box(`document.querySelector('.window')`)) === windowBox);
     await h.button('Reset');
-    t.check('Reset puts it back exactly', (await h.picture()) === home);
+    t.check('Reset puts it back exactly', (await h.same(home, await h.picture())));
     await t.s('Input.dispatchMouseEvent', { type: 'mouseWheel', x: at.x, y: at.y, deltaX: 0, deltaY: -240 });
-    t.check('the wheel zooms', (await h.picture()) !== home);
+    t.check('the wheel zooms', !(await h.same(home, await h.picture())));
 
     // ---- The toolbar
     const same = [];
@@ -262,17 +290,17 @@ const outside = async () => {
       await h.button('Reset');
       await h.still();
       await h.button(label);
-      if ((await h.picture()) === home) same.push(label);
+      if ((await h.same(home, await h.picture()))) same.push(label);
     }
     await h.button('Reset');
     for (const label of ['Grape', 'Strawberry', 'Tangerine', 'Graphite']) {
       await h.button(label);
-      if ((await h.picture()) === home) same.push(label);
+      if ((await h.same(home, await h.picture()))) same.push(label);
       await t.shot(`computer-${label.toLowerCase()}.png`, '.window');
     }
     t.check('every toolbar button changes the picture', same.length === 0, same.join(', '));
     await h.button('Teal');
-    t.check('teal again is the first picture again', (await h.picture()) === home);
+    t.check('teal again is the first picture again', (await h.same(home, await h.picture())));
     await checkFits(t, h, '400×300');
     await t.shot('computer-small.png', '.window');
 
@@ -297,14 +325,14 @@ const outside = async () => {
     await h.drag(0, -300);
     const level = await h.picture();
     await h.drag(0, -200);
-    t.check('it tilts no lower than level with the desk', (await h.picture()) === level && level !== day);
+    t.check('it tilts no lower than level with the desk', (await h.same(level, await h.picture())) && level !== day);
     // All the way round, and back to the same view: everything that melted is back
     await h.button('Reset');
     await h.still();
     for (let i = 0; i < 6; i++) await h.drag(300, 0);
     await h.still();
     await h.button('Reset');
-    t.check('what melts out of the way as it turns all comes back', alike('melts', day, await h.picture()));
+    t.check('what melts out of the way as it turns all comes back', await h.same(day, await h.picture(), 'melts'));
 
     await media(t, { dark: true });
     const mat = await t.ev(`getComputedStyle(${STAGE}).backgroundImage`);
@@ -314,7 +342,7 @@ const outside = async () => {
     t.check('dark: it is night in the room', dark < light * 0.6, `${light} by day, ${dark} by night`);
     await media(t);
     await sleep(1200);
-    t.check('…and light again is the same day as before', (await h.picture()) === day);
+    t.check('…and light again is the same day as before', (await h.same(day, await h.picture())));
     await media(t, { dark: true });
     await sleep(1200);
     await t.shot('computer-dark.png');
@@ -552,7 +580,7 @@ const music = async () => {
     const plain = await h.picture(), kept = await t.ev(`localStorage.getItem('computer-key-letters-v1')`);
     await h.button('Key letters');
     await h.still();
-    t.check('the letters on the keys can be hidden, which is remembered, and shown', plain !== labelled && kept === 'off' && alike('key-letters', labelled, await h.picture()), kept);
+    t.check('the letters on the keys can be hidden, which is remembered, and shown', plain !== labelled && kept === 'off' && (await h.same(labelled, await h.picture(), 'key-letters')), kept);
 
     // ---- Each note's letter under it
     const lettered = await ink();
@@ -750,7 +778,7 @@ const inside = async () => {
     const written = await h.picture();
     await h.tapKey('Backspace', 'Backspace');
     await h.tapKey('Backspace', 'Backspace');
-    t.check('typing writes in Note Pad, and delete takes it back', written !== blank && (await h.picture()) === blank);
+    t.check('typing writes in Note Pad, and delete takes it back', written !== blank && (await h.same(blank, await h.picture())));
     await h.button('Step Back');
     const empty = await h.picture();
     // A letter: the ones lower down are Space, Escape and the like, which write nothing
@@ -765,7 +793,7 @@ const inside = async () => {
     }
     const pressed = await h.picture();
     await h.tapKey('Backspace', 'Backspace');
-    t.check('a clicked 3D key types too', pressed !== empty && (await h.picture()) === empty, typed);
+    t.check('a clicked 3D key types too', pressed !== empty && (await h.same(empty, await h.picture())), typed);
     await h.tapKey('KeyH', 'h');
 
     // ---- A game moves by itself, and waits while another app has the keys
@@ -810,9 +838,9 @@ const inside = async () => {
     await h.ready();
     await h.sit();
     await h.icon(0);
-    t.check('a note is still there after the app is closed', (await h.picture()) === note);
+    t.check('a note is still there after the app is closed', (await h.same(note, await h.picture())));
     await h.tapKey('Backspace', 'Backspace');
-    t.check('…and it was really a note', (await h.picture()) !== note);
+    t.check('…and it was really a note', !(await h.same(note, await h.picture())));
     await h.icon(3);
     await h.tapKey('Space', ' ');
     t.check('Bricks plays', await h.drawing(300));
@@ -1018,10 +1046,10 @@ const phone = async () => {
     await touch('touchStart', [mid.cx - 30, mid.cy], [mid.cx + 30, mid.cy]);
     for (let i = 1; i <= 5; i++) await touch('touchMove', [mid.cx - 30 - i * 12, mid.cy], [mid.cx + 30 + i * 12, mid.cy]);
     await touch('touchEnd');
-    t.check('phone: a pinch zooms, pressing nothing', (await h.picture()) !== home && (await h.down()) === '' && (await t.ev('visualViewport.scale')) === 1);
+    t.check('phone: a pinch zooms, pressing nothing', !(await h.same(home, await h.picture())) && (await h.down()) === '' && (await t.ev('visualViewport.scale')) === 1);
     await h.button('Reset');
     await h.still();
-    t.check('phone: Reset puts it back exactly', alike('phone-reset', await h.picture(), home));
+    t.check('phone: Reset puts it back exactly', await h.same(home, await h.picture(), 'phone-reset'));
     await t.shot('computer-phone.png');
     const glass = await h.find('screen', 60);
     await touch('touchStart', [glass.x, glass.y]);
@@ -1082,6 +1110,58 @@ const phone = async () => {
   finally { t.finish(); await t.close(); }
 };
 
+// A phone from the start, as the games ask once whether a finger plays them
+const swipes = async () => {
+  const t = await launch(appUrl, outDir, { width: 390, height: 844, chromeArgs });
+  const h = helpers(t);
+  try {
+    await t.s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    await spy(t);
+    // The small desktop's own picture, to see where the snake is
+    await t.ev(`(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...a) {
+        const c = get.call(this, kind, ...a);
+        // The wallpaper's is the same size, but is drawn once and never read
+        if (kind === '2d' && a[0]?.willReadFrequently && this.width === 320 && this.height === 240) window.__screen = c;
+        return c;
+      };
+    })()`);
+    await t.openApp('Computer');
+    await h.ready();
+    await t.ev(`document.querySelector('.window-maximize').click()`);
+    await t.settle();
+    await h.sit();
+    const touch = (type, ...points) => t.s('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const tap = async (x, y) => { await touch('touchStart', [x, y]); await touch('touchEnd'); };
+    const swipe = async ([x1, y1], [x2, y2]) => {
+      await touch('touchStart', [x1, y1]);
+      for (let i = 1; i <= 5; i++) await touch('touchMove', [x1 + ((x2 - x1) * i) / 5, y1 + ((y2 - y1) * i) / 5]);
+      await touch('touchEnd');
+    };
+    /** The row of the small desktop the snake's head is in: the one lime square, left of the icons */
+    const head = () => t.ev(`(async () => {
+      const { SCREEN_COLOURS } = await import('/src/components/Apps/Computer/palette.ts');
+      const lime = SCREEN_COLOURS.lime.match(/\\w\\w/g).map(c => parseInt(c, 16)), { data } = window.__screen.getImageData(0, 0, 320, 240);
+      for (let y = 30; y < 240; y++) for (let x = 20, run = 0; x < 240; x++) {
+        run = lime.every((c, i) => data[(y * 320 + x) * 4 + i] === c) ? run + 1 : 0;
+        if (run === 7) return y;
+      }
+      return -1;
+    })()`);
+    await tap(...(await h.dot(294, 32 + 2 * 43)));
+    await h.still();
+    // Up, but all of it below the snake: a press there would turn it down
+    await swipe(await h.dot(140, 188), await h.dot(140, 160));
+    await t.waitFor(`document.querySelector('${APP} button[aria-label="Pause"]')`, 'the game to start', 5000).catch(() => {});
+    const from = await head();
+    await h.still();
+    const to = await head();
+    t.check('a finger: Snake goes the way it is swiped, wherever the finger is', from > 0 && to > 0 && to < from, `row ${from} to ${to}`);
+  } catch (e) { t.check('swipes script', false, e.message); }
+  finally { t.finish(); await t.close(); }
+};
+
 const wii = async () => {
   const t = await launch(appUrl, outDir, { width: 1280, height: 800, chromeArgs });
   const h = helpers(t);
@@ -1107,6 +1187,8 @@ const wii = async () => {
   finally { t.finish(); await t.close(); }
 };
 
-// `--part room,phone` runs only those
-const parts = { outside, room, music, inside, deskMouse, games, phone, wii }, named = process.argv.indexOf('--part');
-await Promise.all((named > 0 ? process.argv[named + 1].split(',') : Object.keys(parts)).map(name => parts[name]()));
+// `--part room,phone` runs only those. Four at a time, the longest first: each is a Chrome drawing in 3D, and with
+// other checks running too, all nine at once is more than the computer can take
+const parts = { room, inside, music, outside, phone, games, deskMouse, wii, swipes }, named = process.argv.indexOf('--part');
+const queue = named > 0 ? process.argv[named + 1].split(',') : Object.keys(parts);
+await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await parts[queue.shift()](); }));

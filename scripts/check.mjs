@@ -7,6 +7,7 @@
 //   npm run check -- nasa pokemon   the quick checks plus these browser checks (part of a name will do)
 //   npm run check -- --live         browser checks against the real APIs
 //   npm run check -- --record nasa  the same, saving the replies as the new canned ones
+//   npm run check -- --times        how long each took, slowest first (each step's time is in its log)
 //   npm run check -- --shots        save screenshots too (printed folder)
 //
 // Everything runs side by side. The output is one summary line, plus details
@@ -15,8 +16,8 @@
 // 5173 if one is running, or start a spare one on 5199 and stop it after.
 // The know-how skill, checking.md, "npm run check".
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { tmpdir, availableParallelism } from 'node:os';
 
 const KNOW_HOW = '.claude/skills/know-how';
@@ -116,19 +117,43 @@ const fastJobs = live || record ? [] : [
   run('lint', 'npm', ['run', 'lint', '--silent']),
 ];
 const shotDir = join(logDir, 'shots');
-const env = { CHECK_SHOTS: shots ? '1' : '0', CHECK_LIVE: live ? '1' : '0', CHECK_RECORD: record ? '1' : '0' };
+const env = { CHECK_SHOTS: shots ? '1' : '0', CHECK_LIVE: live ? '1' : '0', CHECK_RECORD: record ? '1' : '0', CHECK_TIMES: flag('--times') ? '1' : '0' };
 // Live and recording runs go one at a time, to be gentle with the free APIs
 const limit = live || record ? 1 : Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
-const queue = [...browser];
+// The longest first, so none is left running alone at the end. Each run keeps how long its checks took, out of
+// git; one never timed on this computer is guessed at by the length of its script
+const TIMES = 'node_modules/.cache/check-times.json';
+let times = {};
+try { times = JSON.parse(readFileSync(TIMES, 'utf8')); } catch { /* the first run here */ }
+const expected = (name) => times[name] ?? statSync(join(KNOW_HOW, `${name}.mjs`)).size;
+const queue = [...browser].sort((a, b) => expected(b) - expected(a));
 const browserResults = [];
-const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
-  while (queue.length) {
-    const name = queue.shift();
-    browserResults.push(await run(name, 'node', [join(KNOW_HOW, `${name}.mjs`), appUrl, join(shotDir, name)], env));
-  }
+// Computer's check runs four browsers of its own, drawing in 3D: as one of four places it slowed everything beside it
+const places = (name) => Math.min(limit, name === 'computer-check' ? 2 : 1);
+const runQueue = () => new Promise(resolve => {
+  let free = limit, running = 0;
+  const next = () => {
+    for (let i = queue.findIndex(n => places(n) <= free); i >= 0; i = queue.findIndex(n => places(n) <= free)) {
+      const [name] = queue.splice(i, 1);
+      free -= places(name);
+      running++;
+      run(name, 'node', [join(KNOW_HOW, `${name}.mjs`), appUrl, join(shotDir, name)], env).then(result => {
+        browserResults.push(result);
+        free += places(name);
+        running--;
+        next();
+      });
+    }
+    if (!running && !queue.length) resolve();
+  };
+  next();
 });
-const [fastResults] = await Promise.all([Promise.all(fastJobs), ...workers]);
+const [fastResults] = await Promise.all([Promise.all(fastJobs), runQueue()]);
 stopSpare();
+if (browserResults.length && !live && !record) {
+  for (const r of browserResults) if (r.ok) times[r.label] = r.ms;
+  try { mkdirSync(dirname(TIMES), { recursive: true }); writeFileSync(TIMES, JSON.stringify(times)); } catch { /* only the order is lost */ }
+}
 
 // ---- Report
 const passCount = (out) => (out.match(/^PASS /gm) ?? []).length;
@@ -149,5 +174,6 @@ for (const r of failed) {
   const lines = fails.length ? fails : r.out.trim().split('\n').slice(-25);
   console.log(lines.slice(0, 25).map(l => `  ${l}`).join('\n'));
 }
+if (flag('--times')) console.log([...fastResults, ...browserResults].sort((a, b) => b.ms - a.ms).map(r => `  ${secs(r.ms).padStart(5)}  ${r.label}`).join('\n'));
 if (shots && browserResults.length) console.log(`screenshots: ${shotDir}`);
 process.exitCode = failed.length ? 1 : 0;

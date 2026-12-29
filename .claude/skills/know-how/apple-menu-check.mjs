@@ -120,8 +120,11 @@ const showMenuForShot = async (t) => {
 };
 
 // ================= Laptop
-let t = await launch(appUrl, outDir, { width: 1400, height: 900 });
-const out = t.outDir;
+// Side by side with the phone: both are mostly waiting for menus and fades
+let out;
+const laptop = async () => {
+const t = await launch(appUrl, outDir, { width: 1400, height: 900 });
+out = t.outDir;
 try {
   await seed(t, THEMES.light);
 
@@ -384,11 +387,13 @@ try {
   t.check('laptop script', false, e.message);
 } finally {
   t.finish();
-  t.close();
+  await t.close();
 }
+};
 
 // ================= Phone, with touch
-t = await launch(appUrl, outDir, { width: 390, height: 844 });
+const phone = async () => {
+const t = await launch(appUrl, outDir, { width: 390, height: 844 });
 try {
   await t.s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await seed(t, THEMES.light);
@@ -462,6 +467,9 @@ try {
   t.check('phone script', false, e.message);
 } finally {
   t.finish();
-  t.close();
+  await t.close();
 }
+};
+
+await Promise.all([laptop(), phone()]);
 console.log(`screenshots: ${out}`);

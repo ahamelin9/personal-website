@@ -201,10 +201,10 @@ node .claude/skills/know-how/computer-check.mjs http://127.0.0.1:5173 <outDir>
 node .claude/skills/know-how/computer-check.mjs http://127.0.0.1:5173 <outDir> --part room,music
 ```
 
-It drives the 3D computer with real mouse, key and touch events, in eight
-browsers at once (the outside; the room, its weather and piano; the sheet
-music; sitting at it; the desk's mouse; the games; a
-phone; the Wii). Its header lists every
+It drives the 3D computer with real mouse, key and touch events, in nine
+browsers, four at a time (the outside; the room, its weather and piano; the
+sheet music; sitting at it; the desk's mouse; the games; a phone; swipes on
+a phone; the Wii). Its header lists every
 check. It calls no outside service.
 
 Lessons from writing it:

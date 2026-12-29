@@ -12,6 +12,7 @@ npm run check -- --all           # every browser check: before a push
 npm run check -- nasa pokemon    # the quick checks plus these browser checks
 npm run check -- --fast          # tests, types and lint only
 npm run check -- --shots         # save screenshots too (only when asked, or nothing else can show it)
+npm run check -- --times         # how long each took; each step's time is in its log
 npm run check -- --live nasa     # against the real APIs, one check at a time
 npm run check -- --record nasa   # the same, saving the replies as the new canned ones
 ```
@@ -24,6 +25,12 @@ It lives in `scripts/check.mjs`. How it stays lean:
   when you add a browser check.
 - **Side by side.** The quick checks and up to four browser checks run at
   once; each Chrome picks its own free DevTools port.
+  The longest start first, so none is left running alone at the end: each
+  run keeps its times in `node_modules/.cache/check-times.json`, so there
+  is no order to look after. `computer-check` runs its own parts four at a
+  time, so it takes two of the four places: as one, `--all` took anything
+  from 114 to 172 s. Planes and the Apple menu overlap their parts, as those
+  mostly wait.
 - **Quiet.** One summary line. Only a failure prints more: its `FAIL` lines,
   or the tail of its output, and the path of its full log.
 - **Canned API replies.** `cdp.mjs` answers every outside request from
@@ -64,8 +71,10 @@ with screenshots, took 415 s and printed about 40 KB; `npm run check --
 --all` takes about 75 s and prints one line (about 80 s on 2026-11-16, with
 the Planes check). A one-area change (Pokémon:
 its forms check and `app-check`) went from about 110 s to 36 s, and
-`--fast` takes 3 s. The Apple menu check (about 60 s) is now the long pole
-of `--all`. Retime with `time npm run check -- --all`.
+`--fast` takes 3 s. By 2026-12-28, with Computer, the Wii and Planes
+grown, `--all` took 163 s; it now takes 130 to 140 s, and `computer` alone
+went from 86 s to under a minute. Retime with `--all --times`, twice: one
+run can be 40 s off.
 
 ## Proving a change in a real browser
 
@@ -134,6 +143,17 @@ What the helper gives you:
 
 Lessons from writing these:
 
+- **Search inside the page, not one question at a time** (2026-12-28).
+  Moving the mouse with `s('Input…')` and asking `ev` after each of
+  thousands of moves was half of `computer-check`'s time. Its `find` now
+  sends the moves from within one `ev`, then has one real move agree. Use
+  `--times` before guessing: the fixed sleeps looked guilty and weren't.
+- **Never compare two pictures of 3D byte for byte.** A busy computer shades
+  an edge one step of 255 differently, and the check fails now and then.
+  `computer-check`'s `same` lets two steps go, which no eye can see.
+- **A crowd of Chromes fails checks by itself.** Thirty at once timed out
+  even on opening the desktop. `cdp.mjs` closes its Chrome however the
+  script ends; `pgrep -f cdp-profile-` shows any left over.
 - **Wait for the visible result, not for time.** One check passed before the
   place had even loaded. Wait for the text the user would see (the badge
   naming the country), then check.

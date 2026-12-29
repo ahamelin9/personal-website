@@ -143,10 +143,21 @@ const placing = (label) => `(() => { const m = ${marker(label)}?.getBoundingClie
   const p = i && getComputedStyle(i).position === 'absolute' ? i.getBoundingClientRect().top : c.bottom;
   return m && { x: Math.round(m.left + m.width / 2 - c.left - c.width / 2), y: Math.round(m.top + m.height / 2 - (c.top + p) / 2), clear: m.bottom <= p && m.top >= c.top && m.left >= c.left && m.right <= c.right }; })()`;
 const over = `(${app}.querySelector('.planes-over strong')?.textContent ?? null)`;
+const cards = `[...${app}.querySelectorAll('.planes-pick')]`;
+const card = (name) => `${cards}.find(c => c.querySelector('.planes-pick-name').textContent === ${JSON.stringify(name)})`;
 const tab = (name) => `[...${app}.querySelectorAll('.planes-tab')].find(b => b.textContent === ${JSON.stringify(name)})`;
 
-const t = await launch(appUrl, outDir, { width: 1400, height: 900 });
-try {
+// The updates come every 20 seconds or so, and waiting for them is most of the time. So the parts that
+// wait each have a Chrome of their own, side by side: they do next to nothing meanwhile
+const part = (name, size, run) => async () => {
+  const t = await launch(appUrl, outDir, size);
+  try { await run(t); }
+  catch (e) { t.check(`${name} script`, false, e.message); }
+  finally { t.finish(); await t.close(); }
+};
+const LAPTOP = { width: 1400, height: 900 };
+
+const laptop = part('laptop', LAPTOP, async (t) => {
   // Map tiles fill the browser's usual 250 entries, and the Wikipedia call is counted from them
   await t.ev(`performance.setResourceTimingBufferSize(3000)`);
   await t.ev(FAKE_SKY);
@@ -290,16 +301,6 @@ try {
   t.check('Show on map fits the whole route in', true);
   await t.shot('planes-route.png');
 
-  await t.ev(`${win}.querySelector('.window-minimize').click()`);
-  await t.settle();
-  const quiet = await t.ev(`${asked('point/')}.length`);
-  await sleep(21000);   // longer than one refresh: proves nothing is asked meanwhile
-  t.check('a minimized window asks for nothing', (await t.ev(`${asked('point/')}.length`)) === quiet, `${quiet} → ${await t.ev(`${asked('point/')}.length`)}`);
-  await t.ev(`[...document.querySelectorAll('.dock-item')].find(d => d.textContent.trim() === 'Planes').click()`);
-  await t.settle();
-  await t.waitFor(`${asked('point/')}.length > ${quiet}`, 'planes again once restored', 8000);
-  t.check('and asks again once it is back', true);
-
   // ---- A place, and Near Me
   await t.typeInto('.planes-app .planes-field', 'Kyoto');
   await t.waitFor(`${app}.querySelectorAll('.planes-suggestion').length > 0`, 'place suggestions', 10000);
@@ -326,8 +327,6 @@ try {
   await t.waitFor(`${app}.querySelector('.planes-find-hint')`, 'the Find tab', 5000);
   t.check('the map is out of reach while Find is in front', await t.ev(`${app}.querySelector('.planes-sky').inert === true`));
   // Spotter's Picks
-  const cards = `[...${app}.querySelectorAll('.planes-pick')]`;
-  const card = (name) => `${cards}.find(c => c.querySelector('.planes-pick-name').textContent === ${JSON.stringify(name)})`;
   t.check('Find a Plane opens on Spotter\'s Picks', (await t.ev(`${cards}.length`)) > 20 && await t.ev(`!!${card('Airbus A380')} && !!${card('Military, right now')}`), `${await t.ev(`${cards}.length`)} cards`);
   t.check('the cards wait for their pictures as skeletons', (await t.ev(`${cards}.filter(c => c.querySelector('.kit-skeleton')).length`)) > 0 || await t.ev(`!!${card('Airbus A380')}.querySelector('img')`));
   await t.waitFor(`${card('Airbus A380')}.querySelector('img')`, 'the cards\' pictures', 10000);
@@ -433,6 +432,31 @@ try {
   await t.waitFor(`window.__sky.asked.slice(${reopened}).some(p => p.startsWith('point/'))`, 'planes for the reopened map', 10000);
   const firstAgain = (await t.ev(`window.__sky.asked.slice(${reopened})`)).filter(p => p.startsWith('point/'));
   t.check('someone who allows location opens over their own sky, never New York first', /^point\/45\.52\/-122\.68\/\d+$/.test(firstAgain[0]) && !firstAgain.some(p => p.startsWith('point/40.71')), firstAgain.join(' '));
+});
+
+const minimized = part('minimized', LAPTOP, async (t) => {
+  await t.ev(FAKE_SKY);
+  await t.openApp('Planes');
+  await t.waitFor(`/3 planes in view/.test(${text('.planes-status')})`, 'three planes on the map', 15000);
+  await t.ev(`${marker('UAL188')}.click()`);
+  await t.waitFor(`${app}.querySelector('.planes-info')`, 'the panel', 3000);
+  await t.ev(`${win}.querySelector('.window-minimize').click()`);
+  await t.settle();
+  const quiet = await t.ev(`${asked('point/')}.length`);
+  await sleep(21000);   // longer than one refresh: proves nothing is asked meanwhile
+  t.check('a minimized window asks for nothing', (await t.ev(`${asked('point/')}.length`)) === quiet, `${quiet} → ${await t.ev(`${asked('point/')}.length`)}`);
+  await t.ev(`[...document.querySelectorAll('.dock-item')].find(d => d.textContent.trim() === 'Planes').click()`);
+  await t.settle();
+  await t.waitFor(`${asked('point/')}.length > ${quiet}`, 'planes again once restored', 8000);
+  t.check('and asks again once it is back', true);
+});
+
+// The visitor's own sky, and the log
+const overhead = part('overhead', LAPTOP, async (t) => {
+  await t.ev(FAKE_SKY);
+  await t.setGeolocation(45.5152, -122.6784);   // Portland
+  await t.openApp('Planes');
+  await t.waitFor(`${asked('point/45.52')}.length > 0`, 'planes over Portland', 10000);
 
   // ---- What's overhead? A high jet close by, a lower one, one too far off, one parked
   await t.ev(`window.__sky.near = ${JSON.stringify([
@@ -504,16 +528,10 @@ try {
   await t.ev(`window.__sky.hex = { ...window.__sky.near[0], alt_baro: 24500, lon: -121 }; window.__sky.near = []`);
   await t.waitFor(`/24,500 ft/.test(${text('.planes-info-summary')})`, 'news of it from off the map', 25000);
   t.check('a chosen plane off the map still updates, and isn\'t called lost', !(await t.ev(`!!${app}.querySelector('.planes-info-foot')`)) && (await t.ev(asked('hex/bbb005'))).length === 1);
-
-  t.finish();
-} finally {
-  await t.close();
-}
+});
 
 // ---- A 390px touch phone
-const phone = await launch(appUrl, outDir, { width: 390, height: 800 });
-try {
-  const t = phone;
+const phone = part('phone', { width: 390, height: 800 }, async (t) => {
   await t.ev(FAKE_SKY);
   const dock = await t.ev(`[...document.querySelectorAll('.dock-item')].map(d => d.textContent.trim()).join(', ')`);
   t.check('the phone Dock has Planes, and Computer in Finder\'s place', dock === 'Nasa News, Pokemon, Field Guide, Planes, Computer', dock);
@@ -560,8 +578,6 @@ try {
   await t.waitFor(`${app}.querySelector('.planes-result')`, 'the results on a phone', 8000);
   t.check('a result row is tall enough to tap', (await t.ev(`${app}.querySelector('.planes-result').offsetHeight`)) >= 34, `${await t.ev(`${app}.querySelector('.planes-result').offsetHeight`)}px`);
   await t.shot('planes-phone-find.png');
+});
 
-  t.finish();
-} finally {
-  await phone.close();
-}
+await Promise.all([laptop, minimized, overhead, phone].map(run => run()));
