@@ -33,6 +33,7 @@ short however much the list grows.
 | Check Computer: turning it, sitting down, its programs, typing, pausing, sound, saving, the power, drawing only when needed, closing cleanly, no 3D, a phone, the Wii | [Does Computer still work?](feature-checks.md#does-computer-still-work) |
 | On an iPhone: no sound with the silent switch on, or after leaving Safari and coming back, a magnifying glass over buttons, or something flips to and fro | [Does Computer still work?](feature-checks.md#does-computer-still-work), iPhones |
 | Computer's games slow down after a while, or to time a change to its room | [Why did its games slow down?](feature-checks.md#why-did-computers-games-slow-down) |
+| Change how hard one of Computer's games is, or see a level without playing to it | `system-map` skill, `computer-games.md`, section 4 |
 | Two screenshots of the same thing differ by a few pixels along a window's bottom edge, or by one shade over a gradient | [Does Computer still work?](feature-checks.md#does-computer-still-work), lessons |
 | Check minimize: apps keep their state, the Dock's tiles and triangles, Dock clicks, the Scale effect, the window buttons, the phone | [Does minimize still work?](shell-checks.md#does-minimize-still-work) |
 | A playing `<audio>` barely moves in headless Chrome, Music has no `<audio>`, a check comes out dark, or a double-click never arrives | [Does minimize still work?](shell-checks.md#does-minimize-still-work), lessons |
@@ -116,6 +117,8 @@ picked from what changed. Run one by hand with
 | `pokemon-forms-check.mjs` | Pokémon's Megas, Gigantamax and Other forms at three sizes, with spot-checks (`feature-checks.md`) |
 | `computer-check.mjs` | Computer: turning it, sitting down, its programs, typing, pausing, sound, saving, the power, drawing only when needed, ten opens and closes, no 3D, its code missing, every size, dark, the Wii (`feature-checks.md`) |
 | `computer-speed.mjs` | How fast Computer draws: turning the room, and Pac-Man flat out and at 60 a second, with what each picture costs. Run nothing else meanwhile (`feature-checks.md`) |
+| `computer-pictures.mjs` | One picture of any of Computer's games, at any level, after any keys, without the 3D (`system-map` skill, `computer-games.md`) |
+| `computer-bots.mjs` | Players that make mistakes, at Snake, Bricks and Pac-Man: how far they get, how long it takes, how fast it goes. For before and after a change to how hard a game is |
 | `webkit-run.swift` | Runs a script in a page in Apple's engine, for what headless Chrome can't show; needs only Xcode. With `computer-sound.js` it measures how loud Computer's piano comes out (`feature-checks.md`) |
 | `computer-closeup.mjs` | Close-up pictures of the furniture in Computer's room, by day or night, from a camera of its own |
 | `style-diff.mjs` | Snapshots every button's computed style, to diff before and after a CSS change (`maps-and-layout.md`) |

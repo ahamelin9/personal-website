@@ -19,7 +19,8 @@ file first.
 | Planes: where the positions, routes and photos come from, the `/api/planes` proxy, when a route is shown, the map's shapes, What's overhead?, Follow, the Spotter's Log, Spotter's Picks | the `apis` skill, `adsb.md` |
 | Finder (the "about me"): the pretend disk, each project's note, opening documents and apps | the `system-map` skill, `finder.md` |
 | Adding a new app to the dock | the `system-map` skill, **Adding an app** |
-| Computer: the 3D late-90s computer you can sit down at, its small desktop (Note Pad, Paint, Snake, Bricks, Mines, Pac-Man, Tetris, Solitaire), its games' levels, adding a program to it, how three.js is loaded only when it opens | the `system-map` skill, `computer.md` |
+| Computer: the 3D late-90s computer you can sit down at, its small desktop (Note Pad, Paint, Snake, Bricks, Mines, Pac-Man, Tetris, Solitaire), adding a program to it, how three.js is loaded only when it opens | the `system-map` skill, `computer.md` |
+| That computer's games: their rules, levels, scores and saved games, and changing how hard one is | the `system-map` skill, `computer-games.md` |
 | The room round that computer: the desk, plants and windows, the piano you can play, its two sounds, sheet music and folk tune search, the countryside outside by season, what is hidden in it, day and night, what melts out of the way, adding something to it | the `system-map` skill, `computer-room.md` |
 | System Preferences and its settings: the store, the early script in `index.html`, the desktop picture, the theme, adding a setting | the `system-map` skill, **Settings** |
 | OS themes (Mac OS and the Wii): the shell, full-screen windows, the Wii Menu, channels and banners, the HOME button, each theme's Settings screen, adding a theme | the `system-map` skill, `themes.md` |

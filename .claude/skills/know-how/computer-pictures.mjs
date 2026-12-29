@@ -1,0 +1,59 @@
+// Pictures of the games on Computer's small desktop, side by side in one PNG,
+// at any level and after any keys, without sitting down at the 3D computer.
+// It needs the dev server, as it loads the desktop's own files.
+//
+//   node .claude/skills/know-how/computer-pictures.mjs http://127.0.0.1:5173 <outDir> snake:4 bricks:7:Space:3 tetris:6:l
+//
+// Each is game[:level[:keys[:seconds]]]. Keys are pressed one after another,
+// joined by +: ArrowLeft, Space, l (the level select). Then that many seconds pass, 1 if not said.
+import { launch } from './cdp.mjs';
+
+const [url, outDir, ...asked] = process.argv.slice(2);
+if (!asked.length) {
+  console.log('Usage: computer-pictures.mjs <url> <outDir> game[:level[:keys[:seconds]]] …');
+  process.exit(1);
+}
+const wanted = asked.map(text => {
+  const [game, level = '1', keys = '', seconds = '1'] = text.split(':');
+  return { text, game, level: Number(level), keys: keys.split('+').filter(Boolean).map(k => (k === 'Space' ? ' ' : k)), seconds: Number(seconds) };
+});
+
+const t = await launch(url, outDir, { width: 1340, height: 520 * Math.ceil(wanted.length / 2) + 20 });
+try {
+  const missing = await t.ev(`(async () => {
+    const [{ createDesktop }, { createPen }, { createDisk }] = await Promise.all(['desktop', 'pen', 'program'].map(f => import('/src/components/Apps/Computer/desktop/' + f + '.ts')));
+    // The icons in their order on the screen, five to a column from the right
+    const ICONS = ['note', 'paint', 'snake', 'bricks', 'mines', 'pacman', 'tetris', 'solitaire'], missing = [];
+    const sheet = document.createElement('div');
+    sheet.id = 'sheet';
+    sheet.style.cssText = 'position:fixed;inset:0 auto auto 0;z-index:99999;display:grid;grid-template-columns:640px 640px;gap:20px;padding:20px;background:#26262c;color:#fff;font:600 14px sans-serif';
+    for (const { text, game, level, keys, seconds } of ${JSON.stringify(wanted)}) {
+      const at = ICONS.indexOf(game), disk = createDisk();
+      if (at < 0) {
+        missing.push(game);
+        continue;
+      }
+      if (disk.levels[game]) Object.assign(disk.levels[game], { at: level, reached: level });
+      const desktop = createDesktop(disk, () => {}, false), x = 294 - Math.floor(at / 5) * 50, y = 32 + (at % 5) * 43;
+      desktop.pointer('down', x, y);
+      desktop.pointer('up', x, y);
+      for (const key of keys) desktop.key(key);
+      for (let time = 0; time < seconds; time += 1 / 60) desktop.step(1 / 60);
+      const small = document.createElement('canvas'), large = document.createElement('canvas'), box = document.createElement('div');
+      Object.assign(small, { width: 320, height: 240 });
+      Object.assign(large, { width: 640, height: 480 });
+      desktop.draw(createPen(small.getContext('2d')));
+      const c = large.getContext('2d');
+      c.imageSmoothingEnabled = false;
+      c.drawImage(small, 0, 0, 640, 480);
+      box.append(text, large);
+      sheet.append(box);
+    }
+    document.body.append(sheet);
+    return missing;
+  })()`);
+  if (missing.length) console.log(`No game called ${missing.join(', ')}`);
+  await t.shot('computer-pictures.png', '#sheet', { force: true });
+} finally {
+  t.close();
+}

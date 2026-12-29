@@ -4,7 +4,8 @@ A late-90s all-in-one in 3D, with its keyboard and round mouse, that a
 visitor can sit down at and use: it runs a small desktop of its own. Built
 2026-12-28 on top of the keyboard that was called 3D Viewer. On the Wii it is
 a channel like any other. The room round it has its own file,
-[`computer-room.md`](computer-room.md).
+[`computer-room.md`](computer-room.md), and so have its games,
+[`computer-games.md`](computer-games.md).
 
 ## Contents
 
@@ -37,22 +38,10 @@ a channel like any other. The room round it has its own file,
 - **Games pause** with P, the button in their title, the toolbar's, or by
   themselves when you go to another app, tab or window. They make sounds;
   M, the title's other button or the toolbar's turns those off.
-- **Levels** in Bricks, Pac-Man, Snake and Tetris, each different from the last.
-  The **level select** is a grid of them, each with a small picture; the ones
-  not reached yet are in grey with a padlock, and don't start. It opens from the four-tile
-  button in the game's title or the toolbar, the Level button on the first
-  screen, L, or the game's menu. It pauses the game under it, and Back returns
-  to that. After a game over the first screen is set to the level that was lost
-  on; the score starts at 0. It says what ends a level
-  ("To pass level 2: eat 10 apples", for the one marked), and each game counts that down as it is played,
-  where its best score shows otherwise. Under each level is the **best score of a game
-  begun there**, however far it got.
-- **Solitaire**: drag a card, or tap it and it goes where it best fits. Undo goes
-  all the way back. With every card open it finishes by itself. A game left part
-  way is still there next time (without its Undo). New asks first: new cards, or
-  the same ones again. A win says how long it took and the fastest so far, but
-  no clock shows during the game: it is the one with no hurry (Alex).
-- **Mines** never needs a guess: a board that would is laid again.
+- **Levels** in Bricks, Pac-Man, Snake and Tetris, each different from the last,
+  with a **level select** to start from any reached so far.
+  **Solitaire** keeps a game left part way, and **Mines** never needs a guess
+  ([`computer-games.md`](computer-games.md)).
 - **On a phone**, sitting down puts the screen at the top and shows the
   keyboard and mouse under it, both working; for Note Pad it comes in close on
   the letters. A game has thumb-sized buttons, and where the phone is too short
@@ -195,41 +184,8 @@ true of it (Alex, 2026-12-28).
 - **The `Disk` is saved** by `scene.ts` a second after a change, and as the
   window closes or hides. Two tabs keep the better of their scores and the further of their levels; the note and
   painting are the last one changed.
-- **What a level changes.** After the last arrangement they go round again.
-  - Bricks: a wall from `WALLS`, drawn in letters, seven rows at most; # is
-    silver and takes two hits. A brick may drop a prize: W a wider bat, B another
-    ball, S slower balls (`LUCK`, `LASTS`). Clearing a wall gives a life back, up
-    to three (Alex): before, a run had three for good.
-  - Pac-Man: a maze from `HALVES`, its colour and its fruit. All share the rows
-    round the ghosts' house. The tests refuse a dead end, an open square of
-    four, or a dot out of reach. One more life comes at 5,000 points: ten
-    thousand was about level five.
-  - Snake: eight apples, and two more each level up to twenty (Alex), then walls from `WALLS` and a short snake
-    again. The row it starts along stays clear; the tests refuse dead ends. An
-    apple is worth ten points for going straight there, down to one for a long
-    way round (`pointsFor`), counted in squares so the pace makes no difference;
-    else a cleared level always scored the same (Alex). `paceOf` stops at
-    twelve squares a second: with twenty apples the old pace was at fifteen for
-    most of level 7.
-    Best scores from when an apple was one point were left, as any new game beats them.
-  - Tetris: the pieces' colours and the speed. A game picked at level 3 or later
-    begins with messy rows, two and then one more a level, up to five, a
-    quarter of the well (Alex: seven looked too hard). Going up
-    in a game adds none. The panel counts down the rows to the next level, which
-    stops the game to say so and counts 3, 2, 1, a second each, before the faster fall (Alex). There is no
-    Drop button, only Space on a keyboard: a thumb hit it by accident (Alex).
-  - Mines has none: its best time would mean nothing across sizes. `fair.ts`
-    plays each board out before it is used, trying every way the mines could lie
-    along the edge; about one in seven needs a guess, and is laid again. It takes
-    a few milliseconds at most.
-  - Solitaire's clock runs from the first move while its window is in front, stops after
-    a minute untouched, and goes on through Same cards, so knowing the cards
-    is no help. A game kept from before the clock is never timed.
-- **A game with levels** makes a `createLevels` for its first screen (state
-  `waiting`), tells it `reach` as a level begins,
-  calls `begin()` as a new game is made and `score` with its points,
-  and hands the desktop its `levels`: how to start one, what ends it, and a small picture of
-  each, 26 by 30 dots at most, so ten fit in Tetris's narrow window.
+- **The games' rules, levels, points and saved games**, and why each is as it
+  is: [`computer-games.md`](computer-games.md). Read it before changing one.
 - **A held key**: `key` comes once for each press, and `held` in the `Host` says
   what is down now, so a game slides at its own pace instead of the keyboard's
   repeat. A program for writing sets `repeats` to get the repeats.
@@ -319,15 +275,7 @@ sound, can't be proved there: ask Alex to try them. Know-how's `feature-checks.m
    view on a phone** (Alex, 2026-12-28, who uses the site on a phone a few times
    a week). The number pad goes in that view only: standing back it is still
    the real one's keyboard.
-12. **Levels that change the arrangement, a choice of where to start, and
-   padlocks on those ahead** (Alex, 2026-12-29), so that losing doesn't mean
-   level 1 again. Solitaire came with them: the other games are about being
-   quick, and it needs no keys. The choice was ◀ ▶ arrows on the first screen
-   at first; Alex looked for a button and a grid the same day, so there is one
-   way to pick, and it can be reached mid-game. A level ahead shows its
-   picture in grey (Alex): something to play towards. Tetris was to keep an empty well, but
-   then its levels looked like no more than new colours (Alex asked), so it got
-   the messy rows and the countdown.
+12. **The games**: their decisions are in [`computer-games.md`](computer-games.md).
 
 ## 9. Ideas not done yet
 

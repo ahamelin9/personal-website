@@ -218,7 +218,9 @@ Lessons from writing it:
   pictures a second it takes ten times as long: `arrived` waits for it, and
   `still` for whatever a press draws. And Chrome there says it has no mouse, so
   what `(any-pointer: fine)` shows was missing: `cdp.mjs` now says it has one.
-  To tell such a failure from a real one, run the same part on the last commit
+  Nor is there room for a second 3D browser beside it: a script of mine run at
+  the same time made it time out on "the view to come to rest", and alone it
+  passed. To tell such a failure from a real one, run the same part on the last commit
   in a `git worktree`.
 - **"Is it drawing?" is counted**, by wrapping `drawElements` and
   `drawArrays` before the app opens. "Did it move?" is two screenshots
@@ -244,7 +246,7 @@ Lessons from writing it:
   checks of its missing code come first. `smoke-check.mjs` opens it from the
   phone's Dock.
 
-What only a real iPhone showed (Alex, 2026-12-28):
+What only a real iPhone showed (Alex, 2026-12-28 and 29):
 
 - **The magnifying glass** comes up on a tap and then a hold, whatever
   `user-select` says. Only `preventDefault` on `touchstart` stops it, from a
@@ -267,7 +269,8 @@ What only a real iPhone showed (Alex, 2026-12-28):
   clock moving, and silent. Nothing on the page can tell, so on a phone
   `speaker.ts` makes a new one at the first press after the page was hidden,
   and after a call or Siri (`interrupted`). `speaker.test.ts` acts it out; only
-  a real iPhone can prove it. With `?sound`, "restarts" goes up by one.
+  a real iPhone can prove it, and Alex heard it there the same day. With
+  `?sound`, "restarts" goes up by one.
 - **Test at the size Safari leaves**, not the phone's own: 393x660, not
   393x852. The sideways piano made its toolbar taller, which made the view too
   short to be sideways, which made the toolbar shorter, 30 times a second.
