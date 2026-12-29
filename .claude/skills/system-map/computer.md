@@ -46,18 +46,19 @@ a channel like any other. The room round it has its own file,
   on; the score starts at 0. It says what ends a level
   ("To pass level 2: eat 10 apples", for the one marked), and each game counts that down as it is played,
   where its best score shows otherwise. Under each level is the **best score of a game
-  begun there**, however far it got: points within a level would always be the
-  same in Snake.
+  begun there**, however far it got.
 - **Solitaire**: drag a card, or tap it and it goes where it best fits. Undo goes
   all the way back. With every card open it finishes by itself. A game left part
   way is still there next time (without its Undo). New asks first: new cards, or
-  the same ones again.
+  the same ones again. A win says how long it took and the fastest so far, but
+  no clock shows during the game: it is the one with no hurry (Alex).
+- **Mines** never needs a guess: a board that would is laid again.
 - **On a phone**, sitting down puts the screen at the top and shows the
   keyboard and mouse under it, both working; for Note Pad it comes in close on
   the letters. A game has thumb-sized buttons, and where the phone is too short
   for both, they take the keyboard's place. Sideways, they are either side.
 - The note, the painting, the best scores, the levels reached, the game of
-  Solitaire under way, how many were won and the sound being off are kept in the browser between visits.
+  Solitaire under way, how many were won, the fastest win and the sound being off are kept in the browser between visits.
 - Five case colours: Teal, Grape, Strawberry, Tangerine and Graphite. The
   choice isn't saved.
 - It stands on a maple desk in a boho study full of plants. It is day there in
@@ -182,6 +183,7 @@ true of it (Alex, 2026-12-28).
 | `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, those for each level, the levels, the game of Solitaire, its wins and whether the sound is off |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
 | `levels.ts` | The level to start at, and the level select with its padlocks. `desktop.ts` opens it over the game |
+| `fair.ts` | Whether a board of Mines can be won without a guess |
 | `cards.ts` | Solitaire's cards as small pictures, each worked out once |
 | `sounds.ts` | Every sound, as lists of notes |
 | `swipe.ts` | Reads a finger as swipes and taps, for Snake and Pac-Man |
@@ -196,19 +198,33 @@ true of it (Alex, 2026-12-28).
 - **What a level changes.** After the last arrangement they go round again.
   - Bricks: a wall from `WALLS`, drawn in letters, seven rows at most; # is
     silver and takes two hits. A brick may drop a prize: W a wider bat, B another
-    ball, S slower balls (`LUCK`, `LASTS`).
+    ball, S slower balls (`LUCK`, `LASTS`). Clearing a wall gives a life back, up
+    to three (Alex): before, a run had three for good.
   - Pac-Man: a maze from `HALVES`, its colour and its fruit. All share the rows
     round the ghosts' house. The tests refuse a dead end, an open square of
-    four, or a dot out of reach.
+    four, or a dot out of reach. One more life comes at 5,000 points: ten
+    thousand was about level five.
   - Snake: eight apples, and two more each level up to twenty (Alex), then walls from `WALLS` and a short snake
-    again. The row it starts along stays clear; the tests refuse dead ends.
+    again. The row it starts along stays clear; the tests refuse dead ends. An
+    apple is worth ten points for going straight there, down to one for a long
+    way round (`pointsFor`), counted in squares so the pace makes no difference;
+    else a cleared level always scored the same (Alex). `paceOf` stops at
+    twelve squares a second: with twenty apples the old pace was at fifteen for
+    most of level 7.
+    Best scores from when an apple was one point were left, as any new game beats them.
   - Tetris: the pieces' colours and the speed. A game picked at level 3 or later
     begins with messy rows, two and then one more a level, up to five, a
     quarter of the well (Alex: seven looked too hard). Going up
     in a game adds none. The panel counts down the rows to the next level, which
     stops the game to say so and counts 3, 2, 1, a second each, before the faster fall (Alex). There is no
     Drop button, only Space on a keyboard: a thumb hit it by accident (Alex).
-  - Mines has none: its best time would mean nothing across sizes.
+  - Mines has none: its best time would mean nothing across sizes. `fair.ts`
+    plays each board out before it is used, trying every way the mines could lie
+    along the edge; about one in seven needs a guess, and is laid again. It takes
+    a few milliseconds at most.
+  - Solitaire's clock runs from the first move while its window is in front, stops after
+    a minute untouched, and goes on through Same cards, so knowing the cards
+    is no help. A game kept from before the clock is never timed.
 - **A game with levels** makes a `createLevels` for its first screen (state
   `waiting`), tells it `reach` as a level begins,
   calls `begin()` as a new game is made and `score` with its points,

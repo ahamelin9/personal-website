@@ -73,11 +73,15 @@ export interface Program {
 export const LEVEL_GAMES = ['snake', 'bricks', 'pacman', 'tetris'] as const;
 export type LevelGame = (typeof LEVEL_GAMES)[number];
 
+/** The games whose best is a time: the fewest seconds to win */
+export const TIMED = ['mines', 'solitaire'] as const;
+export type Timed = (typeof TIMED)[number];
+
 /** What the computer remembers, between visits too (save.ts) */
 export interface Disk {
   note: string;
   painting?: Uint8Array;
-  best: { snake: number; bricks: number; pacman: number; tetris: number; mines?: number };
+  best: { snake: number; bricks: number; pacman: number; tetris: number } & Partial<Record<Timed, number>>;
   /** The level each game starts at, and the furthest one got to (levels.ts) */
   levels: Record<LevelGame, { at: number; reached: number }>;
   /** The best score of a game begun at each level, the first level's first; 0 for none */

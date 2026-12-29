@@ -1,4 +1,5 @@
 // Mines: open every square that has no mine. A number says how many touch it.
+import { isFair } from './fair';
 import type { Ink } from './pen';
 import type { Host, Program } from './program';
 
@@ -25,11 +26,16 @@ const around = (at: number) => {
   return near;
 };
 
-/** Laid after the first square is picked, never on it or beside it, so nobody loses on their first go */
+/** Laid after the first square is picked, never on it or beside it, so nobody loses on their first go;
+    and laid again until no guess is needed (Alex). About one in seven needs one, so it soon finds a fair board */
 const layMines = (game: MinesGame, first: number, chance: () => number) => {
   const clear = new Set([first, ...around(first)]);
-  const spots = game.squares.map((_, i) => i).filter(i => !clear.has(i));
-  for (let n = 0; n < BOARD.mines; n++) game.squares[spots.splice(Math.floor(chance() * spots.length), 1)[0]].mine = true;
+  for (let go = 0; go < 40; go++) {
+    const spots = game.squares.map((_, i) => i).filter(i => !clear.has(i)), mines = game.squares.map(() => false);
+    for (let n = 0; n < BOARD.mines; n++) mines[spots.splice(Math.floor(chance() * spots.length), 1)[0]] = true;
+    game.squares.forEach((s, i) => { s.mine = mines[i]; });
+    if (isFair(mines, first, around)) break;
+  }
   game.squares.forEach((s, i) => { s.near = around(i).filter(j => game.squares[j].mine).length; });
 };
 

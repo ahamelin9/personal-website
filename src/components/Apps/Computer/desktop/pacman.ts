@@ -250,9 +250,10 @@ export const turnPac = (game: PacGame, to: Way) => {
   }
 };
 
+/** Points for one more life, once a game (Alex: ten thousand came too late) */
+const EXTRA = 5000;
 const win = (game: PacGame, points: number) => {
-  // One more life at ten thousand
-  if (game.score < 10000 && game.score + points >= 10000) game.lives++;
+  if (game.score < EXTRA && game.score + points >= EXTRA) game.lives++;
   game.score += points;
 };
 const eat = (game: PacGame) => {
@@ -464,14 +465,15 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
     },
     step: dt => {
       if (game.state === 'waiting' || game.state === 'over') return 'rest';
-      const { eaten, scare, streak, fruit, state, score, level } = game;
+      const { eaten, scare, streak, fruit, state, score, level, lives } = game;
       stepPacMan(game, dt);
       if (game.level > level) levels.reach(game.level);
       if (game.state !== state) {
         if (game.state === 'dying') play('caught');
         if (game.state === 'cleared') play('level');
         if ((game.state as string) === 'over') play('over');
-      } else if (game.streak > streak) play('gulp');
+      } else if (game.lives > lives) play('four');
+      else if (game.streak > streak) play('gulp');
       else if (game.scare > scare) play('power');
       else if (fruit > dt && !game.fruit && game.score > score) play('cherry');
       else if (game.eaten > eaten) play(game.eaten % 2 ? 'munch' : 'crunch');

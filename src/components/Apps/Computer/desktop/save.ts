@@ -5,7 +5,7 @@
 import { blankPaper } from './paint';
 import { INKS } from './pen';
 import { readGame } from './solitaire';
-import { createDisk, LEVEL_GAMES, type Disk } from './program';
+import { createDisk, LEVEL_GAMES, TIMED, type Disk } from './program';
 
 /** Its name in localStorage */
 export const DISK_KEY = 'computer-disk-v1';
@@ -33,7 +33,7 @@ export const unpackDisk = (text: string | null): Disk => {
   disk.muted = kept.muted === true;
   const best = (typeof kept.best === 'object' && kept.best !== null ? kept.best : {}) as Record<string, unknown>;
   for (const game of LEVEL_GAMES) disk.best[game] = whole(best[game]) ?? 0;
-  disk.best.mines = whole(best.mines);
+  for (const game of TIMED) disk.best[game] = whole(best[game]);
   const levels = (typeof kept.levels === 'object' && kept.levels !== null ? kept.levels : {}) as Record<string, { at?: unknown; reached?: unknown } | null | undefined>;
   for (const game of LEVEL_GAMES) {
     const reached = Math.min(99, Math.max(1, whole(levels[game]?.reached) ?? 1));
@@ -59,6 +59,8 @@ export const keepBest = (disk: Disk, other: Disk) => {
   for (const game of LEVEL_GAMES) disk.levels[game].reached = Math.max(disk.levels[game].reached, other.levels[game].reached);
   for (const game of LEVEL_GAMES) other.bestFrom[game].forEach((points, i) => { disk.bestFrom[game][i] = Math.max(disk.bestFrom[game][i] ?? 0, points); });
   disk.wins = Math.max(disk.wins, other.wins);
-  const times = [disk.best.mines, other.best.mines].filter(t => t !== undefined);
-  if (times.length) disk.best.mines = Math.min(...times);
+  for (const game of TIMED) {
+    const times = [disk.best[game], other.best[game]].filter(t => t !== undefined);
+    if (times.length) disk.best[game] = Math.min(...times);
+  }
 };

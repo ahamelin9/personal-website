@@ -31,6 +31,8 @@ export const wallOf = (level: number) => WALLS[(level - 1) % WALLS.length];
 type Prize = 'wide' | 'ball' | 'slow';
 const PRIZES: Record<Prize, { letter: string; ink: Ink }> = { wide: { letter: 'W', ink: 'sky' }, ball: { letter: 'B', ink: 'yellow' }, slow: { letter: 'S', ink: 'lime' } };
 const PRIZE = { w: 13, h: 11, falls: 45 };
+/** Clearing a wall gives a life back, up to these (Alex) */
+const LIVES = 3;
 /** How many of the bricks drop one, and how long wide and slow last, in seconds */
 const LUCK = 0.14, LASTS = 12;
 
@@ -46,6 +48,8 @@ export interface BricksGame {
   wide: number;
   slow: number;
   lives: number;
+  /** One was just given back */
+  mended: boolean;
   score: number;
   level: number;
   /** `waiting` for a new game to begin, `ready` for the ball to be let go */
@@ -60,13 +64,14 @@ const resting = (game: BricksGame): Ball => ({ x: game.bat + (batWidth(game) - B
 /** One ball, sitting on the bat until it is let go */
 const serve = (game: BricksGame) => {
   game.state = 'ready';
+  game.mended = false;
   game.prizes = [];
   game.wide = game.slow = 0;
   game.balls = [resting(game)];
 };
 
 export const newBricks = (level = 1): BricksGame => {
-  const game: BricksGame = { bat: (ROOM.w - BAT.w) / 2, balls: [], wall: freshWall(level), prizes: [], wide: 0, slow: 0, lives: 3, score: 0, level, state: 'waiting' };
+  const game: BricksGame = { bat: (ROOM.w - BAT.w) / 2, balls: [], wall: freshWall(level), prizes: [], wide: 0, slow: 0, lives: LIVES, mended: false, score: 0, level, state: 'waiting' };
   game.balls = [resting(game)];
   return game;
 };
@@ -149,6 +154,8 @@ export const moveBalls = (game: BricksGame, dt: number, chance: () => number = M
       game.level++;
       game.wall = freshWall(game.level);
       serve(game);
+      game.mended = game.lives < LIVES;
+      if (game.mended) game.lives++;
       return;
     }
     if (!game.balls.length) {
@@ -263,6 +270,7 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
         const start = `${finger ? 'Tap' : 'Click or press space'} to ${game.state === 'over' ? 'play again' : 'start'}`;
         if (game.state !== 'waiting') room.middle(game.state === 'over' ? 'Game over' : `Level ${game.level}`, ROOM.w / 2, 88, 'white', true);
         room.middle(start, ROOM.w / 2, game.state === 'waiting' ? 90 : 104, 'silver');
+        if (game.mended) room.middle('One life back', ROOM.w / 2, 117, 'red', true);
       });
       if (game.state === 'waiting') levels.draw(pen);
     }

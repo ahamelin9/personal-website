@@ -10,6 +10,10 @@ export const FIELD = { w: 24, h: 16 };
 const CELL = 8, BAR = 14;
 /** Apples to a level: two more each time, until the walls have all been seen (Alex) */
 export const applesAt = (level: number) => Math.min(20, 6 + level * 2);
+/** Seconds to a square: quicker with every level, and a little with every apple in it. Twelve squares a second at most, as a finger can't keep up with more */
+export const paceOf = (level: number, eaten: number) => Math.max(1 / 12, 0.15 - (level - 1) * 0.01 - (eaten / applesAt(level)) * 0.018);
+/** An apple's points: ten for going straight there, one less for every three squares more than that, and never none (Alex) */
+export const pointsFor = (steps: number, far: number) => Math.max(1, 10 - Math.floor(Math.max(0, steps - far) / 3));
 /** Seconds to look at a new level before it goes on by itself */
 const LOOK = 1.6;
 
@@ -26,7 +30,7 @@ const WALLS: [x: number, y: number, w: number, h: number][][] = [
   // Four rooms
   [[12, 0, 1, 6], [12, 11, 1, 5], [0, 4, 8, 1], [17, 4, 7, 1], [0, 12, 8, 1], [17, 12, 7, 1]],
   // Stones
-  [[3, 3, 2, 2], [8, 3, 2, 2], [14, 3, 2, 2], [19, 3, 2, 2], [3, 11, 2, 2], [8, 11, 2, 2], [14, 11, 2, 2], [19, 11, 2, 2], [20, 7, 2, 2]],
+  [[3, 3, 2, 2], [8, 3, 2, 2], [14, 3, 2, 2], [19, 3, 2, 2], [3, 11, 2, 2], [8, 11, 2, 2], [14, 11, 2, 2], [19, 11, 2, 2], [20, 6, 2, 2]],
   // A box in a box
   [[3, 2, 8, 1], [13, 2, 8, 1], [3, 13, 8, 1], [13, 13, 8, 1], [3, 3, 1, 3], [20, 3, 1, 3], [3, 10, 1, 3], [20, 10, 1, 3], [7, 5, 10, 1], [7, 10, 10, 1]]
 ];
@@ -42,6 +46,11 @@ export interface SnakeGame {
   /** Turns asked for and not made yet: two quick keys make a tight corner */
   turns: Spot[];
   food: Spot;
+  /** The squares to it when it appeared, round the walls, and those gone since */
+  far: number;
+  steps: number;
+  /** What the last apple was worth, shown where it was for a few squares more */
+  prize?: Spot & { points: number; left: number };
   score: number;
   level: number;
   /** Apples eaten in this level */
@@ -59,9 +68,28 @@ const placeFood = (level: number, body: Spot[], chance: Chance): Spot => {
   return free[Math.floor(chance() * free.length)];
 };
 
+/** The squares from one to another, round the walls */
+const farTo = (level: number, from: Spot, to: Spot) => {
+  const seen = new Set([from.y * FIELD.w + from.x]), queue = [{ ...from, n: 0 }];
+  for (const { x, y, n } of queue) {
+    if (same({ x, y }, to)) return n;
+    for (const next of [{ x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 }]) {
+      const i = next.y * FIELD.w + next.x;
+      if (isWall(level, next) || seen.has(i)) continue;
+      seen.add(i);
+      queue.push({ ...next, n: n + 1 });
+    }
+  }
+  return 0;
+};
+const nextFood = (level: number, body: Spot[], chance: Chance) => {
+  const food = placeFood(level, body, chance);
+  return { food, far: farTo(level, body[0], food), steps: 0 };
+};
+
 const enter = (level: number, chance: Chance) => {
   const body = [8, 7, 6, 5].map(x => ({ x, y: 8 }));
-  return { body, going: { x: 1, y: 0 }, turns: [], food: placeFood(level, body, chance), level, eaten: 0 };
+  return { body, going: { x: 1, y: 0 }, turns: [], ...nextFood(level, body, chance), prize: undefined, level, eaten: 0 };
 };
 export const newSnake = (level = 1, chance: Chance = Math.random): SnakeGame => ({ ...enter(level, chance), score: 0, state: 'waiting' });
 
@@ -88,9 +116,13 @@ export const moveSnake = (game: SnakeGame, chance: Chance = Math.random) => {
     return;
   }
   game.body = [head, ...rest];
+  game.steps++;
+  if (game.prize && !--game.prize.left) game.prize = undefined;
   if (!eats) return;
-  game.score++;
-  if (++game.eaten < applesAt(game.level)) game.food = placeFood(game.level, game.body, chance);
+  const points = pointsFor(game.steps, game.far);
+  game.score += points;
+  game.prize = { ...head, points, left: 6 };
+  if (++game.eaten < applesAt(game.level)) Object.assign(game, nextFood(game.level, game.body, chance));
   else Object.assign(game, enter(game.level + 1, chance), { state: 'ready' });
 };
 
@@ -163,8 +195,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
         game.state = 'playing';
         return 'changed';
       }
-      // Quicker with every level, and with every apple in it
-      const pace = Math.max(0.065, 0.15 - (game.level - 1) * 0.012 - game.eaten * 0.003);
+      const pace = paceOf(game.level, game.eaten);
       if (wait < pace) return 'busy';
       wait -= pace;
       const { score, level } = game;
@@ -182,10 +213,8 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
       pen.rect(0, 0, w, BAR, 'mist');
       pen.text(`Score ${game.score}`, 4, 4, 'black');
       pen.middle(`Level ${game.level}`, w / 2, 4, 'black');
-      if (game.state === 'playing' || game.state === 'ready') {
-        const left = toGo(applesAt(game.level) - game.eaten, 'apple');
-        pen.text(left, w - 4 - textWidth(left, false), 4, 'black');
-      } else pen.text(`Best ${disk.best.snake}`, w - 50, 4, 'slate');
+      const going = game.state === 'playing' || game.state === 'ready', said = going ? toGo(applesAt(game.level) - game.eaten, 'apple') : `Best ${disk.best.snake}`;
+      pen.text(said, w - 4 - textWidth(said, false), 4, going ? 'black' : 'slate');
       pen.within(0, BAR, w, h, field => {
         field.box(0, 0, w, h, 'black', true);
         for (const [x, y, across, down] of wallsOf(game.level)) for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {
@@ -198,6 +227,11 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
         game.body.forEach((s, i) => field.rect(s.x * CELL + 1, s.y * CELL + 1, CELL - 1, CELL - 1, i ? 'green' : 'lime'));
         const head = game.body[0], { x: gx, y: gy } = game.going;
         for (const side of [-1, 1]) field.rect(head.x * CELL + 4 + gx * 2 + (gx ? 0 : side * 2), head.y * CELL + 4 + gy * 2 + (gy ? 0 : side * 2), 1, 1, 'black');
+        if (game.prize) {
+          const { x, y, points } = game.prize, text = `+${points}`, wide = textWidth(text, true);
+          // Beside the snake, not on it
+          field.text(text, Math.min(w - wide - 2, Math.max(2, x * CELL + 5 - Math.floor(wide / 2))), y > 1 ? y * CELL - 9 : y * CELL + 11, 'yellow', true);
+        }
         if (game.state === 'playing') return;
         if (game.state === 'ready') {
           field.box(w / 2 - 34, 44, 68, 17, 'mist');

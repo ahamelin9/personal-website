@@ -8,7 +8,7 @@ describe('what the computer keeps', () => {
     const disk = createDisk();
     disk.note = 'Milk\n"eggs"';
     disk.muted = true;
-    disk.best = { snake: 4, bricks: 90, pacman: 1200, tetris: 1766, mines: 41 };
+    disk.best = { snake: 4, bricks: 90, pacman: 1200, tetris: 1766, mines: 41, solitaire: 305 };
     disk.wins = 3;
     disk.levels.snake = { at: 2, reached: 5 };
     disk.bestFrom.snake = [12, 0, 7];
@@ -44,11 +44,11 @@ describe('what the computer keeps', () => {
   it('takes the better of two tabs: more points, but fewer seconds', () => {
     const mine = createDisk(), other = createDisk();
     mine.best = { snake: 5, bricks: 0, pacman: 10, tetris: 0, mines: 50 };
-    other.best = { snake: 3, bricks: 7, pacman: 20, tetris: 0, mines: 30 };
+    other.best = { snake: 3, bricks: 7, pacman: 20, tetris: 0, mines: 30, solitaire: 200 };
     mine.bestFrom.bricks = [5, 9];
     other.bestFrom.bricks = [7, 2, 4];
     keepBest(mine, other);
     expect(mine.bestFrom.bricks).toEqual([7, 9, 4]);
-    expect(mine.best).toEqual({ snake: 5, bricks: 7, pacman: 20, tetris: 0, mines: 30 });
+    expect(mine.best).toEqual({ snake: 5, bricks: 7, pacman: 20, tetris: 0, mines: 30, solitaire: 200 });
   });
 });

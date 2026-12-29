@@ -34,18 +34,18 @@ export const lay = (order: number[]): Table => {
 const copy = ({ pack, waste, homes, columns }: Table): Table =>
   ({ pack: [...pack], waste: [...waste], homes: [...homes], columns: columns.map(c => ({ down: [...c.down], up: [...c.up] })) });
 
-/** A game left part way: the table, and the order it was dealt in, to start it over */
-export interface KeptGame { order: number[]; table: Table }
+/** A game left part way: the table, the order it was dealt in, to start it over, and the seconds spent on it. One kept before there was a clock has none */
+export interface KeptGame { order: number[]; table: Table; time?: number }
 /** One read back from the browser, unless anything in it couldn't be so */
 export const readGame = (kept: unknown): KeptGame | undefined => {
   try {
-    const { order, table } = kept as KeptGame, { pack, waste, homes, columns } = copy(table);
+    const { order, table, time } = kept as KeptGame, { pack, waste, homes, columns } = copy(table);
     if (homes.length !== 4 || !homes.every(n => Number.isInteger(n) && n >= 0 && n <= 13)) return undefined;
     const whole = (cards: number[]) => cards.length === DECK && [...cards].sort((a, b) => a - b).every((card, i) => card === i);
     const home = homes.flatMap((n, suit) => Array.from({ length: n }, (_, i) => suit * 13 + i));
     const good = whole([...order]) && columns.length === 7 && whole([...pack, ...waste, ...home, ...columns.flatMap(c => [...c.down, ...c.up])])
       && columns.every(({ down, up }) => (up.length > 0 || !down.length) && up.every((card, i) => !i || (isRed(card) !== isRed(up[i - 1]) && rankOf(card) === rankOf(up[i - 1]) - 1)));
-    return good ? { order: [...order], table: { pack, waste, homes, columns } } : undefined;
+    return good ? { order: [...order], table: { pack, waste, homes, columns }, ...(Number.isFinite(time) && time! >= 0 ? { time } : {}) } : undefined;
   } catch {
     return undefined;
   }
@@ -115,6 +115,11 @@ export const finish = (table: Table) => {
   return 'pack';
 };
 
+/** Seconds as minutes and seconds */
+export const clockText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
+/** The clock stops after this many seconds with nothing touched: whoever was playing has gone */
+const AWAY = 60;
+
 // ---- Drawing
 const WIDTH = 256, HEIGHT = 200, STEP = CARD.w + 4, TOP = 4, UNDER = 50;
 /** How far apart the cards in a column are, shut and open; the open ones close up when there are many */
@@ -153,11 +158,17 @@ const placeUnder = (table: Table, from: Place, x: number, y: number) => {
   return best;
 };
 
+/** How long it took, beside the fastest */
+export const wonText = (time: number | undefined, newBest: boolean, best: number | undefined) =>
+  time === undefined ? (best === undefined ? 'Well played' : `Fastest: ${clockText(best)}`) : newBest ? `${clockText(time)}, your fastest!` : `${clockText(time)}, fastest ${clockText(best!)}`;
+
 /** A card thrown off the piles once the game is won, leaving a trail */
 interface Thrown { card: number; x: number; y: number; vx: number; vy: number }
 
 export const createSolitaire = ({ disk, play, finger }: Host): Program => {
   let order = disk.solitaire?.order ?? shuffle(), table = disk.solitaire?.table ?? lay(order), asking = false;
+  /** Seconds spent on these cards, dealt again or not, so knowing them already is no help; none if they weren't timed from the start. Never shown while playing: this is the game with no hurry (Alex) */
+  let time = disk.solitaire ? disk.solitaire.time : 0, idle = 0, newBest = false;
   /** How it was before each move, for Undo */
   let past: Table[] = [];
   let drag: { from: Place; cards: number[]; x: number; y: number; dx: number; dy: number; moved: boolean } | undefined;
@@ -166,7 +177,7 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
   const trail = new Uint8Array(WIDTH * HEIGHT);
 
   /** With no move made there is nothing to keep */
-  const store = () => { disk.solitaire = { order, table }; };
+  const store = () => { disk.solitaire = { order, table, ...(time === undefined ? {} : { time }) }; };
   const begin = (cards: number[]) => {
     order = cards;
     table = lay(order);
@@ -175,7 +186,10 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
     asking = false;
     state = 'playing';
   };
-  const fresh = () => begin(shuffle());
+  const fresh = () => {
+    time = 0;
+    begin(shuffle());
+  };
   const ask = () => {
     if (disk.solitaire) asking = true;
     else fresh();
@@ -233,6 +247,8 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
   };
   const win = () => {
     disk.wins++;
+    newBest = time !== undefined && Math.floor(time) < (disk.best.solitaire ?? Infinity);
+    if (newBest) disk.best.solitaire = Math.floor(time!);
     disk.solitaire = undefined;
     play('four');
     state = 'throwing';
@@ -273,6 +289,7 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
     fresh,
     loud: true,
     key: key => {
+      idle = 0;
       if (state === 'won') {
         if (key === ' ' || key === 'Enter') fresh();
       } else if (state === 'throwing') state = 'won';
@@ -283,6 +300,7 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
       else if (key === 'Backspace' || key.toLowerCase() === 'z' || key.toLowerCase() === 'u') undo();
     },
     pointer: (kind, x, y) => {
+      idle = 0;
       if (kind === 'down') {
         if (state === 'won') fresh();
         else if (state === 'throwing') state = 'won';
@@ -317,6 +335,12 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
         fly(dt);
         return 'changed';
       }
+      if (state === 'playing') {
+        // From the first move, while its window is in front
+        if (!disk.solitaire || time === undefined || (idle += dt) > AWAY) return 'rest';
+        disk.solitaire.time = time += dt;
+        return 'busy';
+      }
       if (state !== 'finishing') return 'rest';
       if ((wait -= dt) > 0) return 'busy';
       wait = 0.07;
@@ -328,10 +352,11 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
       if (state === 'throwing' || state === 'won') {
         pen.picture(trail, WIDTH, HEIGHT, 0, 0);
         if (state === 'throwing') return;
-        pen.box(WIDTH / 2 - 66, 74, 132, 48, 'mist');
-        pen.middle('You won!', WIDTH / 2, 81, 'black', true);
-        pen.middle(`Games won: ${disk.wins}`, WIDTH / 2, 94, 'black');
-        pen.middle(finger ? 'Tap to play again' : 'Click to play again', WIDTH / 2, 107, 'slate');
+        pen.box(WIDTH / 2 - 70, 68, 140, 62, 'mist');
+        pen.middle('You won!', WIDTH / 2, 75, 'black', true);
+        pen.middle(wonText(time, newBest, disk.best.solitaire), WIDTH / 2, 88, newBest ? 'purple' : 'black');
+        pen.middle(`Games won: ${disk.wins}`, WIDTH / 2, 101, 'black');
+        pen.middle(finger ? 'Tap to play again' : 'Click to play again', WIDTH / 2, 114, 'slate');
         return;
       }
       pen.rect(0, 0, WIDTH, HEIGHT, FELT);

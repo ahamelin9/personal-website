@@ -3,14 +3,15 @@ import { batWidth, createBricks, launch, moveBalls, moveBat, newBricks, ROOM, WA
 import { CARD, isRed, rankOf, suitOf, widestName } from './cards';
 import { textWidth } from './font';
 import { choose, chooseByKey, createLevels, goalLine, openSelect, PAGE, short, targetAt, toGo } from './levels';
+import { isFair } from './fair';
 import { BOARD, flagSquare, newMines, openSquare } from './mines';
 import { typeKey } from './notepad';
 import { createPacMan, isOpen, mazeOf, MAZES, newPacMan, SIZE, stepPacMan, turnPac, type PacGame, type Way } from './pacman';
 import { blankPaper, fill, PAPER, stroke } from './paint';
 import { createDisk, type Disk, type Host } from './program';
 import { packDisk, unpackDisk } from './save';
-import { applesAt, createSnake, FIELD, isWall, moveSnake, newSnake, SNAKE_LEVELS, turnSnake } from './snake';
-import { bestPlace, canMove, cardsAt, cardTop, createSolitaire, draw, finish, isEasy, isWon, lay, move, readGame, shuffle, type Place, type Table } from './solitaire';
+import { applesAt, createSnake, FIELD, isWall, moveSnake, newSnake, paceOf, pointsFor, SNAKE_LEVELS, turnSnake } from './snake';
+import { bestPlace, canMove, cardsAt, cardTop, clockText, createSolitaire, draw, finish, isEasy, isWon, lay, move, readGame, shuffle, wonText, type Place, type Table } from './solitaire';
 import { createSwipes } from './swipe';
 import { COLOURS, countOf, createTetris, keep, levelOf, newTetris, rowsToGo, shift, slam, squares, stepTetris, turn, WELL, type TetrisGame } from './tetris';
 
@@ -25,7 +26,7 @@ describe('Snake', () => {
     game.food = { x: 9, y: 8 };
     game.state = 'playing';
     moveSnake(game, () => 0);
-    expect(game).toMatchObject({ score: 1, state: 'playing' });
+    expect(game).toMatchObject({ score: 10, state: 'playing', prize: { x: 9, y: 8, points: 10 } });
     expect(game.body).toHaveLength(5);
   });
   it('never turns back into its own neck, and keeps two quick turns', () => {
@@ -49,6 +50,27 @@ describe('Snake', () => {
     moveSnake(ring);
     expect(ring.state).toBe('playing');
   });
+  it('gives ten points for going straight to an apple, fewer for a long way round, and never none', () => {
+    expect([12, 14, 15, 20, 38, 39, 500].map(steps => pointsFor(steps, 12))).toEqual([10, 10, 9, 8, 2, 1, 1]);
+    // Level 2 has a shelf in the way of this one: round it is not a long way
+    const game = newSnake(2, () => 0);
+    expect(game.far).toBe(Math.abs(game.food.x - 8) + Math.abs(game.food.y - 8));
+    game.state = 'playing';
+    moveSnake(game);
+    expect(game.steps).toBe(1);
+  });
+  it('gets quicker all the way, and never too quick for a finger', () => {
+    let last = Infinity;
+    for (let level = 1; level < 20; level++) for (const eaten of [0, applesAt(level) - 1]) {
+      const pace = paceOf(level, eaten);
+      expect(pace).toBeGreaterThanOrEqual(1 / 12);
+      if (!eaten) {
+        expect(pace).toBeLessThanOrEqual(last);
+        last = pace;
+      }
+    }
+    expect(paceOf(4, 13)).toBeGreaterThan(1 / 12);
+  });
   it('asks for more apples at each new layout, and then no more', () => {
     expect([1, 2, 3, SNAKE_LEVELS, SNAKE_LEVELS + 1, 90].map(applesAt)).toEqual([8, 10, 12, 20, 20, 20]);
   });
@@ -59,7 +81,7 @@ describe('Snake', () => {
       game.food = { x: game.body[0].x + 1, y: 8 };
       moveSnake(game, seeded(i + 1));
     }
-    expect(game).toMatchObject({ level: 2, score: 8, eaten: 0, state: 'ready' });
+    expect(game).toMatchObject({ level: 2, score: 80, eaten: 0, state: 'ready' });
     expect(game.body).toHaveLength(4);
     // The last keys of the level before don't turn it
     turnSnake(game, { x: 0, y: 1 });
@@ -67,7 +89,7 @@ describe('Snake', () => {
   });
   it.each(Array.from({ length: SNAKE_LEVELS }, (_, i) => i + 1))('has a level %i with a clear start, no dead ends, and every square in reach', level => {
     const near = ({ x, y }: { x: number; y: number }) => [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter(s => !isWall(level, s));
-    for (let x = 5; x < 16; x++) expect(isWall(level, { x, y: 8 })).toBe(false);
+    for (let x = 0; x < FIELD.w; x++) expect(isWall(level, { x, y: 8 })).toBe(false);
     const seen = new Set(['5 8']), todo = [{ x: 5, y: 8 }];
     for (let spot = todo.pop(); spot; spot = todo.pop()) for (const s of near(spot)) if (!seen.has(`${s.x} ${s.y}`)) {
       seen.add(`${s.x} ${s.y}`);
@@ -84,6 +106,15 @@ describe('Snake', () => {
 
 describe('Bricks', () => {
   const never = () => 1;
+  it('gives a life back for clearing a wall, never more than three', () => {
+    for (const [before, after] of [[1, 2], [2, 3], [3, 3]]) {
+      const game = newBricks();
+      launch(game);
+      Object.assign(game, { lives: before, wall: game.wall.map(() => 0) });
+      moveBalls(game, 0.01, never);
+      expect(game).toMatchObject({ level: 2, lives: after, mended: after > before, state: 'ready' });
+    }
+  });
   it('loses a life when the ball gets past, and ends after three', () => {
     const game = newBricks();
     for (let life = 2; life >= 0; life--) {
@@ -224,6 +255,21 @@ describe('Pac-Man', () => {
     }
     expect(game).toMatchObject({ state: 'over', lives: 0 });
     expect(out.size).toBe(4);
+  });
+  it('gives one more life at five thousand points, once', () => {
+    const game = playing(), [red] = game.ghosts;
+    const catchRed = () => {
+      Object.assign(red, { x: game.pac.x, y: game.pac.y, gone: 0, scared: true, mood: 'out' });
+      Object.assign(game, { scare: 5, streak: 0 });
+      stepPacMan(game, 0.001);
+    };
+    game.score = 4700;
+    catchRed();
+    expect(game.lives).toBe(3);
+    catchRed();
+    expect(game).toMatchObject({ score: 5100, lives: 4 });
+    catchRed();
+    expect(game.lives).toBe(4);
   });
   it('eats a scared ghost, which goes home and comes back out unafraid', () => {
     const game = playing(), [red] = game.ghosts, before = game.score;
@@ -585,6 +631,40 @@ describe('Solitaire', () => {
     next();
     expect(kept()!.table.waste).toHaveLength(1);
   });
+  it('times the cards from the first move, dealt again or not, and stops when nobody is there', () => {
+    const disk = createDisk(), { game, next, fresh, pick } = playOn(disk);
+    game.step!(5);
+    next();
+    expect(disk.solitaire!.time).toBe(0);
+    expect(game.step!(20)).toBe('busy');
+    expect(disk.solitaire!.time).toBe(20);
+    expect(unpackDisk(packDisk(disk)).solitaire!.time).toBe(20);
+    fresh();
+    pick(1);
+    next();
+    expect(disk.solitaire!.time).toBe(20);
+    game.step!(50);
+    expect(game.step!(20)).toBe('rest');
+    expect(disk.solitaire!.time).toBe(70);
+    fresh();
+    pick(0);
+    next();
+    expect(disk.solitaire!.time).toBe(0);
+  });
+  it('keeps the fastest win, but not of a game that was never timed', () => {
+    const order = Array.from({ length: 52 }, (_, i) => i);
+    const nearly = () => ({ order, table: { pack: [], waste: [], homes: [13, 13, 13, 12], columns: [{ down: [], up: [51] }, ...Array.from({ length: 6 }, () => ({ down: [], up: [] }))] } });
+    const disk = createDisk(), winIn = (time?: number) => {
+      disk.solitaire = { ...nearly(), ...(time === undefined ? {} : { time }) };
+      const { game } = playOn(disk);
+      for (let i = 0; i < 5; i++) game.step!(0.2);
+      return disk.best.solitaire;
+    };
+    expect([winIn(), winIn(300.7), winIn(400), winIn(250)]).toEqual([undefined, 300, 300, 250]);
+    expect(disk.wins).toBe(4);
+    expect([clockText(9), clockText(605.9)]).toEqual(['0:09', '10:05']);
+    for (const text of [wonText(5999, true, 5999), wonText(5999, false, 5998), wonText(undefined, false, 5999)]) expect(textWidth(text, false), text).toBeLessThan(134);
+  });
   it('puts a card back that is dropped with only its edge over a pile it fits', () => {
     const order = Array.from({ length: 52 }, (_, i) => i), disk = createDisk();
     // A red queen in the first column, and a black king in the third
@@ -627,6 +707,19 @@ describe('Mines', () => {
       expect(game.squares.filter(s => s.mine)).toHaveLength(BOARD.mines);
       expect(game.squares[at].near).toBe(0);
     }
+  });
+  it('never needs a guess: every board can be worked out from its first square', () => {
+    const around = (at: number) => [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => ({ x: (at % BOARD.w) + dx, y: Math.floor(at / BOARD.w) + dy })))
+      .filter(s => s.x >= 0 && s.y >= 0 && s.x < BOARD.w && s.y < BOARD.h).map(s => s.y * BOARD.w + s.x).filter(i => i !== at);
+    for (let n = 0; n < 200; n++) {
+      const at = (n * 7) % (BOARD.w * BOARD.h), game = newMines();
+      openSquare(game, at, seeded(n + 1));
+      expect(isFair(game.squares.map(s => s.mine), at, around), `${n}`).toBe(true);
+    }
+    // In one row, the last mine could be in any of the squares behind the first
+    const row = (at: number) => [at - 1, at + 1].filter(i => i >= 0 && i < 7);
+    expect(isFair([false, false, false, true, false, true, false], 0, row)).toBe(false);
+    expect(isFair([false, false, false, false, false, false, true], 0, row)).toBe(true);
   });
   it('is won by opening every safe square, and lost on a mine', () => {
     const game = newMines();
