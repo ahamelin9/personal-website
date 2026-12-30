@@ -2,12 +2,12 @@
 // windows, drawn in 320×240 pixels. It knows nothing of 3D or the page:
 // scene.ts hands it the mouse and the keys and shows what it draws. Pure but
 // for the pen it is given, with tests (desktop.test.ts).
-import { createAsteroids } from './asteroids';
 import { createCheckers, createChess, createConnect, drawMan, drawPiece } from './boardgames';
 import { createBricks } from './bricks';
 import { suitSprite } from './cards';
 import { KNIGHT } from './chess';
 import { CAPITAL, textWidth } from './font';
+import { createDictionary } from './dictionary';
 import { createFrogger } from './frogger';
 import { createGolf } from './golf';
 import { createInvaders } from './invaders';
@@ -19,13 +19,14 @@ import { createPaint } from './paint';
 import { INKS, type Ink, type Pen } from './pen';
 import { createPong } from './pong';
 import { GAMES, RECENT, type Disk, type GameId, type Host, type Pad, type PointerKind, type Program, type Stepped } from './program';
-import { disc, line } from './shapes';
+import { disc } from './shapes';
 import { createSkiing } from './skiing';
 import { createSnake } from './snake';
 import { createSolitaire } from './solitaire';
 import type { SoundName } from './sounds';
 import { createTetris } from './tetris';
 import { wallpaper } from './wallpaper';
+import { createWordProcessor } from './wordprocessor';
 
 export const SCREEN = { w: 320, h: 240 };
 /** What it says as it starts: the real one's system */
@@ -119,11 +120,24 @@ const icons = {
     pen.rect(x + 11, y + 13, 1, 3, 'white');
     pen.rect(x + 8, y + 17, 7, 2, 'yellow');
   },
-  asteroids: (pen: Pen, x: number, y: number) => {
-    pen.rect(x + 1, y + 2, 22, 18, 'black');
-    pen.sprite(['..xxxx...', '.x....x..', 'x......xx', 'x.......x', '.x......x', 'x......x.', '.x..xx.x.', '..xx..x..'], x + 3, y + 4, { x: 'silver' });
-    for (const [ax, ay, bx, by] of [[17, 10, 14, 18], [14, 18, 17, 16], [17, 16, 20, 18], [20, 18, 17, 10]]) line(pen, x + ax, y + ay, x + bx, y + by, 'white');
-    pen.rect(x + 17, y + 6, 1, 2, 'yellow');
+  words: (pen: Pen, x: number, y: number) => {
+    // Three keys, marked as the game marks them
+    ([[1, 1, 'blue', 'w'], [13, 1, 'orange', 'o'], [7, 12, 'slate', 'r']] as const).forEach(([dx, dy, ink, letter]) => {
+      pen.rect(x + dx - 1, y + dy - 1, 12, 11, 'black');
+      pen.box(x + dx, y + dy, 10, 9, ink);
+      pen.middle(letter.toUpperCase(), x + dx + 5, y + dy + 1, ink === 'orange' ? 'black' : 'white', letter !== 'w');
+    });
+  },
+  dictionary: (pen: Pen, x: number, y: number) => {
+    // A fat book, with a ribbon
+    pen.rect(x + 3, y + 1, 18, 20, 'black');
+    pen.rect(x + 4, y + 2, 16, 15, 'purple');
+    pen.rect(x + 4, y + 2, 2, 15, 'blue');
+    pen.rect(x + 5, y + 17, 15, 3, 'white');
+    pen.rect(x + 5, y + 18, 15, 1, 'silver');
+    pen.rect(x + 15, y + 17, 2, 5, 'red');
+    pen.text('A', x + 8, y + 5, 'yellow', true);
+    pen.text('z', x + 14, y + 6, 'white');
   },
   frogger: (pen: Pen, x: number, y: number) => {
     pen.rect(x + 1, y + 2, 22, 18, 'black');
@@ -180,6 +194,7 @@ interface ProgramInfo { title: string; short?: string; create: (host: Host) => P
 const PROGRAMS = {
   note: { title: 'Note Pad', create: createNotePad, icon: 'note', at: [18, 24] },
   paint: { title: 'Paint', create: createPaint, icon: 'paint', at: [22, 32] },
+  dictionary: { title: 'Dictionary', create: createDictionary, icon: 'dictionary', at: [6, 20] },
   snake: { title: 'Snake', create: createSnake, icon: 'snake', at: [38, 34] },
   bricks: { title: 'Bricks', create: createBricks, icon: 'bricks', at: [34, 28] },
   mines: { title: 'Mines', create: createMines, icon: 'mines', at: [60, 36] },
@@ -187,7 +202,7 @@ const PROGRAMS = {
   tetris: { title: 'Tetris', create: createTetris, icon: 'tetris', at: [40, 22] },
   solitaire: { title: 'Solitaire', create: createSolitaire, icon: 'solitaire', at: [4, 17] },
   invaders: { title: 'Space Invaders', short: 'Invaders', create: createInvaders, icon: 'invaders', at: [16, 24] },
-  asteroids: { title: 'Asteroids', create: createAsteroids, icon: 'asteroids', at: [14, 22] },
+  words: { title: 'Word Processor', short: 'Words', create: host => createWordProcessor(host), icon: 'words', at: [10, 20] },
   frogger: { title: 'Frogger', create: createFrogger, icon: 'frogger', at: [8, 19] },
   skiing: { title: 'Skiing', create: createSkiing, icon: 'skiing', at: [24, 21] },
   golf: { title: 'Mini Golf', create: createGolf, icon: 'golf', at: [6, 27] },
@@ -198,8 +213,10 @@ const PROGRAMS = {
   about: { title: 'About', create: createAbout, at: [50, 60] }
 } as const satisfies Record<string, ProgramInfo>;
 export type ProgramId = keyof typeof PROGRAMS;
+/** Those that aren't games */
+const PROPER = ['note', 'paint', 'dictionary'] as const;
 /** What each is called, for the test that keeps the README and Finder's note up to date */
-export const TITLES = (['note', 'paint', ...GAMES] as const).map(id => PROGRAMS[id].title);
+export const TITLES = ([...PROPER, ...GAMES] as const).map(id => PROGRAMS[id].title);
 const nameOf = (id: Spot) => (id === 'games' ? 'Games' : (PROGRAMS[id] as ProgramInfo).short ?? PROGRAMS[id].title);
 
 /**
@@ -207,8 +224,8 @@ const nameOf = (id: Spot) => (id === 'games' ? 'Games' : (PROGRAMS[id] as Progra
  * opens over them, and the apps in a column of their own beside them (Alex).
  * Games opens them all; under it are the ones last played.
  */
-type Spot = 'note' | 'paint' | 'games' | GameId;
-const APPS: readonly Spot[] = ['note', 'paint'];
+type Spot = (typeof PROPER)[number] | 'games' | GameId;
+const APPS: readonly Spot[] = PROPER;
 const isGame = (id: string): id is GameId => (GAMES as readonly string[]).includes(id);
 const iconSpot = (column: number, i: number) => ({ x: SCREEN.w - 50 - column * 50, y: BAR + 6 + i * 43, w: 48, h: 40 });
 
@@ -243,6 +260,10 @@ export interface Front {
   pad?: Pad;
   /** It is for writing in */
   typing: boolean;
+  /** The letters a phone is to show, and how each is marked (Program.keys) */
+  keys?: string;
+  /** A finger types in it, on letters on the page: the view moves in on it, as the 3D keys are no use then */
+  closer: boolean;
   loud: boolean;
   muted: boolean;
   paused: boolean;
@@ -279,6 +300,8 @@ export interface Desktop {
   /** What is showing, in a few words, for the checks: off, starting, Desktop or the front window's title */
   showing: () => string;
   about: () => Front;
+  /** Where the front window is, in dots */
+  frontBox: () => { x: number; y: number; w: number; h: number } | undefined;
 }
 
 const inside = (x: number, y: number, box: { x: number; y: number; w: number; h: number }) => x >= box.x && y >= box.y && x < box.x + box.w && y < box.y + box.h;
@@ -298,6 +321,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   let arrow: { x: number; y: number } | undefined;
 
   const front = () => windows.at(-1);
+  const isCloser = (w: OpenWindow | undefined) => finger && !!w?.program.keys && !w.select;
   const close = (w: OpenWindow | undefined) => { windows = windows.filter(o => o !== w); };
   /** Starts it again if it is paused already; only a game that is going on can be */
   const pause = (w: OpenWindow | undefined, on = !w?.paused) => {
@@ -336,7 +360,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     }
     const { create, at } = PROGRAMS[id];
     pause(front(), true);
-    const w: OpenWindow = { id, program: create({ disk, held, play, finger, pick: () => pickLevel(w) }), x: at[0], y: at[1] };
+    const w: OpenWindow = { id, program: create({ disk, held, play, finger, pick: () => pickLevel(w), open: start }), x: at[0], y: at[1] };
     windows.push(w);
   };
   const setPower = (on: boolean) => {
@@ -357,7 +381,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         { label: 'About This Computer', act: () => start('about') },
         null,
         { label: 'Games', act: showAll },
-        ...(['note', 'paint'] as const).map(id => ({ label: PROGRAMS[id].title, act: () => start(id) })),
+        ...PROPER.map(id => ({ label: PROGRAMS[id].title, act: () => start(id) })),
         null,
         { label: 'Shut Down', act: () => setPower(false) }
       ]
@@ -447,7 +471,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     bringForward(w);
     const box = boxAt(w, x, y);
     if (box) hold = { kind: 'box', does: box, inside: true };
-    else if (y < w.y + TITLE + 1) hold = { kind: 'title', dx: x - w.x, dy: y - w.y };
+    else if (y < w.y + TITLE + 1) {
+      // With the view moved in on it, dragging it would take the view along, and so on
+      if (!isCloser(w)) hold = { kind: 'title', dx: x - w.x, dy: y - w.y };
+    }
     else if (w.select) {
       const target = levelAt(w, x, y);
       if (target !== undefined || w.select.drag) hold = { kind: 'level', window: w, target, inside: true, y, scrolls: false };
@@ -665,7 +692,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         if (plain === 'm') mute();
         else chosen(w, w.select.key(plain), true);
       } else if (plain === 'p' && w.program.playing) pause(w);
-      else if (plain === 'm' && w.program.loud) mute();
+      else if (plain === 'm' && w.program.loud && !w.program.types) mute();
       else if (!w.paused) w.program.key?.(key);
       else if (key === ' ' || key === 'Enter') w.paused = false;
     },
@@ -688,10 +715,11 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       const w = front();
       return power !== 'on' ? power : all ? 'Games' : w ? PROGRAMS[w.id].title : 'Desktop';
     },
+    frontBox: () => { const w = front(); return w && outer(w); },
     about: () => {
       const w = all ? undefined : front();
       return {
-        pad: w?.program.pad, typing: !!w?.program.repeats, loud: !!w?.program.loud, muted: disk.muted,
+        pad: w?.program.pad, typing: !!w?.program.repeats && !w.program.keys?.(), keys: w?.program.keys?.(), closer: isCloser(w), loud: !!w?.program.loud, muted: disk.muted,
         paused: !!w?.paused, canPause: !!w && !w.select && (!!w.paused || !!w.program.playing?.()),
         canPick: !!w && canPick(w.program), picking: !!w?.select,
         followed: isFollowed(),

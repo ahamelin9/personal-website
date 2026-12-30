@@ -36,7 +36,14 @@ export const SOUNDS = {
   land: [beep(130, 0.08, 0.6, 0, 60, 'triangle')],
   row: tune([523, 659, 784], 0.07, 0.45),
   four: tune([523, 659, 784, 1047, 784, 1047], 0.07, 0.5),
-  // Space Invaders and Asteroids
+  // Word Processor: a key, a guess that won't do, and each letter as it turns over
+  tap: [beep(1150, 0.018, 0.22), beep(500, 0.03, 0.2, 0.012, 380, 'triangle')],
+  nope: [beep(170, 0.09, 0.4), beep(150, 0.12, 0.4, 0.11)],
+  inplace: [beep(880, 0.11, 0.4, 0, undefined, 'triangle')],
+  elsewhere: [beep(587, 0.1, 0.4, 0, undefined, 'triangle')],
+  absent: [beep(262, 0.08, 0.35, 0, undefined, 'triangle')],
+  solved: tune([523, 659, 784, 1047, 1319], 0.09, 0.4),
+  // Space Invaders
   shot: [beep(980, 0.09, 0.3, 0, 260)],
   blast: [beep(0, 0.16, 0.5, 0, undefined, 'noise'), beep(190, 0.14, 0.35, 0, 60, 'triangle')],
   // Frogger

@@ -208,6 +208,7 @@ true of it (Alex, 2026-12-28).
 | `board.ts`, `boardgames.ts` | Playing on a board (moves, dragging, Undo, turning round, saving), and the three games on one, with their pieces |
 | `arcade.ts` | What the quick games share: the row along the top, keys, words over the picture |
 | `shapes.ts` | Discs and slanted lines |
+| `words/` | Word Processor's words, rules and themes, and what the Dictionary reads (`library.ts`). The words come down when either is opened, not with the desktop |
 | `fair.ts` | Whether a board of Mines can be won without a guess |
 | `cards.ts` | Solitaire's cards as small pictures, each worked out once |
 | `sounds.ts` | Every sound, as lists of notes |
@@ -215,7 +216,7 @@ true of it (Alex, 2026-12-28).
 | `pen.ts` | Drawing: boxes, buttons, small pictures, text |
 | `wallpaper.ts` | The marble behind the icons, worked out once |
 | `font.ts` | The pixel letters, drawn for it, and breaking lines |
-| `notepad.ts`, `paint.ts`, `snake.ts`, `bricks.ts`, `mines.ts`, `pacman.ts`, `tetris.ts`, `solitaire.ts`, `invaders.ts`, `asteroids.ts`, `frogger.ts`, `skiing.ts`, `golf.ts`, `pong.ts` | The programs (and `checkers.ts`, `chess.ts`, `connect.ts`, the rules alone). Each keeps its rules in plain functions, apart from its drawing |
+| `notepad.ts`, `paint.ts`, `snake.ts`, `bricks.ts`, `mines.ts`, `pacman.ts`, `tetris.ts`, `solitaire.ts`, `invaders.ts`, `wordprocessor.ts`, `dictionary.ts`, `frogger.ts`, `skiing.ts`, `golf.ts`, `pong.ts` | The programs (and `checkers.ts`, `chess.ts`, `connect.ts`, the rules alone). Each keeps its rules in plain functions, apart from its drawing |
 
 - **The `Disk` is saved** by `scene.ts` a second after a change, and as the
   window closes or hides. Two tabs keep the better of their scores and the further of their levels; the note and
@@ -224,12 +225,17 @@ true of it (Alex, 2026-12-28).
   is: [`computer-games.md`](computer-games.md). Read it before changing one.
 - **A held key**: `key` comes once for each press, and `held` in the `Host` says
   what is down now, so a game slides at its own pace instead of the keyboard's
-  repeat. A program for writing sets `repeats` to get the repeats.
+  repeat. A program for writing sets `repeats` to get the repeats, and `types` so that M is a letter, not the sound.
 - **`finger` in the `Host`** is true where the game buttons show (`pointer:
   coarse`). There Snake and Pac-Man go the way a finger swipes, wherever it
   starts and without it lifting between turns; a tap still turns them towards
   where it lands. A second turn has to be a clear one (`AGAIN`): a thumb swings
   round as it ends a swipe. Start messages say "Swipe" or "Tap". A mouse plays as before.
+- **Typing on a phone**: a program with `keys` gets letters big enough for a thumb
+  (`LetterPad`, `Computer.tsx`) on the page under the screen, or either side of it when
+  the phone is sideways. They look like the ones the game draws on a laptop. The desk
+  goes while such a program is in front, and the view moves in on its window
+  (`closeUp`, `scene.ts`): the 3D keys are too small to type on, and in the way (Alex).
 - **A program is moved on only while its window is in front** and the app has
   the keyboard focus, so a game waits while you use another app.
 - Nothing blinks, and the clock draws only as the minute changes. Sitting at

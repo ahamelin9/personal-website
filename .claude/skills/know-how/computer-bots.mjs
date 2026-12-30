@@ -6,9 +6,10 @@
 //   node .claude/skills/know-how/computer-bots.mjs [snake] [bricks] [pacman] [invaders] … (all of them if none is named)
 //   … chess:4       only that opponent against the next one up
 //   … chess:casual  only that person (casual, better or good) against all five
+import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
-const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'asteroids', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess'];
+const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess'];
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const load = name => vite.ssrLoadModule(`/src/components/Apps/Computer/desktop/${name}.ts`);
 
@@ -186,24 +187,23 @@ const invaders = async () => {
     });
   });
 };
-/** Turns to the nearest rock and shoots, a little off, and moves only from a star */
-const asteroids = async () => {
-  const { fieldOf, newAsteroids, SKY, stepAsteroids } = await load('asteroids');
-  await levels('Asteroids', 8, 12, (level, chance) => {
-    const game = newAsteroids(level, chance);
-    let think = 0, toward = 0;
-    game.state = 'playing';
-    return run(game, level, () => {
-      if ((think -= TICK) <= 0) {
-        think = 0.25;
-        const { ship } = game, near = [...game.rocks, ...(game.saucer ? [{ ...game.saucer, vy: 0 }] : [])].map(r => ({ r, far: Math.hypot(r.x - ship.x, r.y - ship.y) })).sort((a, b) => a.far - b.far)[0];
-        if (near) toward = Math.atan2(near.r.y + near.r.vy * (near.far / 175) - ship.y, near.r.x + near.r.vx * (near.far / 175) - ship.x) + (chance() - 0.5) * 0.25;
+/** Guesses any word that fits what it has been told: from Word Processor's own words of that theme, and from every word in the dictionary. A person is between the two */
+const words = async () => {
+  const { ANSWERS } = await load('words/answers'), { LENGTHS } = await load('words/library'), { markGuess, TRIES } = await load('words/rules');
+  const all = 'abcdefghijklmnopqrstuvwxyz'.split('').flatMap(l => Object.keys(JSON.parse(readFileSync(new URL(`../../../public/dictionary/${l}.json`, import.meta.url), 'utf8'))));
+  for (const n of LENGTHS) for (const [who, from] of [['its own words', a => ANSWERS.filter(o => o.theme === a.theme && o.word.length === n).map(o => o.word)], ['any word', a => [...new Set([...all.filter(w => w.length === n), a.word])]]]) {
+    let won = 0, took = 0;
+    const list = ANSWERS.filter(a => a.word.length === n), chance = dice(n);
+    for (const a of list) {
+      let left = from(a);
+      for (let i = 1; i <= TRIES; i++) {
+        const guess = left[Math.floor(chance() * left.length)], marks = markGuess(a.word, guess).join();
+        if (guess === a.word) { won++; took += i; break; }
+        left = left.filter(w => markGuess(w, guess).join() === marks);
       }
-      // Away from a star that is pulling it in
-        const { x, y } = game.ship, near = fieldOf(level).star && Math.hypot(x - SKY.w / 2, y - SKY.h / 2) < 38;
-        stepAsteroids(game, TICK, { turn: 0, push: near, fire: !near, toward: near ? Math.atan2(y - SKY.h / 2, x - SKY.w / 2) : toward }, chance);
-    });
-  });
+    }
+    console.log(`Words, ${n} letters, from ${who}: got ${Math.round((won / list.length) * 100)}%, in ${(took / won).toFixed(1)}`);
+  }
 };
 /** Looks some hops ahead before each: a careful player four or five times a second, and a hurried one no further than the next hop or two, with more slips */
 const frogger = async () => {
@@ -397,7 +397,7 @@ const board = (name, games) => async only => {
   }
 };
 
-const play = { snake, bricks, pacman, invaders, asteroids, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20) };
+const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20) };
 for (const name of asked.length ? asked : GAMES) {
   const [game, level] = name.split(':');
   if (play[game]) await play[game](level && (Number(level) || level));

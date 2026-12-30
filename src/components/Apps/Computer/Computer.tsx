@@ -3,6 +3,7 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 // Context
 import { useOwnWindow, useWindows } from '../../../contexts/useWindows';
 import Opening from './Opening';
+import { CAPITAL, glyph } from './desktop/font';
 import { CASE_COLOURS, type CaseColourId } from './palette';
 // Types only: scene.ts brings three with it, so it is loaded with import() below
 import type { ComputerScene, Now } from './scene';
@@ -27,7 +28,7 @@ const painted = () => new Promise<void>(done => {
 });
 
 const LESS_MOTION = '(prefers-reduced-motion: reduce)', DARK = '(prefers-color-scheme: dark)';
-const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, low: false, sideways: false, typing: false, loud: false, muted: false, paused: false, canPause: false, canPick: false, picking: false, followed: false, shared: false };
+const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, low: false, sideways: false, typing: false, closer: false, loud: false, muted: false, paused: false, canPause: false, canPick: false, picking: false, followed: false, shared: false };
 
 /** The toolbar's pictures, drawn here: ◀ and its kin turn into emoji on a phone */
 const Icon = ({ d }: { d: string }) => (
@@ -84,6 +85,59 @@ const GamePad = ({ pad, onKey }: { pad: NonNullable<Now['pad']>; onKey: (key: st
     <div ref={noMagnifier} className="computer-pad" role="group" aria-label="Game controls" onMouseDown={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}>
       <div className="computer-ways">{pad.ways.map(way => button(`Arrow${way}`, way, WAYS[way], <Icon d={ICONS[WAYS[way]]} />))}</div>
       <div className="computer-acts">{pad.acts.map(({ key, label, way }) => (way ? button(key, label, WAYS[way], <Icon d={ICONS[WAYS[way]]} />) : button(key, label, 'act', label)))}</div>
+    </div>
+  );
+};
+
+const LETTER_ROWS = [['qwert', 'yuiop'], ['asdfg', 'hjkl'], ['zxcv', 'bnm']];
+const MARKS: Record<string, { name: string; says: string }> = { r: { name: 'right', says: ', in its place' }, n: { name: 'near', says: ', elsewhere in the word' }, x: { name: 'no', says: ', not in the word' } };
+/** In the small desktop's own lettering, each dot `size` pixels */
+const Pixels = ({ text, size, bold = false }: { text: string; size: number; bold?: boolean }) => {
+  let x = 0;
+  const d = [...text].map(letter => {
+    const { width, runs } = glyph(letter, bold), path = runs.map(([dx, y, long]) => `M${x + dx} ${y}h${long + +bold}v1h-${long + +bold}z`).join('');
+    x += width + 1 + +bold;
+    return path;
+  }).join('');
+  return <svg className="computer-pixels" viewBox={`0 0 ${x - 1} ${CAPITAL}`} width={(x - 1) * size} height={CAPITAL * size} aria-hidden="true"><path d={d} /></svg>;
+};
+/** Letters big enough for a thumb, drawn as the ones on the small screen are (Alex), for Word Processor and the Dictionary: the 3D ones are too small to type on. In two halves, which go either side of the screen on a phone held sideways */
+const LetterPad = ({ marks, onKey }: { marks: string; onKey: (key: string, down: boolean) => void }) => {
+  const button = (key: string, label: string, face: React.ReactNode, name: string) => (
+    <button
+      key={key}
+      className={`computer-letter ${name}`}
+      aria-label={label}
+      onPointerDown={e => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        // An iPhone has no :active here, as noMagnifier takes its touches
+        e.currentTarget.dataset.down = '';
+        onKey(key, true);
+      }}
+      onLostPointerCapture={e => {
+        delete e.currentTarget.dataset.down;
+        onKey(key, false);
+      }}
+    >
+      {face}
+    </button>
+  );
+  return (
+    <div ref={noMagnifier} className="computer-pad computer-letters" role="group" aria-label="Keyboard" onMouseDown={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}>
+      {LETTER_ROWS.map((halves, row) => (
+        <div key={row} className="computer-letter-row">
+          {halves.map((letters, side) => (
+            <div key={side} className="computer-letter-half">
+              {row === 2 && side === 0 && button('Enter', 'Enter', <Pixels text="Enter" size={2} />, 'computer-letter-wide')}
+              {[...letters].map(letter => {
+                const mark = MARKS[marks[letter.charCodeAt(0) - 97]];
+                return button(letter, `${letter.toUpperCase()}${mark?.says ?? ''}`, <Pixels text={letter.toUpperCase()} size={3} bold={!!mark} />, mark ? `computer-letter-${mark.name}` : '');
+              })}
+              {row === 2 && side === 1 && button('Backspace', 'Delete', <Pixels text="Delete" size={2} />, 'computer-letter-wide')}
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 };
@@ -329,6 +383,7 @@ const Computer: React.FC = () => {
           </div>
         )}
         {seated && pad && scene && <GamePad pad={pad} onKey={scene.hold} />}
+        {seated && now.keys && scene && <LetterPad marks={now.keys} onKey={scene.hold} />}
       </div>
     </div>
   );

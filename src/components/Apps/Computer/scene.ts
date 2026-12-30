@@ -108,6 +108,8 @@ const OVER = { min: 0, max: 1.5 };
 const ZOOM = { min: 0.42, max: 1.7 };
 const TURN_PER_PIXEL = 0.009;
 const FIELD_OF_VIEW = 32;
+/** Dots to spare round a window the view has moved in on */
+const LEAN = 8;
 /** Easing, per second: the buttons and Reset are brisk, a flung turn glides, sitting down takes a moment */
 const BRISK = 11, GLIDE = 4.5, SITTING = 7;
 /** How long the picture takes to come up, and to collapse to a dot, in seconds */
@@ -452,7 +454,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     next();
   };
   /** Sitting with no desk under the screen, the keyboard is out of sight, so its keys going up and down need no picture */
-  const keysHidden = () => view.sit === 1 && goal.sit === 1 && !split().desk;
+  const keysHidden = () => view.sit === 1 && goal.sit === 1 && (!split().desk || lean === 1);
 
   // ---- Drawing, only while something changes
   let frame = 0, last = 0;
@@ -483,7 +485,23 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     return { screen, desk: left < DESK.min ? 0 : Math.round(Math.min(left, width * DESK.most)) };
   };
   /** The desk comes up from below in the last half of sitting down */
-  const deskShowing = () => Math.round(split().desk * clamp(view.sit * 2 - 1, { min: 0, max: 1 }));
+  const deskShowing = () => Math.round(split().desk * clamp(view.sit * 2 - 1, { min: 0, max: 1 }) * (1 - lean));
+  /** How far in the view is on the front window, for a program typed in on the page's own letters (Front.closer) */
+  let lean = 0, leansOn = { x: 0, y: 0, w: SCREEN.w, h: SCREEN.h };
+  const wantedLean = () => {
+    // Not with the letters either side of the screen: there it fills the height already (Computer.css)
+    if (!desktop.about().closer || !seated() || (width >= 600 && width >= height * 2.5)) return 0;
+    leansOn = desktop.frontBox() ?? leansOn;
+    return 1;
+  };
+  /** The part of the picture that shows then, in the window's own pixels: that window across it, and the whole height of the screen if it fits */
+  const closeUp = () => {
+    const { x, y, w, h } = leansOn, dot = (near().share * height) / SCREEN.h, times = Math.max(1, Math.min(width / ((w + LEAN) * dot), height / ((h + LEAN) * dot)));
+    const tall = height / (times * dot), half = (h + LEAN) / 2, off = y + h / 2 - SCREEN.h / 2;
+    // As near the middle of the screen as leaves all of the window showing
+    const down = clamp(0, { min: off - Math.max(0, tall / 2 - half), max: off + Math.max(0, tall / 2 - half) });
+    return { left: width / 2 + (x + w / 2 - SCREEN.w / 2) * dot - width / times / 2, top: height / 2 + down * dot - height / times / 2, w: width / times, h: height / times, dot: dot * times };
+  };
   const placeDeskCamera = () => {
     const { desk: deep } = split(), part = (k: keyof typeof WHOLE) => WHOLE[k] + (LETTERS[k] - WHOLE[k]) * reach;
     const tall = Math.tan((DESK.field * Math.PI) / 360), wide = tall * (width / Math.max(1, deep));
@@ -518,11 +536,12 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     if (view.play && side) camera.rotateZ((side * view.play * Math.PI) / 2);
     // With the desk under it, the screen goes to the top; with music over them, the keys go to the bottom
     const { screen, desk } = split(), lower = (paper * view.play) / 2;
-    camera.setViewOffset(width, height, lower * side * width, (desk ? ((height - screen) / 2) * view.sit : 0) - lower * (1 - side) * height, width, height);
+    const left = lower * side * width, top = (desk ? ((height - screen) / 2) * view.sit : 0) - lower * (1 - side) * height, close = closeUp(), by = lean * view.sit;
+    camera.setViewOffset(width, height, between(left, close.left, by), between(top, close.top, by), between(width, close.w, by), between(height, close.h, by));
     camera.updateMatrixWorld();
     // Sitting down, the computer fills all but a wide window, or a tall one with no desk under it
     const shape = width / screen;
-    room.lookFrom(camera, view.sit === 1 && (desk > 0 || (shape > 1.3 && shape < 1.7)));
+    room.lookFrom(camera, view.sit === 1 && ((desk > 0 && !lean) || (shape > 1.3 && shape < 1.7)));
   };
   /** Keeps the button just above the middle of the sheet music, and away while that is out of the picture */
   let floating: HTMLElement | null = null;
@@ -564,6 +583,11 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     if (reach !== wantedReach()) {
       reach = calm ? wantedReach() : ease(reach, wantedReach(), BRISK, dt);
       if (split().desk) more = fresh = true;
+    }
+    const leans = wantedLean();
+    if (lean !== leans) {
+      lean = calm ? leans : ease(lean, leans, BRISK, dt);
+      more = fresh = true;
     }
     for (const [code, key] of moving) {
       const still = stepKey(key, dt, calm);
@@ -643,6 +667,11 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       if (desk) stage.dataset.desk = `${desk}`;
       else delete stage.dataset.desk;
     }
+    // For the browser check: where the screen's first dot is, and how big one is
+    if (lean === 1) {
+      const { left, top, w, dot } = closeUp(), one = near().share * height / SCREEN.h, times = width / w;
+      stage.dataset.closer = [(width / 2 - (SCREEN.w / 2) * one - left) * times, (height / 2 - (SCREEN.h / 2) * one - top) * times, dot].map(n => n.toFixed(2)).join(' ');
+    } else delete stage.dataset.closer;
     layShort(desk > 0);
     if (mouseBehind && (view.sit < 1 || desk)) moveMouse();
     tube.seated.value = view.sit;

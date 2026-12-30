@@ -1,6 +1,6 @@
 ---
 name: computer-games
-description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Asteroids, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
+description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
 ---
 
 # Computer's games
@@ -89,10 +89,21 @@ After the last arrangement the levels go round again.
 - **Space Invaders**: a wave from `WAVES`, drawn in letters; # is armoured and
   takes two hits. Holding shoots. They speed up as they thin out, and a wave
   cleared gives a life back. Landing ends the game.
-- **Asteroids**: the ship turns to the finger and holding shoots; Up moves it.
-  On a phone it drifts to a stop sooner (`STEADY`), as the aiming hand also
-  shoots. What is new at each field (`FIELDS`): a saucer that shoots, a star that pulls,
-  iron rocks, a swarm. Rocks never begin on the ship.
+- **Word Processor** (Alex, 2026-12-30, in place of Asteroids): guess the word in
+  six; not called Wordle, which is a trade mark, and with marks of its own (blue and
+  square, orange and round) that don't need the colours told apart. **Today's word** comes from
+  the date alone (`wordOfDay`, `words/rules.ts`), so there is no server and nothing to keep up: it goes
+  through a shuffled list, two years to a round; October's are spooky, December's for Christmas. It is
+  a surprise: what it is about and its length are not said (`MYSTERY`, `words/themes.ts`), and a gold star says it is done (Alex).
+  **Free Play**, by theme and length, gives none twice until all have been had, nor the
+  day's within a month. Every word ends with what it means, got or not. The words are ours, in `words/<theme>.ts`,
+  `word|meaning|fact`: only facts that are sure. **To add some, put them under a line
+  with the date** (`answers.ts`), or every day's word moves; a test says so.
+  `computer-bots.mjs words` says how hard each length is.
+- **Dictionary** isn't a game, so it is an icon under Paint (Alex): the words played, with Play to go to
+  the game (which has My words to come back by), and a look-up of 59,000 more. They are WordNet's, in `public/dictionary/`, a file a
+  letter, so it needs no outside service. `scripts/dictionary.mjs` makes them and leaves out slurs,
+  swearing and anything about sex, whoever it is about (Alex: family friendly).
 - **Frogger**: a road and a river from `CROSSINGS`, a row each, in letters. The
   first level has two of the five homes full already. The tests refuse a row too
   short to go round out of sight. A tap hops on, and a swipe is one hop however

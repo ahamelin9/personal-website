@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { createAsteroids } from './asteroids';
 import { batWidth, createBricks, launch, moveBalls, moveBat, newBricks, ROOM, WALL, WALLS } from './bricks';
 import { CARD, isRed, rankOf, suitOf, widestName } from './cards';
 import { textWidth } from './font';
@@ -413,7 +412,7 @@ describe('Picking a level', () => {
     return { disk, held: new Set<string>(), play: () => {}, finger: false, pick: () => {} };
   };
   const GAMES = [['Snake', createSnake, 'ArrowUp'], ['Bricks', createBricks, ' '], ['Pac-Man', createPacMan, 'ArrowLeft'], ['Tetris', createTetris, 'ArrowLeft'],
-    ['Space Invaders', createInvaders, ' '], ['Asteroids', createAsteroids, ' '], ['Frogger', createFrogger, 'ArrowUp'], ['Skiing', createSkiing, ' ']] as const;
+    ['Space Invaders', createInvaders, ' '], ['Frogger', createFrogger, 'ArrowUp'], ['Skiing', createSkiing, ' ']] as const;
   it.each(GAMES)('%s starts from the level select only at a level that has been reached', (_, create, start) => {
     const { disk, ...rest } = host(3), game = create({ disk, ...rest }), levels = game.levels!, select = openSelect(levels);
     // However far anyone has got, it opens at level 1

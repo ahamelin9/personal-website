@@ -45,7 +45,7 @@ const reader = () => {
 describe('the small desktop', () => {
   it('opens each program from its icon, once, and every game from Games', () => {
     const { desktop, app } = make();
-    for (const [i, title] of ['Games', 'Snake', 'Tetris', 'Pac-Man', 'Note Pad', 'Paint'].entries()) {
+    for (const [i, title] of ['Games', 'Snake', 'Tetris', 'Pac-Man', 'Note Pad', 'Paint', 'Dictionary'].entries()) {
       const d = make();
       d.icon(i % 4, i < 4 ? 0 : 1);
       expect(d.desktop.showing()).toBe(title);
@@ -54,7 +54,7 @@ describe('the small desktop', () => {
       const d = make();
       d.game(id);
       return d.desktop.showing();
-    })).toEqual(TITLES.slice(2));
+    })).toEqual(TITLES.slice(3));
     app('Note Pad');
     app('Note Pad');
     desktop.pointer('down', 18 + 8, 24 + 7);
@@ -80,6 +80,15 @@ describe('the small desktop', () => {
       d.icon(0);
       expect(d.desktop.showing(), id).toBe('Games');
     }
+  });
+
+  it('goes from the Dictionary to Word Processor by Play', () => {
+    const { desktop, icon, click } = make();
+    icon(2, 1);
+    expect(desktop.showing()).toBe('Dictionary');
+    // The button at the top right of its window
+    click(6 + 3 + 210, 20 + 16 + 12);
+    expect(desktop.showing()).toBe('Word Processor');
   });
 
   it('goes back from Games by a press beside them, and works it by keys, with the game in front waiting', () => {
@@ -348,8 +357,8 @@ describe('what is written about it', () => {
     "Finder's note (finderFiles.ts)": finder?.kind === 'app' ? finder.about : undefined,
     'computer-games.md, its description': read('.claude/skills/system-map/computer-games.md').split('\n').find(l => l.startsWith('description:'))
   };
-  // Both are there in other words: "a notepad, a paint app"
-  const games = TITLES.filter(t => t !== 'Note Pad' && t !== 'Paint');
+  // Both are there in other words: "a notepad, a paint app, a dictionary"
+  const games = TITLES.filter(t => !['Note Pad', 'Paint', 'Dictionary'].includes(t));
   it.each(Object.entries(places))('%s names every game', (_place, text) => {
     expect(games.filter(game => !text?.includes(game))).toEqual([]);
   });

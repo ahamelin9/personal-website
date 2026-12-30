@@ -6,7 +6,10 @@ import { HOLES, NINE } from './courses';
 import { blankPaper } from './paint';
 import { INKS } from './pen';
 import { readGame } from './solitaire';
-import { BOARD_GAMES, createDisk, DONE, GAMES, LEVEL_GAMES, RECENT, TIMED, type Disk, type GameId, type KeptBoard, type LevelGame } from './program';
+import { LENGTHS } from './words/library';
+import { TRIES } from './words/rules';
+import { isTheme } from './words/themes';
+import { BOARD_GAMES, createDisk, DONE, GAMES, LEVEL_GAMES, RECENT, TIMED, type Disk, type GameId, type KeptBoard, type LevelGame, type WordsKept } from './program';
 
 /** What it keeps for these is games won */
 const VERSUS = new Set<LevelGame>([...BOARD_GAMES, 'pong']);
@@ -21,10 +24,29 @@ const readBoard = (v: unknown): KeptBoard | undefined => {
     ? { two: two === true, level: Math.min(99, Math.max(1, whole(level) ?? 1)), moves } : undefined;
 };
 
-export const packDisk = ({ note, painting, best, levels, bests, shots, wins, solitaire, boards, recent, muted }: Disk) => {
+const isWord = (v: unknown): v is string => typeof v === 'string' && /^[a-z]{4,7}$/.test(v);
+const isGuesses = (v: unknown): v is string[] => Array.isArray(v) && v.length <= TRIES && v.every(isWord);
+const readWords = (v: unknown): WordsKept => {
+  const { played, today, free, theme, length, streak, streakDay, longest } = record(v), words = createDisk().words;
+  if (Array.isArray(played)) {
+    const list = played.map(record).filter(p => isWord(p.word)).map(p => ({ word: p.word as string, tries: Math.min(TRIES, whole(p.tries) ?? 0), day: whole(p.day) ?? 0 }));
+    words.played = [...new Map(list.map(p => [p.word, p])).values()];
+  }
+  const day = record(today), left = record(free);
+  if (whole(day.day) && isGuesses(day.guesses)) words.today = { day: whole(day.day)!, guesses: day.guesses };
+  if (isWord(left.word) && isGuesses(left.guesses)) words.free = { word: left.word, guesses: left.guesses };
+  if (isTheme(theme)) words.theme = theme;
+  words.length = LENGTHS.find(n => n === length) ?? 0;
+  words.streak = whole(streak) ?? 0;
+  words.streakDay = whole(streakDay) ?? 0;
+  words.longest = Math.max(words.streak, whole(longest) ?? 0);
+  return words;
+};
+
+export const packDisk = ({ note, painting, best, levels, bests, shots, words, wins, solitaire, boards, recent, muted }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, bests, shots, wins, solitaire, boards, recent, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, bests, shots, words, wins, solitaire, boards, recent, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -59,6 +81,7 @@ export const unpackDisk = (text: string | null): Disk => {
     disk.shots = Array.from({ length: reached >= NINE ? NINE : reached - 1 }, () => DONE);
     disk.bests.golf = [disk.best.golf];
   }
+  disk.words = readWords(kept.words);
   disk.wins = whole(kept.wins) ?? 0;
   disk.solitaire = readGame(kept.solitaire);
   for (const game of BOARD_GAMES) {
@@ -81,6 +104,13 @@ export const keepBest = (disk: Disk, other: Disk) => {
   for (const game of LEVEL_GAMES) disk.levels[game].reached = Math.max(disk.levels[game].reached, other.levels[game].reached);
   for (const game of LEVEL_GAMES) other.bests[game].forEach((points, i) => { disk.bests[game][i] = Math.max(disk.bests[game][i] ?? 0, points); });
   other.shots.forEach((n, i) => { disk.shots[i] = Math.min(disk.shots[i] || n, n || disk.shots[i] || 0); });
+  // Words: whatever was played there too, and today's as far as it got
+  const ours = disk.words, theirs = other.words, had = new Set(ours.played.map(p => p.word));
+  const more = theirs.played.filter(p => !had.has(p.word));
+  if (more.length) ours.played = [...ours.played, ...more].sort((a, b) => a.day - b.day);
+  if (theirs.today && (!ours.today || theirs.today.day > ours.today.day || (theirs.today.day === ours.today.day && theirs.today.guesses.length > ours.today.guesses.length))) ours.today = theirs.today;
+  if (theirs.streakDay > ours.streakDay) Object.assign(ours, { streak: theirs.streak, streakDay: theirs.streakDay });
+  ours.longest = Math.max(ours.longest, theirs.longest);
   disk.wins = Math.max(disk.wins, other.wins);
   for (const game of TIMED) {
     const times = [disk.best[game], other.best[game]].filter(t => t !== undefined);

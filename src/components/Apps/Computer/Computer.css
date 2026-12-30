@@ -567,6 +567,76 @@
   .computer-pad-button { width: 100%; }
 }
 
+/* Letters to type with: the keys Word Processor draws on the small screen, made big, in its colours (SCREEN_COLOURS, palette.ts) */
+.computer-letters {
+  --key-black: #1b1b22; /* design-exception: as on the 3D computer's screen, light or dark */
+  --key-slate: #62646f; /* design-exception: as above */
+  --key-silver: #abadb6; /* design-exception: as above */
+  --key-mist: #dcdde1; /* design-exception: as above */
+  --key-white: #ffffff; /* design-exception: as above */
+  --key-blue: #2d5cc0; /* design-exception: as above */
+  --key-orange: #ee8c2c; /* design-exception: as above */
+}
+
+.computer-letter-row,
+.computer-letter-half {
+  display: flex;
+  justify-content: center;
+}
+
+.computer-letter {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 48px;
+  /* By how tall the window is: short in the small one the app opens in, so as to leave the screen its room */
+  height: clamp(28px, 10cqh, 56px);
+  padding: 0;
+  margin: 0 1px;
+  color: var(--key-black);
+  background: var(--key-mist);
+  border: 2px solid;
+  border-color: var(--key-white) var(--key-slate) var(--key-slate) var(--key-white);
+  border-radius: 0;
+  box-shadow: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.computer-letter-wide {
+  flex-grow: 2;
+  max-width: 78px;
+}
+
+.computer-pixels {
+  max-width: 94%;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
+.computer-letter-right {
+  color: var(--key-white);
+  background: var(--key-blue);
+}
+
+.computer-letter-near { background: var(--key-orange); }
+
+.computer-letter-no {
+  color: var(--key-silver);
+  background: var(--key-slate);
+}
+
+.computer-letter-no,
+.computer-letter[data-down] {
+  border-color: var(--key-slate) var(--key-white) var(--key-white) var(--key-slate);
+}
+
+.computer-letter[data-down]:not(.computer-letter-right, .computer-letter-near, .computer-letter-no) { background: var(--key-silver); }
+
 /* In a row, down goes between the two sides */
 .computer-pad-right { order: 1; }
 
@@ -592,6 +662,21 @@
     border-top: 1px solid var(--color-border);
   }
 
+  .computer-letters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: 5px 2px;
+    background: var(--key-black);
+    border-top-color: var(--key-black);
+  }
+
+  /* Nine keys under ten, as wide as they are */
+  .computer-letter-row:nth-child(2) { padding: 0 5%; }
+
+  /* One row, as the halves meet */
+  .computer-letter-half { display: contents; }
+
   .computer-pad .computer-icon {
     width: 20px;
     height: 20px;
@@ -608,9 +693,31 @@
       pointer-events: none;
     }
 
-    .computer-pad-button {
+    .computer-pad-button,
+    .computer-letter {
       pointer-events: auto;
     }
+
+    /* No black behind them here */
+    .computer-letter {
+      height: 46px;
+      box-shadow: 0 0 0 2px var(--key-black);
+    }
+
+    /* Half to each thumb */
+    .computer-letter-row,
+    .computer-letter-row:nth-child(2) {
+      justify-content: space-between;
+      padding: 0;
+    }
+
+    .computer-letter-half {
+      display: flex;
+      width: calc((100% - 142cqh) / 2);
+    }
+
+    .computer-letter-half:first-child { justify-content: flex-start; }
+    .computer-letter-half:last-child { justify-content: flex-end; }
   }
 
   .computer-tool {

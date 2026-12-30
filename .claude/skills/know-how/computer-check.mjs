@@ -195,13 +195,18 @@ const helpers = (t) => {
   };
   /** Sitting down, where a dot of the small desktop's 320×240 is in the page: the sums are scene.ts's near() */
   const dot = async (x, y) => {
-    const b = await box(), h = Math.min(b.h / 1.04, (b.w / 1.03) * 0.75), w = (h * 4) / 3;
+    const b = await box(), closer = await t.ev(`${STAGE}.dataset.closer`);
+    if (closer) {
+      const [left, top, one] = closer.split(' ').map(Number);
+      return [b.x + left + x * one, b.y + top + y * one];
+    }
+    const h = Math.min(b.h / 1.04, (b.w / 1.03) * 0.75), w = (h * 4) / 3;
     // With the desk under it, the screen is at the top
     const middle = (await t.ev(`${STAGE}.dataset.desk !== undefined`)) ? b.y + h / 2 + 10 : b.cy;
     return [b.cx + (x / 320 - 0.5) * w, middle + (y / 240 - 0.5) * h];
   };
   const clickDot = async (x, y) => click(...(await dot(x, y)));
-  /** Down the right: Games, then the three games last played. In the column beside them, where a window can be on top: Note Pad and Paint */
+  /** Down the right: Games, then the three games last played. In the column beside them, where a window can be on top: Note Pad, Paint and Dictionary */
   const icon = (n, column = 0) => clickDot(294 - column * 50, 32 + n * 43);
   /** From the apple menu, whatever is open */
   const program = async (title) => {
@@ -803,12 +808,12 @@ const inside = async () => {
 
     const opened = [];
     // Each closed again, by its box or a press beside them all, as a window can cover the second column
-    for (const [n, column, ...shut] of [[0, 1, 26, 31], [1, 1, 30, 39], [0, 0, 160, 26], [1, 0, 46, 41], [2, 0], [3, 0]]) {
+    for (const [n, column, ...shut] of [[0, 1, 26, 31], [1, 1, 30, 39], [2, 1, 14, 27], [0, 0, 160, 26], [1, 0, 46, 41], [2, 0], [3, 0]]) {
       await h.icon(n, column);
       opened.push(await h.showing());
       if (shut.length) await h.clickDot(...shut);
     }
-    t.check('each icon opens its program', opened.join() === 'Note Pad,Paint,Games,Snake,Tetris,Pac-Man', opened.join());
+    t.check('each icon opens its program', opened.join() === 'Note Pad,Paint,Dictionary,Games,Snake,Tetris,Pac-Man', opened.join());
     await h.game('solitaire');
     const dealt = await h.picture();
     await h.clickDot(27, 56);
@@ -829,6 +834,42 @@ const inside = async () => {
     t.check('Chess: a click on a piece and a square moves it, and the computer moves back', (await played()) === 2, `${await played()} moves`);
     t.check('…and nothing is drawn while it waits for you', await h.still());
     await t.shot('computer-desktop.png', '.window');
+
+    // ---- Words
+    const wordsKept = () => t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1') ?? '{}').words ?? {}`);
+    const write = async (text) => { for (const letter of text) await h.tapKey(`Key${letter.toUpperCase()}`, letter); };
+    await h.game('words');
+    await sleep(700);
+    await h.tapKey('Enter', 'Enter');
+    await sleep(700);
+    const its = await t.ev(`Promise.all([import('/src/components/Apps/Computer/desktop/words/answers.ts'), import('/src/components/Apps/Computer/desktop/words/rules.ts')]).then(([{ ANSWERS }, r]) => r.wordOfDay(ANSWERS, r.dayOf(new Date())).word)`);
+    // M is a letter here, not the way to turn the sound off
+    const first = { 4: 'moms', 5: 'mamma', 6: 'mammal', 7: 'mammals' }[its.length];
+    await write(first);
+    await h.tapKey('Enter', 'Enter');
+    await sleep(4000);
+    await t.shot('computer-words.png', '.window');
+    await write(its);
+    await h.tapKey('Enter', 'Enter');
+    await sleep(6500);
+    const after = await wordsKept();
+    t.check("Word Processor: typed on the keyboard, the day's word is got in two and counts as a day", after.today?.guesses?.join() === `${first},${its}` && after.streak === 1 && after.played?.[0]?.tries === 2, JSON.stringify(after));
+    t.check('…and M did not turn the sound off', (await t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1')).muted`)) === false);
+    await t.shot('computer-words-end.png', '.window');
+    // By its My words button, once the meaning is up: with other parts running beside this one, that can take a while
+    for (let i = 0; i < 8 && (await h.showing()) !== 'Dictionary'; i++) {
+      await h.clickDot(10 + 3 + 120, 20 + 16 + 183);
+      await sleep(700);
+    }
+    // Only so many are remembered, and the dev server's own fill it
+    await t.ev('performance.clearResourceTimings()');
+    await write('fern');
+    await t.waitFor(`performance.getEntriesByName(location.origin + '/dictionary/f.json').length > 0`, 'the page of the dictionary', 4000).catch(() => {});
+    await sleep(400);
+    const pages = await t.ev(`performance.getEntriesByType('resource').map(e => e.name).filter(n => /dictionary/.test(n)).join(' ')`);
+    t.check('Dictionary looks a word up as it is typed, from the site itself', (await h.showing()) === 'Dictionary' && /\/dictionary\/f\.json$/.test(pages), `${await h.showing()}: ${pages}`);
+    await t.shot('computer-dictionary.png', '.window');
+    await h.clickDot(14, 27);
 
     // ---- Writing
     await h.program('Note Pad');
@@ -875,7 +916,7 @@ const inside = async () => {
     // ---- Off and on
     await t.ev(`${STAGE}.focus()`);
     await h.clickDot(12, 6);
-    await h.clickDot(40, 14 + 2 + 13 + 5 + 3 * 13 + 5 + 6);
+    await h.clickDot(40, 14 + 2 + 13 + 5 + 4 * 13 + 5 + 6);
     t.check('Shut Down turns it off', (await h.showing()) === 'off', await h.showing());
     t.check('…and nothing is drawn while it is', await h.still());
     await h.clickDot(160, 120);
@@ -1294,6 +1335,39 @@ const swipes = async () => {
       }
       return -1;
     })()`);
+    // Words are typed on the page, with thumbs, not on the small 3D keys
+    await tap(...(await h.dot(294, 32)));
+    await tap(...(await h.dot(...(await h.tileOf('words')))));
+    const movedIn = (yes) => t.waitFor(`${yes ? '!!' : '!'}${STAGE}.dataset.closer`, yes ? 'the view to move in' : 'the view to move back', 15000);
+    await movedIn(true);
+    await sleep(300);
+    const letters = () => t.ev(`[...document.querySelectorAll('.computer-letter')].map(b => { const r = b.getBoundingClientRect(); return { label: b.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2, left: r.left, right: r.right, bottom: r.bottom, w: r.width, h: r.height }; })`);
+    t.check('phone: Word Processor shows no letters until there is a word to type', (await letters()).length === 0);
+    const [leftOf] = await h.dot(10, 100), [rightOf] = await h.dot(256, 100);
+    t.check('phone: …and the view moves in on it, with no desk, 3D keys or mouse', leftOf >= 0 && rightOf <= 390 && rightOf - leftOf > 360 && !(await t.ev(`${STAGE}.dataset.desk`)), `${Math.round(leftOf)} to ${Math.round(rightOf)}`);
+    // Today's word: Play
+    await tap(...(await h.dot(10 + 3 + 197, 20 + 16 + 50)));
+    await sleep(900);
+    const pad = await letters();
+    t.check('phone: …then 26 and two more, big enough for a thumb and all on the screen', pad.length === 28 && pad.every(b => b.w >= 32 && b.h >= 44 && b.left >= 0 && b.right <= 390 && b.bottom <= 844), JSON.stringify(pad.map(b => [b.label, Math.round(b.w)])));
+    const many = await t.ev(`Promise.all([import('/src/components/Apps/Computer/desktop/words/answers.ts'), import('/src/components/Apps/Computer/desktop/words/rules.ts')]).then(([{ ANSWERS }, r]) => r.wordOfDay(ANSWERS, r.dayOf(new Date())).word.length)`);
+    const guess = { 4: 'mist', 5: 'plant', 6: 'planet', 7: 'planted' }[many];
+    for (const label of [...guess.toUpperCase(), 'Enter']) { const b = pad.find(one => one.label === label); await tap(b.x, b.y); }
+    await t.waitFor(`document.querySelectorAll('.computer-letter[aria-label*=","]').length > 0`, 'the letters to be marked', 15000).catch(() => {});
+    const marked = (await letters()).filter(b => b.label.includes(',')).length;
+    t.check('phone: …a guess is taken, and its letters are marked on them', marked === new Set(guess).size, `${marked} marked of ${guess}`);
+    await t.shot('computer-phone-words.png');
+    await t.s('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 3, mobile: true });
+    await t.settle();
+    const beside = await t.ev(`(() => { const s = ${STAGE}.getBoundingClientRect(), half = s.height * 0.68, mid = s.x + s.width / 2; return [...document.querySelectorAll('.computer-letter')].filter(b => { const r = b.getBoundingClientRect(); return (r.right > mid - half && r.left < mid + half) || r.left < 0 || r.right > innerWidth || r.width < 28; }).length; })()`);
+    t.check('phone, sideways: the letters are in two halves, beside the screen and not over it', beside === 0, `${beside} in the way`);
+    await t.shot('computer-phone-words-sideways.png');
+    await t.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
+    await t.settle();
+    await movedIn(true);
+    await sleep(300);
+    await tap(...(await h.dot(18, 27)));
+    await movedIn(false);
     await tap(...(await h.dot(294, 32)));
     await tap(...(await h.dot(...(await h.tileOf('snake')))));
     await h.still();

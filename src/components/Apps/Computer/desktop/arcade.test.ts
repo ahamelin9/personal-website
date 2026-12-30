@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { createAsteroids, fieldOf, FIELDS, leftIn, newAsteroids, SKY, stepAsteroids } from './asteroids';
 import { createFrogger, CROSSINGS, crossingOf, DOORS, homesLeft, hop, newFrogger, POND, stepFrogger, thingsIn } from './frogger';
 import { BIG, HOLES, holeOf, NINE, sizeOf, WORLDS } from './courses';
 import { createGolf, hit, MOST, newGolf, newMatch, nextHole, onGreen, pointsFor, shotFor, stepGolf, totalOf } from './golf';
@@ -50,40 +49,6 @@ describe('Space Invaders', () => {
     game.y = 140;
     for (let i = 0; i < 200 && game.state === 'playing'; i++) stepInvaders(game, STEP, () => 0.99);
     expect(game.state).toBe('over');
-  });
-});
-
-describe('Asteroids', () => {
-  it('breaks a rock in two, then in two again, and a big one is seven in all', () => {
-    const game = newAsteroids(1, seeded(3));
-    game.state = 'playing';
-    game.rocks = [{ x: game.ship.x + 40, y: game.ship.y, vx: 0, vy: 0, size: 3, hits: 1, turned: 0, spin: 0, shape: 0 }];
-    expect(leftIn(game)).toBe(7);
-    for (let i = 0; i < 20 && game.rocks.length === 1; i++) stepAsteroids(game, STEP, { turn: 0, push: false, fire: true, toward: 0 }, seeded(4));
-    expect(game.rocks.map(r => r.size)).toEqual([2, 2]);
-    expect([leftIn(game), game.score]).toEqual([6, 20]);
-  });
-  it('comes back on the other side, and stays safe for a moment after a crash', () => {
-    const game = newAsteroids(1, seeded(3)), idle = { turn: 0, push: false, fire: false };
-    game.state = 'playing';
-    game.ship.x = SKY.w - 0.1;
-    game.ship.vx = 60;
-    game.rocks = [{ ...game.rocks[0], x: 60, y: 20, vx: 0, vy: 0 }];
-    stepAsteroids(game, STEP, idle);
-    expect(game.ship.x).toBeLessThan(2);
-    game.safe = 0;
-    Object.assign(game.rocks[0], { x: game.ship.x, y: game.ship.y });
-    stepAsteroids(game, STEP, idle);
-    expect(game.lives).toBe(2);
-    for (let i = 0; i < 100; i++) stepAsteroids(game, STEP, idle);
-    expect(game.safe).toBeGreaterThan(0);
-  });
-  it('never begins with a rock on the ship, and says what is new in a few words', () => {
-    for (let level = 1; level <= FIELDS.length; level++) for (let n = 1; n < 20; n++) {
-      const { ship, rocks } = newAsteroids(level, seeded(n * 31 + level));
-      expect(Math.min(...rocks.map(r => Math.hypot(r.x - ship.x, r.y - ship.y))), `${level}`).toBeGreaterThan(28);
-      expect(textWidth(fieldOf(level).name)).toBeLessThan(SKY.w - 30);
-    }
   });
 });
 
@@ -469,7 +434,7 @@ describe('Pong', () => {
 });
 
 describe('the quick games', () => {
-  it.each([['Space Invaders', createInvaders], ['Asteroids', createAsteroids], ['Frogger', createFrogger], ['Skiing', createSkiing], ['Mini Golf', createGolf], ['Pong', createPong]] as const)('%s fits on the screen, and rests until it is played', (_, create) => {
+  it.each([['Space Invaders', createInvaders], ['Frogger', createFrogger], ['Skiing', createSkiing], ['Mini Golf', createGolf], ['Pong', createPong]] as const)('%s fits on the screen, and rests until it is played', (_, create) => {
     for (const finger of [true, false]) {
       const game = create(host(finger));
       expect(game.width).toBeLessThanOrEqual(256);

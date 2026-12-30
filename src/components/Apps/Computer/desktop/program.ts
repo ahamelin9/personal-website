@@ -2,6 +2,8 @@ import type { Picker } from './levels';
 import type { Pen } from './pen';
 import type { KeptGame } from './solitaire';
 import type { SoundName } from './sounds';
+import type { Length } from './words/library';
+import type { ThemeId } from './words/themes';
 
 /** A hole that was done before its strokes were kept, or in more than anyone would want to read */
 export const DONE = 99;
@@ -29,6 +31,8 @@ export interface Host {
   finger: boolean;
   /** Opens the level select over it, for a game with `levels` */
   pick: () => void;
+  /** Opens another program beside it, for the two that go together */
+  open?: (id: 'words' | 'dictionary') => void;
 }
 
 /** What a phone, which has no keys, shows beside the screen: ways to go, and other buttons. Each presses a key */
@@ -74,6 +78,10 @@ export interface Program {
   /** A KeyboardEvent.key: a character, or a name such as Enter. Only once for each press, unless it `repeats` */
   key?: (key: string) => void;
   repeats?: boolean;
+  /** Written in: every letter is its own, so M is no short way to turn the sound off */
+  types?: boolean;
+  /** The letters a phone is to show big enough to type on, while there is something to type: for each from A to Z, `.`, or how it is marked, `r` in its place, `n` elsewhere, `x` not in it */
+  keys?: () => string | undefined;
   /** Moves it on by dt seconds. Only the front window's program is moved */
   step?: (dt: number) => Stepped;
   /** For a game that can be paused: whether it is going on now */
@@ -95,7 +103,7 @@ export interface Program {
 /** Every game, in the order Games shows them: five to a row */
 export const GAMES = [
   'snake', 'bricks', 'pacman', 'tetris', 'invaders',
-  'asteroids', 'frogger', 'skiing', 'golf', 'pong',
+  'words', 'frogger', 'skiing', 'golf', 'pong',
   'checkers', 'chess', 'connect', 'solitaire', 'mines'
 ] as const;
 export type GameId = (typeof GAMES)[number];
@@ -103,7 +111,7 @@ export type GameId = (typeof GAMES)[number];
 export const RECENT = 3;
 
 /** The games with levels. Against the computer, a level is who you play (opponents.ts) */
-export const LEVEL_GAMES = ['snake', 'bricks', 'pacman', 'tetris', 'invaders', 'asteroids', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'chess', 'connect'] as const;
+export const LEVEL_GAMES = ['snake', 'bricks', 'pacman', 'tetris', 'invaders', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'chess', 'connect'] as const;
 export type LevelGame = (typeof LEVEL_GAMES)[number];
 
 /** The games on a board, for two, which can be left part way */
@@ -115,6 +123,21 @@ export interface KeptBoard { two: boolean; level: number; moves: number[] }
 /** The games whose best is a time: the fewest seconds to win */
 export const TIMED = ['mines', 'solitaire'] as const;
 export type Timed = (typeof TIMED)[number];
+
+/** What Word Processor remembers. A word is on its own here: words/answers.ts has the rest */
+export interface WordsKept {
+  /** Each word played, the latest last: how many guesses it took (0 for not got), and the day (rules.ts, dayOf) */
+  played: { word: string; tries: number; day: number }[];
+  today?: { day: number; guesses: string[] };
+  /** The one of Free Play left part way */
+  free?: { word: string; guesses: string[] };
+  theme: ThemeId | 'any';
+  length: Length | 0;
+  /** Days in a row that the day's word was got, the last of them, and the most ever */
+  streak: number;
+  streakDay: number;
+  longest: number;
+}
 
 /** What the computer remembers, between visits too (save.ts) */
 export interface Disk {
@@ -133,6 +156,7 @@ export interface Disk {
   solitaire?: KeptGame;
   /** And of those on a board */
   boards: Partial<Record<BoardGame, KeptBoard>>;
+  words: WordsKept;
   /** The games last played, the latest first */
   recent: GameId[];
   muted: boolean;
@@ -141,5 +165,6 @@ export interface Disk {
 const each = <T>(make: () => T) => Object.fromEntries(LEVEL_GAMES.map(game => [game, make()])) as Record<LevelGame, T>;
 export const createDisk = (): Disk => ({
   note: '', best: each(() => 0), muted: false, wins: 0, boards: {}, recent: ['snake', 'tetris', 'pacman'],
-  levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: []
+  levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: [],
+  words: { played: [], theme: 'any', length: 0, streak: 0, streakDay: 0, longest: 0 }
 });
