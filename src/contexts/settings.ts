@@ -38,6 +38,11 @@ export const CHOICES = {
   highlight: ['blue', 'graphite'],
   dockSize: ['medium', 'small', 'large'],
   dockMagnify: [true, false],
+  // The Dock slides away while a window is open (Dock.tsx)
+  dockHide: [false, true],
+  // How big an app opens (frames.ts). Maximized is apart, so turning it off goes back to the size chosen
+  windowSize: ['small', 'medium', 'large'],
+  windowMaximized: [false, true],
   clock: ['12', '24'],
   clockSeconds: [false, true]
 } as const satisfies Record<string, readonly (string | boolean)[]>;

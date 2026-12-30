@@ -3,10 +3,12 @@
 // the pane itself. The choices each offers come from choices.ts, which
 // every theme's Settings screen shares.
 // React
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 // Context
 import { useSettings } from '../../../contexts/useSettings';
 import { WALLPAPERS, type Settings, type WallpaperId } from '../../../contexts/settings';
+import { desktopSpace, frameFor } from '../../../contexts/frames';
+import { MENU_BAR_HEIGHT } from '../../../contexts/useWindows';
 import { SYSTEMS, type OsId } from '../../OS/systems';
 import { PICTURES } from '../../OS/pictures';
 import { clockExample, optionsFor } from './choices';
@@ -218,6 +220,86 @@ export const AppearancePane: React.FC = () => {
   );
 };
 
+type OpensAt = Settings['windowSize'] | 'maximized';
+
+/** The most a size's picture takes up: a laptop's screen fills it across, a phone's down */
+const SCREEN_PICTURE = { width: 76, height: 72 };
+
+/**
+ * The size apps open at, as four small pictures of this very screen, each
+ * with a window drawn to scale: wide on a laptop, tall on a phone, and with
+ * the Dock unless it hides.
+ */
+const SizeChoice: React.FC<{ value: OpensAt; dockHides: boolean; onChange: (size: OpensAt) => void }> = ({ value, dockHides, onChange }) => {
+  const id = useId();
+  // Drawn again when the browser is resized or a phone turned
+  const [screen, setScreen] = useState({ width: window.innerWidth, height: window.innerHeight });
+  useEffect(() => {
+    const measure = () => setScreen({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  const scale = Math.min(SCREEN_PICTURE.width / screen.width, SCREEN_PICTURE.height / screen.height);
+  const space = desktopSpace(dockHides);
+  /** The window in the middle of the room it has, though a real one lands where it likes */
+  const drawn = (size: OpensAt): React.CSSProperties => {
+    const box = size === 'maximized' ? space : frameFor(size, space).size;
+    return {
+      left: (space.width - box.width) / 2 * scale,
+      top: (MENU_BAR_HEIGHT + (space.height - box.height) / 2) * scale,
+      width: box.width * scale,
+      height: box.height * scale
+    };
+  };
+  return (
+    <div className="preferences-sizes" role="radiogroup" aria-labelledby={`${id}-label`}>
+      <span id={`${id}-label`} className="preferences-label">Open apps:</span>
+      <div className="preferences-themes">
+        {OPENS_AT.map(option => (
+          <label key={option.value} className="preferences-theme preferences-size">
+            <input
+              type="radio"
+              className="preferences-theme-input"
+              name={id}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+            />
+            <span
+              className="preferences-theme-picture preferences-size-picture"
+              style={{ width: screen.width * scale, height: screen.height * scale }}
+              aria-hidden="true"
+            >
+              <span className="preferences-size-window" style={drawn(option.value)} />
+              {!dockHides && <span className="preferences-size-dock" />}
+            </span>
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// One row of four, though it is two settings: Maximized keeps the size it was turned on over, for the Apple menu to go back to
+const OPENS_AT: Option<OpensAt>[] = [...optionsFor('windowSize'), { value: 'maximized', label: 'Maximized' }];
+
+export const WindowsPane: React.FC = () => {
+  const { settings, change } = useSettings();
+  return (
+    <div className="preferences-pane">
+      <SizeChoice
+        value={settings.windowMaximized ? 'maximized' : settings.windowSize}
+        dockHides={settings.dockHide}
+        onChange={size => change(size === 'maximized' ? { windowMaximized: true } : { windowSize: size, windowMaximized: false })}
+      />
+      <p className="preferences-note">
+        For every app you open from now on. Windows that are open already stay as they are, and the green button
+        still makes any window fill the screen, or go back.
+      </p>
+    </div>
+  );
+};
+
 export const DockPane: React.FC = () => {
   const { settings, change } = useSettings();
   return (
@@ -229,6 +311,13 @@ export const DockPane: React.FC = () => {
         checked={settings.dockMagnify}
         onChange={dockMagnify => change({ dockMagnify })}
       />
+      <Check
+        label="Hiding"
+        text="Hide while a window is open"
+        checked={settings.dockHide}
+        onChange={dockHide => change({ dockHide })}
+      />
+      <p className="preferences-note">While it hides, a small tab at the bottom of the screen brings it up.</p>
       <p className="preferences-note">On a phone the Dock shows five apps, and Large stays Medium so they fit.</p>
     </div>
   );

@@ -179,6 +179,17 @@
     color: var(--color-text-on-accent);
   }
 
+  /* One that is on or off, while it is on */
+  .kit-menu-item[aria-checked] {
+    position: relative;
+  }
+
+  .kit-menu-item[aria-checked="true"]::before {
+    content: '✓';
+    position: absolute;
+    left: 6px;
+  }
+
   .kit-menu-arrow {
     font-size: var(--text-sm);
   }

@@ -205,6 +205,31 @@
   background: var(--gradient-gloss) top / 100% 50% no-repeat, var(--preferences-swatch-blue);
 }
 
+/* Windows: a small one in front of a big one */
+.preferences-app .preferences-icon-windows::before,
+.preferences-app .preferences-icon-windows::after {
+  border: 1px solid var(--preferences-icon-edge);
+  border-radius: var(--radius-xs);
+  background:
+    linear-gradient(var(--preferences-swatch-blue), var(--preferences-swatch-blue)) top / 100% 5px no-repeat,
+    var(--preferences-mac-window);
+  box-shadow: var(--shadow-raised);
+}
+
+.preferences-app .preferences-icon-windows::before {
+  left: 1px;
+  top: 3px;
+  width: 24px;
+  height: 20px;
+}
+
+.preferences-app .preferences-icon-windows::after {
+  right: 1px;
+  bottom: 2px;
+  width: 15px;
+  height: 13px;
+}
+
 /* Dock: a screen with a shelf of three icons along the bottom */
 .preferences-app .preferences-icon-dock::before {
   inset: 4px 1px;
@@ -469,6 +494,44 @@
 /* System: the light window over the dark one, cut on the diagonal */
 .preferences-app .preferences-theme-window-dark + .preferences-theme-window-light {
   clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+/* A size for new windows: this screen, small, with a window in it to scale
+   (panes.tsx sets the boxes) and the Dock. The label is above, so that all
+   four fit side by side in a 400px window */
+.preferences-app .preferences-sizes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.preferences-app .preferences-size {
+  min-width: 56px;
+}
+
+.preferences-app .preferences-size-picture {
+  box-sizing: content-box;
+  border-top: 2px solid var(--color-chrome);
+}
+
+.preferences-app .preferences-size-window {
+  position: absolute;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background:
+    linear-gradient(var(--blue-500), var(--blue-600)) top / 100% 4px no-repeat,
+    var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.preferences-app .preferences-size-dock {
+  position: absolute;
+  bottom: 1px;
+  left: 15%;
+  right: 15%;
+  height: 4px;
+  border-radius: var(--radius-xs);
+  background: var(--white-a80);
 }
 
 /* Themes: a card per OS theme, its picture, name and a line about it */

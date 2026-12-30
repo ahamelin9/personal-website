@@ -48,6 +48,9 @@ const CHANGED: Settings = {
   highlight: 'graphite',
   dockSize: 'small',
   dockMagnify: false,
+  dockHide: true,
+  windowSize: 'large',
+  windowMaximized: true,
   clock: '24',
   clockSeconds: true
 };
@@ -62,6 +65,9 @@ describe('defaults', () => {
       highlight: 'blue',
       dockSize: 'medium',
       dockMagnify: true,
+      dockHide: false,
+      windowSize: 'small',
+      windowMaximized: false,
       clock: '12',
       clockSeconds: false
     });
@@ -127,7 +133,7 @@ describe('theme (dark mode)', () => {
 
   it('gives an older save, from before dark mode, System and keeps the rest', () => {
     const before = { wallpaper: 'aqua', textSize: 'larger', highlight: 'graphite', dockSize: 'small', dockMagnify: false, clock: '24', clockSeconds: true };
-    expect(parseSettings(JSON.stringify(before))).toEqual({ ...before, theme: 'system', os: 'mac' });
+    expect(parseSettings(JSON.stringify(before))).toEqual({ ...DEFAULTS, ...before });
   });
 
   it('turns an unknown theme into System, alone', () => {
@@ -152,7 +158,7 @@ describe('os (the OS theme)', () => {
 
   it('gives an older save, from before the themes, Mac OS and keeps the rest', () => {
     const before = { wallpaper: 'aqua', theme: 'dark', textSize: 'larger', highlight: 'graphite', dockSize: 'small', dockMagnify: false, clock: '24', clockSeconds: true };
-    expect(parseSettings(JSON.stringify(before))).toEqual({ ...before, os: 'mac' });
+    expect(parseSettings(JSON.stringify(before))).toEqual({ ...DEFAULTS, ...before });
   });
 
   it('turns an unknown theme into Mac OS, alone', () => {
@@ -263,6 +269,9 @@ describe('applySettings', () => {
       'data-highlight': 'graphite',
       'data-dock-size': 'small',
       'data-dock-magnify': 'false',
+      'data-dock-hide': 'true',
+      'data-window-size': 'large',
+      'data-window-maximized': 'true',
       'data-clock': '24',
       'data-clock-seconds': 'true'
     });

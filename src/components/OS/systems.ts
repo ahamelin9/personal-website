@@ -44,7 +44,7 @@ export const SYSTEMS = [
     year: '2006',
     blurb: 'Every app is a channel on the Wii Menu, and opens full screen.',
     frame: 'fullscreen',
-    hidesPanes: ['desktop', 'dock']
+    hidesPanes: ['desktop', 'windows', 'dock']
   }
 ] as const satisfies readonly SystemInfo[];
 

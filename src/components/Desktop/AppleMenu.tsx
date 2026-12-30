@@ -9,6 +9,8 @@ import { CLOSED, menuKey, type MenuState } from './menuKeys';
 interface Item {
   label: string;
   action: () => void;
+  /** On or off, with a checkmark while it is on */
+  checked?: boolean;
 }
 
 type Entry =
@@ -59,8 +61,18 @@ const AppleMenu: React.FC<{ onSleep: () => void; onRestart: () => void }> = ({ o
           label: settings.dockMagnify ? 'Turn Magnification Off' : 'Turn Magnification On',
           action: () => change({ dockMagnify: !settings.dockMagnify })
         },
+        {
+          label: settings.dockHide ? 'Turn Hiding Off' : 'Turn Hiding On',
+          action: () => change({ dockHide: !settings.dockHide })
+        },
         { label: 'Dock Preferences…', action: () => showApp('preferences', { pane: 'dock' }) }
       ]
+    },
+    {
+      kind: 'item',
+      label: 'Open Apps Maximized',
+      checked: settings.windowMaximized,
+      action: () => change({ windowMaximized: !settings.windowMaximized })
     },
     { kind: 'separator' },
     { kind: 'item', label: 'Force Quit…', action: () => showApp('forcequit') },
@@ -205,7 +217,8 @@ const AppleMenu: React.FC<{ onSleep: () => void; onRestart: () => void }> = ({ o
                     key={i}
                     ref={el => { rows.current[i] = el; }}
                     className={rowClass(state.active === i)}
-                    role="menuitem"
+                    role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                    aria-checked={entry.checked}
                     tabIndex={-1}
                     onPointerEnter={hoverRow(i)}
                     onClick={() => choose(i, null, false)}

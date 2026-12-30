@@ -30,6 +30,11 @@
 //     app's icon restores its own, the buttons show their glyphs, sit as
 //     close as on a desktop, and have hit boxes that fill the gaps, the title
 //     bar's height and a margin past the outer two.
+//   - with hiding on, laptop and phone: the Dock is there with no window
+//     showing, slides away as one opens and comes back as the last minimizes;
+//     its tab brings it up over the window (a tap, a mouse, Enter), and a tap
+//     elsewhere, choosing an app or the mouse leaving puts it away; a
+//     maximized window grows into the room and back; a window lands on its tile.
 //
 //   node .claude/skills/know-how/minimize-check.mjs http://127.0.0.1:5173
 //
@@ -405,3 +410,94 @@ try {
   t.finish([/Failed to load resource/]);
   t.close();
 }
+
+// ================= The Dock hiding: a laptop with a mouse and a phone, side by side
+const hiding = async (phone) => {
+  const t = await launch(appUrl, undefined, phone ? { width: 390, height: 664 } : { width: 1400, height: 900 });
+  const at = phone ? 'phone' : 'laptop', app = phone ? 'Planes' : 'Terminal', other = phone ? 'Nasa News' : 'Calculator';
+  const check = (name, ok, detail) => t.check(`hiding, ${at}: ${name}`, ok, detail);
+  const DOCK = `document.querySelector('.dock')`, TAB = `document.querySelector('.dock-tab')`;
+  /** Up: in its place and usable. Away: below the screen, inert, its tab showing */
+  const dock = () => t.ev(`(() => { const d = ${DOCK}, r = d.getBoundingClientRect(); return r.bottom === innerHeight - 12 && !d.inert && !${TAB} ? 'up' : r.top >= innerHeight && d.inert && getComputedStyle(d).visibility === 'hidden' && ${TAB} ? 'away' : 'neither ' + r.top; })()`);
+  const press = async (x, y) => {
+    if (!phone) await t.clickAt(x, y);
+    else {
+      await t.s('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await t.s('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await sleep(SETTLE);
+  };
+  const pressOn = async (expr) => { const b = await box(t, expr); await press(b.cx, b.cy); };
+  const is = async (name, want) => { const now = await dock(); check(name, now === want, now); };
+  try {
+    if (phone) await t.s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await t.s('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('site-settings-v1', '{"dockHide":true}')` });
+    await t.s('Page.reload');
+    await sleep(800);
+    await t.waitFor(`document.querySelectorAll('.dock-item').length > 0`, 'the dock');
+    await is('there with nothing open', 'up');
+    await pressOn(dockItem(app));
+    await t.waitFor(win(app), app, 10000);
+    await sleep(SETTLE);
+    await is('it slides away as an app opens', 'away');
+    await t.ev(`${inWin(app, '.window-maximize')}.click()`);
+    await sleep(SETTLE);
+    const bottom = async () => Math.round(await t.ev(`innerHeight - ${win(app)}.getBoundingClientRect().bottom`));
+    const tab = await box(t, TAB);
+    check('a maximized window reaches the tab, and leaves it free', (await bottom()) === 20 && tab.h === 20 && tab.w >= 100, `${await bottom()}, ${tab.w}x${tab.h}`);
+    await pressOn(TAB);
+    await is('its tab brings it up', 'up');
+    check('over the window, which stays put', (await bottom()) === 20 && await t.ev(`${DOCK}.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 40))`));
+    await press(phone ? 200 : 700, 300);
+    await is('a press elsewhere puts it away', 'away');
+    if (!phone) {
+      await moveTo(t, 700, 895);
+      await sleep(SETTLE);
+      await is('the mouse over the tab brings it up', 'up');
+      await t.clickAt(700, 895);
+      await sleep(SETTLE);
+      await is('and the click that follows leaves it up', 'up');
+      await moveTo(t, 640, 850);
+      await sleep(SETTLE);
+      await is('it stays while the mouse is on it', 'up');
+      await moveTo(t, 640, 400);
+      await sleep(SETTLE);
+      await is('and goes when the mouse leaves', 'away');
+      await t.ev(`${TAB}.focus()`);
+      for (const type of ['keyDown', 'keyUp']) await t.s('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
+      await sleep(SETTLE);
+      await is('Enter on the tab brings it up', 'up');
+      await t.s('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await sleep(SETTLE);
+      await is('and Escape puts it away', 'away');
+    }
+    await pressOn(TAB);
+    await pressOn(dockItem(other));
+    await t.waitFor(win(other), other, 10000);
+    await sleep(SETTLE);
+    await is('it goes once an app is chosen from it', 'away');
+    await minimize(t, other);
+    await is('and stays away while another window shows', 'away');
+    await minimize(t, app);
+    await is('the last one minimized brings it back', 'up');
+    const landed = await box(t, win(app)), icon = await box(t, `${tileFor(app)}.querySelector('.dock-icon')`);
+    check('that window landed on its tile', Math.abs(landed.cx - icon.cx) <= 3 && Math.abs(landed.cy - icon.cy) <= 3, `${Math.round(landed.cx)},${Math.round(landed.cy)} on ${Math.round(icon.cx)},${Math.round(icon.cy)}`);
+    await pressOn(tileFor(app));
+    check('a tile brings its window back, still maximized', (await bottom()) === 20 && (await dock()) === 'away', `${await bottom()} ${await dock()}`);
+    await t.ev(`${APPLE}.click()`);
+    await sleep(150);
+    await t.ev(`${ROW('Dock')}.click()`);
+    await sleep(150);
+    await t.ev(`${ROW('Turn Hiding Off')}.click()`);
+    await sleep(SETTLE);
+    check('Turn Hiding Off brings it back for good, and the maximized window makes room', (await dock()) === 'up' && (await t.ev(`${win(app)}.getBoundingClientRect().bottom <= ${DOCK}.getBoundingClientRect().top`)), `${await dock()} ${await bottom()}`);
+  } catch (e) {
+    check('script', false, e.message);
+  } finally {
+    t.finish([/Failed to load resource/]);
+    t.close();
+  }
+};
+const APPLE = `document.querySelector('.mac-menu-bar-apple')`;
+const ROW = (label) => `[...document.querySelectorAll('.kit-menu-item')].find(e => e.textContent.trim().startsWith(${JSON.stringify(label)}))`;
+await Promise.all([hiding(false), hiding(true)]);

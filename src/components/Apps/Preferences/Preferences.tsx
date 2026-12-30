@@ -5,7 +5,7 @@ import { useSettings } from '../../../contexts/useSettings';
 import { SETTINGS_SCREENS } from '../../OS/settingsScreens';
 // Panes
 import { panesFor, paneFor, type PaneId, type SettingsScreenProps } from './choices';
-import { AppearancePane, DateTimePane, DesktopPane, DockPane, ThemesPane } from './panes';
+import { AppearancePane, DateTimePane, DesktopPane, DockPane, ThemesPane, WindowsPane } from './panes';
 // Styling
 import './Preferences.css';
 
@@ -14,6 +14,7 @@ const VIEWS: Record<PaneId, React.FC> = {
   themes: ThemesPane,
   desktop: DesktopPane,
   appearance: AppearancePane,
+  windows: WindowsPane,
   dock: DockPane,
   datetime: DateTimePane
 };
@@ -125,7 +126,7 @@ const RestoreSheet: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       >
         <p id={`${id}-title`} className="preferences-sheet-title">Restore every setting to its default?</p>
         <p id={`${id}-text`} className="preferences-sheet-text">
-          The theme, desktop picture, text size, highlight colour, Dock and clock go back to how they
+          The theme, desktop picture, text size, highlight colour, windows, Dock and clock go back to how they
           started, and your own picture is removed from this browser.
         </p>
         <div className="preferences-sheet-buttons">

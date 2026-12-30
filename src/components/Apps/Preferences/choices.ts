@@ -15,6 +15,7 @@ export const PANES = [
   { id: 'themes', name: 'Themes', group: 'Personal' },
   { id: 'desktop', name: 'Desktop', group: 'Personal' },
   { id: 'appearance', name: 'Appearance', group: 'Personal' },
+  { id: 'windows', name: 'Windows', group: 'Personal' },
   { id: 'dock', name: 'Dock', group: 'Personal' },
   { id: 'datetime', name: 'Date & Time', group: 'System' }
 ] as const;
@@ -99,6 +100,20 @@ export const SETTINGS_INFO: { [K in SettingKey]: SettingInfo<K> } = {
     options: [{ value: 'blue', label: 'Blue' }, { value: 'graphite', label: 'Graphite' }],
     about: 'Graphite turns the blue of title bars, buttons and selections grey.'
   },
+  windowSize: {
+    key: 'windowSize',
+    pane: 'windows',
+    name: 'Window Size',
+    options: [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }],
+    about: 'How big an app opens.'
+  },
+  windowMaximized: {
+    key: 'windowMaximized',
+    pane: 'windows',
+    name: 'Open Maximized',
+    options: onOff,
+    about: 'Apps open as big as the screen allows.'
+  },
   dockSize: {
     key: 'dockSize',
     pane: 'dock',
@@ -112,6 +127,13 @@ export const SETTINGS_INFO: { [K in SettingKey]: SettingInfo<K> } = {
     name: 'Magnification',
     options: onOff,
     about: "The Dock's icons grow under the pointer."
+  },
+  dockHide: {
+    key: 'dockHide',
+    pane: 'dock',
+    name: 'Hiding',
+    options: onOff,
+    about: 'The Dock slides away while a window is open.'
   },
   clock: {
     key: 'clock',

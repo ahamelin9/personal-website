@@ -38,7 +38,8 @@ Each row:
 |---|---|
 | About This Mac | `showApp('about')`: the logo, name and version, and this browser's cores, memory and display (`AboutThisMac/specs.ts`; shown only, never saved or sent). More Info… is `showApp('finder')` |
 | System Preferences… | `showApp('preferences')`. The phone's Dock has no Preferences, so this is how a phone reaches it |
-| Dock ▸ | Turn Magnification On/Off (`change({ dockMagnify })`), and Dock Preferences…, `showApp('preferences', { pane: 'dock' })` |
+| Dock ▸ | Turn Magnification On/Off (`change({ dockMagnify })`), Turn Hiding On/Off (`dockHide`), and Dock Preferences…, `showApp('preferences', { pane: 'dock' })` |
+| Open Apps Maximized | A checkmark while on (`windowMaximized`); off goes back to the size chosen in the Windows pane. The sizes themselves are only there (Alex, 2026-12-29) |
 | Force Quit… | `showApp('forcequit')`: every other window, minimized ones too, with its app's icon; Force Quit closes the picked one (`closeWindow`) |
 | Sleep | `SleepScreen`: fades to black; any click, key or tap fades it back, and that click or key goes no further. Instant with reduced motion |
 | Restart… | `RestartAlert` asks "Are you sure you want to restart your computer now?" (Cancel focused; Escape cancels); Restart fades to black, then `location.reload()` |

@@ -42,6 +42,10 @@ export const dockApps = (phone: boolean) => {
   };
 };
 
+/** Whether it is out of sight: it hides only while a window is showing, so the desktop never comes without it */
+export const isDockHidden = (windows: readonly WindowLike[], { hides, called }: { hides: boolean; /** Brought up by its tab */ called: boolean }) =>
+  hides && !called && windows.some(w => !w.minimized);
+
 /** The apps with a window open, minimized or not: each gets a triangle under its icon */
 export const runningApps = (windows: readonly WindowLike[]): Set<AppId> =>
   new Set(windows.flatMap(w => (w.appId ? [w.appId] : [])));

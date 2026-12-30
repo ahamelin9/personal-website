@@ -118,8 +118,8 @@ How it behaves:
   page too). A setting opens a page of big choices, the chosen one lit
   with a blue lamp, applying at once; Back goes to the list, the focus on
   the button pressed. Restore Defaults asks first. The list has no way
-  home of its own: HOME is that. It leaves out the desktop picture and
-  the Dock (`hidesPanes`). Graphite still greys the Wii's blue: its ramp
+  home of its own: HOME is that. It leaves out the desktop picture,
+  the windows' size and the Dock (`hidesPanes`). Graphite still greys the Wii's blue: its ramp
   is scoped `:not([data-highlight="graphite"])`.
 - **Motion**: the home screen settles in, tiles glow and shine, a channel's
   screen zooms out of its tile, the bars slide in, the HOME Menu's buttons

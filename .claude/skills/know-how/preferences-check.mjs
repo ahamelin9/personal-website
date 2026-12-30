@@ -24,7 +24,7 @@ const PHOTO = resolve('public/wallpaper-photo.jpg'); // 2880x1800
 
 const DEFAULT_ATTRS = {
   'data-os': 'mac', 'data-wallpaper': 'photo', 'data-theme': 'system', 'data-text-size': 'medium', 'data-highlight': 'blue', 'data-dock-size': 'medium',
-  'data-dock-magnify': 'true', 'data-clock': '12', 'data-clock-seconds': 'false'
+  'data-dock-magnify': 'true', 'data-dock-hide': 'false', 'data-window-size': 'small', 'data-window-maximized': 'false', 'data-clock': '12', 'data-clock-seconds': 'false'
 };
 
 // ---- Page helpers
@@ -133,7 +133,7 @@ try {
 
   await openPrefs(t);
   const panes = await t.ev(`[...${PREFS}.querySelectorAll('.preferences-pane-name')].map(e => e.textContent)`);
-  t.check('Show All lists the five panes', panes.join() === 'Themes,Desktop,Appearance,Dock,Date & Time', panes.join());
+  t.check('Show All lists the six panes', panes.join() === 'Themes,Desktop,Appearance,Windows,Dock,Date & Time', panes.join());
   t.check('Show All is greyed out on the grid', await t.ev(`${PREFS}.querySelector('.preferences-show-all').disabled`));
   await t.shot('01-grid.png', '[data-shot="1"]');
 
@@ -180,7 +180,19 @@ try {
   await choose(t, 'Icons grow');
   t.check('Magnification off: icons stay their size', (await dockScale(t)) === 1);
   t.check('…and data-dock-magnify says so', (await attrs(t))['data-dock-magnify'] === 'false');
+  await choose(t, 'Hide while a window is open');
+  t.check('Hiding slides the Dock away, as this window is open', (await attrs(t))['data-dock-hide'] === 'true' && await t.ev(`document.querySelector('.dock').getBoundingClientRect().top >= innerHeight && !!document.querySelector('.dock-tab')`));
   await t.shot('04-dock.png');
+
+  // ---- Windows
+  await openPane(t, 'Windows');
+  t.check('apps open Small until told otherwise', await t.ev(`${PREFS}.querySelector('.preferences-size :checked').closest('.preferences-size').textContent.trim() === 'Small'`));
+  const drawn = await t.ev(`[...${PREFS}.querySelectorAll('.preferences-size-picture')].map(p => { const w = p.querySelector('.preferences-size-window'); return [w.offsetWidth / p.clientWidth * innerWidth, w.offsetHeight / p.clientHeight * innerHeight].map(Math.round); })`);
+  t.check('each size has a picture of this screen, its window to scale', [[400, 300], [640, 480], [900, 680], [1400, 854]].every(([w, h], i) => Math.abs(drawn[i][0] - w) < 25 && Math.abs(drawn[i][1] - h) < 25), JSON.stringify(drawn));
+  for (const size of ['Large', 'Maximized']) if (await clickIn(t, '.preferences-size', size) !== 'ok') throw new Error(`no size "${size}"`);
+  await sleep(150);
+  t.check('Maximized keeps the size under it', (await attrs(t))['data-window-maximized'] === 'true' && (await attrs(t))['data-window-size'] === 'large');
+  await t.shot('04b-windows.png', '[data-shot="1"]');
 
   // ---- Date & Time
   await openPane(t, 'Date & Time');
@@ -192,7 +204,7 @@ try {
   t.check('seconds in the menu bar', /^\d{2}:\d{2}:\d{2}$/.test(await clock(t)), await clock(t));
 
   // The OS theme (Themes pane) is wii-check's; here it stays Mac OS
-  const CHANGED = { os: 'mac', wallpaper: 'ripple', theme: 'dark', textSize: 'larger', highlight: 'graphite', dockSize: 'large', dockMagnify: false, clock: '24', clockSeconds: true };
+  const CHANGED = { os: 'mac', wallpaper: 'ripple', theme: 'dark', textSize: 'larger', highlight: 'graphite', dockSize: 'large', dockMagnify: false, dockHide: true, windowSize: 'large', windowMaximized: true, clock: '24', clockSeconds: true };
   t.check('saved as one JSON value under the versioned key', JSON.stringify(await saved(t)) === JSON.stringify(CHANGED), JSON.stringify(await saved(t)));
 
   // ---- Reload
@@ -346,7 +358,7 @@ finally { t.finish(); t.close(); }
 
 // ================= Sizes: 400x300, at Larger, maximized, the 300px minimum
 t = await launch(appUrl, out, { width: 1400, height: 900 });
-const views = ['Themes', 'Desktop', 'Appearance', 'Dock', 'Date & Time'];
+const views = ['Themes', 'Desktop', 'Appearance', 'Windows', 'Dock', 'Date & Time'];
 const slug = (s) => s.replace(/\W+/g, '-').toLowerCase();
 const eachView = async (t, label) => {
   await showAll(t);
@@ -357,6 +369,7 @@ const eachView = async (t, label) => {
   for (const v of views) {
     await openPane(t, v);
     const o = await overflow(t);
+    if (v === 'Windows' && label !== 'narrow') t.check(`${label}: its four sizes sit side by side`, await t.ev(`new Set([...${PREFS}.querySelectorAll('.preferences-size')].map(e => Math.round(e.getBoundingClientRect().top))).size === 1`));
     t.check(`${label}: ${v} fits`, o.length === 0, o.join(', '));
     await t.shot(`${slug(`${label}-${v}`)}.png`, '[data-shot="1"]');
   }

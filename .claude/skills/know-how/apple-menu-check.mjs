@@ -16,6 +16,9 @@
 //     Preferences… lands on the Dock pane, also after Show All, and opens
 //     Preferences there when it is closed;
 //   - Turn Magnification Off/On flips the setting and its own label;
+//   - Open Apps Maximized shows a checkmark while it is on, and apps then open
+//     maximized, but About This Mac doesn't; turned off, they open at the size
+//     chosen in the Windows pane (that the Dock hides is minimize-check's);
 //   - Force Quit lists every other window with its app's icon, minimized
 //     ones marked, and closes the chosen one (minimized too); opening it
 //     twice gives one window;
@@ -134,8 +137,8 @@ try {
 
   await clickOn(t, APPLE);
   await sleep(200);
-  const rows = await t.ev(`[...${MENU}.children].map(e => e.getAttribute('role') === 'separator' ? '-' : e.querySelector('[role="menuitem"]')?.textContent.replace('▸', ' ▸') ?? e.textContent)`);
-  const expected = ['About This Mac', '-', 'System Preferences…', 'Dock ▸', '-', 'Force Quit…', '-', 'Sleep', 'Restart…'];
+  const rows = await t.ev(`[...${MENU}.children].map(e => e.getAttribute('role') === 'separator' ? '-' : e.querySelector('[role^="menuitem"]')?.textContent.replace('▸', ' ▸') ?? e.textContent)`);
+  const expected = ['About This Mac', '-', 'System Preferences…', 'Dock ▸', 'Open Apps Maximized', '-', 'Force Quit…', '-', 'Sleep', 'Restart…'];
   t.check('a click opens the menu, rows and separators in order', JSON.stringify(rows) === JSON.stringify(expected), rows.join(' | '));
   t.check('open: aria-expanded true, role menu, the menu holds the focus', await t.ev(`${APPLE}.getAttribute('aria-expanded') === 'true' && ${MENU}.getAttribute('role') === 'menu' && document.activeElement === ${MENU}`));
   t.check('the Dock row says it has a submenu', await t.ev(`${row('Dock')}.getAttribute('aria-haspopup') === 'menu' && ${row('Dock')}.getAttribute('aria-expanded') === 'false'`));
@@ -163,7 +166,8 @@ try {
   await press(t, 'ArrowRight');
   t.check('Right on Dock opens the submenu at its first row', (await t.ev(`!!${SUB}`)) && (await focusedText(t)) === 'Turn Magnification Off' && await t.ev(`${row('Dock')}.getAttribute('aria-expanded') === 'true'`), await focusedText(t));
   await press(t, 'ArrowDown');
-  t.check('Down moves in the submenu', (await focusedText(t)) === 'Dock Preferences…', await focusedText(t));
+  t.check('Down moves in the submenu', (await focusedText(t)) === 'Turn Hiding On', await focusedText(t));
+  await press(t, 'ArrowDown');
   await press(t, 'ArrowDown');
   t.check('and wraps round', (await focusedText(t)) === 'Turn Magnification Off', await focusedText(t));
   await press(t, 'ArrowLeft');
@@ -272,6 +276,36 @@ try {
   await clickOn(t, row('Turn Magnification On'));
   await sleep(250);
   t.check('Turn Magnification On turns it back on', (await magnify()) === 'true' && (await savedMagnify()) === true);
+
+  // ---- Open Apps Maximized
+  await closeAll(t);
+  await chooseInDock(t, 'Dock Preferences…');
+  await t.ev(`${win('Preferences')}.querySelector('.preferences-show-all').click()`);
+  await sleep(150);
+  await t.ev(`[...${win('Preferences')}.querySelectorAll('.preferences-pane-button')].find(b => b.textContent.trim() === 'Windows').click()`);
+  await sleep(150);
+  await t.ev(`[...${win('Preferences')}.querySelectorAll('.preferences-size')].find(b => b.textContent.includes('Medium')).click()`);
+  const picked = () => t.ev(`${win('Preferences')}.querySelector('.preferences-size :checked')?.closest('.preferences-size').textContent.trim()`);
+  const ticked = async () => { await openMenu(t); const on = await t.ev(`${row('Open Apps Maximized')}.getAttribute('aria-checked') + ' ' + getComputedStyle(${row('Open Apps Maximized')}, '::before').content`); await press(t, 'Escape'); return on; };
+  const opens = async (app) => { await dockClick(t, app); await sleep(300); const b = await box(t, win(app)); await t.ev(`${win(app)}.querySelector('.window-close').click()`); await sleep(200); return `${b.w}x${b.h}`; };
+  t.check('Open Apps Maximized starts with no checkmark', (await ticked()) === 'false none', await ticked());
+  t.check('Medium opens an app 640x480', (await opens('Terminal')) === '640x480', await opens('Terminal'));
+  await choose(t, 'Open Apps Maximized');
+  t.check('chosen, it has a checkmark, and the Windows pane says Maximized', (await ticked()) === 'true "✓"' && (await picked()) === 'Maximized', `${await ticked()}, ${await picked()}`);
+  const full = await opens('Terminal');
+  t.check('apps then open the width of the screen', full.startsWith('1400x'), full);
+  await choose(t, 'About This Mac');
+  const small = await box(t, win('About This Mac'));
+  t.check('but About This Mac stays small', small.w === 400 && small.h === 300, `${small.w}x${small.h}`);
+  await dockClick(t, 'Terminal');
+  await sleep(300);
+  await t.ev(`${win('Terminal')}.querySelector('.window-maximize').click()`);
+  await sleep(300);
+  const back = await box(t, win('Terminal'));
+  t.check('the green button takes one back to the size chosen', back.w === 640 && back.h === 480, `${back.w}x${back.h}`);
+  await t.ev(`${win('Terminal')}.querySelector('.window-close').click()`);
+  await choose(t, 'Open Apps Maximized');
+  t.check('chosen again, apps open at the size from before', (await picked()) === 'Medium' && (await opens('Terminal')) === '640x480', await picked());
 
   // ---- Force Quit
   await closeAll(t);

@@ -200,6 +200,9 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
 
   // The same "random" numbers every run (windows open at random spots), so a
   // check sees the same layout each time
+  // Chrome lists only a page's first 250 requests, and the dev server's modules take most of those, so
+  // a check that counts requests would miss the later ones (nasa-check did, 2026-12-30)
+  await s('Page.addScriptToEvaluateOnNewDocument', { source: 'performance.setResourceTimingBufferSize(5000)' });
   await s('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
     let seed = 1999;
     Math.random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);

@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
-import { useWindows, MENU_BAR_HEIGHT, OwnWindowContext, Point, Size } from '../../contexts/useWindows';
+import { useWindows, OwnWindowContext, Point, Size } from '../../contexts/useWindows';
+import { useSettings } from '../../contexts/useSettings';
+import { desktopSpace, DOCK_GAP, maximizedFrame, MIN_SIZE } from '../../contexts/frames';
 import type { FrameKind } from '../OS/systems';
 import { FALLBACK_SCALE, scaleToTile } from './scale';
 import './styles.css';
@@ -28,22 +30,6 @@ interface WindowProps {
    */
   frame: FrameKind;
 }
-
-const MIN_SIZE: Size = { width: 300, height: 200 };
-
-/** The space between the menu bar and the dock, which floats over the desktop */
-const availableDesktopSize = (): Size => {
-  const dockElement = document.querySelector('.dock');
-  const dockHeight = dockElement ? dockElement.getBoundingClientRect().height : 0;
-  // The dock floats this far above the bottom of the screen
-  const dockHoverOffset = 12;
-  // Keeps the window from touching the dock
-  const buffer = 10;
-  return {
-    width: window.innerWidth,
-    height: window.innerHeight - MENU_BAR_HEIGHT - dockHeight - dockHoverOffset - buffer
-  };
-};
 
 interface Gesture {
   kind: 'move' | 'resize';
@@ -99,6 +85,7 @@ const Window: React.FC<WindowProps> = ({
   const gesture = useRef<Gesture | null>(null);
   const [liveFrame, setLiveFrame] = useState<{ position: Point; size: Size } | null>(null);
   const { windows, focusWindow, setWindowFrame, minimizeWindow, maximizeWindow, unmaximizeWindow } = useWindows();
+  const { dockHide } = useSettings().settings;
 
   const frame = liveFrame ?? { position, size };
 
@@ -154,20 +141,24 @@ const Window: React.FC<WindowProps> = ({
     if (maximized) {
       unmaximizeWindow(id);
     } else {
-      maximizeWindow(id, { x: 0, y: MENU_BAR_HEIGHT }, availableDesktopSize());
+      const { position: at, size: all } = maximizedFrame(desktopSpace(dockHide));
+      maximizeWindow(id, at, all);
     }
   };
 
-  // A maximized window follows the browser's size (a phone turning, say),
-  // including any change while it was minimized. Full screen, its frame
+  // A maximized window follows the browser's size (a phone turning, say)
+  // and whether the Dock hides, including any change while it was minimized. Full screen, its frame
   // isn't used, so it is left as it was for a return to the Mac.
   useEffect(() => {
     if (!maximized || fullscreen) return;
-    const fit = () => setWindowFrame(id, { x: 0, y: MENU_BAR_HEIGHT }, availableDesktopSize());
+    const fit = () => {
+      const { position: at, size: all } = maximizedFrame(desktopSpace(dockHide));
+      setWindowFrame(id, at, all);
+    };
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-  }, [maximized, fullscreen, id, setWindowFrame]);
+  }, [maximized, fullscreen, id, dockHide, setWindowFrame]);
 
   // Aim the Scale effect at this window's tile in the Dock. The Dock draws
   // the tile in the same render (it comes first in the desktop, so it has
@@ -179,7 +170,10 @@ const Window: React.FC<WindowProps> = ({
     const el = windowRef.current;
     if (!minimized || fullscreen || !el) return;
     const aim = () => {
-      const tile = document.querySelector(`.dock [data-window-ids~="${id}"] .dock-icon`)?.getBoundingClientRect();
+      const dock = document.querySelector('.dock')?.getBoundingClientRect(), found = document.querySelector(`.dock [data-window-ids~="${id}"] .dock-icon`)?.getBoundingClientRect();
+      // Where the tile is once the Dock is up: it may be hidden, or on its way
+      const slid = dock ? dock.bottom - (window.innerHeight - DOCK_GAP) : 0;
+      const tile = found && { left: found.left, top: found.top - slid, width: found.width, height: found.height };
       // The desktop sits at the top left of the screen, so the window's own
       // offsets (untouched by its transform) are screen coordinates
       const box = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight };

@@ -1,15 +1,19 @@
 // React
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 // Context
+import { DOCK_GAP, DOCK_TAB } from '../../contexts/frames';
+import { useSettings } from '../../contexts/useSettings';
 import { useWindows } from '../../contexts/useWindows';
 // Apps
 import { appInfo, type AppId } from '../Apps/apps';
-import { dockApps, runningApps, windowTiles } from './dockItems';
+import { dockApps, isDockHidden, runningApps, windowTiles } from './dockItems';
 // Styling
 import './styles.css';
 
 /** The least room the Dock leaves at each side of the screen */
 const SIDE_ROOM = 8;
+/** Called up by a mouse, it goes once that is this far above it */
+const LEAVES = 24;
 
 /** Shrink the Dock to fit the screen (Dock/styles.css reads --dock-fit) */
 const fitToScreen = (dock: HTMLElement) => {
@@ -26,11 +30,38 @@ const fitToScreen = (dock: HTMLElement) => {
  * window comes to the front (restored if minimized), or one opens. A triangle
  * under an app says it has a window open. When it is wider than the screen
  * it shrinks to fit, as the real one did.
+ *
+ * With hiding turned on it slides away while a window is showing, and leaves
+ * a small tab: a tap, or a mouse over it, brings the Dock up until something
+ * is chosen from it or the press or the mouse goes elsewhere.
  */
 const Dock = () => {
   const { windows, showApp, restoreWindow } = useWindows();
   const [isMobile, setIsMobile] = useState(window.innerWidth < 800);
   const dockRef = useRef<HTMLDivElement>(null);
+  const hides = useSettings().settings.dockHide;
+  const [called, setCalled] = useState(false);
+  const hidden = isDockHidden(windows, { hides, called });
+
+  useEffect(() => {
+    if (!called) return;
+    const away = (e: PointerEvent) => {
+      const dock = dockRef.current;
+      if (!dock) return;
+      const up = window.innerHeight - e.clientY;
+      // Not a press where the tab was: a mouse over it has brought the Dock up before its click lands
+      if (e.type === 'pointerdown' ? !dock.contains(e.target as Node) && up > DOCK_TAB : e.pointerType === 'mouse' && up > DOCK_GAP + dock.offsetHeight + LEAVES) setCalled(false);
+    };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setCalled(false); };
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', escape);
+    document.addEventListener('pointermove', away);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      document.removeEventListener('keydown', escape);
+      document.removeEventListener('pointermove', away);
+    };
+  }, [called]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -68,7 +99,7 @@ const Dock = () => {
   }, []);
 
   const appItem = (app: { id: AppId; name: string; icon: string }) => (
-    <div key={app.id} className="dock-item" onClick={() => showApp(app.id)}>
+    <div key={app.id} className="dock-item" onClick={() => { setCalled(false); showApp(app.id); }}>
       <img src={app.icon} alt={app.name} className="dock-icon" />
       <span className="dock-label">{app.name}</span>
       {running.has(app.id) && <span className="dock-running" aria-hidden="true" />}
@@ -76,31 +107,41 @@ const Dock = () => {
   );
 
   return (
-    <div className="dock" ref={dockRef}>
-      {apps.map(appItem)}
+    <>
+      {hidden && (
+        <button
+          className="dock-tab"
+          aria-label="Show the Dock"
+          onClick={() => setCalled(true)}
+          onPointerEnter={e => { if (e.pointerType === 'mouse') setCalled(true); }}
+        />
+      )}
+      <div className={`dock${hidden ? ' dock-hidden' : ''}`} ref={dockRef} inert={hidden}>
+        {apps.map(appItem)}
 
-      {(tiles.length > 0 || trash) && <div className="dock-divider" aria-hidden="true" />}
+        {(tiles.length > 0 || trash) && <div className="dock-divider" aria-hidden="true" />}
 
-      {tiles.map(tile => (
-        <div
-          key={tile.key}
-          className="dock-item minimized-window"
-          data-window-ids={tile.windowIds.join(' ')}
-          title={tile.count > 1 ? `${tile.title} and ${tile.count - 1} more` : tile.title}
-          onClick={() => restoreWindow(tile.restoreId)}
-        >
-          <div className="dock-icon dock-thumb">
-            <div className="dock-thumb-window">
-              {tile.appId && <img src={appInfo(tile.appId).icon} alt="" className="dock-thumb-icon" />}
+        {tiles.map(tile => (
+          <div
+            key={tile.key}
+            className="dock-item minimized-window"
+            data-window-ids={tile.windowIds.join(' ')}
+            title={tile.count > 1 ? `${tile.title} and ${tile.count - 1} more` : tile.title}
+            onClick={() => { setCalled(false); restoreWindow(tile.restoreId); }}
+          >
+            <div className="dock-icon dock-thumb">
+              <div className="dock-thumb-window">
+                {tile.appId && <img src={appInfo(tile.appId).icon} alt="" className="dock-thumb-icon" />}
+              </div>
+              {tile.count > 1 && <span className="dock-thumb-count">{tile.count}</span>}
             </div>
-            {tile.count > 1 && <span className="dock-thumb-count">{tile.count}</span>}
+            <span className="dock-label">{tile.title}</span>
           </div>
-          <span className="dock-label">{tile.title}</span>
-        </div>
-      ))}
+        ))}
 
-      {trash && appItem(trash)}
-    </div>
+        {trash && appItem(trash)}
+      </div>
+    </>
   );
 };
 

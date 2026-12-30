@@ -98,7 +98,7 @@ mouse, key and touch events; its header lists every check: the 🍎's roles,
 opening and closing (click, click again, outside, Escape), the keyboard,
 About This Mac's specs (and that reading them sends and saves nothing), System
 Preferences… twice giving one window, Dock Preferences… on the Dock pane,
-magnification, Force Quit with a minimized window, Sleep waking on a click,
+magnification, Open Apps Maximized, Force Quit with a minimized window, Sleep waking on a click,
 a key and a tap (and at once with reduced motion), Restart asking first and
 then reloading, and the phone at 390px, also at Larger text. It saves the
 open menu and About This Mac in light, dark and Graphite on a laptop and a
@@ -139,7 +139,7 @@ triangle; Dock clicks restoring rather than opening a second window; the
 Scale effect mid-way and landing on its tile, and instant with reduced
 motion; double-click; the buttons' glyphs on hover, grey in a background
 window, Graphite and dark; and on a 390px touch phone, the folded tile, the
-Dock fitting, and the buttons' hit boxes. Run it after any change to
+Dock fitting, and the buttons' hit boxes; and the Dock hiding, on both. Run it after any change to
 `Window`, `Desktop`, `Dock` or the window context. How it works: the
 `system-map` skill, `windows.md`.
 

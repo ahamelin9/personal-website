@@ -26,13 +26,21 @@ the provider file exports only a component (react-refresh).
 |---|---|
 | `showApp(appId, request?)` | Brings the app's window to the front, restoring it if minimized, or opens one if it has none. With a `request` (Preferences' `pane`), an open window gets it as new props and keeps its state. Which window, when there are several: `planShowApp` in `showApp.ts` (tested). The Dock's app icons and the Apple menu use it |
 | `openApp(appId, request?)` | Opens a new window of an app from `src/components/Apps/apps.ts`, whatever is open already |
-| `openWindow(title, content)` | Adds a window with any content and no app. Every window opens in front: 400×300 at a random spot near the top left, shrunk and clamped to fit a phone. Ids come from a counter |
+| `openWindow(title, content)` | Adds a window with any content and no app. Every window opens in front, at a random spot near the top left, clear of the Dock, shrunk to fit a phone (`frames.ts`, below). Ids come from a counter |
 | `closeWindow(id)` | Removes it from the list, which unmounts its app |
 | `focusWindow(id)` | Brings it to the front (no change, and no re-render, if it's already there). The front window gets a z-index one above the rest; past 900 they are all numbered again from 2, in order, so no window climbs over the menu bar, the Dock or the Wii's bars (`zOrder.ts`, tested) |
 | `setWindowFrame(id, position, size)` | Saves where it is. Window calls it when a drag or resize ends |
 | `minimizeWindow(id)` / `restoreWindow(id)` | Hide it in the Dock, numbering it (`minimizedAt`) so the tiles keep their order / bring it back in front, where it was |
 | `maximizeWindow(id, position, size)` / `unmaximizeWindow(id)` | Fill the desktop, remembering the old frame / go back to it |
 
+- **How big one opens** is the visitor's (the Windows pane): Small 400×300
+  (the default), Medium 640×480, Large 900×680, or Maximized, which remembers
+  a frame of the size underneath for the green button. All in
+  `src/contexts/frames.ts`, tested, with `desktopSpace`, the room there is.
+  The pane shows each as a picture of the visitor's own screen with the
+  window to scale, from the same `frameFor` (Alex, 2026-12-30).
+  It is for the Dock's apps; About This Mac, Force Quit and a window with no
+  app stay Small.
 - The context is the one home for each window's frame. During a drag,
   Window keeps the moving frame in local state and saves it on pointer-up.
 - Each window carries its app's `appId`; `showApp` finds windows by it,
@@ -62,7 +70,8 @@ the provider file exports only a component (react-refresh).
   Chrome, not a code change).
 - **Double-click the title bar to minimize**, as in Mac OS X.
 - Maximize fills the space between the 26px menu bar and the Dock, which it
-  measures from `.dock`, and re-measures when the browser resizes.
+  measures from `.dock` (down to the Dock's tab when hiding is on), and
+  again when the browser resizes or hiding is turned on or off.
 - A press anywhere inside a window brings it to the front. The front window
   is the highest one showing; `WindowLayer` marks it `window-active`.
 - Content sits in `.window-content`, which is the element that scrolls.
@@ -144,12 +153,20 @@ out in `dockItems.ts`, pure and tested.
   8px each side, `--dock-fit` scales it down (Dock.tsx, measured from
   `offsetWidth`, which the scale doesn't change, so it never feeds back).
   Three windows minimized on a phone: about 0.85, icons about 41px.
+- **Hiding** (`dockHide`, off to start; `isDockHidden`): it slides below the
+  screen while a window is showing, so a desktop with none always has it. It
+  leaves a tab, in a 20px strip that maximized windows keep free
+  (`DOCK_TAB`): a tap, a click or the mouse over it brings the Dock up over
+  the windows, until something is chosen from it, a press lands elsewhere,
+  the mouse leaves or Escape. It moves with `translate`, apart from the
+  `transform` that fits it, and Window allows for the slide when it aims the
+  Scale effect at a tile.
 - Its icon size and magnification come from the settings, through
   `--dock-*` tokens.
 
 ## 5. Decisions
 
-All 2026-11-15.
+2026-11-15 unless dated.
 
 - **Double-click minimizes**, Mac OS X 10.0-10.2's default. Nothing used a
   double-click on the title bar before.
@@ -161,8 +178,11 @@ All 2026-11-15.
 - **The Dock shrinks to fit**, as the real one did, rather than dropping
   tiles. With the tighter phone gaps it is now inside a 390px screen even
   with nothing minimized (it used to be 402px).
-- **Apps open in a small window on a phone too**, not maximized: Alex likes it
-  "similar to the old desktops", and maximizes when needed (2026-12-28).
+- **Apps open in a small window on a phone too**, by default: Alex likes it
+  "similar to the old desktops" (2026-12-28). Opening bigger, and hiding the
+  Dock, are choices, off to start and remembered (2026-12-29).
+- **The Dock's tab takes a tap, not a swipe up**: on an iPhone that swipe
+  goes home (2026-12-29).
 - **Minimized windows go under the Dock** as they shrink, so they seem to go
   into it.
 

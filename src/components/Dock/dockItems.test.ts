@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dockApps, runningApps, windowTiles } from './dockItems';
+import { dockApps, isDockHidden, runningApps, windowTiles } from './dockItems';
 
 type Win = Parameters<typeof windowTiles>[0][number];
 const win = (id: number, appId: Win['appId'], minimizedAt?: number, title = `Window ${id}`): Win =>
@@ -24,6 +24,20 @@ describe('dockApps', () => {
     const ids = dockApps(false).apps.map(a => a.id);
     expect(ids).not.toContain('about');
     expect(ids).not.toContain('forcequit');
+  });
+});
+
+describe('isDockHidden', () => {
+  const hides = { hides: true, called: false };
+  it('hides only while a window is showing, so the desktop always has it', () => {
+    expect(isDockHidden([], hides)).toBe(false);
+    expect(isDockHidden([win(1, 'planes', 1)], hides)).toBe(false);
+    expect(isDockHidden([win(1, 'planes', 1), win(2, 'finder')], hides)).toBe(true);
+  });
+
+  it('stays with hiding off, and while its tab has called it up', () => {
+    expect(isDockHidden([win(1, 'planes')], { hides: false, called: false })).toBe(false);
+    expect(isDockHidden([win(1, 'planes')], { hides: true, called: true })).toBe(false);
   });
 });
 

@@ -31,7 +31,7 @@ browser and nowhere else (no cookies, no network).
 | `src/contexts/desktopPicture.ts` | Checking an upload, shrinking it, and keeping it in IndexedDB |
 | `index.html`, the inline `<script>` | The early script (below) |
 | `src/styles/tokens.css`, its **Settings** block | What each choice looks like (the `design` skill, **Settings reach the styles through tokens**; dark mode in its `dark-mode.md`) |
-| `src/components/Apps/Preferences/` | The app: `Preferences.tsx` (keeps which pane is open and shows it in the OS theme's own Settings screen, or the Mac's: Show All grid, toolbar, the Restore Defaults sheet; it leaves out the panes the theme hides), `choices.ts` (the panes, and each setting's name, choices and a line about it, shared by every theme's screen), `panes.tsx` (the Mac's five panes, the Themes pane's pictures of each theme, and the Appearance pane's light, dark and System tiles) |
+| `src/components/Apps/Preferences/` | The app: `Preferences.tsx` (keeps which pane is open and shows it in the OS theme's own Settings screen, or the Mac's: Show All grid, toolbar, the Restore Defaults sheet; it leaves out the panes the theme hides), `choices.ts` (the panes, and each setting's name, choices and a line about it, shared by every theme's screen), `panes.tsx` (the Mac's six panes, the Themes pane's pictures of each theme, and the Appearance pane's light, dark and System tiles) |
 | `src/components/OS/systems.ts`, `src/styles/os/` | The OS themes the `os` setting chooses from, and each one's tokens ([`themes.md`](themes.md)) |
 
 ## How a setting flows
@@ -45,7 +45,8 @@ browser and nowhere else (no cookies, no network).
    `data-text-size="larger"`). `tokens.css` turns each into values, so no
    app reads a setting itself. The clock (`Desktop.tsx`, the Wii's
    `ClockBar.tsx`), the wallpaper (`OS/Shell.tsx`) and the OS theme's
-   chrome are drawn from `useSettings()` instead.
+   chrome, the size apps open at and the Dock's hiding are drawn from
+   `useSettings()` instead.
 3. **Before the first paint.** The early script in `index.html` reads the
    saved JSON and sets the same attributes before React loads, so a returning
    visitor never sees the default look first. It sets any plain key and
