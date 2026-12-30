@@ -130,7 +130,7 @@ After the last arrangement the levels go round again.
   - A tap hops on, and a swipe is one hop however long, as in Crossy Road: reading one finger as many
     turns, as Snake does, hopped Alex several squares at once.
   - To add a crossing or a world, change `WORLDS` and `LOOKS`; to sell somebody, add to `HOPPERS` with `sold`. The Market shows three to a row and
-    has no room for a fourth row. Mind the ground's colour: the frog is lime. The tests play every crossing, and endless mode
+    has no room for a fourth row. Mind the ground's colour: the frog is lime (`frogger-crossings.mjs` shows them all). The tests play every crossing, and endless mode
     from three seeds, to prove there is a way over. `computer-bots.mjs frogger:careful` (or `hurried`, `greedy`, `endless`) says how hard,
     and what it pays. A bot that stops at a wall without losing a life is lost, not beaten.
 - **Skiing**: `laySlope` picks a way down first, then puts trees and rocks
@@ -243,8 +243,8 @@ at `MOST` positions. Nothing runs while it is your turn.
 
 ## 5. Decisions
 
-All Alex's, 2026-12-29, mostly from playing on a phone, but for how 8 to 10
-are done.
+All Alex's, 2026-12-29 unless it says otherwise, mostly from playing on a
+phone, but for how 8 to 10 are done.
 
 1. **Levels that change the arrangement, a choice of where to start, and
    padlocks on those ahead.** Unless one is picked it is level 1: a game used to
@@ -277,3 +277,5 @@ are done.
    makes real mistakes on purpose, so that anyone can win.
 10. **A phone doesn't zoom under two fingers at Pong**: the app stops the page's
    zoom everywhere, and `shared` says a second finger is a player, not a pinch.
+11. **Frogger is good as it is** (Alex, 2026-12-30, after the coins and the Market). Alex will play on and
+   say if anything should change, so ask before adding to it.

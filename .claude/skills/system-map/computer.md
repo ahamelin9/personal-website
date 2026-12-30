@@ -263,3 +263,6 @@ sound, can't be proved there: ask Alex to try them. Know-how's `machines.md` has
 - Remembering the case colour.
 - The piano's keys marked with their notes' names (C, D, E), as a third choice
   beside the computer keyboard's letters and none.
+- **A daily crossing in Frogger**, the same for everyone that day, with a gem for
+  finishing it. Alex liked it (2026-12-30) but wants to play the game as it is first.
+- **"Surprise me" in the Dictionary**: a word at random.
