@@ -1,0 +1,130 @@
+# Runs every check once a week, as a change only runs those it can affect
+# (Alex, 2026-12-30: a safety net). It uses whatever Chrome GitHub has by then,
+# so it also finds what a new browser breaks. Nobody has to do anything: if it
+# fails twice in a row it opens one issue, given to the repo's owner, and
+# closes it by itself once a week passes. More: the know-how skill,
+# picking-checks.md, "The weekly run".
+name: Weekly check
+
+on:
+  schedule:
+    # 08:41 UTC on Sundays, off the hour as that is when GitHub is busiest
+    - cron: '41 8 * * 0'
+  workflow_dispatch:        # by hand, from the repo's Actions tab
+    inputs:
+      pretend:
+        description: 'Pretend that it failed or passed, to try the issue without the checks'
+        type: choice
+        options: ['no', 'failed', 'passed']
+        default: 'no'
+  push:                     # TEMPORARY: to try it before it is on main
+    branches: ['claude/**']
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: weekly-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+      PRETEND: ${{ inputs.pretend || 'no' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        if: env.PRETEND == 'no'
+        run: npm ci
+
+      - name: Build
+        id: build
+        if: env.PRETEND == 'no'
+        continue-on-error: true
+        run: npm run build
+
+      - name: Every check
+        id: first
+        if: env.PRETEND == 'no'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm run check --silent -- --all --times | tee result.txt
+
+      # A shared computer can be slow for a minute: only what fails twice is worth telling anyone
+      - name: Again, if it failed
+        id: second
+        if: steps.first.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm run check --silent -- --all --times | tee result.txt
+
+      - name: Keep the logs of a failure
+        if: steps.first.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: /tmp/check-*/*.log
+
+      - name: Open an issue, or close it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BUILD: ${{ steps.build.outcome }}
+          FIRST: ${{ steps.first.outcome }}
+          SECOND: ${{ steps.second.outcome }}
+        run: |
+          title='The weekly check found something broken'
+          open=$(gh issue list --state open --limit 100 --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
+          failed=no
+          if [ "$BUILD" = failure ] || [ "$SECOND" = failure ] || [ "$PRETEND" = failed ]; then failed=yes; fi
+          if [ "$failed" = no ]; then
+            if [ "$FIRST" = failure ]; then echo "::warning::Something failed, then passed with nothing changed. Its logs are with this run."; fi
+            if [ -n "$open" ]; then gh issue close "$open" --comment "It all passes again: $RUN"; fi
+            exit 0
+          fi
+          # One issue is enough, however many weeks it takes
+          if [ -n "$open" ]; then echo "Issue $open is open already."; exit 0; fi
+          {
+            echo "Every check of the site ran, twice, and something failed both times. Nothing needs doing in a hurry: the live site may well be fine."
+            echo
+            echo "**What to do:** ask Claude to \"look at the weekly check's issue\". This closes by itself once a weekly run passes."
+            echo
+            echo "[The run and its logs]($RUN). The build: ${BUILD:-not run}."
+            echo
+            echo '```'
+            if [ -f result.txt ]; then sed 's/\x1b\[[0-9;]*m//g' result.txt | head -c 5000; else echo "Only pretending, to try this out."; fi
+            echo
+            echo '```'
+          } > issue.md
+          gh issue create --title "$title" --assignee "$OWNER" --body-file issue.md
+
+      # GitHub switches off a public repo's schedules after 60 days with nothing happening in it.
+      # Asking for them to be on starts the count again, for both
+      - name: Stay switched on
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in weekly-check.yml new-species.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$file/enable"
+          done
+
+      - name: Say so here too
+        if: steps.build.outcome == 'failure' || steps.second.outcome == 'failure'
+        run: exit 1
