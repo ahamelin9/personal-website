@@ -44,6 +44,9 @@ it, are in [`computer.md`](computer.md).
   Beating one lets the next in, and the level select counts the times beaten.
 - **A tie** counts for neither, and all five of the game's characters hop across the screen,
   once (`drawParade`): Alex wanted something hidden there. Pong can't tie.
+  A stalemate says why it isn't a win, and offers **Take it back** to whoever was
+  well ahead (`canTakeBack`), as does the same position three times: Alex had
+  fifteen pieces and a mate in one, and thought it had to be a win.
 - **Two players** share one screen. On a board, the player to move is at the
   bottom: it turns round after each move, or stays Still if the two sit facing
   the same way. At Pong each finger moves its own bat; there are also the

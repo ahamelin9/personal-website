@@ -135,7 +135,7 @@ export const CHESS: Rules<Chess, ChessMove> = {
   turn: s => s.turn,
   moves,
   play,
-  ended: (s, list) => (!list.length ? (inCheck(s) ? { lost: true, why: 'Checkmate' } : { lost: false, why: 'Stalemate: no move left' })
+  ended: (s, list) => (!list.length ? (inCheck(s) ? { lost: true, why: 'Checkmate' } : { lost: false, why: 'Stalemate', stuck: true })
     : s.quiet >= 100 ? { lost: false, why: '50 moves and nothing taken' }
       : tooFew(s.board) ? { lost: false, why: 'Too few pieces to win' } : undefined),
   worth: ({ board, turn }) => {

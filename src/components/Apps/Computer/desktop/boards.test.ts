@@ -324,6 +324,25 @@ describe('a game on a board', () => {
       expect(disk.boards.chess?.moves).toEqual(finger ? [at('e2') * 64 + at('e4')] : undefined);
     }
   });
+  it('says why a stalemate is no win, and gives the one who was winning their move back', () => {
+    // The shortest there is
+    const moves = 'e2e3 a7a5 d1h5 a8a6 h5a5 h7h5 h2h4 a6h6 a5c7 f7f6 c7d7 e8f7 d7b7 d8d3 b7b8 d3h7 b8c8 f7g6'.split(' ').map(m => at(m.slice(0, 2)) * 64 + at(m.slice(2)));
+    for (const [two, stuck] of [[false, 'Their king is stuck,'], [true, 'Black\'s king is stuck,']] as const) {
+      const disk = createDisk();
+      disk.boards.chess = { two, level: 1, moves: [...moves] };
+      const { program, click, wait, square, said } = make(createChess, disk);
+      program.key!('Enter');
+      wait(1);
+      click(...square('c8', false));
+      click(...square('e6', false));
+      wait(1);
+      expect(said()).toEqual(expect.arrayContaining(['Stalemate: a tie!', stuck, 'but not in check', 'Take it back', 'Play again', 'See the board']));
+      // The first of the three buttons
+      click(98, 98 + 53 - 2 - 60 + 9);
+      expect(said()).not.toContain('Take it back');
+      expect(disk.boards.chess!.moves).toHaveLength(18);
+    }
+  });
   it('sends all five across after a tie, once, which counts for neither', () => {
     // Every disc but the last, with no four in a row
     const filled = (chance: () => number): number[] => {

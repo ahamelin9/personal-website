@@ -18,7 +18,8 @@ export interface Rules<S, M> {
   /** Two alike are the same position */
   same?: (s: S) => string;
 }
-export interface Ended { lost: boolean; why: string }
+/** `stuck`: a draw as the one to move can't, though its king is safe */
+export interface Ended { lost: boolean; why: string; stuck?: boolean }
 
 /** `deep`: moves looked ahead. `slip`: how far it can misjudge a move, a man being 100. `wild`: how often it just plays anything. `miss`: the share of moves it overlooks, its own and the answers to them, as anyone new to a game does. `most`: positions to look at before it settles for what it has */
 export interface Skill { deep: number; slip: number; wild: number; miss?: number; most?: number }

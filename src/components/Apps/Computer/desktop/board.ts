@@ -57,6 +57,8 @@ export const takenBy = (first: ArrayLike<number>, now: ArrayLike<number>): [numb
   const left = (pieces: ArrayLike<number>, sign: number) => Array.from(pieces).filter(piece => piece * sign > 0).length;
   return [left(first, -1) - left(now, -1), left(first, 1) - left(now, 1)];
 };
+/** How far ahead makes a tie a pity, a man being 100 */
+const AHEAD = 300;
 /** How far outside a square a finger still means it, in dots */
 const REACH = 5;
 
@@ -79,7 +81,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
   const levels = createLevels(disk, game, W / 2, boxTop + 67, pick);
   const opening = createOpening(title, levels, W / 2, boxTop, () => !!disk.boards[game]);
 
-  let going: Going<S, M> | undefined, over: (Ended & { winner?: 0 | 1 }) | undefined;
+  let going: Going<S, M> | undefined, over: (Ended & { winner?: 0 | 1; repeats?: boolean }) | undefined;
   /** Seconds since a tie, for the parade */
   let tied = 0;
   /** The box that says who won is out of the way, to look at the board */
@@ -110,7 +112,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
   };
   const takeStock = () => {
     list = rules.moves(now());
-    const s = now(), end = rules.ended(s, list) ?? (seen(s) > 2 ? { lost: false, why: 'The same position three times' } : undefined);
+    const s = now(), end = rules.ended(s, list) ?? (seen(s) > 2 ? { lost: false, why: 'The same position three times', repeats: true } : undefined);
     over = end && { ...end, winner: end.lost ? (rules.turn(s) ? 0 : 1) : undefined };
     shut = false;
     tied = 0;
@@ -216,8 +218,21 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     const named = [...(canTurn && going?.two ? [['turn', turns ? 'Turning' : 'Still']] : []), ...(going?.two ? [] : [['hint', 'Hint']]), ['undo', 'Undo'], ['new', 'New']];
     return named.map(([id, label], i) => ({ id, label, x: side, y: H - (named.length - i) * 21, w: wide, h: 18 }));
   };
-  const END = { x: W / 2 - 62, y: H / 2 - 38, w: 124, h: 76 };
-  const endButtons = () => [{ id: 'again', label: !going!.two && over?.winner === 0 && going!.level < RUNGS ? `Next: the ${opponentAt(game, going!.level + 1).name}` : 'Play again', x: END.x + 10, y: END.y + 34, w: END.w - 20, h: 18 }, { id: 'shut', label: 'See the board', x: END.x + 10, y: END.y + 54, w: END.w - 20, h: 18 }];
+  /** Most often a stalemate by the one who was winning (Alex's, with fifteen pieces taken): they can have that move back */
+  const canTakeBack = () => {
+    if (!over || over.winner !== undefined || !over.repeats && !over.stuck) return false;
+    const s = now(), side = going!.two ? 1 - rules.turn(s) : 0;
+    return rules.worth(s) * (rules.turn(s) === side ? 1 : -1) > AHEAD;
+  };
+  const endBox = () => {
+    const h = 76 + (over?.stuck ? 11 : 0) + (canTakeBack() ? 20 : 0);
+    return { x: W / 2 - 62, y: Math.round((H - h) / 2), w: 124, h };
+  };
+  const endButtons = () => {
+    const { x, y, w, h } = endBox(), next = !going!.two && over?.winner === 0 && going!.level < RUNGS;
+    const named = [...(canTakeBack() ? [['back', 'Take it back']] : []), ['again', next ? `Next: the ${opponentAt(game, going!.level + 1).name}` : 'Play again'], ['shut', 'See the board']];
+    return named.map(([id, label], i) => ({ id, label, x: x + 10, y: y + h - 2 - (named.length - i) * 20, w: w - 20, h: 18 }));
+  };
   const becomes = () => choosing!.map((move, i) => ({ move, x: W / 2 - choosing!.length * 14 + i * 28, y: H / 2 - 8, w: 26, h: 26 }));
   const on = <T extends { x: number; y: number; w: number; h: number }>(boxes: T[], x: number, y: number) => boxes.find(b => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h);
 
@@ -256,7 +271,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     return 'moved';
   };
   const act = (id: string | undefined) => {
-    if (id === 'undo') undo();
+    if (id === 'undo' || id === 'back') undo();
     else if (id === 'hint') suggest();
     else if (id === 'new') leave();
     else if (id === 'again') again();
@@ -491,11 +506,17 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
         drawParade(pen, CASTS[game], tied, W - EDGE * 2, 11);
       });
       if (!over || shut || slide) return;
-      pen.box(END.x, END.y, END.w, END.h, 'mist');
-      pen.frame(END.x, END.y, END.w, END.h, 'black');
-      const { winner } = over, who = winner === undefined ? 'It\'s a tie!' : going!.two ? `${sides[winner]} wins!` : winner ? `The ${opponentAt(game, going!.level).name} won` : 'You won!';
-      pen.middle(who, W / 2, END.y + 7, 'black', true);
-      pen.middle(going!.two && winner !== undefined ? `${sides[0]} ${won[0]}, ${sides[1]} ${won[1]}` : over.why, W / 2, END.y + 20, 'slate');
+      const box = endBox();
+      pen.box(box.x, box.y, box.w, box.h, 'mist');
+      pen.frame(box.x, box.y, box.w, box.h, 'black');
+      const { winner } = over, who = over.stuck ? 'Stalemate: a tie!' : winner === undefined ? 'It\'s a tie!' : going!.two ? `${sides[winner]} wins!` : winner ? `The ${opponentAt(game, going!.level).name} won` : 'You won!';
+      pen.middle(who, W / 2, box.y + 7, 'black', true);
+      if (over.stuck) {
+        // Why it isn't a win, which the word alone didn't tell Alex
+        const turn = rules.turn(s);
+        pen.middle(`${going!.two ? `${sides[turn]}'s` : turn ? 'Their' : 'Your'} king is stuck,`, W / 2, box.y + 20, 'slate');
+        pen.middle('but not in check', W / 2, box.y + 31, 'slate');
+      } else pen.middle(going!.two && winner !== undefined ? `${sides[0]} ${won[0]}, ${sides[1]} ${won[1]}` : over.why, W / 2, box.y + 20, 'slate');
       for (const b of endButtons()) pen.button(b.label, b.x, b.y, b.w, b.h, pushed === b.id);
     }
   };
