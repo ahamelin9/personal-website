@@ -89,7 +89,9 @@ After the last arrangement the levels go round again.
   iron rocks, a swarm. Rocks never begin on the ship.
 - **Frogger**: a road and a river from `CROSSINGS`, a row each, in letters. The
   first level has two of the five homes full already. The tests refuse a row too
-  short to go round out of sight.
+  short to go round out of sight. A tap hops on, and a swipe is one hop however
+  long, as in Crossy Road: reading one finger as many turns, as Snake does, hopped
+  Alex several squares at once.
 - **Skiing**: `laySlope` picks a way down first, then puts trees and rocks
   beside it, so there is always one (`CLEAR`; tested). Gates in a row are worth
   more. The yeti is slower than going straight down.

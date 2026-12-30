@@ -184,7 +184,7 @@ true of it (Alex, 2026-12-28).
 | `fair.ts` | Whether a board of Mines can be won without a guess |
 | `cards.ts` | Solitaire's cards as small pictures, each worked out once |
 | `sounds.ts` | Every sound, as lists of notes |
-| `swipe.ts` | Reads a finger as swipes and taps, for Snake and Pac-Man |
+| `swipe.ts` | Reads a finger as swipes and taps, for Snake, Pac-Man and Frogger (one step a touch) |
 | `pen.ts` | Drawing: boxes, buttons, small pictures, text |
 | `wallpaper.ts` | The marble behind the icons, worked out once |
 | `font.ts` | The pixel letters, drawn for it, and breaking lines |

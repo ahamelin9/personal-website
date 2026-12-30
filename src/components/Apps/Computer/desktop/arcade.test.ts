@@ -280,6 +280,16 @@ describe('two players', () => {
     program.draw(pen);
     return list;
   };
+  it('Frogger hops once for a tap, and once for a swipe of any length', () => {
+    const game = createFrogger({ disk: createDisk(), held: new Set<string>(), play: () => {}, finger: true, pick: () => {} });
+    game.pointer!('down', 20, 150, false);
+    for (let y = 145; y > 20; y -= 5) game.pointer!('move', 20, y, false);
+    game.pointer!('up', 20, 20, false);
+    expect(said(game)).toContain('Score 10');
+    game.pointer!('down', 20, 100, false);
+    game.pointer!('up', 20, 100, false);
+    expect(said(game)).toContain('Score 20');
+  });
   it('chooses two at Mini Golf by its button, and one again', () => {
     const golf = createGolf(host(true)), press = () => {
       golf.pointer!('down', 160, 160, false);

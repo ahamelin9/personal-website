@@ -10,8 +10,9 @@ export type Swiped = { x: number; y: number } | 'tap' | undefined;
  * Reads what a finger does on a game as swipes and taps. It says which way as
  * soon as the finger has gone far enough, without waiting for it to lift, and
  * starts again from there: one finger that stays down can turn many times.
+ * With `once` it can't: a swipe is one step, however long it is.
  */
-export const createSwipes = () => {
+export const createSwipes = (once = false) => {
   let from: { x: number; y: number } | undefined, swiped = false;
   return (kind: PointerKind, x: number, y: number): Swiped => {
     if (kind === 'down') {
@@ -26,7 +27,7 @@ export const createSwipes = () => {
     // A quick one can lift before it was ever seen to move
     if (!far) return kind === 'up' && !swiped ? 'tap' : undefined;
     swiped = true;
-    if (kind === 'move') from = { x, y };
+    if (kind === 'move') from = once ? undefined : { x, y };
     return Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
   };
 };

@@ -215,7 +215,7 @@ export const createFrogger = ({ disk, play, finger, pick }: Host): Program => {
   const w = POND.w * CELL, h = POND.h * CELL;
   const levels = createLevels(disk, 'frogger', w / 2, BAR + 116, pick);
   let game = newFrogger(levels.begin()), wait = 0;
-  const swipes = createSwipes();
+  const swipes = createSwipes(true);
   const fresh = () => { game = newFrogger(levels.begin()); };
   const go = (way: Hop) => {
     if (game.state === 'over') {
@@ -251,7 +251,8 @@ export const createFrogger = ({ disk, play, finger, pick }: Host): Program => {
       const way = HOPS[key.length === 1 ? key.toLowerCase() : key] ?? (key === ' ' || key === 'Enter' ? 'up' : undefined);
       if (way) go(way);
     },
-    // A swipe hops that way and a tap hops on. A click hops towards where it lands
+    // As in Crossy Road (Alex): a tap is one hop on, and a swipe one hop that way,
+    // however long it is. A click hops towards where it lands
     pointer: (kind, x, y) => {
       if (finger) {
         const swiped = swipes(kind, x, y);
@@ -311,7 +312,7 @@ export const createFrogger = ({ disk, play, finger, pick }: Host): Program => {
         if (game.state === 'playing' || game.lost) return;
         if (game.state === 'ready') drawWords(pen, w / 2, 76, `Level ${game.level}`, `${homesLeft(game)} homes to fill`);
         else if (game.state === 'over') drawWords(pen, w / 2, 76, 'Game over', finger ? 'Tap to play again' : 'Space or a click to play again');
-        else drawWords(pen, w / 2, 78, 'Frogger', finger ? 'Swipe to hop' : 'Hop with the arrow keys');
+        else drawWords(pen, w / 2, 78, 'Frogger', finger ? 'Tap to hop, swipe to turn' : 'Hop with the arrow keys');
       });
       if (game.state === 'waiting') levels.draw(pen);
     }

@@ -767,6 +767,15 @@ describe('Swipes', () => {
     expect(swipes('move', 65, 40)).toEqual(up);
     expect(swipes('up', 65, 40)).toBeUndefined();
   });
+  it('is one step for each touch if it is asked to be, however long the swipe', () => {
+    const swipes = createSwipes(true);
+    swipes('down', 50, 50);
+    expect([60, 75, 90, 120].map(x => swipes('move', x, 50))).toEqual([right, undefined, undefined, undefined]);
+    // Nor is it a tap as well
+    expect(swipes('up', 130, 50)).toBeUndefined();
+    swipes('down', 50, 50);
+    expect(swipes('up', 51, 50)).toBe('tap');
+  });
   it('sees a flick that was never seen to move, and tells a tap from a swipe', () => {
     const swipes = createSwipes();
     swipes('down', 50, 50);
