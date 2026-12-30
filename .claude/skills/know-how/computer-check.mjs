@@ -1296,7 +1296,7 @@ const phone = async () => {
     t.check('phone: …which changes the case', (await t.ev(`document.querySelector('${APP} .computer-swatch-grape[aria-pressed]').getAttribute('aria-pressed')`)) === 'true');
     await pick('teal');
     // An iPhone's magnifying glass comes up on a tap and then a hold unless the page takes the touch
-    const taken = (selector) => t.ev(`!document.querySelector('${APP} ${selector}').dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true }))`);
+    const taken = (selector) => t.ev(`!document.querySelector('${APP} ${selector}').dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true }))`);
     t.check('phone: a hold on the room brings up no magnifying glass', await taken('.computer-stage'));
     if (await h.down()) { await touch('touchStart', [at.x, at.y]); await touch('touchEnd'); }
     await touch('touchStart', [at.x, at.y]);
@@ -1350,6 +1350,35 @@ const phone = async () => {
     t.check('phone: …which press the 3D keys too', (await h.down()) === 'ArrowLeft', await h.down());
     await touch('touchEnd');
     t.check('phone: …until they are let go of', (await h.down()) === '', await h.down());
+    // A phone can lose the news that a finger went. The next touch says which are still there (Alex: Tetris held left by itself)
+    const deaf = () => t.ev(`(() => { window.__deaf = new AbortController(); for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel']) window.addEventListener(kind, e => e.stopImmediatePropagation(), { capture: true, signal: window.__deaf.signal }); })()`);
+    const hears = () => t.ev('window.__deaf.abort()');
+    await deaf();
+    await thumb('Left');
+    const stuck = await h.down();
+    await hears();
+    await thumb('Turn');
+    t.check('phone: …even if the page never heard a finger go', stuck === 'ArrowLeft' && (await h.down()) === '', `${stuck}, then ${await h.down()}`);
+    const paused = () => t.ev(`!!document.querySelector('${APP} button[aria-label="Go on"]')`);
+    const onGame = await h.dot(80, 100);
+    await deaf();
+    await tap(...onGame);
+    await hears();
+    await h.button('Pause');
+    await t.settle();
+    await tap(...onGame);
+    await sleep(300);
+    t.check('phone: …and a tap after one on the screen is still a tap, not a pinch', !(await paused()));
+    // Back from another app, an iPhone's page is told it lost the focus and never that it has it again: pieces moved, and none ever fell (Alex)
+    const leave = () => t.ev(`${STAGE}.dispatchEvent(new FocusEvent('blur'))`);
+    for (const [how, goOn] of [['its button', () => h.button('Go on')], ['a tap on the game', () => tap(...onGame)]]) {
+      await leave();
+      await t.settle();
+      const waited = await paused();
+      await goOn();
+      await sleep(300);
+      t.check(`phone: back from another app, ${how} has the pieces fall again`, waited && !(await paused()) && (await h.drawing(1500)), `paused ${waited}`);
+    }
     await thumb('Down', 500);
     await h.button('Pause');
     await sleep(1300);

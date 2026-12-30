@@ -18,7 +18,7 @@ import { createPacMan } from './pacman';
 import { createPaint } from './paint';
 import { INKS, type Ink, type Pen } from './pen';
 import { createPong } from './pong';
-import { GAMES, RECENT, type Disk, type GameId, type Host, type Pad, type PointerKind, type Program, type Stepped } from './program';
+import { GAMES, GONE, RECENT, type Disk, type GameId, type Host, type Pad, type PointerKind, type Program, type Stepped } from './program';
 import { disc } from './shapes';
 import { createSkiing } from './skiing';
 import { createSnake } from './snake';
@@ -334,7 +334,13 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   /** Starts it again if it is paused already; only a game that is going on can be */
   const pause = (w: OpenWindow | undefined, on = !w?.paused) => {
     // It stays paused under its level select
-    if (w && (on || !w.select)) w.paused = on && (w.paused || !!w.program.playing?.());
+    if (!w || (!on && w.select)) return;
+    // Its finger or mouse is let go of first: a game that waits isn't told when that lifts
+    if (on && hold?.kind === 'inside' && hold.window === w) {
+      hold = undefined;
+      toProgram(w, 'up', GONE, GONE, false);
+    }
+    w.paused = on && (w.paused || !!w.program.playing?.());
   };
   /** The same by the player, who hears it */
   const holdOn = (w: OpenWindow | undefined) => {
@@ -577,9 +583,13 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         if (hold.at === undefined) shutAll();
         else start(GAMES[hold.at]);
         break;
-      case 'inside':
-        toProgram(hold.window, kind, x, y, second);
+      case 'inside': {
+        const { window: under } = hold;
+        // First, as letting go may open another program, which pauses this one
+        if (kind === 'up') hold = undefined;
+        toProgram(under, kind, x, y, second);
         break;
+      }
       case 'menu':
         if (kind === 'up' && open !== undefined && picked !== undefined) {
           const item = menus()[open].items[picked];

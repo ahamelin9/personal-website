@@ -57,7 +57,8 @@ true of it (Alex, 2026-12-28).
   goes while such a program is in front, and the view moves in on its window
   (`closeUp`, `scene.ts`): the 3D keys are too small to type on, and in the way (Alex).
 - **A program is moved on only while its window is in front** and the app has
-  the keyboard focus, so a game waits while you use another app.
+  the keyboard focus, so a game waits while you use another app. Pausing lets go of the finger or mouse
+  on it first, with an `up` far away (`GONE`), as a program that waits is told nothing.
 - Nothing blinks, and the clock draws only as the minute changes. Sitting at
   it in a small window, or on a phone, nothing else moves either, and it rests.
 

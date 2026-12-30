@@ -236,6 +236,32 @@ describe('the small desktop', () => {
     expect(desktop.about().paused).toBe(true);
   });
 
+  it('lets go of a game’s own button as it pauses, though the finger lifts later', () => {
+    const { desktop, game } = make();
+    const dots = () => {
+      const all: string[] = [], pen: Pen = { ...reader().pen, button: (label, _x, _y, _w, _h, down) => { if (down) all.push(label); }, within: (_x, _y, _w, _h, draw) => draw(pen) };
+      desktop.draw(pen);
+      return all;
+    };
+    game('tetris');
+    desktop.key('ArrowUp');
+    // Down until its Left button is under it, wherever the window opened
+    let at: [number, number] | undefined;
+    for (let y = 100; y < 230 && !at; y += 6) for (let x = 100; x < 300 && !at; x += 8) {
+      desktop.pointer('down', x, y);
+      if (dots().includes('Left')) at = [x, y];
+      else desktop.pointer('up', x, y);
+      if (desktop.showing() !== 'Tetris') game('tetris');
+    }
+    expect(at).toBeDefined();
+    desktop.pause(true);
+    expect(dots()).toEqual([]);
+    desktop.pointer('up', ...at!);
+    desktop.key('p');
+    expect(desktop.about().paused).toBe(false);
+    expect(dots()).toEqual([]);
+  });
+
   it('opens the level select over a game, which waits under it', () => {
     const { disk, desktop, click, app, game } = make(), said = () => {
       const { pen, said } = reader();

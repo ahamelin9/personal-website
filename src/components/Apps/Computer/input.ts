@@ -159,7 +159,23 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
   // Two players at one phone: each finger is one of them, by the order they came down
   const players = new Map<number, boolean>();
 
+  /** A phone can lose the news that a finger went; still counted, it would make a pinch of every tap after it */
+  const forgetFingers = () => {
+    for (const id of fingers.keys()) moveFinger(id);
+    fingers.clear();
+    players.clear();
+    letGoOfKey();
+    stopUsing();
+    letGoOfMouse(false);
+    pointers.clear();
+    spot = undefined;
+    turning = false;
+    delete el.dataset.turning;
+  };
+
   on('pointerdown', e => {
+    // The first finger down: no other is there
+    if (e.pointerType === 'touch' && e.isPrimary && pointers.size + fingers.size + players.size) forgetFingers();
     if (e.pointerType === 'touch' && controls.isShared() && controls.spotAt(e.clientX, e.clientY)?.kind === 'screen') {
       if (players.size > 1) return;
       const other = [...players.values()].includes(false);

@@ -110,6 +110,15 @@ iPhone with the simulator tool, then open the dev server's
   and after a call or Siri (`interrupted`). `speaker.test.ts` acts it out; only
   a real iPhone can prove it, and Alex heard it there the same day. With
   `?sound`, "restarts" goes up by one.
+- **A game came back from another app with its clock stopped** (Alex, 2026-12-30: Tetris's
+  pieces moved, but none landed and no new one came). Leaving sends `blur` to what has
+  the focus; coming back need not send `focus`, and `focus()` does nothing as it still has
+  it. So never go by `focus` alone: any press on it counts too (`heed`, `scene.ts`). Acted out in the
+  check with a `blur` event; the phone's own part is worked out from what Alex saw.
+- **A button can stay down after the finger has gone** (Alex, the same day: Tetris slid left by
+  itself), if its last event is lost. Don't wait for one event: a touch event's `touches`
+  says which fingers are there (`useThumbs`, `Computer.tsx`), and a new finger with
+  `isPrimary` means there is no other (`forgetFingers`, `input.ts`).
 - **Test at the size Safari leaves**, not the phone's own: 393x660, not
   393x852. The sideways piano made its toolbar taller, which made the view too
   short to be sideways, which made the toolbar shorter, 30 times a second.

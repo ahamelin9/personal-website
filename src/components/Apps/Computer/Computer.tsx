@@ -1,5 +1,5 @@
 // React
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 // Context
 import { useOwnWindow, useWindows } from '../../../contexts/useWindows';
 import Opening from './Opening';
@@ -57,32 +57,64 @@ const ICONS = {
 
 const WAYS = { Left: 'left', Right: 'right', Up: 'up', Down: 'down' } as const;
 
-/** Tapping and then holding brings up an iPhone's magnifying glass, whatever user-select says. React's own onTouchStart can't stop it */
-const noMagnifier = (el: HTMLElement | null) => {
-  const stop = (e: TouchEvent) => e.preventDefault();
-  el?.addEventListener('touchstart', stop, { passive: false });
-  return () => el?.removeEventListener('touchstart', stop);
+type OnKey = (key: string, down: boolean) => void;
+/** The buttons of a pad that are down: `ref` for the pad, and `on(key)` for each button */
+const useThumbs = (onKey: OnKey) => {
+  const [down] = useState(() => new Map<HTMLElement, { key: string; touch: boolean }>());
+  const lift = useCallback((button: HTMLElement) => {
+    const was = down.get(button);
+    if (!was) return;
+    down.delete(button);
+    // An iPhone has no :active here, as `ref` takes its touches
+    delete button.dataset.down;
+    onKey(was.key, false);
+  }, [down, onKey]);
+  const ref = useCallback((pad: HTMLElement | null) => {
+    if (!pad) return;
+    const stop = new AbortController(), { signal } = stop;
+    // Tapping and then holding brings up an iPhone's magnifying glass, whatever user-select says. React's own onTouchStart can't stop it
+    pad.addEventListener('touchstart', e => e.preventDefault(), { passive: false, signal });
+    // A phone can lose the news that a finger went, and the button stayed down (Alex). Any touch says which are still there
+    const count = (e: TouchEvent) => {
+      const there = Array.from(e.touches, t => t.target as Node);
+      for (const [button, { touch }] of [...down]) if (touch && !there.some(one => button.contains(one))) lift(button);
+    };
+    for (const kind of ['touchstart', 'touchend', 'touchcancel'] as const) document.addEventListener(kind, count, { capture: true, passive: true, signal });
+    return () => stop.abort();
+  }, [down, lift]);
+  const on = (key: string) => {
+    const up = (e: React.PointerEvent<HTMLElement>) => lift(e.currentTarget);
+    return {
+      onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+        const button = e.currentTarget;
+        button.setPointerCapture(e.pointerId);
+        button.dataset.down = '';
+        down.set(button, { key, touch: e.pointerType === 'touch' });
+        onKey(key, true);
+      },
+      onPointerUp: up,
+      onPointerCancel: up,
+      onLostPointerCapture: up
+    };
+  };
+  return { ref, on };
 };
 
 /** Thumb-sized buttons for a phone, which has no keys: only a finger sees them (Computer.css) */
-const GamePad = ({ pad, onKey }: { pad: NonNullable<Now['pad']>; onKey: (key: string, down: boolean) => void }) => {
+const GamePad = ({ pad, onKey }: { pad: NonNullable<Now['pad']>; onKey: OnKey }) => {
+  const thumbs = useThumbs(onKey);
   const button = (key: string, label: string, name: string, face: React.ReactNode) => (
     <button
       key={key}
       className={`computer-pad-button computer-pad-${name}`}
       aria-label={label}
-      onPointerDown={e => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        onKey(key, true);
-      }}
-      // However the finger goes away
-      onLostPointerCapture={() => onKey(key, false)}
+      {...thumbs.on(key)}
     >
       {face}
     </button>
   );
   return (
-    <div ref={noMagnifier} className="computer-pad" role="group" aria-label="Game controls" onMouseDown={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}>
+    <div ref={thumbs.ref} className="computer-pad" role="group" aria-label="Game controls" onMouseDown={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}>
       <div className="computer-ways">{pad.ways.map(way => button(`Arrow${way}`, way, WAYS[way], <Icon d={ICONS[WAYS[way]]} />))}</div>
       <div className="computer-acts">{pad.acts.map(({ key, label, way }) => (way ? button(key, label, WAYS[way], <Icon d={ICONS[WAYS[way]]} />) : button(key, label, 'act', label)))}</div>
     </div>
@@ -102,28 +134,20 @@ const Pixels = ({ text, size, bold = false }: { text: string; size: number; bold
   return <svg className="computer-pixels" viewBox={`0 0 ${x - 1} ${CAPITAL}`} width={(x - 1) * size} height={CAPITAL * size} aria-hidden="true"><path d={d} /></svg>;
 };
 /** Letters big enough for a thumb, drawn as the ones on the small screen are (Alex), for Word Processor and the Dictionary: the 3D ones are too small to type on. In two halves, which go either side of the screen on a phone held sideways */
-const LetterPad = ({ marks, onKey }: { marks: string; onKey: (key: string, down: boolean) => void }) => {
+const LetterPad = ({ marks, onKey }: { marks: string; onKey: OnKey }) => {
+  const thumbs = useThumbs(onKey);
   const button = (key: string, label: string, face: React.ReactNode, name: string) => (
     <button
       key={key}
       className={`computer-letter ${name}`}
       aria-label={label}
-      onPointerDown={e => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        // An iPhone has no :active here, as noMagnifier takes its touches
-        e.currentTarget.dataset.down = '';
-        onKey(key, true);
-      }}
-      onLostPointerCapture={e => {
-        delete e.currentTarget.dataset.down;
-        onKey(key, false);
-      }}
+      {...thumbs.on(key)}
     >
       {face}
     </button>
   );
   return (
-    <div ref={noMagnifier} className="computer-pad computer-letters" role="group" aria-label="Keyboard" onMouseDown={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}>
+    <div ref={thumbs.ref} className="computer-pad computer-letters" role="group" aria-label="Keyboard" onMouseDown={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}>
       {LETTER_ROWS.map((halves, row) => (
         <div key={row} className="computer-letter-row">
           {halves.map((letters, side) => (
