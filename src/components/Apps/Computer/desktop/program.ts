@@ -2,6 +2,9 @@ import type { Pen } from './pen';
 import type { KeptGame } from './solitaire';
 import type { SoundName } from './sounds';
 
+/** The computer's disk in localStorage (save.ts) */
+export const DISK_KEY = 'computer-disk-v1';
+
 export type PointerKind = 'down' | 'move' | 'up';
 /** Where a press is let go of when it is given up: a second finger came down, or the phone took it. It counts for nothing */
 export const GONE = -999;

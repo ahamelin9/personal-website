@@ -7,9 +7,6 @@ import { INKS } from './pen';
 import { readGame } from './solitaire';
 import { BOARD_GAMES, createDisk, GAMES, LEVEL_GAMES, RECENT, TIMED, type Disk, type GameId, type KeptBoard } from './program';
 
-/** Its name in localStorage */
-export const DISK_KEY = 'computer-disk-v1';
-
 const whole = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 
 const record = (v: unknown) => (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;

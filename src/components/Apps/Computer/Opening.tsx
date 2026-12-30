@@ -4,11 +4,14 @@
 // trick when poked (Alex, 2026-12-30). Building the room holds the page up at
 // times, so everything moves by `transform` and `opacity`, in Opening.css or
 // handed to the browser once at the start, which it goes on with by itself.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ANTICS, INKS, type Antic, type Frame, type Rows } from './antics';
 import { CASTS, type Character } from './desktop/cast';
+import { DISK_KEY } from './desktop/program';
+import type { Note } from './desktop/sounds';
 import type { Ink } from './desktop/pen';
 import { SCREEN_COLOURS, type CaseColourId } from './palette';
+import type { Speaker } from './speaker';
 import './Opening.css';
 
 type Fill = Ink | 'case';
@@ -99,8 +102,33 @@ const flung = (i: number): Frame[] => {
 };
 const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 
+/** Whether the computer's sound was turned off, last time: its disk isn't read yet */
+const isMuted = () => {
+  try {
+    return (JSON.parse(localStorage.getItem(DISK_KEY) ?? '{}') as { muted?: unknown } | null)?.muted === true;
+  } catch {
+    return false;
+  }
+};
+/** A speaker of its own, as the room's isn't there yet. `wake` it once the finger has lifted: a browser allows no sound before */
+const useSpeaker = () => {
+  const speaker = useRef<Speaker>(undefined);
+  useEffect(() => {
+    let closed = false;
+    if (!isMuted()) import('./speaker').then(({ createSpeaker }) => { if (!closed) speaker.current = createSpeaker(); }, () => {});
+    return () => {
+      closed = true;
+      const made = speaker.current;
+      speaker.current = undefined;
+      // The end of a trick may still be sounding
+      if (made) setTimeout(made.dispose, 1500);
+    };
+  }, []);
+  return speaker;
+};
+
 /** Whoever is on the bar, and what they brought. `pokes`: how many times they have been */
-const Performer = ({ who, act, pokes }: { who: Character; act: Antic; pokes: number }) => {
+const Performer = ({ who, act, pokes, play }: { who: Character; act: Antic; pokes: number; play: (notes: readonly Note[]) => void }) => {
   const stage = useRef<HTMLDivElement>(null), trick = useRef<Animation[]>([]);
   /** What moves all the time is on `data-part`, inside what a trick moves */
   const find = (name: string) => stage.current!.querySelector<HTMLElement>(name);
@@ -118,14 +146,15 @@ const Performer = ({ who, act, pokes }: { who: Character; act: Antic; pokes: num
   useEffect(() => {
     // One at a time: a poke in the middle of a trick is part of the fun, not another trick
     if (!pokes || trick.current.some(one => one.playState === 'running') || window.matchMedia(LESS_MOTION).matches) return;
-    const dot = size(), { ms, moves } = act.trick;
+    const dot = size(), { ms, moves, sound } = act.trick;
+    play(sound);
     trick.current = [
       ...Object.entries(moves).map(([name, frames]) => find(name === 'all' ? '[data-all]' : `[data-trick="${name}"]`)!.animate(keyframes(frames, dot), ms)),
       // What it was doing gives way, from wherever that had got to, and is come back to: a trick is written from where things are at rest
       ...Object.keys(moves).filter(name => name !== 'all').map(name => find(`[data-part="${name}"]`)!.animate([0.12, 0.88].map(offset => ({ offset, transform: REST })), ms)),
       ...[...stage.current!.querySelectorAll('[data-flung]')].map((one, i) => one.animate(keyframes(flung(i), dot), { duration: ms * 0.8, easing: 'ease-out' }))
     ];
-  }, [pokes, act]);
+  }, [pokes, act, play]);
 
   return (
     <div ref={stage} className="computer-opening-who">
@@ -150,6 +179,7 @@ const Performer = ({ who, act, pokes }: { who: Character; act: Antic; pokes: num
 /** `closing`: the room is ready behind it, and it goes like the picture on an old television */
 const Opening = ({ colour, closing }: { colour: CaseColourId; closing: boolean }) => {
   const [{ who, act, been, jobs }] = useState(cast), [pokes, setPokes] = useState(0);
+  const speaker = useSpeaker(), play = useCallback((notes: readonly Note[]) => speaker.current?.play(notes), [speaker]);
   useEffect(() => {
     try {
       localStorage.setItem(SEEN, JSON.stringify(been));
@@ -157,7 +187,7 @@ const Opening = ({ colour, closing }: { colour: CaseColourId; closing: boolean }
   }, [been]);
   return (
     // Anywhere will do: they are small, and don't keep still
-    <div className="computer-opening" data-closing={closing || undefined} onPointerDown={() => setPokes(pokes + 1)}>
+    <div className="computer-opening" data-closing={closing || undefined} onPointerDown={() => setPokes(pokes + 1)} onClick={() => speaker.current?.wake()}>
       <span className="computer-opening-status" role="status">{closing ? '' : 'Loading the computer'}</span>
       <div className="computer-opening-art" aria-hidden="true">
         <div className="computer-opening-machine">
@@ -178,7 +208,7 @@ const Opening = ({ colour, closing }: { colour: CaseColourId; closing: boolean }
         </div>
         <div className="computer-opening-stage">
           <div className="computer-opening-walk">
-            <Performer who={who} act={act} pokes={pokes} />
+            <Performer who={who} act={act} pokes={pokes} play={play} />
           </div>
           <div className="computer-opening-bar"><div className="computer-opening-fill"><div className="computer-opening-rest" /></div></div>
         </div>

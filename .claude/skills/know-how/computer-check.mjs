@@ -1094,14 +1094,20 @@ const phone = async () => {
     })`);
     t.check('while it loads, somebody is on the progress bar and it all fits', opening.who && opening.fits, JSON.stringify(opening));
     t.check('…and what moves there can go on while the page is busy: no delay, no steps, only transform and opacity', opening.moves > 10 && !opening.held.length, JSON.stringify(opening));
-    const poked = await t.ev(`new Promise(done => {
-      const up = document.querySelector('.computer-opening'), tricks = () => document.getAnimations().filter(a => a.effect.target.closest?.('.computer-opening-who') && a.effect.getComputedTiming().iterations === 1 && !a.effect.target.matches('[data-arrives]')).length;
-      const poke = () => up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-      const before = tricks();
-      poke();
-      setTimeout(() => { const once = tricks(); poke(); setTimeout(() => done({ before, once, twice: tricks() }), 80); }, 80);
-    })`);
-    t.check('poked, they do a trick, one at a time', !poked.before && poked.once > 6 && poked.twice === poked.once, JSON.stringify(poked));
+    await t.ev(`(() => { window.notes = 0; for (const k of ['OscillatorNode', 'AudioBufferSourceNode']) { const start = window[k].prototype.start; window[k].prototype.start = function (...a) { if (a[0] > 0) window.notes++; return start.apply(this, a); }; } })()`);
+    // How many tricks are going on now, in their parts
+    const tricks = () => t.ev(`document.getAnimations().filter(a => a.effect.target.closest?.('.computer-opening-who') && a.effect.getComputedTiming().iterations === 1 && !a.effect.target.matches('[data-arrives]')).length`);
+    const middle = await t.ev(`(() => { const r = document.querySelector('.computer-opening').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    // A real press: only one of those may make a sound
+    const poke = async () => { for (const type of ['mousePressed', 'mouseReleased']) await t.s('Input.dispatchMouseEvent', { type, ...middle, button: 'left', clickCount: 1 }); await sleep(80); };
+    const poked = { before: await tricks() };
+    await poke();
+    poked.once = await tricks();
+    await poke();
+    poked.twice = await tricks();
+    t.check('poked, they do a trick, one at a time', !poked.before && poked.once > 6 && poked.twice <= poked.once, JSON.stringify(poked));
+    await sleep(300);
+    t.check('…and it makes a sound', (await t.ev('window.notes')) > 1, String(await t.ev('window.notes')));
     await h.ready();
     const up = await t.ev('performance.now() - window.pressed');
     t.check('…and it is up for five seconds at the least', up >= 5000, `${Math.round(up)} ms`);

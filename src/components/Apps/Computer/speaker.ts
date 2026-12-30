@@ -10,7 +10,8 @@ import { RATE, RECORD, TEMPO, room, strike } from './music';
 export interface Speaker {
   /** Call from a press or a key: before the first one a browser allows no sound */
   wake: () => void;
-  play: (name: SoundName) => void;
+  /** One of the desktop's, or any other notes */
+  play: (sound: SoundName | readonly Note[]) => void;
   /** A piano key goes down; call what it returns when the string is to stop */
   strike: (note: number, loud: number) => () => void;
   /** Works out these strings now, while nothing else is happening, so the first press of each is on time */
@@ -57,7 +58,7 @@ export const createSpeaker = (): Speaker => {
   /** The phone took the sound away for a while. It can come back silent and say that all is well, so the next press starts a new one */
   let stale = false;
   /** Asked for by the very press that wakes it */
-  let waiting: { name: SoundName; asked: number } | undefined;
+  let waiting: { name: SoundName | readonly Note[]; asked: number } | undefined;
 
   const sound = (c: AudioContext, to: GainNode, note: Note) => {
     const start = c.currentTime + 0.005 + note.at, end = start + note.long;
@@ -207,18 +208,22 @@ export const createSpeaker = (): Speaker => {
     return !!before && c.currentTime === before.clock;
   };
 
+  let claimed = false;
   const claim = () => {
     const s = session(), type = !closed && (seated || spinning) ? 'playback' : 'auto';
+    // Another speaker's is not this one's to let go of: Opening has its own
+    if (type === 'auto' && !claimed) return;
+    claimed = type === 'playback';
     if (s && s.type !== type) s.type = type;
   };
 
-  const play = (name: SoundName) => {
+  const play = (name: SoundName | readonly Note[]) => {
     if (closed || resting) return;
     if (!context || !out || stale || context.state !== 'running') {
       waiting = { name, asked: performance.now() };
       return;
     }
-    for (const note of SOUNDS[name]) sound(context, out, note);
+    for (const note of typeof name === 'string' ? SOUNDS[name] : name) sound(context, out, note);
   };
   const catchUp = () => {
     const late = waiting;

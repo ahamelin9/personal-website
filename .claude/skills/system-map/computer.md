@@ -109,6 +109,8 @@ In `src/components/Apps/Computer/`:
     in dots. All twenty have a turn before anyone comes round again
     (`computer-opening-v1` in `localStorage`). A trick is written from where
     things are at rest: the routine gives way to it.
+  - A trick's sound is with it there. `Opening.tsx` has a speaker of its own, as
+    the room's isn't made yet, and keeps quiet if the disk says the sound is off.
   - The bar is a guess: nothing says how far along it is.
 - **Drawing.** `wake()` asks for one frame; `tick` asks for another only
   while something still has to move, and draws only if something changed. The

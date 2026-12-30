@@ -5,9 +5,9 @@
 /** One note: when it starts and how long it lasts, in seconds, and its pitch, sliding to `to` if there is one */
 export interface Note { at: number; long: number; from: number; to?: number; wave: 'square' | 'triangle' | 'sine' | 'noise'; loud: number }
 
-const beep = (from: number, long: number, loud = 0.5, at = 0, to?: number, wave: Note['wave'] = 'square'): Note => ({ at, long, from, to, wave, loud });
+export const beep = (from: number, long: number, loud = 0.5, at = 0, to?: number, wave: Note['wave'] = 'square'): Note => ({ at, long, from, to, wave, loud });
 /** Notes one after another, each so long */
-const tune = (pitches: number[], each: number, loud = 0.5, wave: Note['wave'] = 'square') => pitches.map((p, i) => beep(p, each * 0.9, loud, i * each, undefined, wave));
+export const tune = (pitches: number[], each: number, loud = 0.5, wave: Note['wave'] = 'square') => pitches.map((p, i) => beep(p, each * 0.9, loud, i * each, undefined, wave));
 
 export const SOUNDS = {
   // Starting up: a soft chord that opens out from the bottom

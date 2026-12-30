@@ -22,6 +22,15 @@ describe('what everyone gets up to while the room loads', () => {
   it('is nobody else\'s: not the words, the arrival, the routine or the trick', () => {
     for (const part of [acts.map(a => a.act.said), ...(['arrives', 'parts', 'trick'] as const).map(k => acts.map(a => JSON.stringify(a.act[k])))]) expect(new Set(part).size).toBe(everyone.length);
   });
+  it('sounds like nobody else, and is over soon after the trick is', () => {
+    expect(new Set(acts.map(a => JSON.stringify(a.act.trick.sound))).size).toBe(everyone.length);
+    for (const { name, act: { trick } } of acts) {
+      const end = Math.max(...trick.sound.map(n => n.at + n.long)) * 1000;
+      expect(end, name).toBeLessThan(trick.ms + 250);
+      expect(end, name).toBeGreaterThan(trick.ms * 0.55);
+      for (const n of trick.sound) expect(n.long > 0.02 && n.loud > 0 && n.loud <= 1 && (n.wave === 'noise' || n.from >= 45), `${name}: ${JSON.stringify(n)}`).toBe(true);
+    }
+  });
   it('has times that go from start to end', () => {
     for (const { name, act } of acts) {
       const moves: Move['frames'][] = [act.arrives.frames, ...act.parts.flatMap(p => (p.move ? [p.move.frames] : [])), ...Object.values(act.trick.moves)];
