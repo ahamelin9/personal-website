@@ -44,21 +44,45 @@ Chrome or Node, or a fault on the live site that no check saw.
 - **A check's own script** runs that check. In `computer-check.mjs` it is only
   the parts whose code changed, unless what they share did.
 - **What passed is kept** in `node_modules/.cache/check-passed.json`, against
-  what was in the changed files. Naming a check, `--all`, `--again` and `--shots` don't skip.
+  what was in the changed files, a part of Computer's at a time. Naming a check, `--all`,
+  `--again` and `--shots` don't skip.
 
 It takes `main` as sound, so don't push past a failure.
 
 ## When something new is added
 
 - **A game or program on Computer**: nothing. `desktop/` is covered.
-- **A new app**: a row in `RULES`. Until then its files run everything, which is the reminder.
+- **A new app, or a new folder in `src`**: a row in `RULES`. Until then its files run
+  everything, and a test fails.
 - **A new check script**: its name in `CHECKS`, and a row. A test fails until it is there.
 - **A new part of Computer's check**: its name in `PARTS`, and in `parts` at the end
   of the script.
 - **Something that loads others by itself** (as `scene.ts` does): in `LOADERS`, only if
   its own rule covers it.
+- **Anything new**: `npm run check -- --why` before running it. More than you'd expect
+  means a file other apps use, or a row that is missing.
 - **Prove the picking after changing it**: break a file on purpose, see that
   `npm run check` fails, and put it back.
+
+## What keeps it this way
+
+Alex asked (2026-12-30) that new things don't wear this down. Notes can be missed, so
+most of it is watched. **When one of these speaks up, mend the cause: don't loosen the test, raise
+the limit, or go back to `--all`.**
+
+| What would wear it down | What says so |
+|---|---|
+| A new app or folder that no rule names, so it runs everything | `check-map.test.mjs`, "has a row for every app and folder" |
+| A moved or renamed file that a rule or `LOADERS` still names | the same, "has no row, and no loader" |
+| An import it can't follow (a path that isn't relative, an alias, `import.meta.glob` into another folder): it would **miss** a check | the same, "can follow every import" |
+| An app tangled up with others, so a change to it runs a lot | the same, "runs four checks at most" |
+| A check script, or a part of Computer's, that nothing runs | the same |
+| A check that has grown long | `slow:` under the summary, over `SLOW` in `check.mjs` |
+| A check that fails now and then | `unsteady:` under the summary: it failed and then passed with the same files |
+
+What nothing can watch: two apps that share something with no import between them, such as a
+`localStorage` key, an event on `window`, or a global CSS class. Share through a file that both import
+(as `contexts/storage.ts`), and the picking sees it.
 
 ## Where a check belongs
 
@@ -98,6 +122,7 @@ In a cloud session with four cores, 2026-12-30:
 |---|---|---|
 | One of Computer's games | 239 s, then 448 s for `--all` before the push | 97 s |
 | Something all of Computer uses | 239 s, then the same 448 s | 194 s |
+| Something the whole site shares (`--all`) | 448 s | 384 s |
 | Nothing since it last passed | the same again | 13 s |
 
 On Alex's Mac everything takes about a third of that.

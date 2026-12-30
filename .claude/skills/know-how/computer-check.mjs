@@ -55,11 +55,25 @@
 //
 //   node .claude/skills/know-how/computer-check.mjs http://127.0.0.1:5199 [outDir] [--part room,phone]
 import { writeFileSync } from 'node:fs';
-import { launch, sleep } from './cdp.mjs';
+import { launch as open, sleep } from './cdp.mjs';
 
 const [appUrl = 'http://127.0.0.1:5199', outDir] = process.argv.slice(2);
 // A computer with no graphics card (a cloud one) draws WebGL in software, which Chrome wants asked for
 const chromeArgs = ['--enable-unsafe-swiftshader'];
+/** Each part opens one browser, first thing. How each part did and how long it took is said at its end, for check.mjs */
+let starting;
+const launch = async (...args) => {
+  const part = starting, began = Date.now(), t = await open(...args), { finish } = t;
+  let ok = true;
+  const { check } = t;
+  t.check = (name, passed, detail) => { ok &&= !!passed; check(name, passed, detail); };
+  t.finish = (...a) => {
+    ok = finish(...a) && ok;
+    console.log(`PART ${part} ${ok ? 'ok' : 'failed'} ${Math.round((Date.now() - began) / 1000)}s`);
+    return ok;
+  };
+  return t;
+};
 const APP = '.window:not(.window-hidden) .computer-app';
 const STAGE = `document.querySelector('${APP} .computer-stage')`;
 
@@ -1535,7 +1549,7 @@ const wii = async () => {
 };
 
 // `--part room,phone` runs only those. Four at a time, the longest first: each is a Chrome drawing in 3D, and with
-// other checks running too, all nine at once is more than the computer can take
-const parts = { room, inside, music, outside, phone, games, deskMouse, wii, swipes, again }, named = process.argv.indexOf('--part');
+// other checks running too, all of them at once is more than the computer can take
+const parts = { room, music, swipes, inside, phone, outside, again, games, wii, deskMouse }, named = process.argv.indexOf('--part');
 const queue = named > 0 ? process.argv[named + 1].split(',') : Object.keys(parts);
-await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await parts[queue.shift()](); }));
+await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await parts[(starting = queue.shift())](); }));

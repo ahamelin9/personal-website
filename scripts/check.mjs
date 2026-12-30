@@ -86,8 +86,9 @@ else if (!fast) picks = pick();
 
 // What passed before, with the same files as now, needn't run again. Asked for by name, or with --all, it does
 const PASSED = 'node_modules/.cache/check-passed.json';
-let passed = {};
-try { passed = JSON.parse(readFileSync(PASSED, 'utf8')); } catch { /* nothing yet */ }
+/** Check to print, for those that passed; and for those that failed, to tell one that now and then does with nothing changed */
+let passed = {}, failing = {};
+try { ({ passed = {}, failing = {} } = JSON.parse(readFileSync(PASSED, 'utf8'))); } catch { /* nothing yet */ }
 const printOf = (files) => {
   const hash = createHash('sha256').update(base);
   for (const file of [...files.keys()].sort()) hash.update(`\n${file}\n`).update(existsSync(file) ? readFileSync(file) : 'gone');
@@ -105,7 +106,7 @@ if (flag('--why')) {
   process.exit(0);
 }
 const wanted = [...picks.keys()].filter(check => !done.includes(check));
-const partsOf = (check) => wanted.filter(w => w.startsWith(`${check}:`)).map(w => w.split(':')[1]);
+const partsOf = (check) => PARTS.filter(part => wanted.includes(`${check}:${part}`));
 const browser = CHECKS.filter(c => wanted.some(w => w.split(':')[0] === c));
 const short = (check) => { const parts = partsOf(check); return check.replace(/-check$/, '') + (parts.length && parts.length < PARTS.length ? ` [${parts.join(' ')}]` : ''); };
 
@@ -165,19 +166,32 @@ const runQueue = () => new Promise(resolve => {
 });
 const [fastResults] = await Promise.all([Promise.all(fastJobs), runQueue()]);
 stopSpare();
+/** Seconds one check, or one part of Computer's, may take before the summary says so. In a cloud session the longest, the room, takes about 140 */
+const SLOW = 180;
+const slow = [], unsteady = [];
 if (browserResults.length && !live && !record) {
   for (const r of browserResults) {
     if (r.ok && (!partsOf(r.label).length || partsOf(r.label).length === PARTS.length)) times[r.label] = r.ms;
+    // Computer's check says how each of its parts did, so one that fails doesn't have the others run again
+    const said = Object.fromEntries([...r.out.matchAll(/^PART (\w+) (ok|failed) (\d+)s$/gm)].map(([, part, how, took]) => [`${r.label}:${part}`, { ok: how === 'ok', took: Number(took) }]));
     for (const check of wanted.filter(w => w.split(':')[0] === r.label)) {
-      if (r.ok && prints.has(check)) passed[check] = prints.get(check);
-      // One that fails has to run until it passes, even if the files go back to what they were
-      else if (!r.ok) delete passed[check];
+      const { ok, took } = check.includes(':') ? said[check] ?? { ok: false, took: 0 } : { ok: r.ok, took: r.ms / 1000 }, print = prints.get(check);
+      if (took > SLOW) slow.push(`${check.replace('-check', '')} ${Math.round(took)}s`);
+      if (ok && print) {
+        if (failing[check] === print) unsteady.push(check.replace('-check', ''));
+        passed[check] = print;
+        delete failing[check];
+      } else if (!ok) {
+        // It has to run until it passes, even if the files go back to what they were
+        delete passed[check];
+        if (print) failing[check] = print;
+      }
     }
   }
   try {
     mkdirSync(dirname(TIMES), { recursive: true });
     writeFileSync(TIMES, JSON.stringify(times));
-    writeFileSync(PASSED, JSON.stringify(passed));
+    writeFileSync(PASSED, JSON.stringify({ passed, failing }));
   } catch { /* only the order is lost, and what needn't run again */ }
 }
 
@@ -195,6 +209,8 @@ if (done.length) parts.push(`${done.length} passed already with these same files
 const filledIn = browserResults.filter(r => /^note: .*fetched (it )?live once/m.test(r.out)).map(r => r.label);
 if (filledIn.length) parts.push(`some canned replies were missing, so ${filledIn.join(', ')} fetched them live once and saved them`);
 console.log(`check: ${failed.length ? 'FAILED' : 'ok'}: ${parts.join('; ')} in ${secs(Date.now() - started)}`);
+if (unsteady.length) console.log(`unsteady: ${unsteady.join(', ')} failed before with these very files, and passes now. Find out why before going on (know-how, picking-checks.md)`);
+if (slow.length) console.log(`slow: ${slow.join(', ')}. Trim or split it (know-how, picking-checks.md)`);
 for (const r of failed) {
   console.log(`\n✗ ${r.label} (${secs(r.ms)}), full log: ${join(logDir, `${r.label}.log`)}`);
   const fails = failLines(r.out);

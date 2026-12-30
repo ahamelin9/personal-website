@@ -9,8 +9,8 @@
 import { dirname, join, normalize } from 'node:path/posix';
 
 export const KNOW_HOW = '.claude/skills/know-how';
-/** Computer's parts: the `parts` at the end of computer-check.mjs */
-export const PARTS = ['room', 'inside', 'music', 'outside', 'phone', 'games', 'deskMouse', 'wii', 'swipes', 'again'];
+/** Computer's parts, the longest first, as in the `parts` at the end of computer-check.mjs */
+export const PARTS = ['room', 'music', 'swipes', 'inside', 'phone', 'outside', 'again', 'games', 'wii', 'deskMouse'];
 const computer = (...parts) => parts.map(p => `computer-check:${p}`);
 const COMPUTER = computer(...PARTS);
 export const CHECKS = ['smoke-check', 'window-check', 'app-check', 'minimize-check', 'apple-menu-check', 'preferences-check', 'dark-mode-check', 'nasa-check',
@@ -21,7 +21,7 @@ export const ALL = [...CHECKS.filter(c => c !== 'computer-check'), ...COMPUTER];
 const SHELL = ['smoke-check', 'window-check', 'minimize-check', 'apple-menu-check'], WII = ['wii-check', 'wii-settings-check'];
 const APP = 'src/components/Apps/';
 // The first match wins
-const RULES = [
+export const RULES = [
   // No browser check looks at these: the unit tests, types and lint do, or nothing here can
   [/\.test\.[cm]?[jt]sx?$|\.md$|\.d\.ts$/, []],
   [/^(scripts|backend|\.github)\/|^functions\/api\/[^/]+\.js$|^(eslint\.config\.js|wrangler\.toml|\.gitignore|\.nvmrc)$/, []],
@@ -61,18 +61,21 @@ export const rulesFor = (file) => (RULES.find(([re]) => re.test(file)) ?? [null,
 // These load whole apps, the whole site, or all of Computer's parts (its speaker plays any sound it is handed). What they
 // load doesn't change them: going on up through them would pick everything every time. A change to one of these
 // itself is still checked, by its rule, and so is one to what Computer's use from outside Computer
-const LOADERS = new Set([`${APP}launch.tsx`, 'src/components/OS/Shell.tsx', 'src/components/Desktop/Desktop.tsx', 'src/App.tsx', 'src/main.tsx']);
-const OWN_LOADERS = new Set(['desktop/desktop.ts', 'scene.ts', 'speaker.ts', 'Computer.tsx'].map(f => `${APP}Computer/${f}`));
+export const LOADERS = new Set([`${APP}launch.tsx`, 'src/components/OS/Shell.tsx', 'src/components/Desktop/Desktop.tsx', 'src/App.tsx', 'src/main.tsx']);
+export const OWN_LOADERS = new Set(['desktop/desktop.ts', 'scene.ts', 'speaker.ts', 'Computer.tsx'].map(f => `${APP}Computer/${f}`));
 const stops = (from, up) => LOADERS.has(up) || (OWN_LOADERS.has(up) && from.startsWith(`${APP}Computer/`));
 
-/** Who imports each file: `read(file)` is its text. Types alone don't count, as they are gone in the browser */
+/** What a file's text imports, but for types alone, which are gone in the browser */
+export const importsIn = (text) => [...text.matchAll(/(?:import|export)\s+(type\s)?(?:[^'";]*?\sfrom\s+)?['"]([^'"\n]+)['"]|import\s*\(\s*['"]([^'"\n]+)['"]|@import\s+(?:url\()?['"]([^'"\n]+)['"]/g)].filter(m => !m[1]).map(m => m[2] ?? m[3] ?? m[4]);
+/** The file an import means, if it is one of these */
+export const fileFor = (from, spec, all) => ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map(end => normalize(join(dirname(from), spec)) + end).find(p => all.has(p));
+/** Who imports each file: `read(file)` is its text */
 export const importersOf = (files, read) => {
   const all = new Set(files), by = new Map();
   for (const file of files) {
     if (!/\.(tsx?|css)$/.test(file) || /\.test\./.test(file)) continue;
-    for (const [, type, spec] of read(file).matchAll(/(?:import|export)\s+(type\s)?(?:[^'";]*?\sfrom\s+)?['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]|@import\s+(?:url\()?['"](\.[^'"]+)['"]/g).map(m => [m[0], m[1], m[2] ?? m[3] ?? m[4]])) {
-      if (type) continue;
-      const path = normalize(join(dirname(file), spec)), to = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map(end => path + end).find(p => all.has(p));
+    for (const spec of importsIn(read(file)).filter(spec => spec.startsWith('.'))) {
+      const to = fileFor(file, spec, all);
       if (to) by.set(to, (by.get(to) ?? new Set()).add(file));
     }
   }

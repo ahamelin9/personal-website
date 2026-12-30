@@ -99,6 +99,8 @@ prompt names it):
 1. **Checks.** Run the checks in CLAUDE.md's **Running and checking**
    table, plus a browser check (know-how, `checking.md`) for anything you can
    see. Say which ran and what they gave. Say plainly what didn't run.
+   If a summary said `slow:` or `unsteady:`, mend that now, not next time
+   (know-how, `picking-checks.md`).
 2. **Learnings.** Go back through the session and route each one with the
    table above. Look for these in particular:
    - Alex's corrections, and anything Alex said "from now on" about;

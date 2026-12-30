@@ -46,7 +46,8 @@ It lives in `scripts/check.mjs`. How it stays lean:
   page's clock starts at the time of the recording, so "today" matches the
   replies. A check falls back on the other checks' replies, and a request
   none of them has is fetched live once and saved to that check's file (the
-  summary says so; commit the file with the change). Live probes of each
+  summary says so; commit the file with the change). It does so for either port:
+  until 2026-12-30 the spare server's runs missed what the usual one's had saved. Live probes of each
   service are `npm run probe` (the `apis` skill).
 - **The same layout every run.** Windows open at random spots, so
   `launch` seeds `Math.random`. A step that failed one run in three

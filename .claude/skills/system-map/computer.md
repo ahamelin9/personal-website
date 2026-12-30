@@ -270,6 +270,8 @@ true of it (Alex, 2026-12-28).
 4. Look at it with `computer-pictures.mjs`, and write it a player in
    `computer-bots.mjs`. A game also goes by name in the README, Finder's note (`finderFiles.ts`) and `computer-games.md`;
    `desktop.test.ts` fails until it does.
+5. Its rules, levels and what a tap does go in unit tests; at most one browser check, for real
+   touches. The picking of checks needs nothing (know-how, `picking-checks.md`).
 
 ## 6. Rules to keep
 

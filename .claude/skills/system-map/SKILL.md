@@ -219,6 +219,9 @@ Spotify doesn't accept `localhost` redirect URIs, which is why dev runs on
 9. It is a Wii channel with no change (the icon banner). For a banner of
    its own, add one in `OS/Wii/banners/` ([`themes.md`](themes.md),
    section 3). Check it opens full screen under the Wii, on a phone too.
+10. Give its folder a row in `RULES` (`scripts/check-map.mjs`), so that a change to it
+    runs its checks and not the whole site's; a test fails until there is one
+    (know-how, `picking-checks.md`).
 
 ## 9. Known rough edges
 

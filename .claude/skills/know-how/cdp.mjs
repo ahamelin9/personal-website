@@ -35,6 +35,11 @@ export const FAKE_CAMERA = ['--use-fake-device-for-media-stream', '--use-fake-ui
 
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
+// The site's own /api/planes is saved as if from the usual dev server: on the spare one's port, a check found none of
+// what the other had saved, and asked the live service
+const USUAL = '//127.0.0.1:5173/';
+const anyPort = (text) => text.replace(/\/\/127\.0\.0\.1:\d+\//, USUAL);
+
 // ---- Canned replies
 // Every reply from an outside host is saved per check script in
 // fixtures/<script>.json.gz: { recordedAt, replies: { "GET url": [reply, …] } }.
@@ -62,7 +67,11 @@ let store = { recordedAt: null, replies: {} };
 // replies an app can ask for something its own (slower) recording never did
 let shared = {};
 if (MODE === 'replay') {
-  const read = (f) => JSON.parse(gunzipSync(readFileSync(join(FIXTURES, f))).toString());
+  const read = (f) => {
+    const { replies, ...rest } = JSON.parse(gunzipSync(readFileSync(join(FIXTURES, f))).toString());
+    // Saved under either port, and the usual one's where there are both
+    return { ...rest, replies: Object.fromEntries(Object.entries(replies).sort(([a], [b]) => a.includes(USUAL) - b.includes(USUAL)).map(([key, list]) => [anyPort(key), list])) };
+  };
   if (existsSync(fixtureFile)) store = read(`${fixtureName}.json.gz`);
   if (existsSync(FIXTURES)) for (const f of readdirSync(FIXTURES)) {
     if (!f.endsWith('.json.gz') || f === `${fixtureName}.json.gz`) continue;
@@ -85,7 +94,7 @@ const saveStore = () => {
 // Bodies are kept as text when they are text (far smaller once gzipped)
 const isText = (type = '') => /json|text|javascript|xml|html/.test(type);
 const bodyOf = (r) => r.text !== undefined ? Buffer.from(r.text).toString('base64') : (r.body ?? '');
-const keyOf = (method, url, postData) => `${method} ${url}${postData ? ` ${postData}` : ''}`;
+const keyOf = (method, url, postData) => `${method} ${anyPort(url)}${postData ? ` ${postData}` : ''}`;
 /** Adds a reply to the store, keeping the longest sequence any one browser saw */
 const remember = (seen, key, reply) => {
   const n = seen.get(key) ?? 0;
@@ -459,6 +468,7 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
     check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
     console.log(`\n${results.filter(Boolean).length}/${results.length} checks passed`);
     if (results.includes(false)) process.exitCode = 1;
+    return !results.includes(false);
   };
   /** Closes Chrome. Recording, it first waits for replies still downloading, then saves them. */
   const close = async () => {
