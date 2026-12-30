@@ -648,14 +648,15 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
             if (far) for (let i = 1; i <= 3 + part * 9; i++) pen.rect(Math.round(ball.x + (vx / far) * i * 8) - 1, Math.round(ball.y + (vy / far) * i * 8) - 1, 2, 2, part > 0.75 ? 'red' : part > 0.4 ? 'orange' : world.aim);
             if (pull && far) for (let i = 1; i < 4; i++) pen.rect(Math.round(ball.x + (aim.dx * i) / 5), Math.round(ball.y + (aim.dy * i) / 5), 1, 1, 'black');
           }
-          if (game.state !== 'in' && game.state !== 'over') {
-            const up = game.held ? 5 : 0;
-            disc(pen, ball.x + 0.5, ball.y + 0.5 - up, BALL + 1, 'black');
-            disc(pen, ball.x, ball.y - up, BALL, match ? PLAYERS[match.turn] : world.ball);
-          }
           pen.rect(cx, cy - 20, 1, 20, world.aim);
           pen.sprite(['xxx....', 'xxxxx..', 'xxxxxxx', 'xxxxx..', 'xxx....'], cx + 1, cy - 20, { x: 'red' });
           drawGhosts(pen, game, world);
+          if (game.state !== 'in' && game.state !== 'over') {
+            // Held, it is over the ghost's head, to be seen
+            const up = game.held ? 14 : 0;
+            disc(pen, ball.x + 0.5, ball.y + 0.5 - up, BALL + 1, 'black');
+            disc(pen, ball.x, ball.y - up, BALL, match ? PLAYERS[match.turn] : world.ball);
+          }
           if (game.wet) pen.middle(world.lost, ball.x, ball.y - 16, world.aim, true);
           else if (game.thrown) pen.middle(world.caught!, game.from.x, game.from.y - 18, world.aim, true);
         });
