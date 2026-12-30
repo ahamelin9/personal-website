@@ -37,10 +37,12 @@ short however much the list grows.
 | Computer's games slow down after a while, or to time a change to its room | [Why did its games slow down?](computer-checks.md#why-did-computers-games-slow-down) |
 | Change how hard one of Computer's games is, or see a level without playing to it | `system-map` skill, `computer-games.md`, section 4 |
 | Two screenshots of the same thing differ by a few pixels along a window's bottom edge, or by one shade over a gradient | [Does Computer still work?](computer-checks.md#does-computer-still-work), lessons |
-| Check minimize: apps keep their state, the Dock's tiles and triangles, Dock clicks, the Scale effect, the window buttons, the phone | [Does minimize still work?](shell-checks.md#does-minimize-still-work) |
+| Check minimize: apps keep their state, the Dock's tiles and triangles, Dock clicks, the Dock hiding, the Scale effect, the window buttons, the phone | [Does minimize still work?](shell-checks.md#does-minimize-still-work) |
 | A playing `<audio>` barely moves in headless Chrome, Music has no `<audio>`, a check comes out dark, or a double-click never arrives | [Does minimize still work?](shell-checks.md#does-minimize-still-work), lessons |
 | Check the Wii theme: choosing it, the HOME Menu, the grid with mouse, keys and touch, channels full screen, state kept, back to the Mac, reloads, dark, the phone | [Does the Wii theme still work?](shell-checks.md#does-the-wii-theme-still-work) |
 | Check the Wii's Settings: the list and its pages (arrows, keys, a swipe), each setting's page, Back and the focus, Restore Defaults, dark, a phone upright and on its side | [Does the Wii's Settings still work?](shell-checks.md#does-the-wiis-settings-still-work) |
+| A check counts requests and misses ones the page did make | [Proving a change in a real browser](checking.md#proving-a-change-in-a-real-browser), its end |
+| Something that opens on hover closes again on the click that follows | [Does minimize still work?](shell-checks.md#does-minimize-still-work), lessons |
 | A finger slide in a check lights nothing past the first touch, or closing a menu on pointerdown leaves the focus on `<body>` or presses what was behind it | [Does the Wii theme still work?](shell-checks.md#does-the-wii-theme-still-work), lessons |
 | A highlight or colour looks missing in a screenshot | [Does the Apple menu still work?](shell-checks.md#does-the-apple-menu-still-work), lessons |
 | Find text too faint to read, in dark or light; what's left over | [Is any text too faint to read?](checking.md#is-any-text-too-faint-to-read) |

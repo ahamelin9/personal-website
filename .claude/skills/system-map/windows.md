@@ -183,6 +183,8 @@ out in `dockItems.ts`, pure and tested.
   Dock, are choices, off to start and remembered (2026-12-29).
 - **The Dock's tab takes a tap, not a swipe up**: on an iPhone that swipe
   goes home (2026-12-29).
+- **An idea, not built:** on a phone, a double-tap on the title bar could
+  maximize instead of minimize (offered 2026-12-30).
 - **Minimized windows go under the Dock** as they shrink, so they seem to go
   into it.
 

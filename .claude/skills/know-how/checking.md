@@ -183,6 +183,13 @@ Lessons from writing these:
   `launch` sets the viewport directly; under 500 wide it also acts as a touch
   phone. Pass the real phone width (390).
 
+**A check counts requests and finds none, though the page plainly got its
+data** (2026-12-30, NASA's "loads 20 more", `+20` yet failing): Chrome's
+`performance.getEntriesByType('resource')` keeps only a page's first 250, and
+in dev the site's own modules are about 180 of them. `launch` in `cdp.mjs`
+now raises it to 5000; a script of your own needs
+`performance.setResourceTimingBufferSize` too.
+
 ## Does every app still open?
 
 *2026-11-15*

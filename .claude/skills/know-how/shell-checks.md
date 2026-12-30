@@ -170,6 +170,12 @@ Lessons from writing it:
   the title bar's `onDoubleClick` never runs. Send it as two press and
   release pairs, `clickCount` 1 then 2.
 
+- **Something that opens on hover also gets the click that follows.** The
+  hidden Dock's tab brings the Dock up as the mouse arrives, so the click
+  then landed where the tab had been, counted as a press elsewhere and put
+  it away again. `Dock.tsx` ignores a press in that strip. The first check
+  missed it by moving and clicking in one go: move, wait, then click
+  (2026-12-30).
 - **"Minimizing shrinks it (part-way at 120ms)" can miss once under load.**
   On 2026-12-06, with all twelve checks running against the dev server on
   5173, the Scale effect hadn't begun at 120ms (1.00); `npm run check --
