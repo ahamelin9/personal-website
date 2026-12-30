@@ -175,7 +175,7 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
   // Chrome picks a free port and writes it to DevToolsActivePort, so checks
   // running side by side never collide
   let version;
-  for (let i = 0; i < 100 && !version; i++) {
+  for (let i = 0; i < 100 * PATIENCE && !version; i++) {
     try {
       const port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
       version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();

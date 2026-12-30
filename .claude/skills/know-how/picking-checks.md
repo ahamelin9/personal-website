@@ -94,7 +94,7 @@ what the picking could miss (Alex, 2026-12-30). It is free, as the repo is publi
   check is in one of them by itself.
 - **What fails is run again**, and only what fails twice opens an issue, "The weekly
   check found something broken", given to Alex. There is only ever one, and it closes by itself when a
-  week passes.
+  week passes. What fails only once is a warning on the run.
 - **Asked to look at it**: read the issue, then the run's `logs`. It uses GitHub's newest Chrome,
   so when nothing here changed, suspect that first. Once mended, start the run by hand to close the issue.
 - **By hand**: the repo's Actions tab, Weekly check, Run workflow. `pretend` tries the issue
@@ -121,14 +121,20 @@ unit tests' work.
 - **Look where the time goes first**: `--times`, or `CHECK_TIMES=1` on one script.
   Computer's longest part was half spent opening it ten times, waiting each time for a loading
   screen that stays five seconds.
-- **Draw no more than is looked at.** A phone's three dots to a pixel only matter to a
-  picture (`SHARP`); without a graphics card they take many times the work.
+- **Draw no more than is looked at.** Without a graphics card, a quarter of the dots takes half
+  the time (`SHARP`). Not where two pictures are compared (`COMPARES`): a window that opened one
+  pixel along looked like a lost note.
 - **A long part holds up the rest.** Split one that is over a minute or so, where it opens the app
   afresh anyway.
 - **A check that fails now and then is broken**: find out why, don't run it again and
   move on. Mostly it asks how things are now, when a busy page may be seconds late. Have the
   page itself note a thing as it happens, and wait for the note. The loading screen's trick
   was over before it was looked for.
+- **Waiting longer for something costs nothing when it comes**, so be generous. Computer's clock
+  moves a twentieth of a second a picture at most: where 3D is drawn slowly, as on GitHub, all that
+  moves takes several times as long, and `waitFor` waits four times as long there (`PATIENCE`).
+- **A unit test with chance in it** takes a seed. Without one, Frogger's failed one time in six,
+  and it was right: a tree could stand in front of where you set off.
 - **Waiting for a long check**: start it in the background with its output in a file, and do
   the notes meanwhile. Run one at a time.
 
@@ -139,8 +145,8 @@ In a cloud session with four cores, 2026-12-30:
 | What changed | Before | Now |
 |---|---|---|
 | One of Computer's games | 239 s, then 448 s for `--all` before the push | 97 s |
-| Something all of Computer uses | 239 s, then the same 448 s | 194 s |
-| Something the whole site shares (`--all`) | 448 s | 384 s |
+| Something all of Computer uses | 239 s, then the same 448 s | 159 s |
+| Something the whole site shares (`--all`) | 448 s | 345 s |
 | Nothing since it last passed | the same again | 13 s |
 
 On Alex's Mac everything takes about a third of that.

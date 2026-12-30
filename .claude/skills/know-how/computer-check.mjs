@@ -63,10 +63,11 @@ const chromeArgs = ['--enable-unsafe-swiftshader'];
 /** Each part opens one browser, first thing. How each part did and how long it took is said at its end, for check.mjs */
 let starting;
 /** How many dots to a pixel: a phone's three only for a picture somebody will look at. Without a graphics card a quarter
- *  of the dots takes half the time, and a finger or mouse lands the same */
-const SHARP = process.env.CHECK_SHOTS === '1' ? 3 : 0.5;
+ *  of the dots takes half the time, and a finger or mouse lands the same. Parts that compare pictures need whole ones: a
+ *  window that opens a pixel along looks different at half */
+const SHARP = process.env.CHECK_SHOTS === '1' ? 3 : 0.5, WHOLE = Math.max(1, SHARP), COMPARES = ['inside', 'outside', 'music', 'phone'];
 const launch = async (app, dir, options) => {
-  const part = starting, began = Date.now(), t = await open(app, dir, { sharp: Math.min(1, SHARP), ...options }), { finish } = t;
+  const part = starting, began = Date.now(), t = await open(app, dir, { sharp: COMPARES.includes(part) ? 1 : Math.min(1, SHARP), ...options }), { finish } = t;
   let ok = true;
   const { check } = t;
   t.check = (name, passed, detail) => { ok &&= !!passed; check(name, passed, detail); };
@@ -745,7 +746,7 @@ const music = async () => {
     t.check('a tune found is still there after the page loads again', /The Test Card/.test(await label()), await label());
 
     // ---- A phone, upright and then sideways
-    await t.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: SHARP, mobile: true });
+    await t.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: WHOLE, mobile: true });
     await t.s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await t.settle();
     await checkFits(t, h, 'phone, at the piano');
@@ -793,7 +794,7 @@ const music = async () => {
 
     // An iPhone with Safari's own bars up: the piano's toolbar is taller sideways, which once turned it back, and so on, 30 times a second
     for (const [width, height] of [[375, 610], [393, 640], [393, 660], [402, 670], [430, 690]]) {
-      await t.s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: SHARP, mobile: true });
+      await t.s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: WHOLE, mobile: true });
       await sleep(400);
       const rows = await t.ev(`new Set([...document.querySelectorAll('${APP} .computer-toolbar .computer-tool')].filter(b => b.offsetWidth).map(b => Math.round(b.getBoundingClientRect().top))).size`);
       t.check(`phone ${width}x${height}: the piano's buttons are on one row`, rows === 1, `${rows}`);
@@ -804,7 +805,7 @@ const music = async () => {
       await sleep(300);
     }
     await h.button(' Play sideways');
-    await t.s('Emulation.setDeviceMetricsOverride', { width: 844, height: 340, deviceScaleFactor: SHARP, mobile: true });
+    await t.s('Emulation.setDeviceMetricsOverride', { width: 844, height: 340, deviceScaleFactor: WHOLE, mobile: true });
     await sleep(500);
     t.check('phone: turning the phone itself puts the piano upright', !(await t.ev(`${STAGE}.hasAttribute('data-sideways')`)));
   } catch (e) { t.check('music script', false, e.message); }
@@ -989,7 +990,7 @@ const inside = async () => {
     await h.ready();
     await h.sit();
     await h.program('Note Pad');
-    t.check('a note is still there after the app is closed', (await h.same(note, await h.picture())));
+    t.check('a note is still there after the app is closed', await h.same(note, await h.picture(), 'note'));
     await h.tapKey('Backspace', 'Backspace');
     t.check('…and it was really a note', !(await h.same(note, await h.picture())));
     await h.game('bricks');
@@ -1266,7 +1267,7 @@ const phone = async () => {
 
     // ---- A phone (opened wide for the checks above, then the screen shrinks)
     await t.ev(`document.querySelector('.window-maximize').click()`);
-    await t.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: SHARP, mobile: true });
+    await t.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: WHOLE, mobile: true });
     await t.s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
     await t.settle();
     await h.button('Reset');
@@ -1363,7 +1364,7 @@ const phone = async () => {
     await touch('touchEnd');
     const now = await h.arrow();
     t.check('phone: the mouse under the screen moves the arrow, still sitting', now[0] < was[0] && now[1] > was[1] && (await h.seated()), `${was} to ${now}`);
-    await t.s('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: SHARP, mobile: true });
+    await t.s('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: WHOLE, mobile: true });
     await t.settle();
     await tapIcon(1);
     await t.settle();
