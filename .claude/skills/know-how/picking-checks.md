@@ -84,6 +84,21 @@ What nothing can watch: two apps that share something with no import between the
 `localStorage` key, an event on `window`, or a global CSS class. Share through a file that both import
 (as `contexts/storage.ts`), and the picking sees it.
 
+## The weekly run
+
+`.github/workflows/weekly-check.yml` runs everything on GitHub on Sundays, 08:41 UTC, for
+what the picking could miss (Alex, 2026-12-30). It is free, as the repo is public, and nobody has to look at it:
+
+- **What fails is run again**, and only what fails twice opens an issue, "The weekly
+  check found something broken", given to Alex. There is only ever one, and it closes by itself when a
+  week passes.
+- **Asked to look at it**: read the issue, then the run's `logs`. It uses GitHub's newest Chrome,
+  so when nothing here changed, suspect that first. Once mended, start the run by hand to close the issue.
+- **By hand**: the repo's Actions tab, Weekly check, Run workflow. `pretend` tries the issue
+  without the checks.
+- **It keeps itself on**: GitHub stops a public repo's schedules after 60 quiet days, so each
+  run asks for this one and New Species' to stay on.
+
 ## Where a check belongs
 
 The cheapest place that can catch it:
