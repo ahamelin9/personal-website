@@ -3,7 +3,7 @@
 // its levels (Alex, 2026-12-30). Mini Golf's is worlds.ts, Frogger's in
 // frogger.ts. It scrolls by a finger, by its arrows or by keys.
 import { textWidth } from './font';
-import { drawTile, TICK, type Picker } from './levels';
+import { drawTile, LOCK, TICK, type Picker } from './levels';
 import type { Pen } from './pen';
 
 /** A picture of a world */
@@ -21,7 +21,8 @@ const ACROSS = 5;
 export interface WorldList {
   wide: number;
   high: number;
-  worlds: readonly { name: string; about: string; scene: (pen: Pen) => void }[];
+  /** `locked`: all of it is still to be bought */
+  worlds: readonly { name: string; about: string; scene: (pen: Pen) => void; locked?: boolean }[];
   /** How many levels to a world */
   each: number;
   /** What they are called: "holes" */
@@ -102,12 +103,13 @@ export const createWorldList = ({ wide, high, worlds, each, things, at, isOpen, 
     return false;
   };
   const drawWorld = (pen: Pen, world: number, y: number, pressed: boolean) => {
-    const { name, about, scene } = worlds[world], done = doneIn(world);
+    const { name, about, scene, locked } = worlds[world], done = doneIn(world);
     pen.box(2, y, wide - 9, ROW - 1, pressed ? 'silver' : 'mist', pressed);
     if (marked.world === world && !marked.hole) pen.frame(2, y, wide - 9, ROW - 1, 'purple');
     pen.frame(4, y + 2, PICTURE.w + 2, PICTURE.h + 1, 'black');
     pen.within(5, y + 3, PICTURE.w, PICTURE.h - 1, scene);
     pen.text(name, 64, y + 5, 'black', true);
+    if (locked) pen.sprite(LOCK, 64 + textWidth(name, true) + 6, y + 5, { x: 'slate' });
     pen.text(about, 64, y + 16, 'slate');
     if (done === each) pen.sprite(TICK, 64, y + 28, { x: 'green' });
     const said = done === each ? `All ${each} ${things}` : `${done} of ${each} ${things}`, left = done === each ? 74 : 64;

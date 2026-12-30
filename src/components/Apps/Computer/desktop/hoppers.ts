@@ -1,7 +1,7 @@
 // How Frogger looks: who hops, the creature of each world, its ground, its
 // traffic and what floats, all drawn dot by dot for it. A square is 14 dots.
 // crossings.ts says what goes where. Pure but for the pen.
-import { DIVE, dived, isSolid, isStirring, POND, signalOf, thingsIn, TRAIN, WORLDS, type Row, type Thing } from './crossings';
+import { DIVE, dived, GATE, gateLeft, isCharging, isLit, isSolid, isStirring, POND, signalOf, thingsIn, TRAIN, WORLDS, type Row, type Thing } from './crossings';
 import type { Ink, Pen } from './pen';
 import { disc } from './shapes';
 import type { SoundName } from './sounds';
@@ -18,27 +18,44 @@ const flipped = (rows: Rows) => {
   return back;
 };
 
-// ---- Who hops. Each but the frog is won by finishing a world, in the worlds' order (Alex)
-export interface Hopper { name: string; key: Key; rows: Rows; hop: SoundName; cheer: SoundName }
+/** With a dark edge all round, a dot larger each way */
+const outlined = (rows: Rows): Rows => {
+  const at = (x: number, y: number) => (rows[y]?.[x] ?? '.') !== '.';
+  return Array.from({ length: rows.length + 2 }, (_, y) => Array.from({ length: rows[0].length + 2 }, (_, x) => (at(x - 1, y - 1) ? rows[y - 1][x - 1] : at(x - 2, y - 1) || at(x, y - 1) || at(x - 1, y - 2) || at(x - 1, y) ? 'k' : '.')).join(''));
+};
+
+// ---- Who hops. Each but the frog is won by finishing a world, in the worlds' order (Alex), and after those come the ones for sale
+export interface Hopper { name: string; key: Key; rows: Rows; hop: SoundName; cheer: SoundName; /** Only in the Market. `id` is what the disk keeps, so it never changes */ sold?: { id: string; price: number; says: string } }
 const K: Ink = 'black';
+const FROG: Rows = ['x...xx...x', 'xx.oxxo.xx', '.x.xxxx.x.', '.xxxxxxxx.', '...xyyx...', '...xyyx...', '.xxxyyxxx.', '.x.xxxx.x.', 'xx..xx..xx', 'x........x'];
 export const HOPPERS: readonly Hopper[] = [
-  { name: 'Frog', key: { x: 'lime', y: 'yellow', o: K }, hop: 'hop', cheer: 'frog', rows: ['x...xx...x', 'xx.oxxo.xx', '.x.xxxx.x.', '.xxxxxxxx.', '...xyyx...', '...xyyx...', '.xxxyyxxx.', '.x.xxxx.x.', 'xx..xx..xx', 'x........x'] },
+  { name: 'Frog', key: { x: 'lime', y: 'yellow', o: K }, hop: 'hop', cheer: 'frog', rows: FROG },
   { name: 'Duck', key: { k: K, y: 'yellow', o: 'orange' }, hop: 'hopDuck', cheer: 'duck', rows: ['....kkkk....', '...kyyyyk...', '...kyykyook.', '...kyyyyook.', 'k..kyyyykk..', 'kkkkyyyyyk..', 'kyyyyooyyyk.', 'kyyyooyyyyk.', '.kyyyyyyyk..', '..kkkkkkk...', '...o..o.....'] },
   { name: 'Penguin', key: { k: K, s: 'slate', w: 'white', o: 'orange' }, hop: 'hopPenguin', cheer: 'penguin', rows: ['...kkkkkk...', '..kssssssk..', '..kwwsswwk..', '..kwkwwkwk..', '..kwwoowwk..', '.kskwwwwksk.', '.kskwwwwksk.', '.kkkwwwwkkk.', '...kwwwwk...', '...kkkkkk...', '...oo..oo...'] },
   { name: 'Cactus', key: { k: K, g: 'green', p: 'pink', b: 'brown' }, hop: 'hopCactus', cheer: 'cactus', rows: ['.....pp.....', '....kkkk....', '...kggggk...', 'kk.kggggk.kk', 'kgkkkggkkkgk', 'kgkkggggkkgk', 'kgggkppkgggk', '.kkggggggkk.', '...kggggk...', '..kbbbbbbk..', '...kkkkkk...'] },
   { name: 'Crab', key: { k: K, r: 'red', w: 'white' }, hop: 'hopCrab', cheer: 'crab', rows: ['kk........kk', 'krrk....krrk', 'krk.w..w.krk', 'krk.k..k.krk', '.krkk..kkrk.', '..krrrrrrk..', '.krrkrrkrrk.', '.krrrrrrrrk.', '.krrkkkkrrk.', '..kkrrrrkk..', '.k.k.kk.k.k.'] },
   { name: 'Sheep', key: { k: K, w: 'white', p: 'pink' }, hop: 'hopSheep', cheer: 'sheep', rows: ['...kkkkkk...', '.kkwwwwwwkk.', 'kwwwwwwwwwwk', 'kwwkkkkkkwwk', 'kkkppppppkkk', 'kwkpkppkpkwk', 'kwkppppppkwk', 'kwwkpkkpkwwk', 'kwwwkkkkwwwk', '.kkwwwwwwkk.', '..kk....kk..'] },
-  { name: 'Alien', key: { k: K, l: 'lime', p: 'pink' }, hop: 'hopAlien', cheer: 'alien', rows: ['.l..kkkk..l.', '..lkllllkl..', '..kllllllk..', '.kllllllllk.', '.klkkllkklk.', '.klkkllkklk.', '.kllllllllk.', '..kllkkllk..', '...kllllk...', '..kppppppk..', '..kk.kk.kk..'] }
+  { name: 'Alien', key: { k: K, l: 'lime', p: 'pink' }, hop: 'hopAlien', cheer: 'alien', rows: ['.l..kkkk..l.', '..lkllllkl..', '..kllllllk..', '.kllllllllk.', '.klkkllkklk.', '.klkkllkklk.', '.kllllllllk.', '..kllkkllk..', '...kllllk...', '..kppppppk..', '..kk.kk.kk..'] },
+  { name: 'Knight', key: { k: K, s: 'silver', w: 'white', r: 'red', b: 'blue' }, hop: 'hopKnight', cheer: 'knight', rows: ['.....rr.....', '....krrk....', '...kssssk...', '..kssssssk..', '..kkkkkkkk..', '..kwkwwkwk..', '..kkkkkkkk..', '.kssssssssk.', '.kssbwwbssk.', '.kkssbbsskk.', '...kk..kk...'] },
+  { name: 'Unicorn', key: { k: K, w: 'white', y: 'yellow', p: 'pink' }, hop: 'hopUnicorn', cheer: 'unicorn', rows: ['.....yy.....', '.....yy.....', '..kk.yy.kk..', '..kwkwwkwk..', '.ppwwwwwwpp.', '.ppwkwwkwpp.', '.ppwwwwwwpp.', '.ppkwwwwkpp.', '...kppppk...', '...kpkkpk...', '....kkkk....'] },
+  { name: 'Robot', key: { k: K, s: 'silver', l: 'sky', r: 'red', y: 'yellow' }, hop: 'hopRobot', cheer: 'robot', rows: ['.....rr.....', '.....kk.....', '..kkkkkkkk..', '.kssssssssk.', '.kslkssklsk.', '.ksllssllsk.', '.kssssssssk.', '..kskkkksk..', '..kkkkkkkk..', '.kkssyyrskk.', '..kk....kk..'] },
+  { name: 'Fox', key: { k: K, o: 'orange', w: 'white' }, hop: 'hopFox', cheer: 'fox', sold: { id: 'fox', price: 25, says: 'Light on its feet' }, rows: ['kk........kk', 'kok......kok', 'kookkkkkkook', 'kooooooooook', 'kookooookook', 'kwoooooooowk', '.kwwwkkwwwk.', '..kwwwwwwk..', '...kwwwwk...', '....kkkk....'] },
+  { name: 'Cat', key: { k: K, s: 'slate', y: 'yellow', p: 'pink', w: 'white' }, hop: 'hopCat', cheer: 'cat', sold: { id: 'cat', price: 40, says: 'Has crossed a road before' }, rows: ['.k........k.', '.kk......kk.', '.kskkkkkksk.', '.kssssssssk.', '.ksyksskysk.', '.kssssssssk.', 'w.kssppssk.w', '.kssskksssk.', '.w.kssssk.w.', '....kkkk....'] },
+  { name: 'Snowman', key: { k: K, w: 'white', r: 'red', o: 'orange' }, hop: 'hopSnowman', cheer: 'snowman', sold: { id: 'snowman', price: 50, says: 'Best kept out of the sun' }, rows: ['...kkkkkk...', '...krrrrk...', '.kkkkkkkkkk.', '...kwwwwk...', '..kwkwwkwk..', '..kwwoowwk..', '..rrrrrrrr..', '.kwwwwwrrwk.', '.kwwwkwrwwk.', '.kwwwwwwwwk.', '..kkkkkkkk..'] },
+  { name: 'Wizard', key: { k: K, u: 'purple', y: 'yellow', p: 'pink', w: 'white' }, hop: 'hopWizard', cheer: 'wizard', sold: { id: 'wizard', price: 75, says: 'Could fly, but likes to hop' }, rows: ['......kk....', '.....kuk....', '....kuuuk...', '...kuyuuk...', '...kuuuyuk..', '.kkkkkkkkkk.', '..kpkppkpk..', '..kwwwwwwk..', '..kwwwwwwk..', '...kwwwwk...', '....kkkk....'] },
+  { name: 'Dinosaur', key: { k: K, g: 'green', w: 'white' }, hop: 'hopDinosaur', cheer: 'dinosaur', sold: { id: 'dinosaur', price: 100, says: 'Late for something, long ago' }, rows: ['.....kkkkkk.', '....kggggggk', '....kgkggggk', '....kggggggk', '....kgggwkwk', 'k..kggggkkk.', 'kk.kgggkgk..', 'kgkkgggggk..', '.kggggggk...', '..kkgggk....', '...kgkgk....', '...kkkkkk...'] },
+  { name: 'Golden Frog', key: { k: K, x: 'yellow', y: 'orange', o: K }, hop: 'hopGolden', cheer: 'golden', sold: { id: 'golden', price: 200, says: 'For whoever has done it all' }, rows: outlined(FROG) }
 ];
-/** The frog is seen from above, so it turns; the rest only look left or right */
-const FROG = (() => {
+/** The frogs are seen from above, so they turn; the rest only look left or right */
+const turns = (up: Rows) => {
   const turn = (rows: Rows) => [...rows].map((_, y) => rows.map(row => row[y]).reverse().join(''));
-  const up = HOPPERS[0].rows, right = turn(up), down = turn(right);
+  const right = turn(up), down = turn(right);
   return { up, right, down, left: turn(down) };
-})();
+};
+const TURNS = new Map(HOPPERS.filter(h => h.name.endsWith('Frog')).map(h => [h, turns(h.rows)]));
 /** In its square at x, y; `gone`: only its shape, for one not won yet. `big`: twice the size */
 export const drawHopper = (pen: Pen, who: number, x: number, y: number, way: Way = 'up', { gone = false, big = false } = {}) => {
-  const { rows, key } = HOPPERS[who], art = who ? (way === 'left' ? flipped(rows) : rows) : FROG[way], n = big ? 2 : 1;
+  const { rows, key } = HOPPERS[who], art = TURNS.get(HOPPERS[who])?.[way] ?? (way === 'left' ? flipped(rows) : rows), n = big ? 2 : 1;
   const left = x + Math.floor(((CELL - art[0].length) / 2) * n), top = y + Math.floor(((CELL - art.length) / 2) * n);
   const inks = gone ? (Object.fromEntries(Object.keys(key).map(k => [k, 'slate'])) as Key) : key;
   if (!big) pen.sprite(art, left, top, inks);
@@ -131,7 +148,45 @@ const LOOKS: readonly Look[] = [
       pen.rect(x + 7, y + 7, 3, 2, 'slate');
       pen.rect(x + 4, y + 4, 2, 2, 'slate');
     },
-    creature: { name: 'blob', says: 'Blorp!', voice: 'blorp', key: { k: K, u: 'purple', w: 'white' }, rows: ['............', '....kkkk....', '..kkuuuukk..', '.kuuuuuuuuk.', '.kuwwuuwwuk.', 'kuuwkuuwkuuk', 'kuuuuuuuuuuk', 'kuuukkkkuuuk', 'kuuuuuuuuuuk', 'kukuuukuukuk', '.k.kkk.kk.k.'] } }
+    creature: { name: 'blob', says: 'Blorp!', voice: 'blorp', key: { k: K, u: 'purple', w: 'white' }, rows: ['............', '....kkkk....', '..kkuuuukk..', '.kuuuuuuuuk.', '.kuwwuuwwuk.', 'kuuwkuuwkuuk', 'kuuuuuuuuuuk', 'kuuukkkkuuuk', 'kuuuuuuuuuuk', 'kukuuukuukuk', '.k.kkk.kk.k.'] } },
+  { ground: 'green', fleck: 'lime', tar: 'silver', paint: 'slate', wet: 'teal', wave: 'green', lost: 'Splosh!', finish: ['yellow', 'red'],
+    // Riders, from above
+    car: { rows: ['.nn.bbbbb...', 'nnnbbbbbbnn.', '..nbbssbbnnn', '.kkbsssskkkk', '..nbbssbbnnn', 'nnnbbbbbbnn.', '.nn.bbbbb...'], key: { k: K, s: 'white', n: 'brown' } }, paints: ['red', 'blue', 'purple', 'orange', 'teal'], racer: 'yellow', lorry: { box: 'yellow', line: 'orange', cab: 'brown' }, log: { fill: 'brown', light: 'orange', end: 'red' },
+    // Shields
+    floats: { rows: ['...kkkkkk...', '..krrwwrrk..', '.krrrwwrrrk.', '.kwwwwwwwwk.', '.kwwwwwwwwk.', '.krrrwwrrrk.', '..krrwwrrk..', '...kkkkkk...'], key: { k: 'black', r: 'red', w: 'white' }, dives: { r: 'purple', w: 'silver' } },
+    // Straw
+    block: (pen, x, y) => {
+      pen.rect(x + 1, y + 3, 12, 10, 'brown');
+      pen.rect(x + 1, y + 2, 12, 9, 'yellow');
+      for (const dx of [4, 9]) pen.rect(x + dx, y + 2, 1, 9, 'orange');
+      for (const [dx, dy] of [[2, 4], [6, 6], [10, 4], [6, 9], [2, 8], [11, 8]]) pen.rect(x + dx, y + dy, 2, 1, 'orange');
+    },
+    creature: { name: 'dragon', says: 'ROAR!', voice: 'dragon', key: { k: K, r: 'red', o: 'orange', y: 'yellow', w: 'white' }, rows: ['y..........y', 'ky.kkkkkk.yk', '.kkrrrrrrkk.', '.krrrrrrrrk.', '.krykrrkyrk.', '.krykrrkyrk.', '.krrrrrrrrk.', '..kokookok..', '..kooooook..', '..kwowowok..', '...kkkkkk...'] } },
+  { ground: 'teal', fleck: 'green', tar: 'brown', paint: 'yellow', wet: 'purple', wave: 'pink', lost: 'Fizz!', finish: ['pink', 'white'],
+    // Ladybirds, big ones; and a caterpillar
+    car: { rows: ['..k..k..k...', '..bbbbbbb...', '.bbkbbbkbkk.', 'bbbbbkbbbkwk', 'kkkkkkkkkkkk', 'bbbbbkbbbkwk', '.bbkbbbkbkk.', '..bbbbbbb...', '..k..k..k...'], key: { k: K, w: 'white' } }, paints: ['red', 'orange', 'yellow', 'pink', 'sky'], racer: 'white', lorry: { box: 'lime', line: 'green', cab: 'yellow' }, log: { fill: 'green', light: 'lime', end: 'lime' },
+    // Water lilies
+    floats: { rows: ['..gggggggg..', '.ggggwwgggg.', 'gggwppppwggg', 'ggwppyyppw..', 'ggwppyyppw..', 'gggwppppwggg', '.ggggwwgggg.', '..gggggggg..'], key: { g: 'lime', w: 'white', p: 'pink', y: 'yellow' }, dives: { g: 'blue', p: 'sky' } },
+    // Crystals
+    block: (pen, x, y) => {
+      for (const [dx, dy, w, h, ink, light] of [[5, 1, 4, 12, 'sky', 'white'], [2, 6, 3, 7, 'pink', 'white'], [9, 5, 3, 8, 'blue', 'sky']] as const) {
+        pen.rect(x + dx, y + dy + 1, w, h - 1, ink);
+        pen.rect(x + dx + 1, y + dy, w - 2, 1, ink);
+        pen.rect(x + dx + 1, y + dy + 2, 1, h - 4, light);
+      }
+    },
+    creature: { name: 'troll', says: 'Fee fi fo!', voice: 'troll', key: { k: K, g: 'green', w: 'white', o: 'orange', b: 'brown' }, rows: ['..kkkkkkkk..', '.kggggggggk.', 'kgkkkggkkkgk', 'kggwkggwkggk', 'kggggooggggk', 'kggkkkkkkggk', 'kggkwkkwkggk', '.kggggggggk.', 'kkgbbbbbbgkk', 'kgkbbbbbbkgk', '..kkk..kkk..'] } },
+  { ground: 'slate', fleck: 'sky', tar: 'black', paint: 'pink', wet: 'blue', wave: 'pink', lost: 'Fzzt!', finish: ['lime', 'pink'],
+    // They hover
+    car: { rows: ['..pppppppp..', '.bbbbbbbbbb.', 'bbbbkkkkbbbb', 'bbbksssskbbb', 'bbbksssskbby', 'bbbksssskbbb', 'bbbbkkkkbbbb', '.bbbbbbbbbb.', '..pppppppp..'], key: { k: 'slate', p: 'sky', s: 'blue', y: 'yellow' } }, paints: ['pink', 'lime', 'yellow', 'purple', 'orange'], racer: 'white', lorry: { box: 'purple', line: 'lime', cab: 'pink' }, log: { fill: 'teal', light: 'lime', end: 'sky' },
+    floats: { rows: ['...ssssss...', '..spppppps..', '.sppwwwwpps.', '.spwwkkwwps.', '.spwwkkwwps.', '.sppwwwwpps.', '..spppppps..', '...ssssss...'], key: { s: 'silver', p: 'lime', w: 'white', k: 'slate' }, dives: { p: 'red' } },
+    // Towers, with their lights on
+    block: (pen, x, y) => {
+      pen.rect(x + 2, y + 1, 10, 12, 'black');
+      pen.rect(x + 6, y - 1, 2, 2, 'red');
+      for (let i = 0; i < 9; i++) pen.rect(x + 4 + (i % 3) * 3, y + 3 + Math.floor(i / 3) * 3, 1, 2, (['yellow', 'pink', 'sky', 'yellow'] as const)[(i * 7 + 1) % 4]);
+    },
+    creature: { name: 'guard', says: 'HALT!', voice: 'alarm', key: { k: K, r: 'red', s: 'silver', y: 'yellow' }, rows: ['.....kk.....', '...kkrrkk...', '..kssssssk..', '.kssssssssk.', '.kkkkkkkkkk.', '.krrrkkrrrk.', '.kkkkkkkkkk.', '.kssssssssk.', 'kksssssssskk', '..kkk..kkk..', '...y....y...'] } }
 ];
 export const creatureOf = (world: number) => LOOKS[world].creature;
 export const lostIn = (world: number) => LOOKS[world].lost;
@@ -178,6 +233,38 @@ const drawThing = (pen: Pen, row: Row, n: number, { kind, x, long }: Thing, y: n
   }
 };
 
+/** A way through a wall: `left`, seconds until its gate drops, and it goes up quickly at first */
+const drawGate = (pen: Pen, ground: Ink, x: number, y: number, left: number, open: number) => {
+  pen.rect(x - 1, y, CELL + 2, CELL, 'black');
+  pen.rect(x + 1, y, CELL - 2, CELL, ground);
+  const shaking = left > 0 && left < GATE.warns, down = left <= 0 ? CELL : shaking ? 5 + (Math.floor(left * 12) % 2) * 2 : Math.max(2, CELL - (open - left) * 60);
+  for (let dx = 2; dx < CELL - 1; dx += 3) pen.rect(x + dx, y, 1, down, 'black');
+  for (let dy = 2; dy < down - 1; dy += 4) pen.rect(x + 1, y + dy, CELL - 2, 1, 'black');
+  if (shaking) pen.rect(x + 1, y + down, CELL - 2, 1, 'red');
+};
+const drawLaser = (pen: Pen, row: Row, at: number, y: number, time: number) => {
+  const x = at * CELL;
+  if (row.squares[at] === '#') {
+    pen.rect(x + 2, y, CELL - 4, CELL, 'silver');
+    pen.rect(x + 4, y + 2, CELL - 8, CELL - 4, 'slate');
+    pen.rect(x + 5, y + 4, CELL - 10, 5, 'red');
+  } else if (isLit(row, at, time)) {
+    pen.rect(x, y + 3, CELL, 7, 'red');
+    pen.rect(x, y + 5, CELL, 3, 'yellow');
+  } else if (isCharging(row, at, time) && Math.floor(time * 12) % 2) pen.rect(x, y + 6, CELL, 1, 'red');
+};
+/** Toadstools in a ring. The one that carries you is lit in the middle */
+const drawRing = (pen: Pen, x: number, y: number, carries: boolean, time: number) => {
+  if (carries) {
+    disc(pen, x + 7, y + 7, 5, Math.floor(time * 3) % 2 ? 'white' : 'yellow');
+    disc(pen, x + 7, y + 7, 3, Math.floor(time * 3) % 2 ? 'yellow' : 'white');
+  }
+  for (const [dx, dy] of [[5, 0], [10, 2], [11, 7], [8, 11], [2, 11], [0, 6], [1, 2]]) {
+    pen.rect(x + dx, y + dy, 3, 2, 'red');
+    pen.rect(x + dx + 1, y + dy + 2, 1, 1, 'white');
+  }
+};
+
 /** The ground of the nth row, across the window, from y down */
 const drawGround = (pen: Pen, row: Row, n: number, y: number, time: number) => {
   const look = LOOKS[row.world], w = POND.w * CELL;
@@ -197,6 +284,13 @@ const drawGround = (pen: Pen, row: Row, n: number, y: number, time: number) => {
       pen.rect(x, y + 3, 7, 7, 'black');
       pen.rect(x + 2, y + 5, 3, 3, on ? 'red' : since < TRAIN.warns ? 'yellow' : 'slate');
     }
+  } else if (row.kind === 'gate') {
+    // A wall of blocks, and the ways through it
+    pen.rect(0, y, w, CELL, 'slate');
+    for (let i = 0; i < 3; i++) for (let x = i % 2 ? -5 : 0; x < w; x += 10) pen.rect(x, y + i * 5, 9, 4, 'silver');
+  } else if (row.kind === 'laser') {
+    pen.rect(0, y, w, CELL, 'black');
+    for (let x = 2; x < w; x += 7) pen.rect(x, y + 6, 3, 1, 'slate');
   } else if (row.kind === 'ice') {
     pen.rect(0, y, w, CELL, 'sky');
     for (let i = 0; i < 8; i++) {
@@ -208,16 +302,23 @@ const drawGround = (pen: Pen, row: Row, n: number, y: number, time: number) => {
     flecks(look.fleck, 9);
   }
   for (let x = 0; x < POND.w; x++) {
-    if (row.squares[x] === '#') look.block(pen, x * CELL, y);
+    if (row.kind === 'gate') {
+      if (row.squares[x] === '.') drawGate(pen, look.ground, x * CELL, y, gateLeft(row, x, time), row.every * GATE.open);
+    } else if (row.kind === 'laser') drawLaser(pen, row, x, y, time);
+    else if (row.squares[x] === '#') look.block(pen, x * CELL, y);
+    else if (row.squares[x] === 'o') drawRing(pen, x * CELL, y, !!row.ring?.to, time);
     else if (row.squares[x] === '~') {
       pen.rect(x * CELL, y, CELL, CELL, look.wet);
       pen.rect(x * CELL + 3, y + 4 + (x % 2) * 4, 5, 1, look.wave);
     } else if (row.kind === 'goal') for (let i = 0; i < 4; i++) pen.rect(x * CELL + (i % 2) * 7, y + CELL - 6 + Math.floor(i / 2) * 3, 7, 3, look.finish[(i + Math.floor(i / 2)) % 2]);
   }
 };
-export const drawRow = (pen: Pen, row: Row, n: number, y: number, time: number) => {
+/** `coins` draws what lies on it: under what drives there, and on top of what floats */
+export const drawRow = (pen: Pen, row: Row, n: number, y: number, time: number, coins?: () => void) => {
   drawGround(pen, row, n, y, time);
+  if (row.kind !== 'river') coins?.();
   for (const thing of thingsIn(row, time)) if (thing.x < POND.w) drawThing(pen, row, n, thing, y, time);
+  if (row.kind === 'river') coins?.();
 };
 /** Its creature in a square; `awake`: it has seen somebody */
 export const drawCreature = (pen: Pen, world: number, x: number, y: number, left: boolean, awake: boolean) => {
@@ -241,8 +342,9 @@ export const sceneOf = (world: number) => (pen: Pen) => {
 export const drawSmall = (pen: Pen, rows: readonly Row[], w: number, h: number) => {
   rows.forEach((row, n) => {
     const look = LOOKS[row.world], top = h - Math.round(((n + 1) * h) / rows.length), high = h - Math.round((n * h) / rows.length) - top, square = w / POND.w;
-    pen.rect(0, top, w, high, row.kind === 'river' ? look.wet : row.kind === 'road' ? look.tar : row.kind === 'ice' ? 'sky' : row.kind === 'rail' ? 'brown' : look.ground);
-    for (let x = 0; x < POND.w; x++) if (row.squares[x] !== '.') pen.rect(Math.round(x * square), top, 2, high, row.squares[x] === '~' ? look.wet : 'teal');
+    pen.rect(0, top, w, high, row.kind === 'river' ? look.wet : row.kind === 'road' ? look.tar : row.kind === 'ice' ? 'sky' : row.kind === 'rail' ? 'brown' : row.kind === 'gate' ? 'silver' : row.kind === 'laser' ? 'red' : look.ground);
+    if (row.kind === 'gate') for (let x = 0; x < POND.w; x++) if (row.squares[x] === '.') pen.rect(Math.round(x * square), top, 2, high, look.ground);
+    if (row.kind !== 'gate') for (let x = 0; x < POND.w; x++) if (row.squares[x] !== '.') pen.rect(Math.round(x * square), top, 2, high, row.squares[x] === '~' ? look.wet : row.squares[x] === 'o' ? 'yellow' : 'teal');
     if (row.kind === 'road' || row.kind === 'river') for (const { kind, x, long } of thingsIn(row, 0)) pen.rect(Math.round(x * square), top, Math.max(2, Math.round(long * square) - 1), 1, kind === 'L' ? look.log.fill : kind === 'T' ? look.lorry.box : row.ghost ? 'yellow' : row.kind === 'river' ? 'lime' : look.paints[n % 5]);
     if (row.creature !== undefined) pen.rect(Math.round(row.creature * square), top, 2, high, 'red');
     if (row.kind === 'goal') pen.rect(0, top, w, 1, 'white');

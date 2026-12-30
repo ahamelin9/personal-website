@@ -3,7 +3,9 @@
 // Solitaire and on a board left part way, and whether the sound is off. Pure; scene.ts
 // stores it. What is read back may be old or damaged, so nothing is trusted.
 import { HOLES, NINE } from './courses';
-import { LEVELS, WORLDS } from './crossings';
+import { LEVELS } from './crossings';
+import { HOPPERS } from './hoppers';
+import { WARES } from './market';
 import { blankPaper } from './paint';
 import { INKS } from './pen';
 import { readGame } from './solitaire';
@@ -12,6 +14,8 @@ import { TRIES } from './words/rules';
 import { isTheme } from './words/themes';
 import { BOARD_GAMES, createDisk, DONE, GAMES, LEVEL_GAMES, RECENT, TIMED, type Disk, type GameId, type KeptBoard, type LevelGame, type WordsKept } from './program';
 
+/** Coins for a crossing done before Frogger had any */
+const FOUND = 3;
 /** What it keeps for these is games won */
 const VERSUS = new Set<LevelGame>([...BOARD_GAMES, 'pong']);
 const whole = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
@@ -82,8 +86,16 @@ export const unpackDisk = (text: string | null): Disk => {
     disk.shots = Array.from({ length: reached >= NINE ? NINE : reached - 1 }, () => DONE);
     disk.bests.golf = [disk.best.golf];
   }
-  const { done, far, who } = record(kept.frogger);
-  if (Array.isArray(done)) disk.frogger = { done: done.slice(0, LEVELS).map(d => d === true), far: whole(far) ?? 0, who: Math.min(WORLDS.length, whole(who) ?? 0) };
+  const { done, far, who, earned, bought } = record(kept.frogger);
+  if (Array.isArray(done)) {
+    const crossed = done.slice(0, LEVELS).map(d => d === true);
+    disk.frogger = {
+      done: crossed, far: whole(far) ?? 0, who: Math.min(HOPPERS.length - 1, whole(who) ?? 0),
+      // From before there were coins: some for each crossing done already
+      earned: whole(earned) ?? crossed.filter(Boolean).length * FOUND,
+      bought: Array.isArray(bought) ? WARES.map(w => w.id).filter(id => bought.includes(id)) : []
+    };
+  }
   else {
     // From before it had worlds: those scores were for a game that went on for ever, and nobody would beat them now
     disk.best.frogger = 0;
@@ -115,6 +127,8 @@ export const keepBest = (disk: Disk, other: Disk) => {
   other.shots.forEach((n, i) => { disk.shots[i] = Math.min(disk.shots[i] || n, n || disk.shots[i] || 0); });
   other.frogger.done.forEach((done, i) => { disk.frogger.done[i] = done || !!disk.frogger.done[i]; });
   disk.frogger.far = Math.max(disk.frogger.far, other.frogger.far);
+  disk.frogger.earned = Math.max(disk.frogger.earned, other.frogger.earned);
+  disk.frogger.bought = [...new Set([...disk.frogger.bought, ...other.frogger.bought])];
   // Words: whatever was played there too, and today's as far as it got
   const ours = disk.words, theirs = other.words, had = new Set(ours.played.map(p => p.word));
   const more = theirs.played.filter(p => !had.has(p.word));

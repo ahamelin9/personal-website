@@ -1223,6 +1223,9 @@ const phone = async () => {
     await t.waitFor(`[...document.querySelectorAll('.computer-message button')].some(b => b.textContent === 'Reload Page')`, 'Reload Page', 10000);
     t.check('…and offers to reload the page the second time', true);
     await t.s('Network.setBlockedURLs', { urls: [] });
+    // The room waits until the trick is over. Building it can hold a busy page up for longer than the 0.6 s a sound may be
+    // late (`catchUp`, speaker.ts), and by then the loading screen has gone, so there is no second go
+    const letIn = await t.hold('Computer/scene.ts');
     await media(t, { moving: true });
     // Looked at in the same breath as the press, before it can have loaded
     const opening = await t.ev(`new Promise(done => {
@@ -1240,8 +1243,7 @@ const phone = async () => {
     t.check('while it loads, somebody is on the progress bar and it all fits', opening.who && opening.fits, JSON.stringify(opening));
     t.check('…and what moves there can go on while the page is busy: no delay, no steps, only transform and opacity', opening.moves > 10 && !opening.held.length, JSON.stringify(opening));
     await t.ev(`(() => { window.notes = 0; for (const k of ['OscillatorNode', 'AudioBufferSourceNode']) { const start = window[k].prototype.start; window[k].prototype.start = function (...a) { if (a[0] > 0) window.notes++; return start.apply(this, a); }; } })()`);
-    // Counted by the page, as a trick's parts begin: building the room can hold the page up for longer than a trick
-    // lasts, so asking how many are going on now found none, one run in some. The second poke comes at once, for the same reason
+    // Counted by the page, as a trick's parts begin, and poked again at once: on a busy computer a trick can be over before it is asked about
     await t.ev(`(() => {
       const animate = Element.prototype.animate, seen = window.tricks = { parts: 0, once: 0 };
       Element.prototype.animate = function (...a) {
@@ -1257,8 +1259,9 @@ const phone = async () => {
     await sleep(80);
     const poked = { before, ...(await t.ev('window.tricks')) };
     t.check('poked, they do a trick, one at a time', !poked.before && poked.once > 6 && poked.parts === poked.once, JSON.stringify(poked));
-    await sleep(300);
+    await t.waitFor('window.notes > 1', 'the trick’s sound', 5000).catch(() => {});
     t.check('…and it makes a sound', (await t.ev('window.notes')) > 1, String(await t.ev('window.notes')));
+    letIn();
     await h.ready();
     const up = await t.ev('performance.now() - window.pressed');
     t.check('…and it is up for five seconds at the least', up >= 5000, `${Math.round(up)} ms`);

@@ -1,6 +1,6 @@
 ---
 name: machines
-description: "What is different about each place the work runs: a cloud session (push or lose it, slower, no 3D side by side), Alex's Mac (the dev server's port), the iOS Simulator, and a real iPhone (sound, the magnifying glass)."
+description: "What is different about each place the work runs: a cloud session (push or lose it, slower, no 3D side by side), Alex's Mac (the dev server's port), the iOS Simulator, and a real iPhone or phone (audio and sound that stops or stays silent, the magnifying glass)."
 ---
 
 # Know-how: where the work runs

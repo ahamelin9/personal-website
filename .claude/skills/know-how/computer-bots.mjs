@@ -205,12 +205,12 @@ const words = async () => {
     console.log(`Words, ${n} letters, from ${who}: got ${Math.round((won / list.length) * 100)}%, in ${(took / won).toFixed(1)}`);
   }
 };
-/** Looks some hops ahead before each: a careful player four or five times a second, and a hurried one no further than the next hop or two, with more slips. `frogger:careful`, `frogger:hurried` or `frogger:endless` is only that one */
+/** Looks some hops ahead before each: a careful player four or five times a second, and a hurried one no further than the next hop or two, with more slips. The greedy one is careful too, but goes out of the way for a coin in sight: it says what a crossing pays, for the Market's prices. `frogger:careful`, `frogger:hurried`, `frogger:greedy` or `frogger:endless` is only that one */
 const frogger = async only => {
   const { hop, newEndless, newFrogger, stepFrogger } = await load('frogger'), { EACH, LEVELS, WORLDS } = await load('crossings');
   const copy = g => ({ ...g, more: undefined, creatures: g.creatures.filter(c => c.awake || Math.abs(c.n - g.n) < 6).map(c => ({ ...c })) });
   /** One game from there until `ends`, which is told of it after every moment */
-  const plays = (game, chance, ahead, slips, ends, most) => {
+  const plays = (game, chance, ahead, slips, ends, most, greed = 0) => {
     const after = (from, way) => {
       const g = copy(from), { lives } = g;
       if (way && hop(g, way) === 'bump') return undefined;
@@ -219,7 +219,9 @@ const frogger = async only => {
     };
     const look = (g, deep) => {
       if (g.state === 'home') return 500 + deep;
-      const best = g.n * 10 - Math.abs(g.x - 8) * 0.3;
+      // To the middle; or to the nearest way through, before a wall with gates
+      const next = g.rows[g.n + 1], far = next?.kind === 'gate' ? Math.min(...[...next.squares].flatMap((s, x) => (s === '.' ? [Math.abs(x - g.x)] : []))) * 3 : Math.abs(g.x - 8);
+      const best = g.n * 10 - far * 0.3 + g.got * greed - (greed ? Math.min(3, ...g.coins.filter(c => !c.rides && c.n === g.n).map(c => Math.abs(c.x - g.x) / 3)) * 4 : 0);
       return deep ? Math.max(best, ...['up', undefined, 'left', 'right'].map(way => after(g, way)).filter(Boolean).map(next => look(next, deep - 1))) : best;
     };
     let wait = 0.3, time = 0;
@@ -237,21 +239,22 @@ const frogger = async only => {
     }
     return time;
   };
-  for (const [who, ahead, slips] of [['careful', 2, 0.03], ['hurried', 0, 0.07]]) {
+  for (const [who, ahead, slips, greed] of [['careful', 2, 0.03], ['hurried', 0, 0.07], ['greedy', 2, 0.03, 40]]) {
     if (only && only !== who) continue;
     for (let world = 0; world < WORLDS.length; world++) {
       const said = [];
       for (let level = world * EACH + 1; level <= Math.min(LEVELS, (world + 1) * EACH); level++) {
-        let passed = 0, lost = 0;
+        let passed = 0, lost = 0, coins = 0;
         const took = [];
         for (let n = 1; n <= 10; n++) {
-          const game = newFrogger(level), time = plays(game, dice(n + level * 31), ahead, slips, g => g.state === 'home' || g.state === 'over', 120);
+          const game = newFrogger(level), time = plays(game, dice(n + level * 31), ahead, slips, g => g.state === 'home' || g.state === 'over', 120, greed);
+          coins += game.got;
           lost += 3 - game.lives;
           if (game.state !== 'home') continue;
           passed++;
           took.push(time);
         }
-        said.push(`${passed}/10 in ${took.length ? middle(took).toFixed(0) : '-'} s, ${(lost / 10).toFixed(1)} lost`);
+        said.push(`${passed}/10 in ${took.length ? middle(took).toFixed(0) : '-'} s, ${(lost / 10).toFixed(1)} lost, ${(coins / 10).toFixed(0)} coins`);
       }
       console.log(`Frogger, ${who}, ${WORLDS[world].name}: ${said.join(' | ')}`);
     }

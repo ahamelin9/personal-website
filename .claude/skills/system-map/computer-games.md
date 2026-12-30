@@ -7,7 +7,7 @@ description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, 
 
 The rules, levels, points and saved games of the games on Computer's small
 desktop, and why each is as it is. The desktop itself, and adding a program to
-it, are in [`computer.md`](computer.md).
+it, are in [`computer-desktop.md`](computer-desktop.md).
 
 ## Contents
 
@@ -105,10 +105,11 @@ After the last arrangement the levels go round again.
   played, and Play goes to the game (whose own My words comes back to them, by `turnTo`). They are WordNet's, in `public/dictionary/`, a file a
   letter, so it needs no outside service. `scripts/dictionary.mjs` makes them and leaves out slurs,
   swearing and anything about sex, whoever it is about (Alex: family friendly).
-- **Frogger**: six worlds of five crossings, each taller than the window, so the view goes up along
+- **Frogger**: nine worlds of five crossings, three of them only for coins, each taller than the window, so the view goes up along
   with you (Alex, 2026-12-30). A plan in `crossings.ts` is a letter a row, and the rows are laid by a seed, the
   same every time. Each world brings one thing: a goose, ice that slides you one further, trains with a
-  warning, currents, stars that fade, platforms that drift both ways.
+  warning, currents, stars that fade, platforms that drift both ways; and in those from the Market, gates that
+  drop, fairy rings that carry you ahead, and lasers. Each of the last three gives a warning first.
   - **Any dry square of the far side is home.** There were five small homes; Alex reached the grass
     beside one and lost, which felt wrong.
   - A **creature** lives on some of the grass (Alex: "come at you to attack"). It wakes when you are on
@@ -116,12 +117,22 @@ After the last arrangement the levels go round again.
     grass with nobody living on it.
   - Finishing a world wins somebody to hop as (`HOPPERS`): another look, hop and cheer, and no other
     difference, so scores stay fair.
-  - **Endless** lays rows for ever, harder as it goes, a stretch of one world and then another. The view creeps on, there is
+  - **Coins** (`coins.ts`; Alex, 2026-12-30) lie off the easy way, some ride on a log, and a gem worth five
+    lies where a creature lives: going for one is a risk you choose. They are yours at once, even if you lose, come back
+    each game, and never add to the score.
+  - **The Market** (`market.ts`) sells three worlds and six characters. What was free stays free: locking
+    it would feel like losing it. A first press shows what something is, and Buy is a press of its own.
+    The disk keeps all the coins ever found and the `id`s bought, and works out what is left, so two tabs
+    can be put together: **never raise a price or change an `id`**, or a player loses coins or what they bought. A crossing holds about ten coins, so half
+    of them buys the first character in five crossings and the Castle in fifteen.
+  - **Endless** lays rows for ever, harder as it goes, a stretch of one world that is yours and then another. The view creeps on, there is
     one life, and the score is the furthest row.
   - A tap hops on, and a swipe is one hop however long, as in Crossy Road: reading one finger as many
     turns, as Snake does, hopped Alex several squares at once.
-  - To add a crossing or a world, change `WORLDS` and `LOOKS`: the tests play every crossing, and endless mode
-    from three seeds, to prove there is a way over. `computer-bots.mjs frogger:careful` (or `hurried`, `endless`) says how hard.
+  - To add a crossing or a world, change `WORLDS` and `LOOKS`; to sell somebody, add to `HOPPERS` with `sold`. The Market shows three to a row and
+    has no room for a fourth row. Mind the ground's colour: the frog is lime. The tests play every crossing, and endless mode
+    from three seeds, to prove there is a way over. `computer-bots.mjs frogger:careful` (or `hurried`, `greedy`, `endless`) says how hard,
+    and what it pays. A bot that stops at a wall without losing a life is lost, not beaten.
 - **Skiing**: `laySlope` picks a way down first, then puts trees and rocks
   beside it, so there is always one (`CLEAR`; tested). Gates in a row are worth
   more. The yeti is slower than going straight down.

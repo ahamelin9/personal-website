@@ -68,16 +68,20 @@ describe('what the computer keeps', () => {
 
   it('keeps how far anyone got at Frogger, and starts it afresh for a disk from before it had worlds', () => {
     const disk = createDisk();
-    Object.assign(disk.frogger, { done: [true, false, true], far: 42, who: 2 });
+    Object.assign(disk.frogger, { done: [true, false, true], far: 42, who: 2, earned: 130, bought: ['castle', 'fox'] });
     disk.bests.frogger = [900];
     expect(unpackDisk(packDisk(disk))).toMatchObject({ frogger: disk.frogger, bests: { frogger: [900] } });
     const before = JSON.parse(packDisk(disk));
     delete before.frogger;
     before.best.frogger = 5400;
-    expect(unpackDisk(JSON.stringify(before))).toMatchObject({ frogger: { done: [], far: 0, who: 0 }, best: { frogger: 0 }, bests: { frogger: [] } });
+    expect(unpackDisk(JSON.stringify(before))).toMatchObject({ frogger: { done: [], far: 0, who: 0, earned: 0, bought: [] }, best: { frogger: 0 }, bests: { frogger: [] } });
     const other = createDisk();
-    Object.assign(other.frogger, { done: [false, true], far: 50 });
+    Object.assign(other.frogger, { done: [false, true], far: 50, earned: 140, bought: ['cat', 'fox'] });
     keepBest(disk, other);
-    expect(disk.frogger).toEqual({ done: [true, true, true], far: 50, who: 2 });
+    expect(disk.frogger).toEqual({ done: [true, true, true], far: 50, who: 2, earned: 140, bought: ['castle', 'fox', 'cat'] });
+    // From before there were coins, some for what was done; and nothing that was never for sale
+    const old = JSON.parse(packDisk(disk));
+    Object.assign(old.frogger, { earned: undefined, bought: ['castle', 'the moon'] });
+    expect(unpackDisk(JSON.stringify(old)).frogger).toMatchObject({ earned: 9, bought: ['castle'] });
   });
 });

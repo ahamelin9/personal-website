@@ -38,6 +38,8 @@ try {
       }
       if (disk.levels[game]) disk.levels[game].reached = level;
       if (level > 1) Object.assign(disk, { shots: Array(54).fill(4), frogger: { ...disk.frogger, done: Array(level - 1).fill(true) } });
+      // With coins, and the worlds for sale if the level is in one
+      if (game === 'frogger') Object.assign(disk.frogger, { earned: level > 30 ? 460 : 110, bought: level > 30 ? ['castle', 'wood', 'neon'] : [] });
       const desktop = createDesktop(disk, () => {}, false);
       const click = (x, y) => ['down', 'up'].forEach(kind => desktop.pointer(kind, x, y));
       if (game !== 'desktop') click(...(at ?? ICONS.games));

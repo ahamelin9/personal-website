@@ -1,6 +1,6 @@
 ---
 name: computer
-description: "The 3D late-90s Computer: its files, how the 3D part works and loads on demand, its small desktop, adding a program to it, the rules to keep, and its decisions."
+description: "The 3D late-90s Computer: what it does, its files, how the 3D part works and loads on demand, the rules to keep, and its decisions."
 ---
 
 # Computer
@@ -8,21 +8,20 @@ description: "The 3D late-90s Computer: its files, how the 3D part works and loa
 A late-90s all-in-one in 3D, with its keyboard and round mouse, that a
 visitor can sit down at and use: it runs a small desktop of its own. Built
 2026-12-28 on top of the keyboard that was called 3D Viewer. On the Wii it is
-a channel like any other. The room round it has its own file,
-[`computer-room.md`](computer-room.md), and so have its games,
-[`computer-games.md`](computer-games.md).
+a channel like any other. In files of their own: its small desktop and adding a
+program ([`computer-desktop.md`](computer-desktop.md)), its games
+([`computer-games.md`](computer-games.md)), and the room round it
+([`computer-room.md`](computer-room.md)).
 
 ## Contents
 
 1. [What it does](#1-what-it-does)
 2. [The files](#2-the-files)
 3. [How the 3D part works](#3-how-the-3d-part-works)
-4. [The small desktop](#4-the-small-desktop)
-5. [Adding a program](#5-adding-a-program)
-6. [Rules to keep](#6-rules-to-keep)
-7. [Checks](#7-checks)
-8. [Decisions](#8-decisions)
-9. [Ideas not done yet](#9-ideas-not-done-yet)
+4. [Rules to keep](#4-rules-to-keep)
+5. [Checks](#5-checks)
+6. [Decisions](#6-decisions)
+7. [Ideas not done yet](#7-ideas-not-done-yet)
 
 ## 1. What it does
 
@@ -85,7 +84,7 @@ In `src/components/Apps/Computer/`:
 | `input.ts` | Mouse, touch and the real keyboard. Its rules are tested |
 | `speaker.ts` | Plays the small desktop's sounds with the browser's own synthesiser, and the piano and record from `music.ts` |
 | `palette.ts` | The case colours, and the screen's sixteen. The toolbar's swatches in `Computer.css` mirror the first; on a phone they are one menu, to save a row (Alex) |
-| `desktop/` | The small desktop (section 4) |
+| `desktop/` | The small desktop ([`computer-desktop.md`](computer-desktop.md)) |
 
 `public/computer-icon.png` is a picture of our own model.
 
@@ -192,88 +191,7 @@ In `src/components/Apps/Computer/`:
 - The stage's `data-keys-down`, `data-showing`, `data-seated`, `data-over`,
   `data-arrow`, `data-desk`, `data-playing`, `data-notes` and `data-sideways` are for the check and the pointer's look.
 
-## 4. The small desktop
-
-It looks like an early Mac's. `desktop/desktop.ts` is the menu bar, icons,
-windows and power; it knows nothing of 3D. Its About window says only what is
-true of it (Alex, 2026-12-28).
-
-| File in `desktop/` | Holds |
-|---|---|
-| `desktop.ts` | The menu bar, icons, windows, starting and shutting down |
-| `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, those for each level, the levels, games left part way, the three last played, Solitaire's wins and whether the sound is off. Also `GAMES`, every game in its order |
-| `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
-| `levels.ts` | The level to start at, each level's best score, and the level select with its padlocks. `desktop.ts` opens it over the game |
-| `worldlist.ts` | The level select of a game with worlds: Mini Golf's and Frogger's |
-| `courses.ts`, `worlds.ts` | Mini Golf's worlds and holes, and their pictures |
-| `crossings.ts`, `hoppers.ts` | Frogger's worlds, crossings and endless rows, and how it all looks |
-| `cast.ts`, `opponents.ts`, `think.ts` | Each game's five characters, the first screen that asks who is playing, and the search they think with |
-| `board.ts`, `boardgames.ts` | Playing on a board (moves, dragging, Undo, turning round, saving), and the three games on one, with their pieces |
-| `arcade.ts` | What the quick games share: the row along the top, keys, words over the picture |
-| `shapes.ts` | Discs and slanted lines |
-| `words/` | Word Processor's words, rules and themes, and what the Dictionary reads (`library.ts`). The words come down when either is opened, not with the desktop |
-| `fair.ts` | Whether a board of Mines can be won without a guess |
-| `cards.ts` | Solitaire's cards as small pictures, each worked out once |
-| `notes.ts`, `sounds.ts`, `voices.ts` | How a sound is written, every sound, and what each opponent and each of Frogger's characters says |
-| `swipe.ts` | Reads a finger as swipes and taps, for Snake, Pac-Man and Frogger (one step a touch) |
-| `pen.ts` | Drawing: boxes, buttons, small pictures, text |
-| `wallpaper.ts` | The marble behind the icons, worked out once |
-| `font.ts` | The pixel letters, drawn for it, and breaking lines |
-| `notepad.ts`, `paint.ts`, `snake.ts`, `bricks.ts`, `mines.ts`, `pacman.ts`, `tetris.ts`, `solitaire.ts`, `invaders.ts`, `wordprocessor.ts`, `dictionary.ts`, `frogger.ts`, `skiing.ts`, `golf.ts`, `pong.ts` | The programs (and `checkers.ts`, `chess.ts`, `connect.ts`, the rules alone). Each keeps its rules in plain functions, apart from its drawing |
-
-- **The `Disk` is saved** by `scene.ts` a second after a change, and as the
-  window closes or hides. Two tabs keep the better of their scores and the further of their levels; the note and
-  painting are the last one changed.
-- **The games' rules, levels, points and saved games**, and why each is as it
-  is: [`computer-games.md`](computer-games.md). Read it before changing one.
-- **A held key**: `key` comes once for each press, and `held` in the `Host` says
-  what is down now, so a game slides at its own pace instead of the keyboard's
-  repeat. A program for writing sets `repeats` to get the repeats, and `types` so that M is a letter, not the sound.
-- **`finger` in the `Host`** is true where the game buttons show (`pointer:
-  coarse`). There Snake and Pac-Man go the way a finger swipes, wherever it
-  starts and without it lifting between turns; a tap still turns them towards
-  where it lands. A second turn has to be a clear one (`AGAIN`): a thumb swings
-  round as it ends a swipe. Start messages say "Swipe" or "Tap". A mouse plays as before.
-- **Typing on a phone**: a program with `keys` gets letters big enough for a thumb
-  (`LetterPad`, `Computer.tsx`) on the page under the screen, or either side of it when
-  the phone is sideways. They look like the ones the game draws on a laptop. The desk
-  goes while such a program is in front, and the view moves in on its window
-  (`closeUp`, `scene.ts`): the 3D keys are too small to type on, and in the way (Alex).
-- **A program is moved on only while its window is in front** and the app has
-  the keyboard focus, so a game waits while you use another app.
-- Nothing blinks, and the clock draws only as the minute changes. Sitting at
-  it in a small window, or on a phone, nothing else moves either, and it rests.
-
-- **Sounds** (Alex, 2026-12-30: "adding interactivity to it anywhere is great").
-  Anything pressed should answer. What is heard all the time (`tick`, `open`,
-  the invaders' feet) is short and soft, and a jingle is under a second or so.
-  Each game has a tune as it starts (`goSnake`…), each world of golf and Frogger one
-  (`TUNES`), and each opponent a voice (`voices.ts`), at the start and when
-  tapped. `levels.ended` says whether a game ends in `over` or, past an earlier
-  best, `best`. Nobody can hear them in the cloud: work out how loud a new one
-  is beside the old ones, and ask Alex.
-
-## 5. Adding a program
-
-1. Write `desktop/<name>.ts` with a `create…` function returning a `Program`
-   (`program.ts` says what each part is for). Rules in plain functions, with
-   tests in `programs.test.ts` (`arcade.test.ts`, `boards.test.ts` for a board).
-2. Add it to `PROGRAMS` in `desktop.ts`, with an icon in `icons`. A game also
-   goes in `GAMES` (`program.ts`), and in `LEVEL_GAMES` if it has levels: Games
-   has room for fifteen, so a sixteenth needs smaller tiles. Its window may not
-   reach the icons on the right; the tests check.
-3. A game also gives `playing` (it can be paused), `loud` (it has sounds, from
-   `sounds.ts`) and `pad` (its buttons on a phone, six at most to fit a row). P
-   and M are taken by then, and L with levels. `shared` says two players have a
-   finger each, so a second is no pinch (`input.ts`). Anything else should work
-   with a mouse alone.
-4. Look at it with `computer-pictures.mjs`, and write it a player in
-   `computer-bots.mjs`. A game also goes by name in the README, Finder's note (`finderFiles.ts`) and `computer-games.md`;
-   `desktop.test.ts` fails until it does.
-5. Its rules, levels and what a tap does go in unit tests; at most one browser check, for real
-   touches. The picking of checks needs nothing (know-how, `picking-checks.md`).
-
-## 6. Rules to keep
+## 4. Rules to keep
 
 - **Only `scene.ts` and the parts it imports touch three** (their first lines
   say so), by name, and nothing else imports those except as types. Otherwise it lands
@@ -289,10 +207,10 @@ true of it (Alex, 2026-12-28).
   program that looks anything up by its place rounds it down first. Paint's
   bucket didn't, and froze the whole tab; its test only pressed whole
   numbers (2026-12-28).
-- **Real names and logos are Alex's choice** (section 8, decision 10), but
+- **Real names and logos are Alex's choice** (section 6, decision 10), but
   everything is drawn here: copy in no one's pictures, sounds or fonts.
 
-## 7. Checks
+## 5. Checks
 
 `know-how/computer-check.mjs` (`npm run check` picks its parts; know-how,
 `computer-checks.md`), and unit tests beside the code. Touch and Safari: try them
@@ -300,7 +218,7 @@ in the iOS Simulator (`machines.md`). Speed on a real phone, and how the sounds
 sound, can't be proved there: ask Alex to try them. Know-how's `machines.md` has what only a real iPhone showed, and
 `?sound`, which has Computer say how its sound is doing.
 
-## 8. Decisions
+## 6. Decisions
 
 1. **Plain `three`, no React Three Fiber**: it is one canvas.
 2. **Built in code, not a downloaded model**: no licence to check, and every
@@ -337,7 +255,7 @@ sound, can't be proved there: ask Alex to try them. Know-how's `machines.md` has
    the real one's keyboard.
 12. **The games**: their decisions are in [`computer-games.md`](computer-games.md).
 
-## 9. Ideas not done yet
+## 7. Ideas not done yet
 
 - A clack for each key.
 - **A Wii banner of its own** (`themes.md`, section 3): a picture or short

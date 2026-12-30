@@ -152,8 +152,8 @@ export interface Disk {
   bests: Record<LevelGame, number[]>;
   /** The fewest strokes each hole of golf was done in, or DONE; 0 for not yet */
   shots: number[];
-  /** Frogger: the crossings done, the furthest row of endless mode, and who was last hopped as (hoppers.ts) */
-  frogger: { done: boolean[]; far: number; who: number };
+  /** Frogger: the crossings done, the furthest row of endless mode, who was last hopped as (hoppers.ts), all the coins ever found, and what was bought with them (market.ts) */
+  frogger: { done: boolean[]; far: number; who: number; earned: number; bought: string[] };
   /** Games of Solitaire won */
   wins: number;
   /** The game of it left part way */
@@ -169,6 +169,6 @@ export interface Disk {
 const each = <T>(make: () => T) => Object.fromEntries(LEVEL_GAMES.map(game => [game, make()])) as Record<LevelGame, T>;
 export const createDisk = (): Disk => ({
   note: '', best: each(() => 0), muted: false, wins: 0, boards: {}, recent: ['snake', 'tetris', 'pacman'],
-  levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: [], frogger: { done: [], far: 0, who: 0 },
+  levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: [], frogger: { done: [], far: 0, who: 0, earned: 0, bought: [] },
   words: { played: [], theme: 'any', length: 0, streak: 0, streakDay: 0, longest: 0 }
 });

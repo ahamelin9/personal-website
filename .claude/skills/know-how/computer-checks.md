@@ -6,7 +6,7 @@ description: "Computer's browser check: what it covers, running part of it, less
 # Know-how: checking Computer
 
 Part of the `know-how` skill. The index is in `SKILL.md`. How the app itself
-works is in the `system-map` skill: `computer.md`, `computer-games.md` and
+works is in the `system-map` skill: `computer.md`, `computer-desktop.md`, `computer-games.md` and
 `computer-room.md`. What only a real iPhone showed is in
 [machines.md](machines.md#on-a-real-iphone).
 

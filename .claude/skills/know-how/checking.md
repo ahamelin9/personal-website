@@ -120,6 +120,7 @@ What the helper gives you:
 
 - `ev(js)` runs JavaScript in the page.
 - `waitFor(js, label)` polls until it's true.
+- `hold(part)` keeps back a file with that in its address, until you call what it returns.
 - `settle()` waits until the page is still (no transition or animation
   running): use it after a click instead of `sleep`.
 - `apiFetch(url)` is `fetch` for a check's own spot-checks from Node,

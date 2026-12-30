@@ -31,5 +31,10 @@ export const VOICES = {
   // ---- Frogger's, for whoever gets across as them (hoppers.ts)
   cactus: [...tune([330, 330, 440], 0.09, 0.4, 'triangle'), beep(554, 0.25, 0.4, 0.29, undefined, 'triangle')],
   sheep: [beep(392, 0.09, 0.34, 0, 370), beep(410, 0.09, 0.34, 0.08, 370), beep(410, 0.09, 0.34, 0.16, 365), beep(405, 0.2, 0.34, 0.24, 330)],
+  unicorn: [...tune([1047, 1319, 1568], 0.08, 0.28, 'sine'), beep(1568, 0.35, 0.28, 0.25, 2093, 'sine')],
+  fox: [0, 0.16, 0.32].map((at, i) => beep(620 + i * 60, 0.08, 0.36, at, 940 + i * 60)),
+  snowman: [hiss(0.12, 0.35), ...later(0.12, tune([784, 988, 1175, 988], 0.1, 0.26, 'sine'))],
+  dinosaur: [beep(180, 0.5, 0.5, 0, 90), beep(186, 0.45, 0.35, 0.04, 84), beep(70, 0.2, 0.5, 0.5, 50, 'triangle')],
+  golden: [...[0, 0.06, 0.12].map(at => beep(196, 0.045, 0.45, at, 262)), ...later(0.24, tune([1047, 1319, 1568, 2093], 0.07, 0.3, 'triangle'))],
   alien: [beep(500, 0.16, 0.32, 0, 1300, 'sine'), beep(1300, 0.16, 0.32, 0.15, 700, 'sine'), beep(700, 0.26, 0.32, 0.3, 1900, 'sine')]
 } as const satisfies Record<string, Note[]>;

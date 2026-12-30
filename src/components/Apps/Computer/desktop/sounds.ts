@@ -72,6 +72,22 @@ export const SOUNDS = {
   hopCrab: [beep(980, 0.02, 0.32), beep(1240, 0.02, 0.32, 0.045)],
   hopSheep: [beep(420, 0.07, 0.36, 0, 640, 'sine')],
   hopAlien: [beep(620, 0.08, 0.3, 0, 1240, 'sine')],
+  hopKnight: [beep(1400, 0.03, 0.2, 0, 1100, 'triangle'), beep(210, 0.05, 0.4, 0.01, 330, 'triangle')],
+  hopUnicorn: tune([1319, 1760], 0.045, 0.24, 'sine'),
+  hopRobot: [beep(440, 0.03, 0.26), beep(660, 0.03, 0.26, 0.04)],
+  hopFox: [beep(460, 0.04, 0.36, 0, 760, 'triangle')],
+  hopCat: [beep(280, 0.05, 0.3, 0, 420, 'sine')],
+  hopSnowman: [hiss(0.05, 0.4), beep(260, 0.05, 0.3, 0.01, 330, 'sine')],
+  hopWizard: [beep(520, 0.09, 0.26, 0, 1560, 'sine'), beep(1980, 0.05, 0.16, 0.08, undefined, 'sine')],
+  hopDinosaur: [beep(110, 0.08, 0.55, 0, 70, 'triangle'), hiss(0.04, 0.25)],
+  hopGolden: [beep(300, 0.05, 0.36, 0, 520, 'triangle'), beep(2093, 0.12, 0.18, 0.04, undefined, 'sine')],
+  // Coins, a gem, and something bought
+  coin: [beep(1175, 0.05, 0.3, 0, undefined, 'triangle'), beep(1760, 0.16, 0.3, 0.05, undefined, 'triangle')],
+  gem: tune([1047, 1397, 1760, 2349], 0.06, 0.3, 'triangle'),
+  buy: [hiss(0.05, 0.45), beep(620, 0.05, 0.3, 0.02), ...later(0.12, tune([1568, 2093], 0.09, 0.32, 'triangle')), beep(2637, 0.4, 0.2, 0.3, undefined, 'sine')],
+  // Its new creatures
+  troll: [beep(98, 0.2, 0.5, 0, 82), beep(110, 0.2, 0.5, 0.24, 87), beep(87, 0.42, 0.55, 0.48, 58)],
+  alarm: [0, 0.18, 0.36].flatMap(at => [beep(988, 0.08, 0.28, at), beep(740, 0.08, 0.28, at + 0.09)]),
   // Mini Golf
   putt: [beep(700, 0.03, 0.5, 0, 420, 'triangle')],
   cup: [beep(300, 0.05, 0.45, 0, 220, 'triangle'), beep(260, 0.05, 0.4, 0.07, 190, 'triangle'), ...tune([523, 659, 784], 0.08, 0.35).map(n => ({ ...n, at: n.at + 0.18 }))],
@@ -130,6 +146,9 @@ export const SOUNDS = {
   west: [[392, 0], [523, 0.12], [392, 0.24], [523, 0.36], [392, 0.48], [311, 0.72], [349, 0.86]].map(([p, at]) => beep(p, 0.11, 0.36, at, undefined, 'triangle')),
   sea: [294, 370, 440, 554, 440, 587].map((p, i) => beep(p, 0.34, 0.3, i * 0.13, p * 1.04, 'sine')),
   dream: [[784, 0], [659, 0.18], [523, 0.36], [587, 0.54], [784, 0.72]].map(([p, at]) => beep(p, 0.5, 0.26, at, undefined, 'sine')),
+  castle: [[392, 0], [392, 0.14], [523, 0.22], [523, 0.4], [659, 0.48], [587, 0.62], [784, 0.76]].map(([p, at]) => beep(p, 0.13, 0.34, at)),
+  wood: [[659, 0], [784, 0.13], [988, 0.26], [880, 0.39], [1319, 0.52], [1175, 0.72]].map(([p, at]) => beep(p, 0.3, 0.24, at, undefined, 'triangle')),
+  neon: [110, 165, 220, 165, 262, 220, 330, 440].map((p, i) => beep(p, 0.09, 0.36, i * 0.1, p * 1.01)),
   goSkiing: [...tune([1175, 988, 880, 784], 0.08, 0.3, 'triangle'), hiss(0.5, 0.35, 0.3)],
   // ---- And what single games were missing
   hold: [beep(330, 0.05, 0.32, 0, 494, 'triangle'), beep(494, 0.05, 0.28, 0.06, 392, 'triangle')],

@@ -224,6 +224,9 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
   // answer it from the store. Recording, Node fetches it instead and saves
   // the reply, so a request the page gives up on is still saved.
   const misses = [];
+  /** What `hold` is keeping back, and the addresses that stop on the way to be answered here */
+  let held;
+  const WATCHED = [{ urlPattern: 'https://*' }, { urlPattern: `${new URL(appUrl.startsWith('http') ? appUrl : 'http://127.0.0.1').origin}/api/*` }];
   const recording = new Set();   // replies Node is still fetching, saved before close() ends
   if (MODE !== 'live') {
     const seen = new Map();
@@ -247,6 +250,7 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
           { name: 'access-control-allow-headers', value: '*' }, { name: 'access-control-allow-methods', value: '*' }]
       }).catch(() => {});
       const text = (t) => Buffer.from(t).toString('base64');
+      if (held && url.includes(held.part)) await held.until;
       if (!outside(url) || url.startsWith('data:')) return s('Fetch.continueRequest', { requestId }).catch(() => {});
       if (method === 'OPTIONS') return fulfil(204, {}, '');
       // /api/planes only passes adsb.lol's public data through, so it is canned like an outside service
@@ -298,7 +302,7 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
       };
       await s('Network.enable');
     }
-    await s('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }, { urlPattern: `${origin}/api/*` }] });
+    await s('Fetch.enable', { patterns: WATCHED });
     // The page's clock starts where the recording's did and runs on from
     // there, so "today" is the day the replies were saved
     if (MODE === 'replay' && store.recordedAt) {
@@ -321,6 +325,15 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
     return r.result.value;
   };
   /** Poll until the expression is truthy. Wrapped in !!() so a DOM node never has to be serialised. */
+  /** Holds back any file with that in its address, until what this gives back is called: for looking at a page that is still loading, however busy the computer */
+  const hold = async part => {
+    // Nothing stops on the way when the calls are live
+    if (MODE === 'live') return () => {};
+    let letGo;
+    held = { part, until: new Promise(done => { letGo = done; }) };
+    await s('Fetch.enable', { patterns: [...WATCHED, { urlPattern: `*${part}*` }] });
+    return () => { held = undefined; letGo(); };
+  };
   const waitFor = async (expression, label, timeout = 60000) => {
     const end = Date.now() + timeout * PATIENCE;
     while (Date.now() < end) {
@@ -482,5 +495,5 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
     setTimeout(() => { try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome still holding it */ } }, 500);
   };
 
-  return { s, ev, waitFor, settle, shot, apiFetch, check, typeInto, clickButton, isWii, appNames, wiiHome, closeApps, openApp, openFieldGuide, drag, clickAt, setGeolocation, denyGeolocation, finish, close, pageErrors, results, outDir };
+  return { s, ev, waitFor, hold, settle, shot, apiFetch, check, typeInto, clickButton, isWii, appNames, wiiHome, closeApps, openApp, openFieldGuide, drag, clickAt, setGeolocation, denyGeolocation, finish, close, pageErrors, results, outDir };
 }
