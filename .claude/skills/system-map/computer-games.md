@@ -105,11 +105,23 @@ After the last arrangement the levels go round again.
   played, and Play goes to the game (whose own My words comes back to them, by `turnTo`). They are WordNet's, in `public/dictionary/`, a file a
   letter, so it needs no outside service. `scripts/dictionary.mjs` makes them and leaves out slurs,
   swearing and anything about sex, whoever it is about (Alex: family friendly).
-- **Frogger**: a road and a river from `CROSSINGS`, a row each, in letters. The
-  first level has two of the five homes full already. The tests refuse a row too
-  short to go round out of sight. A tap hops on, and a swipe is one hop however
-  long, as in Crossy Road: reading one finger as many turns, as Snake does, hopped
-  Alex several squares at once.
+- **Frogger**: six worlds of five crossings, each taller than the window, so the view goes up along
+  with you (Alex, 2026-12-30). A plan in `crossings.ts` is a letter a row, and the rows are laid by a seed, the
+  same every time. Each world brings one thing: a goose, ice that slides you one further, trains with a
+  warning, currents, stars that fade, platforms that drift both ways.
+  - **Any dry square of the far side is home.** There were five small homes; Alex reached the grass
+    beside one and lost, which felt wrong.
+  - A **creature** lives on some of the grass (Alex: "come at you to attack"). It wakes when you are on
+    its grass, hops after you, always more slowly than you can, and never leaves it. After a loss you start from the last
+    grass with nobody living on it.
+  - Finishing a world wins somebody to hop as (`HOPPERS`): another look, hop and cheer, and no other
+    difference, so scores stay fair.
+  - **Endless** lays rows for ever, harder as it goes, a stretch of one world and then another. The view creeps on, there is
+    one life, and the score is the furthest row.
+  - A tap hops on, and a swipe is one hop however long, as in Crossy Road: reading one finger as many
+    turns, as Snake does, hopped Alex several squares at once.
+  - To add a crossing or a world, change `WORLDS` and `LOOKS`: the tests play every crossing, and endless mode
+    from three seeds, to prove there is a way over. `computer-bots.mjs frogger:careful` (or `hurried`, `endless`) says how hard.
 - **Skiing**: `laySlope` picks a way down first, then puts trees and rocks
   beside it, so there is always one (`CLEAR`; tested). Gates in a row are worth
   more. The yeti is slower than going straight down.
@@ -118,7 +130,7 @@ After the last arrangement the levels go round again.
 - **Mini Golf**: seven worlds of nine holes (`courses.ts`, Alex, 2026-12-30). The
   Park is plain; each other world brings its own thing: a tide, ice, launch pads and lava,
   ghosts, bouncy buttons and windmills, planets and wormholes. Its level select is a list of the worlds
-  with a picture of each, one open at a time to show its holes (`worlds.ts`). Every world
+  with a picture of each, one open at a time to show its holes (`worlds.ts`, on the list it shares with Frogger, `worldlist.ts`). Every world
   is open from the start, and its holes one after the other. The world keeps the
   best round, a hole the fewest strokes. After the ninth comes the next world.
   The **ninth is a final** (Alex: like the last boss in Mario): bigger than the window (`BIG`),
@@ -214,9 +226,8 @@ at `MOST` positions. Nothing runs while it is your turn.
   keys, in one picture, without sitting down at the 3D computer.
 
 - **A bot that plans well makes a level look easy.** At Frogger one that looks
-  four hops ahead lost nothing on most levels, and one that looks a hop ahead
-  passed about half: that one is closer to a player, so nothing was made harder
-  (2026-12-29). At Pong the last opponent loses about 3 matches in 20 to a good player;
+  some hops ahead loses next to nothing, and one that looks at the next hop alone is
+  closer to a player: it gets about 70 rows into endless mode (2026-12-30). At Pong the last opponent loses about 3 matches in 20 to a good player;
   at none in 20 it was no fun to reach.
 
 ## 5. Decisions

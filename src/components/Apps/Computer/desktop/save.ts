@@ -3,6 +3,7 @@
 // Solitaire and on a board left part way, and whether the sound is off. Pure; scene.ts
 // stores it. What is read back may be old or damaged, so nothing is trusted.
 import { HOLES, NINE } from './courses';
+import { LEVELS, WORLDS } from './crossings';
 import { blankPaper } from './paint';
 import { INKS } from './pen';
 import { readGame } from './solitaire';
@@ -43,10 +44,10 @@ const readWords = (v: unknown): WordsKept => {
   return words;
 };
 
-export const packDisk = ({ note, painting, best, levels, bests, shots, words, wins, solitaire, boards, recent, muted }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, words, wins, solitaire, boards, recent, muted }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, bests, shots, words, wins, solitaire, boards, recent, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, bests, shots, frogger, words, wins, solitaire, boards, recent, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -81,6 +82,14 @@ export const unpackDisk = (text: string | null): Disk => {
     disk.shots = Array.from({ length: reached >= NINE ? NINE : reached - 1 }, () => DONE);
     disk.bests.golf = [disk.best.golf];
   }
+  const { done, far, who } = record(kept.frogger);
+  if (Array.isArray(done)) disk.frogger = { done: done.slice(0, LEVELS).map(d => d === true), far: whole(far) ?? 0, who: Math.min(WORLDS.length, whole(who) ?? 0) };
+  else {
+    // From before it had worlds: those scores were for a game that went on for ever, and nobody would beat them now
+    disk.best.frogger = 0;
+    disk.bests.frogger = [];
+    disk.levels.frogger = { reached: 1 };
+  }
   disk.words = readWords(kept.words);
   disk.wins = whole(kept.wins) ?? 0;
   disk.solitaire = readGame(kept.solitaire);
@@ -104,6 +113,8 @@ export const keepBest = (disk: Disk, other: Disk) => {
   for (const game of LEVEL_GAMES) disk.levels[game].reached = Math.max(disk.levels[game].reached, other.levels[game].reached);
   for (const game of LEVEL_GAMES) other.bests[game].forEach((points, i) => { disk.bests[game][i] = Math.max(disk.bests[game][i] ?? 0, points); });
   other.shots.forEach((n, i) => { disk.shots[i] = Math.min(disk.shots[i] || n, n || disk.shots[i] || 0); });
+  other.frogger.done.forEach((done, i) => { disk.frogger.done[i] = done || !!disk.frogger.done[i]; });
+  disk.frogger.far = Math.max(disk.frogger.far, other.frogger.far);
   // Words: whatever was played there too, and today's as far as it got
   const ours = disk.words, theirs = other.words, had = new Set(ours.played.map(p => p.word));
   const more = theirs.played.filter(p => !had.has(p.word));

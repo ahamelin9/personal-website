@@ -1,255 +1,389 @@
-// Frogger: over the road, then over the river on whatever floats, into every
-// empty home. Each level has its own traffic. A swipe or a key is one hop.
-import { BAR, drawBar, drawWords, LIVES, mod, type State } from './arcade';
-import { createLevels, toGo } from './levels';
-import type { Ink, Pen } from './pen';
-import type { Host, Program } from './program';
+// Frogger: over roads and rivers to the far side, with the view going along.
+// Any of the far side will do but its water (Alex). A creature lives on some of
+// the grass and comes hopping after whoever is on it. Six worlds of five
+// crossings, somebody new to hop as for finishing each, and an endless mode.
+// crossings.ts lays the rows and hoppers.ts draws them. A swipe or a key is one hop.
+import { BAR, drawBar, drawWords, LIVES, type State } from './arcade';
+import { createEndless, crossingOf, dived, DIVE, EACH, isSolid, LEVELS, numberOf, paceOf, POND, rowsOf, signalOf, thingsIn, worldAt, WORLDS, type Chance, type Row } from './crossings';
+import { CELL, creatureOf, drawCreature, drawHopper, drawRow, drawSmall, HOPPERS, lostIn, sceneOf, type Way } from './hoppers';
+import { createLevels, short } from './levels';
+import type { Pen } from './pen';
+import type { Disk, Host, Program } from './program';
+import type { SoundName } from './sounds';
 import { createSwipes } from './swipe';
+import { createWorldList, SMALL } from './worldlist';
 
-export const POND = { w: 17, h: 13 };
-const CELL = 14;
-const START = 12, REST = 6;
-/** The middles of the five homes, and how far from one a frog still gets in */
-export const DOORS = [1.5, 5, 8.5, 12, 15.5];
-const REACH = 1.05;
-/** Seconds for the whole of a home's bonus to run out, and what it was */
-const BONUS = { lasts: 25, points: 50 };
+const MIDDLE = 8;
+/** Points: each new row, the far side, and more for being quick, which runs out after so many seconds a row */
+const POINTS = { row: 10, home: 100, bonus: 100, lasts: 1.6 };
+/** Seconds: a fall is shown, getting home is enjoyed, and ice carries on */
+const SHOWN = { lost: 0.9, home: 1.3, slide: 0.13 };
+/** Rows a second the view goes on by itself in endless mode, at first and at most */
+const CREEP = { least: 0.35, most: 0.95 };
+/** How many rows show below whoever hops */
+const BEHIND = 4;
 
-/** What goes along a row, round and round: c a car, T a lorry, R a racing car, L a log, t turtles, d turtles that dive. `go`: squares a second, to the left below zero */
-interface Lane { go: number; row: string }
-interface Crossing { /** Homes taken already as it begins */ full: number; river: readonly Lane[]; road: readonly Lane[] }
-const lane = (go: number, row: string): Lane => ({ go, row });
-/** Five rows of river from the far bank, five of road from the grass, then round again and quicker */
-export const CROSSINGS: readonly Crossing[] = [
-  { full: 2,
-    river: [lane(0.9, 'LLLLL....LLLLL....LLLLL...'), lane(-0.8, 'tttt...tttt...tttt...tttt..'), lane(1.1, 'LLLLLL....LLLLLL....LLLL..'), lane(-0.8, 'LLLL...LLLL...LLLL...LLLL.'), lane(0.8, 'tttt...tttt...tttt...tttt..')],
-    road: [lane(-1.6, 'TT.........TT.........TT...'), lane(1.6, 'c........c........c......'), lane(-1.3, 'c.........c.........c.....'), lane(1.2, 'TT..........TT............'), lane(-1.1, 'c........c.........c......')] },
-  { full: 1,
-    river: [lane(1.2, 'LLLL....LLLL....LLLL....'), lane(-1, 'ttt...ttt...ttt...ttt...'), lane(1.6, 'LLLLLL.....LLLLLL.....LLL..'), lane(-1.1, 'LLL...LLLL....LLL....LLL...'), lane(1, 'ttt...ttt....ttt...ttt...')],
-    road: [lane(-1.8, 'TT......TT......TT......TT..'), lane(2.8, 'R..............R...........'), lane(-1.6, 'c.....c......c.....c......'), lane(1.5, 'c.c.......c.c.......c.....'), lane(-1.3, 'TT.......c.......TT.......')] },
-  // Turtles that dive
-  { full: 0,
-    river: [lane(1.3, 'LLLL....LLL.....LLLL.....'), lane(-1.2, 'ddd...ttt...ddd...ttt...'), lane(1.7, 'LLLLL......LLLLL......LL...'), lane(-1.3, 'LLL....LLL....LLL....LLL...'), lane(1.1, 'ttt...ddd...ttt...ddd...')],
-    road: [lane(-2, 'c...c......c...c......c....'), lane(3.4, 'R.............R............'), lane(-1.7, 'TT.....TT.....TT.....TT....'), lane(1.8, 'c....c....c....c....c....'), lane(-1.5, 'c.c.c.......c.c.c.........')] },
-  // Rush hour, and long logs after it
-  { full: 0,
-    river: [lane(1.1, 'LLLLLL...LLLLLL...LLLLL...'), lane(-1.4, 'LLLL....LLLL....LLLL....'), lane(1.6, 'LLLLLL....LLLLL....LLLLL...'), lane(-1.5, 'ttt...ttt...ttt...ttt...'), lane(1.2, 'LLLL...LLLL....LLLL....')],
-    road: [lane(-2.4, 'c...c...c.....c...c...c.....'), lane(2, 'TT....TT....TT....TT....'), lane(-2.6, 'c.....c...c.....c...c.....'), lane(2.2, 'c...c....c...c....c...c....'), lane(-1.8, 'TTT.....TT.....TTT.....')] },
-  // Nearly everything one way: it carries you off
-  { full: 0,
-    river: [lane(1.1, 'LLLLL.....LLLLL.....LLLL...'), lane(-0.9, 'tttt....tttt....tttt.....'), lane(1.4, 'LLLL.....LLLL.....LLLL....'), lane(1, 'LLLLL.....LLLLL.....LLLL...'), lane(0.8, 'tttt....tttt....tttt.....')],
-    road: [lane(2.2, 'TTT......TTT......TTT.....'), lane(2.8, 'c......c......c......c...'), lane(1.8, 'c....c........c....c......'), lane(2.4, 'TT......TT......TT........'), lane(1.5, 'c.....c.....c.....c.......')] },
-  // Little to stand on
-  { full: 0,
-    river: [lane(1.3, 'LLLL.....LLLL.....LLL.....'), lane(-1.1, 'ddd...ttt...ddd...ttt...'), lane(1.7, 'LLLL.....LLLL.....LLLL....'), lane(-1.3, 'LLL....LLL.....LLL.....LLL...'), lane(1, 'ttt...dd...ttt...dd...tt...')],
-    road: [lane(-3.2, 'R..............R...........'), lane(2.4, 'TT.....c.....TT.....c.....'), lane(-2.4, 'c...c.......c...c.........'), lane(3.4, 'R.............R............'), lane(-2, 'TTT......TTT......TTT.....')] }
-];
-export const crossingOf = (level: number) => CROSSINGS[(level - 1) % CROSSINGS.length];
-const quicker = (level: number) => 1 + Math.floor((level - 1) / CROSSINGS.length) * 0.18;
-/** What goes along a row of the pond: the far bank is 0, the river 1 to 5, the grass 6, the road 7 to 11 */
-export const laneAt = (level: number, y: number): Lane | undefined => {
-  const { river, road } = crossingOf(level);
-  return y > 0 && y < REST ? river[y - 1] : y > REST && y < START ? road[y - REST - 1] : undefined;
-};
-
-interface Thing { kind: string; x: number; long: number }
-/** Everything along a row at a time: where its left end is, in squares */
-export const thingsIn = ({ go, row }: Lane, time: number, speed = 1): Thing[] =>
-  [...row.matchAll(/c|R|T+|L+|t+|d+/g)].map(({ 0: run, index }) => ({ kind: run[0], long: run.length, x: mod(index + go * speed * time + run.length, row.length) - run.length }));
-/** Diving turtles are under for a second and a half in every five */
-const DIVE = { every: 5, sink: 3, under: 3.5 };
-const dived = (time: number) => time % DIVE.every;
-
+export interface Creature { x: number; n: number; world: number; den: readonly [number, number]; home: { x: number; n: number }; awake: boolean; wait: number; every: number; left: boolean; hopped: number; was: { x: number; n: number } }
+export type How = 'wet' | 'hit' | 'caught' | 'behind';
 export interface FroggerGame {
-  /** The frog's left edge, in squares; anywhere along a row once it has floated */
+  level: number;
+  endless: boolean;
+  rows: Row[];
+  /** Lays more, in endless mode */
+  more?: () => Row[];
+  /** The left edge, in squares, anywhere along a row once it has floated; and which row, up from 0 */
   x: number;
-  y: number;
-  /** The way it faces, and how long since it hopped, for the drawing */
-  way: string;
+  n: number;
+  /** The way it faces, and how long since it hopped */
+  way: Way;
   hopped: number;
+  /** On ice, on its way one square further */
+  slide?: { way: Way; left: number };
   time: number;
-  homes: boolean[];
-  /** The furthest row in this crossing, as each new one is worth points */
-  best: number;
   since: number;
-  /** What was just got, shown for a moment; or where it met its end */
-  note?: { x: number; y: number; text: string; left: number };
-  lost?: { x: number; y: number; wet: boolean; left: number };
+  /** The furthest row, and the last grass with nobody living on it, where it goes back to */
+  best: number;
+  safe: number;
+  /** The row along the bottom of the window */
+  cam: number;
+  creatures: Creature[];
+  lost?: { x: number; n: number; how: How; world: number; left: number };
+  home: number;
+  /** What getting there was worth */
+  bonus: number;
   lives: number;
   score: number;
-  level: number;
-  state: State;
+  state: State | 'home' | 'won';
 }
-const atStart = () => ({ x: 8, y: START, way: 'up', hopped: 1, best: START, since: 0 });
-const enter = (level: number) => ({ ...atStart(), time: 0, homes: DOORS.map((_, i) => (crossingOf(level).full > 1 ? i === 0 || i === 4 : crossingOf(level).full > 0 && i === 2)), level });
-export const newFrogger = (level = 1): FroggerGame => ({ ...enter(level), lives: LIVES, score: 0, state: 'waiting' });
-export const homesLeft = (game: FroggerGame) => game.homes.filter(h => !h).length;
 
-const lose = (game: FroggerGame, wet: boolean) => {
-  game.lost = { x: game.x, y: game.y, wet, left: 0.9 };
+const creaturesIn = (rows: readonly Row[], from: number): Creature[] => rows.flatMap((row, i): Creature[] => {
+  if (row.creature === undefined || !row.den) return [];
+  const at = { x: row.creature, n: from + i };
+  // Slower than anyone hops, always
+  return [{ ...at, world: row.world, den: row.den, home: at, awake: false, wait: 0, every: 1.05 - row.hard * 0.42, left: at.x > MIDDLE, hopped: 1, was: at }];
+});
+/** The free square of a row nearest its middle */
+const landing = (row: Row) => [...row.squares].map((s, x) => ({ s, x })).filter(q => q.s === '.').sort((a, b) => Math.abs(a.x - MIDDLE) - Math.abs(b.x - MIDDLE))[0]?.x ?? MIDDLE;
+const enter = (level: number) => {
+  const rows = rowsOf(level);
+  return { level, rows, x: MIDDLE, n: 0, way: 'up' as Way, hopped: 1, slide: undefined, time: 0, since: 0, best: 0, safe: 0, cam: 0, creatures: creaturesIn(rows, 0), lost: undefined, home: 0, bonus: 0 };
+};
+export const newFrogger = (level = 1): FroggerGame => ({ ...enter(level), endless: false, lives: LIVES, score: 0, state: 'waiting' });
+export const newEndless = (chance: Chance): FroggerGame => {
+  const game: FroggerGame = { ...enter(1), endless: true, rows: [], creatures: [], more: createEndless(chance), lives: 1, score: 0, state: 'waiting' };
+  layMore(game);
+  return game;
+};
+const layMore = (game: FroggerGame) => {
+  while (game.more && game.rows.length < Math.max(game.n, game.cam) + POND.h * 2) {
+    const rows = game.more();
+    game.creatures.push(...creaturesIn(rows, game.rows.length));
+    game.rows.push(...rows);
+  }
+};
+export const rowsLeft = (game: FroggerGame) => game.rows.length - 1 - game.n;
+
+const lose = (game: FroggerGame, how: How) => {
+  game.lost = { x: game.x, n: game.n, how, world: game.rows[game.n].world, left: SHOWN.lost };
+  game.slide = undefined;
   if (!--game.lives) game.state = 'over';
 };
-/** The thing it stands on in the river, if it does */
-const under = (game: FroggerGame) => {
-  const row = laneAt(game.level, game.y);
-  if (!row || game.y >= REST) return undefined;
-  const middle = game.x + 0.5, there = thingsIn(row, game.time, quicker(game.level)).find(t => middle > t.x - 0.1 && middle < t.x + t.long + 0.1);
-  return there && (there.kind !== 'd' || dived(game.time) < DIVE.under) ? row : undefined;
+/** Whether there is something under it on the water */
+const floats = (game: FroggerGame, row: Row) => {
+  const middle = game.x + 0.5, there = thingsIn(row, game.time).find(t => middle > t.x - 0.12 && middle < t.x + t.long + 0.12);
+  return !!there && (there.kind !== 'd' || dived(game.time) < DIVE.under);
 };
 
-export type Hop = 'left' | 'right' | 'up' | 'down';
-export const hop = (game: FroggerGame, way: Hop) => {
+/** What a hop came to: nowhere, for one into something solid */
+export type Hopped = 'hop' | 'bump' | 'lost' | 'home' | undefined;
+export const hop = (game: FroggerGame, way: Way, slid = false): Hopped => {
   if (game.state === 'waiting') game.state = 'playing';
-  if (game.state !== 'playing' || game.lost) return false;
-  const y = game.y + (way === 'up' ? -1 : way === 'down' ? 1 : 0), x = game.x + (way === 'left' ? -1 : way === 'right' ? 1 : 0);
-  if (y > START) return false;
-  Object.assign(game, { way, hopped: 0, y, x: Math.min(POND.w - 1, Math.max(0, x)) });
-  // On dry land it stands in the squares again
-  if (y >= REST) game.x = Math.round(game.x);
-  if (y < game.best) {
-    game.best = y;
-    game.score += 10;
+  if (game.state !== 'playing' || game.lost) return undefined;
+  const n = game.n + (way === 'up' ? 1 : way === 'down' ? -1 : 0), row = game.rows[n];
+  game.way = way;
+  if (!row || (game.endless && n < Math.floor(game.cam))) return 'bump';
+  const across = Math.min(POND.w - 1, Math.max(0, game.x + (way === 'left' ? -1 : way === 'right' ? 1 : 0)));
+  // On anything but the water it stands in the squares again
+  const x = row.kind === 'river' ? across : Math.round(across);
+  game.slide = undefined;
+  if (row.squares[x] === '#' || (n === game.n && x === game.x)) return 'bump';
+  Object.assign(game, { x, n, hopped: 0 });
+  if (n > game.best) {
+    game.best = n;
+    game.score += game.endless ? 1 : POINTS.row;
   }
-  if (y > 0) return true;
-  const door = DOORS.findIndex((middle, i) => !game.homes[i] && Math.abs(game.x + 0.5 - middle) < REACH);
-  if (door < 0) {
-    lose(game, false);
-    return true;
+  if (row.kind === 'safe' && !row.den) game.safe = Math.max(game.safe, n);
+  if (row.kind === 'ice' && !slid) game.slide = { way, left: SHOWN.slide };
+  if (row.kind !== 'goal') return 'hop';
+  if (row.squares[x] === '~') {
+    lose(game, 'wet');
+    return 'lost';
   }
-  const bonus = Math.ceil(BONUS.points * Math.max(0, 1 - game.since / BONUS.lasts));
-  game.homes[door] = true;
-  game.score += 50 + bonus;
-  if (!homesLeft(game)) {
-    Object.assign(game, enter(game.level + 1), { state: 'ready', lives: Math.min(LIVES, game.lives + 1) });
-    return true;
-  }
-  Object.assign(game, atStart());
-  game.note = { x: DOORS[door], y: 1, text: `+${50 + bonus}`, left: 1 };
-  return true;
+  game.bonus = POINTS.home + Math.ceil(POINTS.bonus * Math.max(0, 1 - game.since / (game.rows.length * POINTS.lasts)));
+  game.score += game.bonus;
+  game.state = 'home';
+  return 'home';
 };
 
-export const stepFrogger = (game: FroggerGame, dt: number) => {
-  if (game.state === 'waiting') return;
+/** One square towards whoever is there, round what is in the way, and never off its own grass */
+const chase = (game: FroggerGame, it: Creature) => {
+  const dx = Math.round(game.x) - it.x, dn = game.n - it.n, side = Math.sign(dx), up = Math.sign(dn);
+  const free = (x: number, n: number) => x >= 0 && x < POND.w && n >= it.den[0] && n <= it.den[1] && game.rows[n].squares[x] === '.' && !game.creatures.some(o => o !== it && o.x === x && o.n === n);
+  const over: [number, number][] = side ? [[side, 0]] : [], along: [number, number][] = up ? [[0, up]] : [];
+  const step = [...(Math.abs(dx) >= Math.abs(dn) ? [...over, ...along] : [...along, ...over]), ...(up ? [] : [[0, 1], [0, -1]]), ...(side ? [] : [[1, 0], [-1, 0]])].find(([a, b]) => free(it.x + a, it.n + b));
+  if (!step) return;
+  it.was = { x: it.x, n: it.n };
+  it.x += step[0];
+  it.n += step[1];
+  it.hopped = 0;
+  if (side) it.left = side < 0;
+};
+
+/** What there is to hear of a moment */
+export type Heard = 'seen' | 'train' | 'slid' | 'lost' | 'next' | 'won';
+export const stepFrogger = (game: FroggerGame, dt: number): Heard[] => {
+  const heard: Heard[] = [];
+  if (game.state === 'waiting' || game.state === 'won') return heard;
   game.time += dt;
   game.hopped += dt;
-  if (game.note && (game.note.left -= dt) <= 0) game.note = undefined;
+  for (const it of game.creatures) it.hopped += dt;
+  // The view goes along with it, and in endless mode never waits long
+  const top = game.endless ? Infinity : game.rows.length - POND.h, to = Math.min(top, Math.max(0, game.n - BEHIND));
+  const eased = game.cam + (to - game.cam) * Math.min(1, dt * 7);
+  if (!game.endless) game.cam = Math.abs(to - game.cam) < 0.02 ? to : eased;
+  else {
+    game.cam = Math.max(game.cam, eased);
+    if (game.state === 'playing' && !game.lost && game.best > 0) game.cam += dt * Math.min(CREEP.most, CREEP.least + game.best * 0.0025);
+    layMore(game);
+  }
   if (game.lost) {
-    if ((game.lost.left -= dt) > 0) return;
+    if ((game.lost.left -= dt) > 0) return heard;
     game.lost = undefined;
-    if (game.state === 'playing') Object.assign(game, atStart());
-    return;
+    if (game.state === 'playing') {
+      Object.assign(game, { n: game.safe, x: landing(game.rows[game.safe]), way: 'up', hopped: 1 });
+      for (const it of game.creatures) Object.assign(it, { ...it.home, was: it.home, awake: false });
+    }
+    return heard;
   }
-  if (game.state !== 'playing') return;
+  if (game.state === 'home') {
+    if ((game.home += dt) < SHOWN.home) return heard;
+    if (numberOf(game.level) === EACH) {
+      game.state = 'won';
+      return ['won'];
+    }
+    Object.assign(game, enter(game.level + 1), { state: 'ready', lives: Math.min(LIVES, game.lives + 1) });
+    return ['next'];
+  }
+  if (game.state !== 'playing') return heard;
   game.since += dt;
-  const row = laneAt(game.level, game.y);
-  if (!row) return;
-  if (game.y < REST) {
-    const on = under(game);
-    if (!on) {
-      lose(game, true);
-      return;
-    }
-    game.x += on.go * quicker(game.level) * dt;
+  const fall = (how: How) => {
+    lose(game, how);
+    heard.push('lost');
+    return heard;
+  };
+  for (let n = Math.max(0, game.n - 1); n < Math.min(game.rows.length, game.n + 6); n++) if (game.rows[n].kind === 'rail' && signalOf(game.rows[n], game.time) < dt) heard.push('train');
+  if (game.slide && (game.slide.left -= dt) <= 0) {
+    if (hop(game, game.slide.way, true) === 'hop') heard.push('slid');
+  }
+  const row = game.rows[game.n];
+  if (row.kind === 'river') {
+    if (!floats(game, row)) return fall('wet');
+    game.x += paceOf(row, game.time) * dt;
     // Carried off the edge
-    if (game.x < -0.6 || game.x > POND.w - 0.4) lose(game, true);
-  } else if (thingsIn(row, game.time, quicker(game.level)).some(t => game.x + 0.8 > t.x + 0.05 && game.x + 0.2 < t.x + t.long - 0.05)) lose(game, false);
-};
-
-const FROG: Record<Hop, string[]> = (() => {
-  const up = ['x...xx...x', 'xx.oxxo.xx', '.x.xxxx.x.', '.xxxxxxxx.', '...xyyx...', '...xyyx...', '.xxxyyxxx.', '.x.xxxx.x.', 'xx..xx..xx', 'x........x'];
-  const turn = (rows: string[]) => rows.map((_, y) => rows.map(row => row[y]).reverse().join(''));
-  const right = turn(up), down = turn(right);
-  return { up, right, down, left: turn(down) };
-})();
-const CAR_INKS: Ink[] = ['red', 'yellow', 'pink', 'orange', 'purple'];
-
-const drawThing = (pen: Pen, { kind, x, long }: Thing, y: number, go: number, row: number, depth: number) => {
-  const left = Math.round(x * CELL), wide = long * CELL, right = go > 0;
-  if (kind === 'L') {
-    pen.rect(left + 1, y + 2, wide - 2, CELL - 4, 'brown');
-    pen.rect(left + 2, y + 4, wide - 6, 1, 'orange');
-    pen.rect(left + 5, y + 8, wide - 14, 1, 'black');
-    pen.rect(left + wide - 4, y + 3, 3, CELL - 6, 'orange');
-  } else if (kind === 't' || kind === 'd') {
-    if (depth > 1) return;
-    for (let i = 0; i < long; i++) {
-      const at = left + i * CELL;
-      if (depth) pen.frame(at + 3, y + 3, CELL - 6, CELL - 6, 'sky');
-      else {
-        pen.rect(at + 2, y + 3, CELL - 4, CELL - 6, kind === 'd' ? 'teal' : 'green');
-        pen.rect(at + 3, y + 2, CELL - 6, CELL - 4, kind === 'd' ? 'teal' : 'green');
-        pen.rect(at + 4, y + 5, 5, 4, kind === 'd' ? 'sky' : 'lime');
-        pen.rect(right ? at + CELL - 2 : at, y + 5, 2, 4, 'yellow');
-      }
+    if (game.x < -0.6 || game.x > POND.w - 0.4) return fall('wet');
+  } else if ((row.kind === 'road' || row.kind === 'rail') && isSolid(row, game.time) && thingsIn(row, game.time).some(t => game.x + 0.8 > t.x + 0.05 && game.x + 0.2 < t.x + t.long - 0.05)) return fall('hit');
+  for (const it of game.creatures) {
+    const near = game.n >= it.den[0] && game.n <= it.den[1];
+    if (near && !it.awake) {
+      it.wait = Math.min(0.8, it.every);
+      heard.push('seen');
     }
-  } else if (kind === 'T') {
-    const cab = right ? left + wide - 9 : left + 1;
-    pen.rect(right ? left + 1 : left + 10, y + 2, wide - 11, CELL - 4, 'mist');
-    pen.rect(right ? left + 1 : left + 10, y + 6, wide - 11, 1, 'silver');
-    pen.rect(cab, y + 3, 8, CELL - 6, 'blue');
-    pen.rect(right ? cab + 5 : cab + 1, y + 4, 2, CELL - 8, 'sky');
-  } else {
-    const ink = kind === 'R' ? 'white' : CAR_INKS[row % CAR_INKS.length];
-    for (const i of [2, 9]) for (const j of [1, CELL - 3]) pen.rect(left + i, y + j, 3, 2, 'slate');
-    pen.rect(left + 1, y + 3, CELL - 2, CELL - 6, ink);
-    pen.rect(left + (right ? 7 : 4), y + 4, 3, CELL - 8, 'sky');
-    if (kind === 'R') pen.rect(left + 1, y + 6, CELL - 2, 2, 'red');
+    it.awake = near;
+    if (!near) continue;
+    if (it.n === game.n && Math.abs(it.x - game.x) < 0.6) return fall('caught');
+    if ((it.wait -= dt) > 0) continue;
+    it.wait += it.every;
+    chase(game, it);
   }
+  if (game.endless && game.n < game.cam - 0.6) return fall('behind');
+  return heard;
 };
 
-/** A level from above, a dot and a bit to a square */
-const drawSmall = (pen: Pen, level: number) => {
-  const inks: Record<string, Ink> = { L: 'brown', t: 'green', d: 'sky', T: 'mist', R: 'white' };
-  pen.rect(0, 0, 26, 26, 'green');
-  pen.rect(0, 2, 26, 10, 'blue');
-  pen.rect(0, 14, 26, 10, 'black');
-  for (let y = 1; y < START; y++) {
-    const row = laneAt(level, y);
-    if (row) for (const { kind, x, long } of thingsIn(row, 0)) pen.rect(Math.round(x * 1.5), y * 2, Math.max(1, Math.round(long * 1.5) - 1), 1, inks[kind] ?? CAR_INKS[y % CAR_INKS.length]);
-  }
-};
+// ---- Who can be hopped as, and where to
+const levelsOf = (world: number) => Array.from({ length: EACH }, (_, i) => world * EACH + i + 1);
+export const isDone = ({ frogger }: Pick<Disk, 'frogger'>, level: number) => !!frogger.done[level - 1];
+/** The first of a world, one after a crossing that is done, or one done already */
+export const isOpen = (disk: Pick<Disk, 'frogger'>, level: number) => numberOf(level) === 1 || isDone(disk, level) || isDone(disk, level - 1);
+/** The frog always, and one more for each world finished */
+export const isWon = (disk: Pick<Disk, 'frogger'>, who: number) => !who || levelsOf(who - 1).every(level => isDone(disk, level));
 
-const HOPS: Record<string, Hop> = { ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' };
+const TUNES: readonly SoundName[] = ['goFrogger', 'snow', 'west', 'sea', 'dream', 'space'];
+const HOPS: Record<string, Way> = { ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' };
+const W = POND.w * CELL, H = POND.h * CELL;
+/** The first screen, in dots from the top of the game: its plate, who hops between two arrows, and the two buttons */
+const PLATE = { x: 33, y: 10, w: 172, h: 102 }, WHO = { y: 41, h: 28, before: 42, after: 170, w: 26 }, BUTTONS = { y: 118, w: 84, h: 17, endless: W / 2 + 4 };
 
 export const createFrogger = ({ disk, play, finger, pick }: Host): Program => {
-  const w = POND.w * CELL, h = POND.h * CELL;
-  const levels = createLevels(disk, 'frogger', w / 2, BAR + 116, pick);
-  let game = newFrogger(levels.begin()), wait = 0;
+  const kept = disk.frogger, levels = createLevels(disk, 'frogger', W / 2 - 46, BAR + BUTTONS.y, pick, () => 'Worlds');
+  let game = newFrogger(levels.begin()), wait = 0, toBeat = 0;
+  /** Who is shown on the first screen, won yet or not; and who was won just now */
+  let shown = isWon(disk, kept.who) ? kept.who : 0, prize: number | undefined;
   const swipes = createSwipes(true);
-  const fresh = () => { game = newFrogger(levels.begin()); };
-  const go = (way: Hop) => {
-    if (game.state === 'over') {
-      if (!game.lost) fresh();
+  const bestOf = () => (game.endless ? kept.far : disk.bests.frogger[worldAt(game.level)] ?? 0);
+  const isBest = () => toBeat > 0 && game.score > toBeat;
+  const begin = (next: FroggerGame) => {
+    game = next;
+    wait = 0;
+    prize = undefined;
+    toBeat = bestOf();
+  };
+  const fresh = () => begin(game.endless ? newEndless(Math.random) : newFrogger(levels.begin()));
+  const keepScore = () => {
+    if (game.endless) {
+      kept.far = Math.max(kept.far, game.score);
       return;
     }
-    const { level, lives, y, state } = game;
-    if (!hop(game, way)) return;
-    if (state === 'waiting') play('goFrogger');
-    if (game.level > level) {
-      levels.reach(game.level, game.score);
-      play('level');
-    } else if (game.lives < lives) play(game.lives ? 'miss' : levels.ended(game.score));
-    else if (state !== 'waiting') play(y === 1 && game.y === START ? 'cherry' : 'hop');
-    levels.score(game.score);
+    const { best, bests: { frogger } } = disk, world = worldAt(game.level);
+    while (frogger.length <= world) frogger.push(0);
+    frogger[world] = Math.max(frogger[world], game.score);
+    best.frogger = Math.max(best.frogger, game.score);
+  };
+  const lostSound = () => play(!game.lives ? (isBest() ? 'best' : 'over') : game.lost?.how === 'wet' ? 'splash' : game.lost?.how === 'caught' ? creatureOf(game.lost.world).voice : 'miss');
+  const turnTo = (by: number) => {
+    shown = (shown + by + HOPPERS.length) % HOPPERS.length;
+    const won = isWon(disk, shown);
+    if (won) kept.who = shown;
+    play(won ? HOPPERS[shown].cheer : 'nope');
+  };
+  const setEndless = (on: boolean) => {
+    begin(on ? newEndless(Math.random) : newFrogger(levels.begin()));
+    play('click');
+  };
+  const go = (way: Way) => {
+    if (game.state === 'won') {
+      // On to the next world, and round to the first
+      levels.startAt((game.level % LEVELS) + 1);
+      shown = kept.who;
+      fresh();
+      return;
+    }
+    if (game.state === 'over') {
+      if (game.lost) return;
+      // The same crossing again, not the whole world
+      if (!game.endless) levels.startAt(game.level);
+      fresh();
+      return;
+    }
+    const first = game.state === 'waiting', came = hop(game, way);
+    if (!came) return;
+    keepScore();
+    if (first) {
+      shown = kept.who;
+      play(TUNES[game.endless ? 0 : worldAt(game.level)]);
+    } else if (came === 'hop') play(HOPPERS[kept.who].hop);
+    else if (came === 'bump') play('bump');
+    else if (came === 'lost') lostSound();
+    else {
+      const world = worldAt(game.level), had = isWon(disk, world + 1);
+      while (kept.done.length < game.level) kept.done.push(false);
+      kept.done[game.level - 1] = true;
+      if (!had && isWon(disk, world + 1)) prize = world + 1;
+      play(HOPPERS[kept.who].cheer);
+    }
+  };
+  /** A press on the first screen that is for something on it */
+  const pressed = (x: number, y: number) => {
+    if (levels.press(x, y)) return true;
+    const dy = y - BAR;
+    if (dy >= BUTTONS.y - 3 && dy < BUTTONS.y + BUTTONS.h + 3 && x >= BUTTONS.endless - 2 && x < BUTTONS.endless + BUTTONS.w + 3) setEndless(!game.endless);
+    else if (dy >= WHO.y - 5 && dy < WHO.y + WHO.h + 5 && x >= PLATE.x && x < PLATE.x + PLATE.w) turnTo(x < W / 2 ? -1 : 1);
+    else return false;
+    return true;
+  };
+
+  const drawFirst = (pen: Pen) => {
+    const { name } = HOPPERS[shown], won = isWon(disk, shown), world = worldAt(game.level);
+    pen.box(PLATE.x, PLATE.y, PLATE.w, PLATE.h, 'mist');
+    pen.middle(game.endless ? 'Endless' : `${WORLDS[world].name} ${numberOf(game.level)}`, W / 2, PLATE.y + 6, 'black', true);
+    pen.middle(game.endless ? (kept.far ? `Furthest ${kept.far}` : 'How far can you get?') : crossingOf(game.level).name, W / 2, PLATE.y + 18, 'purple');
+    for (const [x, art] of [[WHO.before, ['...x', '..xx', '.xxx', 'xxxx', '.xxx', '..xx', '...x']], [WHO.after, ['x...', 'xx..', 'xxx.', 'xxxx', 'xxx.', 'xx..', 'x...']]] as const) {
+      pen.box(x, WHO.y, WHO.w, WHO.h, 'mist');
+      pen.sprite(art, x + 11, WHO.y + 11, { x: 'black' });
+    }
+    pen.box(W / 2 - 18, WHO.y - 2, 36, 32, won ? 'green' : 'silver', true);
+    drawHopper(pen, shown, W / 2 - CELL, WHO.y, 'up', { gone: !won, big: true });
+    pen.middle(won ? name : `Finish ${WORLDS[shown - 1].name} to win the ${name}`, W / 2, WHO.y + 35, won ? 'black' : 'slate', won);
+    pen.middle(finger ? 'Tap to hop, swipe to turn' : 'Hop with the arrow keys', W / 2, WHO.y + 50, 'slate');
+    pen.button('Endless', BUTTONS.endless, BUTTONS.y, BUTTONS.w, BUTTONS.h, game.endless);
+  };
+  const draw = (pen: Pen) => {
+    const { rows, cam, time, lost, state } = game, first = Math.floor(cam), yOf = (n: number) => Math.round((POND.h - 1 - (n - cam)) * CELL);
+    for (let n = first; n <= first + POND.h && n < rows.length; n++) drawRow(pen, rows[n], n, yOf(n), time);
+    const slid = (from: number, at: number, hopped: number, takes: number) => at + (from - at) * Math.max(0, 1 - hopped / takes);
+    for (const it of game.creatures) {
+      if (it.n < cam - 2 || it.n > cam + POND.h + 1) continue;
+      const n = slid(it.was.n, it.n, it.hopped, 0.18), up = Math.sin(Math.min(1, it.hopped / 0.18) * Math.PI) * 3;
+      drawCreature(pen, it.world, Math.round(slid(it.was.x, it.x, it.hopped, 0.18) * CELL), Math.round(yOf(n) - up), it.left, it.awake && state === 'playing');
+    }
+    if (lost) {
+      const x = Math.round(lost.x * CELL), y = Math.min(H - CELL, yOf(lost.n));
+      if (lost.how === 'wet') for (const r of [2, 5]) pen.frame(x + 7 - r, y + 7 - r, r * 2, r * 2, 'white');
+      else pen.sprite(['x..xx..x', '.x.xx.x.', '..xxxx..', 'xxxxxxxx', '..xxxx..', '.x.xx.x.', 'x..xx..x'], x + 3, y + 3, { x: 'red' });
+      const said = lost.how === 'wet' ? lostIn(lost.world) : lost.how === 'caught' ? creatureOf(lost.world).says : lost.how === 'behind' ? 'Too slow!' : 'Ouch!';
+      const middle = Math.min(W - 34, Math.max(34, x + 7)), top = Math.max(2, y - 15);
+      pen.box(middle - 32, top, 64, 13, 'white');
+      pen.middle(said, middle, top + 3, 'black', true);
+    } else if (state !== 'over') {
+      // It slides into the square, so the eye can follow, and jumps for joy when it is home
+      const back = Math.max(0, 1 - game.hopped / 0.07) * CELL, { way } = game, joy = state === 'home' ? Math.abs(Math.sin(game.home * 9)) * 6 : 0;
+      drawHopper(pen, kept.who, Math.round(game.x * CELL + (way === 'left' ? back : way === 'right' ? -back : 0)), Math.round(yOf(game.n) + (way === 'up' ? back : way === 'down' ? -back : 0) - joy), way);
+    }
+    if (state === 'waiting') drawFirst(pen);
+    else if (state === 'home') drawWords(pen, W / 2, 76, 'Made it!', `+${game.bonus} points`);
+    else if (state === 'ready') drawWords(pen, W / 2, 70, `${WORLDS[worldAt(game.level)].name} ${numberOf(game.level)}`, crossingOf(game.level).name);
+    else if (state === 'won') {
+      const world = WORLDS[worldAt(game.level)].name, on = finger ? 'Tap to go on' : 'Space or a click to go on';
+      if (prize === undefined) drawWords(pen, W / 2, 62, `${world} finished!`, `${game.score} points`, on);
+      else {
+        drawWords(pen, W / 2, 42, `${world} finished!`, `${game.score} points`, '', '', '', `You won the ${HOPPERS[prize].name}!`, on);
+        drawHopper(pen, prize, W / 2 - CELL, 72, 'up', { big: true });
+      }
+    } else if (state === 'over' && !lost) drawWords(pen, W / 2, 70, isBest() ? 'New best!' : 'Game over', game.endless ? `${game.score} rows` : `${game.score} points`, finger ? 'Tap to play again' : 'Space or a click to play again');
   };
   return {
-    width: w,
-    height: h + BAR,
+    width: W,
+    height: H + BAR,
     fresh,
-    levels: {
-      ...levels,
+    worlds: () => createWorldList({
+      wide: W, high: H + BAR, each: EACH, things: 'crossings', at: game.level, picture: (pen, level) => drawSmall(pen, rowsOf(level), SMALL.w, SMALL.h),
+      worlds: WORLDS.map(({ name, about }, world) => ({ name, about, scene: sceneOf(world) })),
+      isOpen: level => isOpen(disk, level),
+      isDone: level => isDone(disk, level),
+      title: level => `${numberOf(level)}. ${crossingOf(level).name}`,
+      asks: level => `Finish crossing ${numberOf(level) - 1} first`,
+      note: () => '',
+      best: world => (!isWon(disk, world + 1) ? `Wins the ${HOPPERS[world + 1].name}` : `Best ${short(disk.bests.frogger[world] ?? 0)}`),
       start: level => {
         levels.startAt(level);
-        fresh();
-      },
-      goal: level => `fill ${5 - crossingOf(level).full} homes`,
-      picture: { w: 26, h: 26, draw: drawSmall }
-    },
+        begin(newFrogger(levels.begin()));
+      }
+    }),
     loud: true,
-    playing: () => game.state === 'playing' || game.state === 'ready',
+    playing: () => game.state === 'playing' || game.state === 'ready' || game.state === 'home',
     pad: { ways: ['Left', 'Right', 'Up', 'Down'], acts: [{ label: 'Hop', key: ' ' }] },
     key: key => {
-      const way = HOPS[key.length === 1 ? key.toLowerCase() : key] ?? (key === ' ' || key === 'Enter' ? 'up' : undefined);
+      const plain = key.length === 1 ? key.toLowerCase() : key;
+      if (game.state === 'waiting') {
+        if (plain === 'e') {
+          setEndless(!game.endless);
+          return;
+        }
+        if (plain === 'c') {
+          turnTo(1);
+          return;
+        }
+      }
+      const way = HOPS[plain] ?? (key === ' ' || key === 'Enter' ? 'up' : undefined);
       if (way) go(way);
     },
     // As in Crossy Road (Alex): a tap is one hop on, and a swipe one hop that way,
@@ -259,63 +393,37 @@ export const createFrogger = ({ disk, play, finger, pick }: Host): Program => {
         const swiped = swipes(kind, x, y);
         if (!swiped) return;
         if (swiped !== 'tap') go(swiped.x ? (swiped.x < 0 ? 'left' : 'right') : swiped.y < 0 ? 'up' : 'down');
-        else if (game.state !== 'waiting' || !levels.press(x, y)) go('up');
+        else if (game.state !== 'waiting' || !pressed(x, y)) go('up');
         return;
       }
-      if (kind !== 'down' || (game.state === 'waiting' && levels.press(x, y))) return;
-      const dx = x / CELL - game.x - 0.5, dy = (y - BAR) / CELL - game.y - 0.5;
+      if (kind !== 'down' || (game.state === 'waiting' && pressed(x, y))) return;
+      const dx = x / CELL - game.x - 0.5, dy = (y - BAR) / CELL - (POND.h - 1 - (game.n - game.cam)) - 0.5;
       go(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0.5 ? 'up' : 'down');
     },
     step: dt => {
-      if (game.state === 'waiting' || (game.state === 'over' && !game.lost)) return 'rest';
+      if (game.state === 'waiting' || game.state === 'won' || (game.state === 'over' && !game.lost)) return 'rest';
       if (game.state === 'ready' && (wait += dt) > 1.6) {
         wait = 0;
         game.state = 'playing';
         play('go');
       }
-      const { lives } = game;
-      stepFrogger(game, dt);
-      if (game.lives < lives) play(!game.lives ? levels.ended(game.score) : game.lost?.wet ? 'splash' : 'miss');
+      const heard = stepFrogger(game, dt);
+      if (heard.length) keepScore();
+      for (const what of heard) {
+        if (what === 'lost') lostSound();
+        else if (what === 'seen') play(creatureOf(game.rows[game.n].world).voice);
+        else if (what === 'train') play('crossing');
+        else if (what === 'slid') play('slide');
+        else if (what === 'next') play('level');
+        else play(isBest() ? 'best' : 'four');
+      }
       return 'changed';
     },
     draw: pen => {
-      const on = game.state === 'playing' || game.state === 'ready';
-      drawBar(pen, w, { score: `Score ${game.score}`, said: on ? toGo(homesLeft(game), 'home') : `Best ${disk.best.frogger}`, level: game.level, lives: game.lives });
-      pen.within(0, BAR, w, h, pen => {
-        pen.rect(0, 0, w, CELL, 'green');
-        pen.rect(0, CELL, w, 5 * CELL, 'blue');
-        for (const y of [REST, START]) {
-          pen.rect(0, y * CELL, w, CELL, 'green');
-          for (let i = 0; i < 12; i++) pen.rect((i * 41 + y * 9) % w, y * CELL + 3 + ((i * 5) % 8), 2, 1, 'lime');
-        }
-        pen.rect(0, (REST + 1) * CELL, w, 5 * CELL, 'black');
-        for (let y = REST + 2; y < START; y++) for (let x = 4; x < w; x += 22) pen.rect(x, y * CELL, 9, 1, 'slate');
-        DOORS.forEach((middle, i) => {
-          const x = Math.round((middle - 0.85) * CELL);
-          pen.rect(x, 2, Math.round(1.7 * CELL), CELL, 'blue');
-          if (game.homes[i]) pen.sprite(FROG.down, Math.round(middle * CELL) - 5, 3, { x: 'lime', y: 'yellow', o: 'black' });
-          else pen.rect(x + 7, 9, 10, 3, 'teal');
-        });
-        const beat = dived(game.time), depth = beat > DIVE.under ? 2 : beat > DIVE.sink || beat < 0.2 ? 1 : 0;
-        for (let y = 1; y < START; y++) {
-          const row = laneAt(game.level, y);
-          if (row) for (const thing of thingsIn(row, game.time, quicker(game.level))) if (thing.x < POND.w) drawThing(pen, thing, y * CELL, row.go, y, thing.kind === 'd' ? depth : 0);
-        }
-        if (game.lost) {
-          const x = Math.round(game.lost.x * CELL), y = game.lost.y * CELL;
-          if (game.lost.wet) for (const r of [2, 5]) pen.frame(x + 7 - r, y + 7 - r, r * 2, r * 2, 'white');
-          else pen.sprite(['x..xx..x', '.x.xx.x.', '..xxxx..', 'xxxxxxxx', '..xxxx..', '.x.xx.x.', 'x..xx..x'], x + 3, y + 3, { x: 'red' });
-        } else if (game.state !== 'over') {
-          // It slides into the square, so the eye can follow
-          const back = Math.max(0, 1 - game.hopped / 0.07) * CELL, dx = game.way === 'left' ? back : game.way === 'right' ? -back : 0, dy = game.way === 'up' ? back : game.way === 'down' ? -back : 0;
-          pen.sprite(FROG[game.way as Hop], Math.round(game.x * CELL + 2 + dx), Math.round(game.y * CELL + 2 + dy), { x: 'lime', y: 'yellow', o: 'black' });
-        }
-        if (game.note) pen.middle(game.note.text, game.note.x * CELL, game.note.y * CELL + 4, 'yellow', true);
-        if (game.state === 'playing' || game.lost) return;
-        if (game.state === 'ready') drawWords(pen, w / 2, 76, `Level ${game.level}`, `${homesLeft(game)} homes to fill`);
-        else if (game.state === 'over') drawWords(pen, w / 2, 76, levels.overText(), finger ? 'Tap to play again' : 'Space or a click to play again');
-        else drawWords(pen, w / 2, 78, 'Frogger', finger ? 'Tap to hop, swipe to turn' : 'Hop with the arrow keys');
-      });
+      const on = game.state !== 'waiting' && game.state !== 'over' && game.state !== 'won', left = rowsLeft(game);
+      if (game.endless) drawBar(pen, W, { score: `Row ${game.score}`, said: '', unit: 'Best', level: kept.far });
+      else drawBar(pen, W, { score: `Score ${game.score}`, said: on ? (left ? `${left} row${left === 1 ? '' : 's'}` : '') : `Best ${bestOf()}`, unit: WORLDS[worldAt(game.level)].name, level: numberOf(game.level), lives: game.lives });
+      pen.within(0, BAR, W, H, draw);
       if (game.state === 'waiting') levels.draw(pen);
     }
   };

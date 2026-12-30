@@ -148,10 +148,12 @@ export interface Disk {
   best: Record<LevelGame, number> & Partial<Record<Timed, number>>;
   /** The furthest level got to in each game (levels.ts) */
   levels: Record<LevelGame, { reached: number }>;
-  /** The most points earned on each level, the first level's first; 0 for none. For a game against someone, the times won there; for golf, the best round in each world */
+  /** The most points earned on each level, the first level's first; 0 for none. For a game against someone, the times won there; for golf and Frogger, the best in each world */
   bests: Record<LevelGame, number[]>;
   /** The fewest strokes each hole of golf was done in, or DONE; 0 for not yet */
   shots: number[];
+  /** Frogger: the crossings done, the furthest row of endless mode, and who was last hopped as (hoppers.ts) */
+  frogger: { done: boolean[]; far: number; who: number };
   /** Games of Solitaire won */
   wins: number;
   /** The game of it left part way */
@@ -167,6 +169,6 @@ export interface Disk {
 const each = <T>(make: () => T) => Object.fromEntries(LEVEL_GAMES.map(game => [game, make()])) as Record<LevelGame, T>;
 export const createDisk = (): Disk => ({
   note: '', best: each(() => 0), muted: false, wins: 0, boards: {}, recent: ['snake', 'tetris', 'pacman'],
-  levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: [],
+  levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: [], frogger: { done: [], far: 0, who: 0 },
   words: { played: [], theme: 'any', length: 0, streak: 0, streakDay: 0, longest: 0 }
 });

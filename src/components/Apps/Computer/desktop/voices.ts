@@ -1,5 +1,5 @@
 // What each opponent says (cast.ts): as a game against them begins, and when
-// they are tapped. A second at the most, and none like another. All made up
+// they are tapped. Frogger's characters have one too. A second at the most, and none like another. All made up
 // for them. Pure.
 import { beep, hiss, later, tune, type Note } from './notes';
 
@@ -27,5 +27,9 @@ export const VOICES = {
   penguin: [beep(330, 0.1, 0.4, 0, 620), beep(330, 0.1, 0.4, 0.16, 620), beep(620, 0.28, 0.4, 0.32, 260)],
   frog: [0, 0.05, 0.1, 0.32, 0.37, 0.42].map(at => beep(at < 0.3 ? 165 : 220, 0.04, 0.55, at, at < 0.3 ? 220 : 300)),
   rabbit: [beep(700, 0.06, 0.38, 0, 1200, 'triangle'), beep(800, 0.06, 0.38, 0.12, 1350, 'triangle'), beep(900, 0.08, 0.38, 0.24, 1700, 'triangle')],
-  cheetah: [beep(200, 0.3, 0.42, 0, 1000), hiss(0.35, 0.5, 0.18), beep(1000, 0.25, 0.32, 0.3, 700)]
+  cheetah: [beep(200, 0.3, 0.42, 0, 1000), hiss(0.35, 0.5, 0.18), beep(1000, 0.25, 0.32, 0.3, 700)],
+  // ---- Frogger's, for whoever gets across as them (hoppers.ts)
+  cactus: [...tune([330, 330, 440], 0.09, 0.4, 'triangle'), beep(554, 0.25, 0.4, 0.29, undefined, 'triangle')],
+  sheep: [beep(392, 0.09, 0.34, 0, 370), beep(410, 0.09, 0.34, 0.08, 370), beep(410, 0.09, 0.34, 0.16, 365), beep(405, 0.2, 0.34, 0.24, 330)],
+  alien: [beep(500, 0.16, 0.32, 0, 1300, 'sine'), beep(1300, 0.16, 0.32, 0.15, 700, 'sine'), beep(700, 0.26, 0.32, 0.3, 1900, 'sine')]
 } as const satisfies Record<string, Note[]>;

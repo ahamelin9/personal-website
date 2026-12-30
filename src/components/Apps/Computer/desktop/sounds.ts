@@ -55,6 +55,23 @@ export const SOUNDS = {
   // Frogger
   hop: [beep(300, 0.05, 0.4, 0, 520, 'triangle')],
   splash: [beep(0, 0.35, 0.4, 0, undefined, 'noise'), beep(420, 0.3, 0.35, 0, 110, 'triangle')],
+  // Its creatures, as they see you (hoppers.ts)
+  honk: [beep(330, 0.14, 0.4, 0, 290), beep(350, 0.2, 0.4, 0.2, 280)],
+  rattle: [0, 0.06, 0.12, 0.18, 0.24, 0.3].map(at => hiss(0.035, 0.6, at)),
+  zap: [beep(1200, 0.07, 0.28, 0, 300), beep(1500, 0.07, 0.28, 0.09, 260), beep(900, 0.14, 0.28, 0.18, 120)],
+  groan: [beep(170, 0.5, 0.45, 0, 95, 'triangle'), beep(174, 0.5, 0.3, 0.03, 90)],
+  blorp: [beep(150, 0.13, 0.5, 0, 420, 'triangle'), beep(420, 0.16, 0.45, 0.14, 130, 'triangle')],
+  // A train is coming
+  crossing: [0, 0.22, 0.44].map((at, i) => beep(i % 2 ? 740 : 880, 0.14, 0.26, at, undefined, 'triangle')),
+  bump: [beep(150, 0.05, 0.45, 0, 95, 'triangle')],
+  slide: [beep(900, 0.13, 0.2, 0, 1500, 'sine')],
+  // How everyone but the frog hops
+  hopDuck: [beep(360, 0.06, 0.34, 0, 300), beep(300, 0.04, 0.3, 0.05, 420, 'triangle')],
+  hopPenguin: [beep(240, 0.06, 0.45, 0, 380, 'triangle')],
+  hopCactus: [beep(180, 0.05, 0.5, 0, 260, 'triangle'), hiss(0.03, 0.25)],
+  hopCrab: [beep(980, 0.02, 0.32), beep(1240, 0.02, 0.32, 0.045)],
+  hopSheep: [beep(420, 0.07, 0.36, 0, 640, 'sine')],
+  hopAlien: [beep(620, 0.08, 0.3, 0, 1240, 'sine')],
   // Mini Golf
   putt: [beep(700, 0.03, 0.5, 0, 420, 'triangle')],
   cup: [beep(300, 0.05, 0.45, 0, 220, 'triangle'), beep(260, 0.05, 0.4, 0.07, 190, 'triangle'), ...tune([523, 659, 784], 0.08, 0.35).map(n => ({ ...n, at: n.at + 0.18 }))],
@@ -109,6 +126,10 @@ export const SOUNDS = {
   goTetris: [...tune([440, 523, 494, 659], 0.1, 0.34), beep(587, 0.22, 0.34, 0.4)],
   goInvaders: [beep(110, 0.12, 0.5), beep(104, 0.12, 0.5, 0.16), beep(98, 0.12, 0.5, 0.32), beep(196, 0.3, 0.32, 0.48, 1100)],
   goFrogger: [392, 494, 440, 587].map((p, i) => beep(p, 0.08, 0.42, i * 0.12, p * 1.4, 'triangle')),
+  // Its worlds: the first has the one above, and Mountain and Space those of golf's
+  west: [[392, 0], [523, 0.12], [392, 0.24], [523, 0.36], [392, 0.48], [311, 0.72], [349, 0.86]].map(([p, at]) => beep(p, 0.11, 0.36, at, undefined, 'triangle')),
+  sea: [294, 370, 440, 554, 440, 587].map((p, i) => beep(p, 0.34, 0.3, i * 0.13, p * 1.04, 'sine')),
+  dream: [[784, 0], [659, 0.18], [523, 0.36], [587, 0.54], [784, 0.72]].map(([p, at]) => beep(p, 0.5, 0.26, at, undefined, 'sine')),
   goSkiing: [...tune([1175, 988, 880, 784], 0.08, 0.3, 'triangle'), hiss(0.5, 0.35, 0.3)],
   // ---- And what single games were missing
   hold: [beep(330, 0.05, 0.32, 0, 494, 'triangle'), beep(494, 0.05, 0.28, 0.06, 392, 'triangle')],

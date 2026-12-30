@@ -7,6 +7,7 @@
 // `desktop` is the bare desktop, and `games` the screen with them all.
 // Each is game[:level[:keys[:seconds]]]. Keys are pressed one after another,
 // joined by +: ArrowLeft, Space, l (the level select). Then that many seconds pass, 1 if not said.
+// At a level past the first, the ones before it are done, so a world's last shows what it wins.
 // Among the keys, ~2 waits two seconds and @160,90 clicks there.
 import { launch } from './cdp.mjs';
 
@@ -36,12 +37,15 @@ try {
         continue;
       }
       if (disk.levels[game]) disk.levels[game].reached = level;
+      if (level > 1) Object.assign(disk, { shots: Array(54).fill(4), frogger: { ...disk.frogger, done: Array(level - 1).fill(true) } });
       const desktop = createDesktop(disk, () => {}, false);
       const click = (x, y) => ['down', 'up'].forEach(kind => desktop.pointer(kind, x, y));
       if (game !== 'desktop') click(...(at ?? ICONS.games));
       if (tile >= 0) click(36 + (tile % 5) * 62, 60 + Math.floor(tile / 5) * 59);
       // A game opens at level 1: this one is picked, as a player would
-      if (level > 1) for (const key of ['l', ...Array(level - 1).fill('ArrowRight'), 'Enter']) desktop.key(key);
+      // Golf and Frogger list worlds, nine or five levels to each, five to a row
+      const each = { golf: 9, frogger: 5 }[game] ?? 99, world = Math.floor((level - 1) / each), times = (n, key) => Array(n).fill(key);
+      if (level > 1) for (const key of ['l', ...(world ? [...times(Math.ceil(each / 5) - 1 + world, 'ArrowDown'), 'Enter', 'ArrowDown'] : []), ...times((level - 1) % each, 'ArrowRight'), 'Enter']) desktop.key(key);
       for (const key of keys) {
         // ~2 waits two seconds, @160,90 clicks there, and anything else is a key
         if (/^~./.test(key)) for (let time = 0; time < Number(key.slice(1)); time += 1 / 60) desktop.step(1 / 60);
@@ -56,7 +60,7 @@ try {
       const c = large.getContext('2d');
       c.imageSmoothingEnabled = false;
       c.drawImage(small, 0, 0, 640, 480);
-      box.append(text, large);
+      box.append(text.length > 70 ? text.slice(0, 70) + '…' : text, large);
       sheet.append(box);
     }
     document.body.append(sheet);

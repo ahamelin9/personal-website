@@ -65,4 +65,19 @@ describe('what the computer keeps', () => {
     expect(mine.shots).toEqual([2, 3, 4]);
     expect(mine.best).toMatchObject({ snake: 5, bricks: 7, pacman: 20, tetris: 0, mines: 30, solitaire: 200 });
   });
+
+  it('keeps how far anyone got at Frogger, and starts it afresh for a disk from before it had worlds', () => {
+    const disk = createDisk();
+    Object.assign(disk.frogger, { done: [true, false, true], far: 42, who: 2 });
+    disk.bests.frogger = [900];
+    expect(unpackDisk(packDisk(disk))).toMatchObject({ frogger: disk.frogger, bests: { frogger: [900] } });
+    const before = JSON.parse(packDisk(disk));
+    delete before.frogger;
+    before.best.frogger = 5400;
+    expect(unpackDisk(JSON.stringify(before))).toMatchObject({ frogger: { done: [], far: 0, who: 0 }, best: { frogger: 0 }, bests: { frogger: [] } });
+    const other = createDisk();
+    Object.assign(other.frogger, { done: [false, true], far: 50 });
+    keepBest(disk, other);
+    expect(disk.frogger).toEqual({ done: [true, true, true], far: 50, who: 2 });
+  });
 });

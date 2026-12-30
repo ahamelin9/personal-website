@@ -1437,6 +1437,23 @@ const swipes = async () => {
     t.check('a finger: its first hole starts', !(await picking()));
     await t.shot('computer-phone-golf.png');
 
+    // ---- Frogger's first screen, and then a hop, by a finger
+    await tap(...(await h.dot(294, 32)));
+    await tap(...(await h.dot(...(await h.tileOf('frogger')))));
+    await h.still();
+    const plate = () => t.ev(`window.__screen.getImageData(44, 60, 172, 126).data.join()`), playing = () => t.ev(`!!document.querySelector('${APP} button[aria-label="Pause"]')`), seen = [await plate()];
+    // Who hops, then endless mode, and back
+    for (const at of [[194, 104], [175, 175], [175, 175]]) {
+      await tap(...(await h.dot(...at)));
+      await h.still();
+      seen.push(await plate());
+    }
+    t.check("a finger: Frogger's characters and Endless answer a tap, and it doesn't start", new Set(seen).size >= 3 && !(await playing()), `${new Set(seen).size} different of 4`);
+    await swipe(await h.dot(130, 200), await h.dot(130, 140));
+    await t.waitFor(`document.querySelector('${APP} button[aria-label="Pause"]')`, 'Frogger to start', 5000).catch(() => {});
+    t.check('a finger: a swipe hops, and that starts it', await playing());
+    await t.shot('computer-phone-frogger.png');
+
     // ---- Two players at Pong, a finger each
     await tap(...(await h.dot(294, 32)));
     await tap(...(await h.dot(...(await h.tileOf('pong')))));

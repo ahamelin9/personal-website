@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFrogger, CROSSINGS, crossingOf, DOORS, homesLeft, hop, newFrogger, POND, stepFrogger, thingsIn } from './frogger';
+import { createFrogger } from './frogger';
 import { BIG, HOLES, holeOf, NINE, sizeOf, WORLDS } from './courses';
 import { createGolf, TUNES, hit, MOST, newGolf, newMatch, nextHole, onGreen, pointsFor, shotFor, stepGolf, totalOf } from './golf';
 import { createInvaders, newInvaders, shoot, SPACE, stepInvaders, WAVES } from './invaders';
@@ -81,59 +81,6 @@ describe('Space Invaders', () => {
     game.y = 140;
     for (let i = 0; i < 200 && game.state === 'playing'; i++) stepInvaders(game, STEP, () => 0.99);
     expect(game.state).toBe('over');
-  });
-});
-
-describe('Frogger', () => {
-  it('has rows long enough to go round out of sight, and a way over every one', () => {
-    for (const { river, road } of CROSSINGS) {
-      expect([river.length, road.length]).toEqual([5, 5]);
-      for (const { row, go } of [...river, ...road]) {
-        const longest = Math.max(...[...row.matchAll(/[^.]+/g)].map(m => m[0].length));
-        expect(row.length, row).toBeGreaterThanOrEqual(POND.w + longest);
-        expect(go).not.toBe(0);
-      }
-      for (const { row } of river) expect(row).toMatch(/^[Ltd.]+$/);
-      for (const { row } of road) expect(row).toMatch(/^[cTR.]+$/);
-      // Never only turtles that dive
-      for (const { row } of river) expect(row).toMatch(/L|t/);
-    }
-    expect(thingsIn({ go: 1, row: 'c..LL...' }, 2)).toEqual([{ kind: 'c', long: 1, x: 2 }, { kind: 'L', long: 2, x: 5 }]);
-  });
-  it('drowns off a log, rides on one, and is run over', () => {
-    const game = newFrogger(1);
-    hop(game, 'left');
-    const log = thingsIn(crossingOf(1).river[2], game.time).find(t => t.x > 2 && t.x < 12)!;
-    Object.assign(game, { y: 3, x: log.x + 1 });
-    stepFrogger(game, 0.1);
-    expect(game.lost).toBeUndefined();
-    expect(game.x).toBeCloseTo(log.x + 1 + 0.11);
-    Object.assign(game, { x: log.x + log.long + 1 });
-    stepFrogger(game, STEP);
-    expect(game).toMatchObject({ lives: 2, lost: { wet: true } });
-    for (let i = 0; i < 80; i++) stepFrogger(game, STEP);
-    expect(game).toMatchObject({ y: 12, lost: undefined });
-    const car = thingsIn(crossingOf(1).road[4], game.time).find(t => t.x > 2 && t.x < 14)!;
-    Object.assign(game, { y: 11, x: car.x });
-    stepFrogger(game, STEP);
-    expect(game).toMatchObject({ lives: 1, lost: { wet: false } });
-  });
-  it('fills each home once, and all of them end the level', () => {
-    const game = newFrogger(1);
-    game.state = 'playing';
-    expect(homesLeft(game)).toBe(3);
-    const home = (door: number) => {
-      Object.assign(game, { y: 1, x: DOORS[door] - 0.5 });
-      hop(game, 'up');
-    };
-    home(1);
-    expect(game).toMatchObject({ y: 12, score: 110, lives: 3 });
-    home(1);
-    expect(game.lives).toBe(2);
-    game.lost = undefined;
-    home(2);
-    home(3);
-    expect(game).toMatchObject({ level: 2, state: 'ready', lives: 3 });
   });
 });
 
@@ -396,16 +343,6 @@ describe('two players', () => {
     program.draw(pen);
     return list;
   };
-  it('Frogger hops once for a tap, and once for a swipe of any length', () => {
-    const game = createFrogger({ disk: createDisk(), held: new Set<string>(), play: () => {}, finger: true, pick: () => {} });
-    game.pointer!('down', 20, 150, false);
-    for (let y = 145; y > 20; y -= 5) game.pointer!('move', 20, y, false);
-    game.pointer!('up', 20, 20, false);
-    expect(said(game)).toContain('Score 10');
-    game.pointer!('down', 20, 100, false);
-    game.pointer!('up', 20, 100, false);
-    expect(said(game)).toContain('Score 20');
-  });
   it('strikes the ball at Mini Golf as the pull is let go of, and not if it is given up', () => {
     const golf = createGolf(host(true));
     for (const [at, waits] of [[GONE, true], [90, false]] as const) {

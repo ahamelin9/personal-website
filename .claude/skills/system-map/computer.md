@@ -204,7 +204,9 @@ true of it (Alex, 2026-12-28).
 | `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, those for each level, the levels, games left part way, the three last played, Solitaire's wins and whether the sound is off. Also `GAMES`, every game in its order |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
 | `levels.ts` | The level to start at, each level's best score, and the level select with its padlocks. `desktop.ts` opens it over the game |
-| `courses.ts`, `worlds.ts` | Mini Golf's worlds and holes, and the list that is its level select |
+| `worldlist.ts` | The level select of a game with worlds: Mini Golf's and Frogger's |
+| `courses.ts`, `worlds.ts` | Mini Golf's worlds and holes, and their pictures |
+| `crossings.ts`, `hoppers.ts` | Frogger's worlds, crossings and endless rows, and how it all looks |
 | `cast.ts`, `opponents.ts`, `think.ts` | Each game's five characters, the first screen that asks who is playing, and the search they think with |
 | `board.ts`, `boardgames.ts` | Playing on a board (moves, dragging, Undo, turning round, saving), and the three games on one, with their pieces |
 | `arcade.ts` | What the quick games share: the row along the top, keys, words over the picture |
@@ -212,7 +214,7 @@ true of it (Alex, 2026-12-28).
 | `words/` | Word Processor's words, rules and themes, and what the Dictionary reads (`library.ts`). The words come down when either is opened, not with the desktop |
 | `fair.ts` | Whether a board of Mines can be won without a guess |
 | `cards.ts` | Solitaire's cards as small pictures, each worked out once |
-| `notes.ts`, `sounds.ts`, `voices.ts` | How a sound is written, every sound, and what each opponent says |
+| `notes.ts`, `sounds.ts`, `voices.ts` | How a sound is written, every sound, and what each opponent and each of Frogger's characters says |
 | `swipe.ts` | Reads a finger as swipes and taps, for Snake, Pac-Man and Frogger (one step a touch) |
 | `pen.ts` | Drawing: boxes, buttons, small pictures, text |
 | `wallpaper.ts` | The marble behind the icons, worked out once |
@@ -245,7 +247,7 @@ true of it (Alex, 2026-12-28).
 - **Sounds** (Alex, 2026-12-30: "adding interactivity to it anywhere is great").
   Anything pressed should answer. What is heard all the time (`tick`, `open`,
   the invaders' feet) is short and soft, and a jingle is under a second or so.
-  Each game has a tune as it starts (`goSnake`…), each golf world one
+  Each game has a tune as it starts (`goSnake`…), each world of golf and Frogger one
   (`TUNES`), and each opponent a voice (`voices.ts`), at the start and when
   tapped. `levels.ended` says whether a game ends in `over` or, past an earlier
   best, `best`. Nobody can hear them in the cloud: work out how loud a new one

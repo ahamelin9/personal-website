@@ -205,46 +205,66 @@ const words = async () => {
     console.log(`Words, ${n} letters, from ${who}: got ${Math.round((won / list.length) * 100)}%, in ${(took / won).toFixed(1)}`);
   }
 };
-/** Looks some hops ahead before each: a careful player four or five times a second, and a hurried one no further than the next hop or two, with more slips */
-const frogger = async () => {
-  for (const [who, ahead, slips] of [['Frogger, careful', 4, 0.04], ['Frogger, hurried', 1, 0.07]]) await crossings(who, ahead, slips);
-};
-const crossings = async (who, ahead, slips) => {
-  const { DOORS, hop, newFrogger, stepFrogger } = await load('frogger'), copy = g => ({ ...g, homes: [...g.homes], lost: undefined, note: undefined });
-  await levels(who, 8, 8, (level, chance) => {
-    const game = newFrogger(level), pause = () => 0.2 + chance() * 0.06;
-    let wait = 0.3;
-    game.state = 'playing';
-    /** How well it can do from there: the furthest row that a few hops or waits reach alive */
-    const look = (from, deep) => {
-      const free = DOORS.filter((_, i) => !from.homes[i]), off = Math.min(...free.map(d => Math.abs(d - from.x - 0.5)));
-      let best = -from.y * 10 - (from.y < 6 ? off * 2 : 0);
-      if (!deep) return best;
-      for (const way of ['up', undefined, 'left', 'right']) {
-        const g = copy(from), { lives, level: at, homes } = g, full = homes.filter(Boolean).length;
-        if (way) hop(g, way);
-        if (g.level > at || g.homes.filter(Boolean).length > full) return 500 + deep;
-        for (let t = 0; t < 0.24 && g.lives === lives; t += TICK) stepFrogger(g, TICK);
-        if (g.lives === lives) best = Math.max(best, look(g, deep - 1));
-      }
-      return best;
+/** Looks some hops ahead before each: a careful player four or five times a second, and a hurried one no further than the next hop or two, with more slips. `frogger:careful`, `frogger:hurried` or `frogger:endless` is only that one */
+const frogger = async only => {
+  const { hop, newEndless, newFrogger, stepFrogger } = await load('frogger'), { EACH, LEVELS, WORLDS } = await load('crossings');
+  const copy = g => ({ ...g, more: undefined, creatures: g.creatures.filter(c => c.awake || Math.abs(c.n - g.n) < 6).map(c => ({ ...c })) });
+  /** One game from there until `ends`, which is told of it after every moment */
+  const plays = (game, chance, ahead, slips, ends, most) => {
+    const after = (from, way) => {
+      const g = copy(from), { lives } = g;
+      if (way && hop(g, way) === 'bump') return undefined;
+      for (let t = 0; t < 0.24 && g.lives === lives && g.state === 'playing'; t += 0.03) stepFrogger(g, 0.03);
+      return g.lives < lives ? undefined : g;
     };
-    return run(game, level, () => {
-      if (!game.lost && (wait -= TICK) <= 0) {
-        wait = pause();
+    const look = (g, deep) => {
+      if (g.state === 'home') return 500 + deep;
+      const best = g.n * 10 - Math.abs(g.x - 8) * 0.3;
+      return deep ? Math.max(best, ...['up', undefined, 'left', 'right'].map(way => after(g, way)).filter(Boolean).map(next => look(next, deep - 1))) : best;
+    };
+    let wait = 0.3, time = 0;
+    if (game.state === 'waiting') game.state = 'playing';
+    for (; time < most && !ends(game); time += TICK) {
+      if (game.state === 'playing' && !game.lost && (wait -= TICK) <= 0) {
+        wait = 0.2 + chance() * 0.06;
         const ways = ['up', undefined, 'left', 'right', 'down'].map(way => {
-          const g = copy(game), { lives, level: at, homes } = g, full = homes.filter(Boolean).length;
-          if (way) hop(g, way);
-          if (g.level > at || g.homes.filter(Boolean).length > full) return { way, worth: 1000 };
-          for (let t = 0; t < 0.24 && g.lives === lives; t += TICK) stepFrogger(g, TICK);
-          return { way, worth: g.lives < lives ? -999 : look(g, ahead) + chance() * 0.1 };
-        }).sort((a, b) => b.worth - a.worth);
-        const { way } = chance() < slips ? ways[1] : ways[0];
+          const g = after(game, way);
+          return { way, worth: g ? look(g, ahead) + chance() * 0.1 : -999 };
+        }).sort((x, y) => y.worth - x.worth), { way } = chance() < slips ? ways[1] : ways[0];
         if (way) hop(game, way);
       }
       stepFrogger(game, TICK);
+    }
+    return time;
+  };
+  for (const [who, ahead, slips] of [['careful', 2, 0.03], ['hurried', 0, 0.07]]) {
+    if (only && only !== who) continue;
+    for (let world = 0; world < WORLDS.length; world++) {
+      const said = [];
+      for (let level = world * EACH + 1; level <= Math.min(LEVELS, (world + 1) * EACH); level++) {
+        let passed = 0, lost = 0;
+        const took = [];
+        for (let n = 1; n <= 10; n++) {
+          const game = newFrogger(level), time = plays(game, dice(n + level * 31), ahead, slips, g => g.state === 'home' || g.state === 'over', 120);
+          lost += 3 - game.lives;
+          if (game.state !== 'home') continue;
+          passed++;
+          took.push(time);
+        }
+        said.push(`${passed}/10 in ${took.length ? middle(took).toFixed(0) : '-'} s, ${(lost / 10).toFixed(1)} lost`);
+      }
+      console.log(`Frogger, ${who}, ${WORLDS[world].name}: ${said.join(' | ')}`);
+    }
+  }
+  if (only && only !== 'endless') return;
+  for (const [who, ahead, slips] of [['careful', 2, 0.03], ['hurried', 0, 0.07]]) {
+    const far = Array.from({ length: 16 }, (_, n) => {
+      const game = newEndless(dice(n + 1));
+      plays(game, dice(n + 50), ahead, slips, g => g.state === 'over', 300);
+      return game.score;
     });
-  });
+    console.log(`Frogger, ${who}, endless: ${middle(far)} rows, from ${Math.min(...far)} to ${Math.max(...far)}`);
+  }
 };
 /** Looks a second ahead for the clearest way down, late, and leans too far or too little */
 const skiing = async () => {

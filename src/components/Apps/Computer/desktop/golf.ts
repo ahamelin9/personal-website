@@ -9,7 +9,8 @@ import { drawParade, marches, PARADE } from './opponents';
 import { INKS, type Ink, type Pen } from './pen';
 import { DONE, isGivenUp, type Host, type Program } from './program';
 import { disc, line } from './shapes';
-import { createWorlds, SMALL } from './worlds';
+import { SMALL } from './worldlist';
+import { createWorlds } from './worlds';
 
 const BALL = 3, CUP = 5;
 /** Dots a second at the hardest, how a pull turns into that, and the slowdown on grass, in sand and on ice */
