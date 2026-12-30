@@ -279,7 +279,7 @@ export const createAsteroids = ({ disk, held, play, finger, pick }: Host): Progr
       });
       if (still) return 'changed';
       if (game.level > level) {
-        levels.reach(game.level);
+        levels.reach(game.level, game.score);
         play('level');
       } else if (game.lives < lives) play(game.lives ? 'boom' : 'over');
       else if (game.score > score) play('blast');

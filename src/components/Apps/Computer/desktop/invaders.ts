@@ -228,6 +228,7 @@ export const createInvaders = ({ disk, held, play, finger, pick }: Host): Progra
       picture: { w: 28, h: 20, draw: drawSmall }
     },
     loud: true,
+    follows: () => game.state === 'playing' || game.state === 'ready',
     playing: () => game.state === 'playing' || game.state === 'ready',
     pad: { ways: ['Left', 'Right'], acts: [{ label: 'Fire', key: ' ' }] },
     key: key => {
@@ -263,7 +264,7 @@ export const createInvaders = ({ disk, held, play, finger, pick }: Host): Progra
       const { level, lives, score } = game;
       stepInvaders(game, dt);
       if (game.level > level) {
-        levels.reach(game.level);
+        levels.reach(game.level, game.score);
         play('level');
       } else if (game.lives < lives) play(game.lives ? 'miss' : 'over');
       else if (game.score > score) play('blast');

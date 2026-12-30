@@ -202,7 +202,8 @@ true of it (Alex, 2026-12-28).
 | `desktop.ts` | The menu bar, icons, windows, starting and shutting down |
 | `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, those for each level, the levels, games left part way, the three last played, Solitaire's wins and whether the sound is off. Also `GAMES`, every game in its order |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
-| `levels.ts` | The level to start at, and the level select with its padlocks. `desktop.ts` opens it over the game |
+| `levels.ts` | The level to start at, each level's best score, and the level select with its padlocks. `desktop.ts` opens it over the game |
+| `courses.ts`, `worlds.ts` | Mini Golf's worlds and holes, and the list that is its level select |
 | `cast.ts`, `opponents.ts`, `think.ts` | Each game's five characters, the first screen that asks who is playing, and the search they think with |
 | `board.ts`, `boardgames.ts` | Playing on a board (moves, dragging, Undo, turning round, saving), and the three games on one, with their pieces |
 | `arcade.ts` | What the quick games share: the row along the top, keys, words over the picture |

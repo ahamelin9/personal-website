@@ -315,6 +315,29 @@ describe('the small desktop', () => {
       if (note.wave !== 'noise') expect(note.from, name).toBeGreaterThan(20);
     }
   });
+
+  it('goes on following the mouse beside the window of a game played by it, only while it is going on', () => {
+    const { desktop, game } = make(), drawn = () => {
+      const bars: number[] = [], { pen } = reader();
+      const at = (left: number): Pen => ({ ...pen, box: (x, y) => { if (y > 100) bars.push(left + x); }, rect: (x, y, w) => { if (w > 20 && w < 60 && y > 100) bars.push(left + x); }, within: (x, _y, _w, _h, draw) => draw(at(left + x)) });
+      desktop.draw(at(0));
+      return bars.join();
+    };
+    game('bricks');
+    expect(desktop.about().followed).toBe(false);
+    desktop.key(' ');
+    expect(desktop.about().followed).toBe(true);
+    // Under the window, and off the screen altogether
+    desktop.pointer('move', 120, SCREEN.h - 2);
+    const left = drawn();
+    expect(desktop.pointer('move', 190, SCREEN.h - 2)).toBe(true);
+    const right = drawn();
+    expect(right).not.toBe(left);
+    desktop.pointer('move', 120, SCREEN.h + 300);
+    expect(drawn()).toBe(left);
+    desktop.pause(true);
+    expect(desktop.about().followed).toBe(false);
+  });
 });
 
 describe('what is written about it', () => {

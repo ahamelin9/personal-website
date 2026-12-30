@@ -11,7 +11,7 @@ import { CAPITAL, textWidth } from './font';
 import { createFrogger } from './frogger';
 import { createGolf } from './golf';
 import { createInvaders } from './invaders';
-import { choose, chooseByKey, drawSelect, openSelect, targetAt, type Select, type Target } from './levels';
+import { gridPicker, type Picker } from './levels';
 import { createMines } from './mines';
 import { createNotePad } from './notepad';
 import { createPacMan } from './pacman';
@@ -219,17 +219,21 @@ const tileAt = (x: number, y: number) => {
   return i < 0 || j < 0 || i >= GRID.across || j * GRID.across + i >= GAMES.length ? undefined : j * GRID.across + i;
 };
 
-interface OpenWindow { id: ProgramId; program: Program; x: number; y: number; paused?: boolean; /** Its level select, while that is open over it */ select?: Select }
+interface OpenWindow { id: ProgramId; program: Program; x: number; y: number; paused?: boolean; /** Its level select, while that is open over it */ select?: Picker }
 type TitleBox = 'close' | 'pause' | 'mute' | 'levels';
 interface MenuItem { label: string; act: () => void }
 interface Menu { title: string; items: (MenuItem | null)[]; x: number; w: number }
+
+/** A finger that moves so many dots scrolls, and presses nothing */
+const SCROLLS = 4;
+const canPick = ({ levels, worlds }: Program) => !!(levels ?? worlds);
 
 /** What a press got hold of, until it lets go */
 type Hold =
   | { kind: 'title'; dx: number; dy: number }
   | { kind: 'box'; does: TitleBox; inside: boolean }
   | { kind: 'inside'; window: OpenWindow }
-  | { kind: 'level'; window: OpenWindow; target: Target; inside: boolean }
+  | { kind: 'level'; window: OpenWindow; target?: string | number; inside: boolean; /** Where the finger was, and whether it is scrolling */ y: number; scrolls: boolean }
   | { kind: 'icon'; id: Spot }
   | { kind: 'tile'; at: number | undefined; inside: boolean }
   | { kind: 'menu' };
@@ -249,6 +253,8 @@ export interface Front {
   picking: boolean;
   /** Two players have a finger on it, so a second is no pinch */
   shared: boolean;
+  /** It is played by moving the mouse, and is going on */
+  followed: boolean;
 }
 
 export interface Desktop {
@@ -300,9 +306,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   };
   /** The game waits under it, and is still paused once it closes, for the player to go on when ready */
   const pickLevel = (w: OpenWindow | undefined) => {
-    if (!w?.program.levels) return;
+    if (!w || !canPick(w.program)) return;
     pause(w, true);
-    w.select = w.select ? undefined : openSelect(w.program.levels);
+    const { levels, worlds, width, height } = w.program;
+    w.select = w.select ? undefined : worlds?.() ?? gridPicker(levels!, width, height);
   };
   const chosen = (w: OpenWindow, close: boolean, picked: boolean) => {
     if (!close) return;
@@ -357,12 +364,12 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     }];
     const w = all ? undefined : front();
     if (w) {
-      const { fresh, levels } = w.program;
+      const { fresh } = w.program;
       list.push({ title: PROGRAMS[w.id].title, items: [...(fresh ? [{ label: 'New', act: () => {
         w.paused = false;
         w.select = undefined;
         fresh();
-      } }] : []), ...(levels ? [{ label: 'Levels', act: () => pickLevel(w) }] : []), { label: 'Close', act: () => close(w) }] });
+      } }] : []), ...(canPick(w.program) ? [{ label: 'Levels', act: () => pickLevel(w) }] : []), { label: 'Close', act: () => close(w) }] });
     }
     let x = 4;
     return list.map(menu => {
@@ -397,18 +404,24 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   const openSpot = (id: Spot) => { if (id === 'games') showAll(); else start(id); };
   /** The little boxes in its title: close on the left, and a game's levels, pause and sound on the right */
   const titleBoxes = (w: OpenWindow) => {
-    const { program: { loud, playing, levels }, x, y } = w, right = x + outer(w).w - 15;
+    const { program: { loud, playing }, x, y } = w, right = x + outer(w).w - 15;
     const list: { does: TitleBox; x: number; y: number; w: number; h: number }[] = [{ does: 'close', x: x + 5, y: y + 3, w: 10, h: 10 }];
     if (loud) list.push({ does: 'mute', x: right, y: y + 3, w: 10, h: 10 });
     if (playing) list.push({ does: 'pause', x: right - 13, y: y + 3, w: 10, h: 10 });
-    if (levels) list.push({ does: 'levels', x: right - 26, y: y + 3, w: 10, h: 10 });
+    if (canPick(w.program)) list.push({ does: 'levels', x: right - 26, y: y + 3, w: 10, h: 10 });
     return list;
   };
   const boxAt = (w: OpenWindow, x: number, y: number) => titleBoxes(w).find(b => inside(x, y, b))?.does;
   const levelAt = (w: OpenWindow, x: number, y: number) =>
-    w.select && targetAt(w.program.levels!, w.select, w.program.width, w.program.height, x - w.x - EDGE, y - w.y - TITLE - EDGE + 1);
+    w.select?.targetAt(x - w.x - EDGE, y - w.y - TITLE - EDGE + 1);
   const toProgram = (w: OpenWindow, kind: PointerKind, x: number, y: number, second: boolean) =>
     !w.paused && !w.select && w.program.pointer?.(kind, x - w.x - EDGE, y - w.y - TITLE - EDGE + 1, second);
+
+  /** The game in front is played by moving the mouse, and is going on */
+  const isFollowed = () => {
+    const w = front();
+    return power === 'on' && !finger && !all && !!w && !w.paused && !w.select && !!w.program.follows?.();
+  };
 
   const press = (x: number, y: number, second: boolean) => {
     if (open !== undefined || y < BAR) {
@@ -437,7 +450,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     else if (y < w.y + TITLE + 1) hold = { kind: 'title', dx: x - w.x, dy: y - w.y };
     else if (w.select) {
       const target = levelAt(w, x, y);
-      if (target !== undefined) hold = { kind: 'level', window: w, target, inside: true };
+      if (target !== undefined || w.select.drag) hold = { kind: 'level', window: w, target, inside: true, y, scrolls: false };
     } else if (w.paused) w.paused = false;
     else {
       hold = { kind: 'inside', window: w };
@@ -478,9 +491,15 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         else mute();
         break;
       case 'level': {
-        const { window: over, target } = hold;
-        hold.inside = levelAt(over, x, y) === target;
-        if (kind === 'up' && hold.inside) chosen(over, choose(over.program.levels!, over.select!, target), target !== 'back');
+        const { window: over, target } = hold, select = over.select;
+        if (!select) break;
+        if (select.drag && Math.abs(y - hold.y) > SCROLLS) hold.scrolls = true;
+        if (hold.scrolls && kind === 'move') {
+          select.drag!(y - hold.y);
+          hold.y = y;
+        }
+        hold.inside = !hold.scrolls && target !== undefined && levelAt(over, x, y) === target;
+        if (kind === 'up' && hold.inside) chosen(over, select.choose(target!), target !== 'back');
         break;
       }
       case 'icon':
@@ -504,8 +523,8 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         }
         break;
       default:
-        // Nothing held: a game may follow the mouse as it passes over
-        if (kind === 'move' && open === undefined && !all && w && inside(x, y, outer(w)) && y > w.y + TITLE) {
+        // Nothing held: a game may follow the mouse as it passes over, and one that is played by it goes on doing so beside its window (Alex)
+        if (kind === 'move' && open === undefined && !all && w && (isFollowed() || (inside(x, y, outer(w)) && y > w.y + TITLE))) {
           toProgram(w, 'move', x, y, second);
           noticed = true;
         }
@@ -538,8 +557,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       }
     }
     pen.within(box.x + EDGE, box.y + TITLE + EDGE - 1, w.program.width, w.program.height, pen => {
-      const { select, program: { levels, width, height } } = w;
-      if (select && levels) drawSelect(pen, levels, select, width, height, hold?.kind === 'level' && hold.window === w && hold.inside ? hold.target : undefined);
+      if (w.select) w.select.draw(pen, hold?.kind === 'level' && hold.window === w && hold.inside ? hold.target : undefined);
       else w.program.draw(pen);
     });
     if (!w.paused || w.select) return;
@@ -642,10 +660,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         return;
       }
       if (!w || (repeat && !w.program.repeats)) return;
-      if (plain === 'l' && w.program.levels) pickLevel(w);
+      if (plain === 'l' && canPick(w.program)) pickLevel(w);
       else if (w.select) {
         if (plain === 'm') mute();
-        else chosen(w, chooseByKey(w.program.levels!, w.select, plain), true);
+        else chosen(w, w.select.key(plain), true);
       } else if (plain === 'p' && w.program.playing) pause(w);
       else if (plain === 'm' && w.program.loud) mute();
       else if (!w.paused) w.program.key?.(key);
@@ -658,7 +676,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     levels: () => { if (!all) pickLevel(front()); },
     step: dt => {
       if (power === 'off') return 'rest';
-      if (power === 'on') return (!all && !front()?.paused && !front()?.select && front()?.program.step?.(dt)) || 'rest';
+      if (power === 'on') return (!all && (front()?.select ? front()!.select!.step?.(dt) : !front()?.paused && front()?.program.step?.(dt))) || 'rest';
       starting += dt;
       if (starting >= BOOT_SECONDS) power = 'on';
       return 'changed';
@@ -675,7 +693,8 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       return {
         pad: w?.program.pad, typing: !!w?.program.repeats, loud: !!w?.program.loud, muted: disk.muted,
         paused: !!w?.paused, canPause: !!w && !w.select && (!!w.paused || !!w.program.playing?.()),
-        canPick: !!w?.program.levels, picking: !!w?.select,
+        canPick: !!w && canPick(w.program), picking: !!w?.select,
+        followed: isFollowed(),
         shared: !!w && !w.paused && !w.select && !!w.program.shared?.()
       };
     }

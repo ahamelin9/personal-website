@@ -33,7 +33,10 @@ it, are in [`computer.md`](computer.md).
 - It says what ends the level marked ("To pass level 2: eat 10 apples"), and
   each game counts that down as it is played ("7 apples to go"). The best score
   is in that place when nothing is being played; Tetris has room for both.
-- Under each level is the best score of a game begun there, however far it got.
+- Under each level is the most points earned on that level, with a tick once it
+  is passed, and the best whole game is at the foot. It was the best game *begun*
+  there until 2026-12-30, so everything showed under level 1 (Alex). A game says
+  its score as it passes a level: `reach(level, score)`.
 - **A game opens at level 1**, however far anyone has got. One picked in the
   level select is where it starts, after a game over too, until its window is
   closed. The score starts at 0.
@@ -98,7 +101,18 @@ After the last arrangement the levels go round again.
 - **Skiing**: `laySlope` picks a way down first, then puts trees and rocks
   beside it, so there is always one (`CLEAR`; tested). Gates in a row are worth
   more. The yeti is slower than going straight down.
-- **Mini Golf**: nine holes, `HOLES`. Press anywhere, pull back and let go.
+- **Bricks, Pong, Space Invaders and Skiing follow a mouse** anywhere on the
+  page while they are played (`follows`): Alex kept slipping off the bottom of the window.
+- **Mini Golf**: six worlds of nine holes (`courses.ts`, Alex, 2026-12-30). The
+  Park is plain; each other world brings its own thing: a tide, ice, launch pads and lava,
+  bouncy buttons and windmills, planets and wormholes. Its level select is a list of the worlds
+  with a picture of each, one open at a time to show its holes (`worlds.ts`). Every world
+  is open from the start, and its holes one after the other. The world keeps the
+  best round, a hole the fewest strokes. After the ninth comes the next world.
+  To add a hole, run `computer-bots.mjs golf:3` (its world): it says what a good and
+  a poor hand take, for the par, and whether a ball can get stuck or out. A gap
+  narrower than the ball traps it.
+  Press anywhere, pull back and let go.
   A thumb slips as it lifts, so the pull is taken from just before (`SLIP`).
   There are no lives: a hole is worth 100 at par, less for each stroke over.
   A gate that slides has to leave the ball room at both ends, or it squeezes it

@@ -2,11 +2,14 @@
 // painting, the best scores, the levels reached, the games last played, those of
 // Solitaire and on a board left part way, and whether the sound is off. Pure; scene.ts
 // stores it. What is read back may be old or damaged, so nothing is trusted.
+import { HOLES, NINE } from './courses';
 import { blankPaper } from './paint';
 import { INKS } from './pen';
 import { readGame } from './solitaire';
-import { BOARD_GAMES, createDisk, GAMES, LEVEL_GAMES, RECENT, TIMED, type Disk, type GameId, type KeptBoard } from './program';
+import { BOARD_GAMES, createDisk, DONE, GAMES, LEVEL_GAMES, RECENT, TIMED, type Disk, type GameId, type KeptBoard, type LevelGame } from './program';
 
+/** What it keeps for these is games won */
+const VERSUS = new Set<LevelGame>([...BOARD_GAMES, 'pong']);
 const whole = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 
 const record = (v: unknown) => (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
@@ -18,10 +21,10 @@ const readBoard = (v: unknown): KeptBoard | undefined => {
     ? { two: two === true, level: Math.min(99, Math.max(1, whole(level) ?? 1)), moves } : undefined;
 };
 
-export const packDisk = ({ note, painting, best, levels, bestFrom, wins, solitaire, boards, recent, muted }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, bests, shots, wins, solitaire, boards, recent, muted }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, bestFrom, wins, solitaire, boards, recent, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, bests, shots, wins, solitaire, boards, recent, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -42,10 +45,19 @@ export const unpackDisk = (text: string | null): Disk => {
   for (const game of TIMED) disk.best[game] = whole(best[game]);
   const levels = record(kept.levels);
   for (const game of LEVEL_GAMES) disk.levels[game] = { reached: Math.min(99, Math.max(1, whole(record(levels[game]).reached) ?? 1)) };
-  const from = record(kept.bestFrom);
+  // Kept as `bestFrom` until 2026-12-30: for a game with a score, that of a whole
+  // game by the level it began at, which says nothing about any one level now
+  const bests = record(kept.bests), old = record((kept as Record<string, unknown>).bestFrom);
   for (const game of LEVEL_GAMES) {
-    const list = from[game];
-    if (Array.isArray(list)) disk.bestFrom[game] = list.slice(0, 99).map(points => whole(points) ?? 0);
+    const list = bests[game] ?? (VERSUS.has(game) ? old[game] : undefined);
+    if (Array.isArray(list)) disk.bests[game] = list.slice(0, 99).map(points => whole(points) ?? 0);
+  }
+  if (Array.isArray(kept.shots)) disk.shots = kept.shots.slice(0, HOLES.length).map(n => Math.min(DONE, whole(n) ?? 0));
+  else if (disk.best.golf) {
+    // From when there were nine holes: those before the furthest were done, and the ninth most likely
+    const { reached } = disk.levels.golf;
+    disk.shots = Array.from({ length: reached >= NINE ? NINE : reached - 1 }, () => DONE);
+    disk.bests.golf = [disk.best.golf];
   }
   disk.wins = whole(kept.wins) ?? 0;
   disk.solitaire = readGame(kept.solitaire);
@@ -67,7 +79,8 @@ export const unpackDisk = (text: string | null): Disk => {
 export const keepBest = (disk: Disk, other: Disk) => {
   for (const game of LEVEL_GAMES) disk.best[game] = Math.max(disk.best[game], other.best[game]);
   for (const game of LEVEL_GAMES) disk.levels[game].reached = Math.max(disk.levels[game].reached, other.levels[game].reached);
-  for (const game of LEVEL_GAMES) other.bestFrom[game].forEach((points, i) => { disk.bestFrom[game][i] = Math.max(disk.bestFrom[game][i] ?? 0, points); });
+  for (const game of LEVEL_GAMES) other.bests[game].forEach((points, i) => { disk.bests[game][i] = Math.max(disk.bests[game][i] ?? 0, points); });
+  other.shots.forEach((n, i) => { disk.shots[i] = Math.min(disk.shots[i] || n, n || disk.shots[i] || 0); });
   disk.wins = Math.max(disk.wins, other.wins);
   for (const game of TIMED) {
     const times = [disk.best[game], other.best[game]].filter(t => t !== undefined);

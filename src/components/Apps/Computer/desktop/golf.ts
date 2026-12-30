@@ -1,52 +1,25 @@
-// Mini Golf: nine holes, each its own puzzle. Press anywhere, pull back like a
-// catapult and let go. The fewer strokes, the more points.
+// Mini Golf: six worlds of nine holes (courses.ts), each its own puzzle. Press
+// anywhere, pull back like a catapult and let go. The fewer strokes, the more points.
 import { BAR, drawBar, drawWords } from './arcade';
+import { GREEN, HOLES, holeOf, NINE, numberOf, WORLDS, worldAt, type Box, type Hole, type Slider, type Spot, type World } from './courses';
 import { createLevels } from './levels';
 import { PARTY } from './cast';
 import { drawParade, PARADE } from './opponents';
 import { INKS, type Ink, type Pen } from './pen';
-import { isGivenUp, type Host, type Program } from './program';
-import { disc } from './shapes';
+import { DONE, isGivenUp, type Host, type Program } from './program';
+import { disc, line } from './shapes';
+import { createWorlds, SMALL } from './worlds';
 
-export const GREEN = { w: 240, h: 164 };
 const BALL = 3, CUP = 5;
-/** Dots a second at the hardest, how a pull turns into that, and the slowdown on grass and in sand */
-const HARD = 330, PULL = 62, SLOWS = { grass: 62, sand: 330 }, DRAG = 0.55;
+/** Dots a second at the hardest, how a pull turns into that, and the slowdown on grass, in sand and on ice */
+const HARD = 330, PULL = 62, SLOWS = { grass: 62, sand: 330, ice: 9 }, DRAG = 0.55;
 /** Slower than this it drops in; faster, it runs over the edge */
 const DROPS = 165;
+/** How fast a launch pad sends it, and how hard; what a button knocks it away at, at the least */
+const SENT = 270, SENDS = 1500, KNOCK = 185;
+/** Seconds after which everything slows it more and more, so that it can't go round for ever */
+const TIRES = 7;
 
-type Box = [x: number, y: number, w: number, h: number];
-interface Hole {
-  name: string;
-  par: number;
-  tee: [x: number, y: number];
-  cup: [x: number, y: number];
-  /** The grass, its corners in order. The ball stays inside */
-  edge: readonly [x: number, y: number][];
-  /** Blocks standing on it, by their corners */
-  blocks?: readonly (readonly [x: number, y: number][])[];
-  water?: readonly Box[];
-  sand?: readonly Box[];
-  /** Ground that slopes, and which way it rolls the ball, in dots a second a second */
-  slopes?: readonly { box: Box; x: number; y: number }[];
-  /** A block that slides to and fro: from there, that far, in so many seconds. It always leaves room for the ball at either end, or it would squeeze it into the wall */
-  gates?: readonly { box: Box; x: number; y: number; every: number }[];
-}
-const box = (x: number, y: number, w: number, h: number): [number, number][] => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
-export const HOLES: readonly Hole[] = [
-  { name: 'A gentle start', par: 2, tee: [40, 82], cup: [200, 82], edge: box(20, 52, 200, 60), blocks: [box(112, 52, 10, 22)] },
-  { name: 'Round the corner', par: 2, tee: [42, 134], cup: [198, 40], edge: [[22, 14], [220, 14], [220, 66], [84, 66], [84, 152], [22, 152]], blocks: [[[22, 14], [54, 14], [22, 46]]] },
-  { name: 'Over the bridge', par: 3, tee: [34, 82], cup: [208, 82], edge: box(14, 22, 212, 120), water: [[100, 22, 34, 48], [100, 94, 34, 48]], blocks: [box(164, 62, 8, 40)] },
-  { name: 'Sand trap', par: 3, tee: [38, 30], cup: [200, 132], edge: box(16, 12, 208, 140), sand: [[92, 12, 34, 86], [142, 74, 30, 78]], blocks: [box(60, 62, 8, 90)] },
-  { name: 'The hill', par: 2, tee: [120, 144], cup: [120, 30], edge: box(52, 12, 136, 144), slopes: [{ box: [52, 58, 136, 44], x: 0, y: 130 }], blocks: [box(104, 46, 32, 6)] },
-  { name: 'The gate', par: 3, tee: [32, 82], cup: [210, 82], edge: box(14, 40, 214, 84), blocks: [box(112, 40, 10, 20), box(112, 104, 10, 20)], gates: [{ box: [113, 68, 8, 16], x: 0, y: 12, every: 2.4 }] },
-  { name: 'Zigzag', par: 4, tee: [32, 138], cup: [208, 138], edge: box(14, 14, 212, 138), blocks: [box(62, 48, 9, 104), box(112, 14, 9, 104), box(162, 48, 9, 104)] },
-  { name: 'The island', par: 2, tee: [32, 82], cup: [172, 82], edge: box(14, 14, 212, 136), water: [[116, 14, 110, 36], [116, 114, 110, 36], [204, 50, 22, 64], [116, 50, 18, 20], [116, 94, 18, 20]] },
-  { name: 'Everything', par: 5, tee: [32, 32], cup: [206, 34], edge: box(14, 12, 212, 142),
-    blocks: [box(62, 12, 8, 88), box(116, 60, 8, 94), box(170, 12, 8, 92)], sand: [[70, 118, 46, 36]], water: [[124, 12, 46, 24]],
-    slopes: [{ box: [178, 60, 48, 40], x: 0, y: 110 }], gates: [{ box: [22, 70, 20, 7], x: 12, y: 0, every: 2.6 }] }
-];
-export const holeOf = (level: number) => HOLES[Math.min(HOLES.length, level) - 1];
 /** A hole's points: a hundred for par, fifty more for each stroke under it, less for each over, and always something */
 export const pointsFor = (strokes: number, par: number) => (strokes === 1 ? 300 : Math.max(10, 100 + (par - strokes) * (strokes < par ? 50 : 25)));
 export const nameFor = (strokes: number, par: number) => (strokes === 1 ? 'Hole in one!' : strokes <= par - 2 ? 'Eagle!' : strokes === par - 1 ? 'Birdie!' : strokes === par ? 'Par' : strokes === par + 1 ? 'Bogey' : 'In at last');
@@ -65,6 +38,12 @@ export interface GolfGame {
   state: 'still' | 'rolling' | 'in' | 'over';
   /** It has just gone in the water */
   wet: number;
+  /** Seconds it has been rolling, and hardly moving */
+  rolled: number;
+  calm: number;
+  /** It has just come out of a portal, or is on a launch pad */
+  through?: boolean;
+  sent?: boolean;
   /** Two players: whose turn it is, and the strokes each took at every hole so far */
   match?: { turn: 0 | 1; cards: [number[], number[]] };
 }
@@ -72,20 +51,20 @@ export interface GolfGame {
 export const MOST = 9;
 const enter = (level: number) => {
   const [x, y] = holeOf(level).tee;
-  return { ball: { x, y, vx: 0, vy: 0 }, from: { x, y }, time: 0, strokes: 0, level, state: 'still' as const, wet: 0 };
+  return { ball: { x, y, vx: 0, vy: 0 }, from: { x, y }, time: 0, strokes: 0, level, state: 'still' as const, wet: 0, rolled: 0, calm: 0, through: false, sent: false };
 };
 export const newGolf = (level = 1): GolfGame => ({ ...enter(level), over: 0, score: 0 });
-/** Two players from the first hole. Each plays a hole to its end, then the other does; they take it in turns to go first, as the second has seen the way */
-export const newMatch = (): GolfGame => ({ ...newGolf(), match: { turn: 0, cards: [[], []] } });
+/** Two players, from the first hole of a world. Each plays a hole to its end, then the other does; they take it in turns to go first, as the second has seen the way */
+export const newMatch = (level = 1): GolfGame => ({ ...newGolf(level - numberOf(level) + 1), match: { turn: 0, cards: [[], []] } });
 export const totalOf = (card: readonly number[]) => card.reduce((sum, n) => sum + n, 0);
 /** Whether both have played the hole */
-export const bothIn = ({ level, match }: GolfGame) => !!match && match.cards.every(card => card.length >= level);
-/** On from a hole that is done. True once it was the last */
+export const bothIn = ({ level, match }: GolfGame) => !!match && match.cards.every(card => card.length >= numberOf(level));
+/** On from a hole that is done. True once it was the last of its world */
 export const nextHole = (game: GolfGame): boolean => {
   if (game.state !== 'in') return false;
   const { match } = game, turnsLeft = !!match && !bothIn(game);
-  if (match) match.turn = turnsLeft ? (match.turn ? 0 : 1) : game.level % 2 ? 1 : 0;
-  if (!turnsLeft && game.level >= HOLES.length) {
+  if (match) match.turn = turnsLeft ? (match.turn ? 0 : 1) : numberOf(game.level) % 2 ? 1 : 0;
+  if (!turnsLeft && numberOf(game.level) === NINE) {
     game.state = 'over';
     return true;
   }
@@ -104,10 +83,12 @@ export const hit = (game: GolfGame, dx: number, dy: number) => {
   Object.assign(game.ball, { vx, vy });
   game.from = { x: game.ball.x, y: game.ball.y };
   game.strokes++;
+  game.rolled = game.calm = 0;
   game.state = 'rolling';
   return true;
 };
 
+const corners = ([x, y, w, h]: Box): Spot[] => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 const isIn = ([x, y, w, h]: Box, px: number, py: number) => px >= x && px < x + w && py >= y && py < y + h;
 export const inside = (corners: readonly (readonly [number, number])[], x: number, y: number) => {
   let is = false;
@@ -117,30 +98,43 @@ export const inside = (corners: readonly (readonly [number, number])[], x: numbe
   });
   return is;
 };
-/** Where a sliding block is */
-const gateAt = ({ box: [x, y, w, h], x: far, y: down, every }: NonNullable<Hole['gates']>[number], time: number): Box => {
+/** Where something that slides is */
+const slid = ({ box: [x, y, w, h], x: far, y: down, every }: Slider, time: number): Box => {
   const part = (1 - Math.cos((time / every) * Math.PI * 2)) / 2;
   return [x + far * part, y + down * part, w, h];
 };
+/** The ends of a windmill's two sails, which are one line */
+const sails = ({ x, y, long, every }: NonNullable<Hole['mills']>[number], time: number): [Spot, Spot] => {
+  const turn = (time / every) * Math.PI * 2, dx = Math.cos(turn) * long, dy = Math.sin(turn) * long;
+  return [[x - dx, y - dy], [x + dx, y + dy]];
+};
 
-/** Pushes the ball out of a wall it touches, and turns it back. True if it did */
-const bounce = (ball: GolfGame['ball'], [ax, ay]: readonly [number, number], [bx, by]: readonly [number, number]) => {
-  const ex = bx - ax, ey = by - ay, part = Math.min(1, Math.max(0, ((ball.x - ax) * ex + (ball.y - ay) * ey) / (ex * ex + ey * ey)));
-  const dx = ball.x - ax - ex * part, dy = ball.y - ay - ey * part, far = Math.hypot(dx, dy);
-  if (far >= BALL || !far) return false;
-  const nx = dx / far, ny = dy / far, into = ball.vx * nx + ball.vy * ny;
-  ball.x += nx * (BALL - far);
-  ball.y += ny * (BALL - far);
+/** Pushes the ball out along (nx, ny) by so much, and turns it back from what may be moving itself. True if it struck it */
+const turnBack = (ball: GolfGame['ball'], nx: number, ny: number, by: number, vx = 0, vy = 0) => {
+  const into = (ball.vx - vx) * nx + (ball.vy - vy) * ny;
+  ball.x += nx * by;
+  ball.y += ny * by;
   if (into >= 0) return false;
   ball.vx -= 1.82 * into * nx;
   ball.vy -= 1.82 * into * ny;
   return into < -25;
 };
+/** Off a wall, or a sail that goes round (x, y) so fast */
+const bounce = (ball: GolfGame['ball'], [ax, ay]: Spot, [bx, by]: Spot, round?: { x: number; y: number; every: number }) => {
+  const ex = bx - ax, ey = by - ay, part = Math.min(1, Math.max(0, ((ball.x - ax) * ex + (ball.y - ay) * ey) / (ex * ex + ey * ey)));
+  const px = ax + ex * part, py = ay + ey * part, dx = ball.x - px, dy = ball.y - py, far = Math.hypot(dx, dy);
+  if (far >= BALL || !far) return false;
+  const fast = round ? (Math.PI * 2) / round.every : 0;
+  return turnBack(ball, dx / far, dy / far, BALL - far, round && -(py - round.y) * fast, round && (px - round.x) * fast);
+};
 
 /** Whether a ball could be there: on the grass, and not in a block */
 export const onGreen = ({ edge, blocks }: Hole, x: number, y: number) => inside(edge, x, y) && !blocks?.some(b => inside(b, x, y));
+/** Whether anything in it goes by itself, with the ball lying still */
+export const isMoving = ({ gates, tides, mills }: Hole) => !!(gates ?? tides ?? mills);
+type Met = 'wall' | 'water' | 'cup' | 'button' | 'portal' | 'pad';
 /** Says what it met, for the sounds */
-export const stepGolf = (game: GolfGame, dt: number): 'wall' | 'water' | 'cup' | undefined => {
+export const stepGolf = (game: GolfGame, dt: number): Met | undefined => {
   const { state } = game, met = roll(game, dt);
   // Should anything ever push it through a wall, it is put back
   if (!onGreen(holeOf(game.level), game.ball.x, game.ball.y)) {
@@ -153,21 +147,50 @@ export const stepGolf = (game: GolfGame, dt: number): 'wall' | 'water' | 'cup' |
   }
   return met;
 };
-const roll = (game: GolfGame, dt: number): 'wall' | 'water' | 'cup' | undefined => {
+const roll = (game: GolfGame, dt: number): Met | undefined => {
   game.time += dt;
   game.wet = Math.max(0, game.wet - dt);
-  const { ball } = game, hole = holeOf(game.level);
-  let met: 'wall' | undefined;
+  const { ball } = game, hole = holeOf(game.level), world = WORLDS[worldAt(game.level)];
+  let met: Met | undefined;
   if (game.state === 'in' || game.state === 'over') return undefined;
-  const walls = [hole.edge, ...(hole.blocks ?? []), ...(hole.gates ?? []).map(gate => box(...gateAt(gate, game.time)))];
+  const tides = (hole.tides ?? []).map(tide => slid(tide, game.time)), isWet = (x: number, y: number) => tides.some(t => isIn(t, x, y));
+  /** Back where it was hit from, and the stroke counts. If the tide is in there too, back to the start */
+  const lose = () => {
+    const [x, y] = hole.tee;
+    if (isWet(game.from.x, game.from.y)) game.from = { x, y };
+    Object.assign(ball, { ...game.from, vx: 0, vy: 0 });
+    game.state = 'still';
+    game.wet = 1.2;
+    return 'water' as const;
+  };
+  // The tide has come in to a ball lying there
+  if (game.state === 'still' && isWet(ball.x, ball.y)) return lose();
+  const walls = [hole.edge, ...(hole.blocks ?? []), ...(hole.gates ?? []).map(gate => corners(slid(gate, game.time)))];
+  const turning = (hole.mills ?? []).map(mill => ({ mill, ends: sails(mill, game.time) }));
+  if (game.state === 'rolling') game.rolled += dt;
+  const tired = 1 + Math.max(0, game.rolled - TIRES) * 1.5;
   // Steps shorter than the ball, so it can't go through a wall
   const steps = Math.max(1, Math.ceil((Math.hypot(ball.vx, ball.vy) * dt) / 1.5)), h = dt / steps;
   for (let n = 0; n < steps; n++) {
-    const slope = hole.slopes?.find(s => isIn(s.box, ball.x, ball.y)), sand = hole.sand?.some(s => isIn(s, ball.x, ball.y));
+    const slope = hole.slopes?.find(s => isIn(s.box, ball.x, ball.y)), pad = hole.boosts?.find(b => isIn(b.box, ball.x, ball.y));
+    const slows = hole.sand?.some(s => isIn(s, ball.x, ball.y)) ? SLOWS.sand : hole.ice?.some(s => isIn(s, ball.x, ball.y)) ? SLOWS.ice : SLOWS.grass * world.slows;
+    let pulled = 0;
     if (game.state === 'rolling') {
       ball.vx += (slope?.x ?? 0) * h;
       ball.vy += (slope?.y ?? 0) * h;
-      const pace = Math.hypot(ball.vx, ball.vy), slower = Math.max(0, pace - ((sand ? SLOWS.sand : SLOWS.grass) + pace * DRAG) * h);
+      for (const { x, y, pull } of hole.planets ?? []) {
+        const dx = x - ball.x, dy = y - ball.y, far = Math.max(8, Math.hypot(dx, dy)), by = pull * (30 / far) ** 2;
+        ball.vx += (dx / far) * by * h;
+        ball.vy += (dy / far) * by * h;
+        pulled += by;
+      }
+      if (pad && ball.vx * pad.x + ball.vy * pad.y < SENT) {
+        ball.vx += pad.x * SENDS * h;
+        ball.vy += pad.y * SENDS * h;
+        if (!game.sent) met = 'pad';
+      }
+      game.sent = !!pad;
+      const pace = Math.hypot(ball.vx, ball.vy), slower = Math.max(0, pace - (slows + pace * (slows === SLOWS.ice ? DRAG / 4 : DRAG)) * tired * h);
       if (pace) {
         ball.vx *= slower / pace;
         ball.vy *= slower / pace;
@@ -175,12 +198,36 @@ const roll = (game: GolfGame, dt: number): 'wall' | 'water' | 'cup' | undefined 
       ball.x += ball.vx * h;
       ball.y += ball.vy * h;
     }
-    // A block that slides can push a ball lying still
+    // What moves can push a ball lying still
     for (const corners of walls) for (let i = 0; i < corners.length; i++) if (bounce(ball, corners[i], corners[(i + 1) % corners.length])) met = 'wall';
+    for (const { mill, ends: [a, b] } of turning) if (bounce(ball, a, b, mill)) met = 'wall';
+    for (const { x, y, r, hole: swallows } of hole.planets ?? []) {
+      const dx = ball.x - x, dy = ball.y - y, far = Math.hypot(dx, dy) || 1;
+      if (swallows && far < r) return lose();
+      if (!swallows && far < r + BALL && turnBack(ball, dx / far, dy / far, r + BALL - far)) met = 'wall';
+    }
     if (game.state !== 'rolling') {
-      if (Math.hypot(ball.vx, ball.vy) > 4) game.state = 'rolling';
+      if (Math.hypot(ball.vx, ball.vy) > 4) {
+        game.state = 'rolling';
+        game.rolled = game.calm = 0;
+      }
       continue;
     }
+    for (const { x, y, r } of hole.bumpers ?? []) {
+      const dx = ball.x - x, dy = ball.y - y, far = Math.hypot(dx, dy) || 1, nx = dx / far, ny = dy / far;
+      if (far >= r + BALL) continue;
+      turnBack(ball, nx, ny, r + BALL - far);
+      const out = ball.vx * nx + ball.vy * ny, more = Math.max(0, KNOCK / tired - out);
+      ball.vx += nx * more;
+      ball.vy += ny * more;
+      met = 'button';
+    }
+    const ends = (hole.portals ?? []).flatMap(([a, b]) => [[a, b], [b, a]] as const), near = ends.find(([[x, y]]) => Math.hypot(ball.x - x, ball.y - y) < (game.through ? 11 : 6));
+    if (near && !game.through) {
+      [ball.x, ball.y] = near[1];
+      met = 'portal';
+    }
+    game.through = !!near;
     const pace = Math.hypot(ball.vx, ball.vy), [cx, cy] = hole.cup, far = Math.hypot(ball.x - cx, ball.y - cy);
     if (far < CUP && pace < DROPS) {
       Object.assign(ball, { x: cx, y: cy, vx: 0, vy: 0 });
@@ -189,15 +236,10 @@ const roll = (game: GolfGame, dt: number): 'wall' | 'water' | 'cup' | undefined 
       game.over += game.strokes - hole.par;
       return 'cup';
     }
-    if (hole.water?.some(w => isIn(w, ball.x, ball.y))) {
-      // Back where it was hit from, and the stroke counts
-      Object.assign(ball, { ...game.from, vx: 0, vy: 0 });
-      game.state = 'still';
-      game.wet = 1.2;
-      return 'water';
-    }
-    // On a slope it never comes to rest
-    if (pace < 5 && !slope) {
+    if (hole.water?.some(w => isIn(w, ball.x, ball.y)) || isWet(ball.x, ball.y)) return lose();
+    // On a slope, or drawn to a planet, it only rests against something
+    game.calm = pace < 14 ? game.calm + h : 0;
+    if ((pace < 5 && !slope && !pad && pulled < slows) || game.calm > 0.6) {
       ball.vx = ball.vy = 0;
       game.state = 'still';
       return met;
@@ -209,41 +251,93 @@ const roll = (game: GolfGame, dt: number): 'wall' | 'water' | 'cup' | undefined 
 // ---- Drawing: each hole is worked out once, dot by dot
 const drawn = new Map<number, Uint8Array>();
 const ink = (name: Ink) => INKS.indexOf(name);
+/** What the ends of a portal are ringed with, a pair at a time */
+const RINGS = ['purple', 'orange'] as const;
 const dotsOf = (level: number) => {
   let dots = drawn.get(level);
   if (dots) return dots;
   dots = new Uint8Array(GREEN.w * GREEN.h);
-  const hole = holeOf(level), within = (x: number, y: number) => onGreen(hole, x + 0.5, y + 0.5);
-  for (let y = 0; y < GREEN.h; y++) for (let x = 0; x < GREEN.w; x++) {
-    let is: Ink = 'brown';
-    if (within(x, y)) {
-      is = (Math.floor(x / 12) + Math.floor(y / 12)) % 2 ? 'lime' : 'green';
-      const slope = hole.slopes?.find(s => isIn(s.box, x, y));
-      if (hole.water?.some(w => isIn(w, x, y))) is = (x + (y % 8 < 4 ? 0 : 5)) % 10 < 4 && y % 4 === 1 ? 'white' : 'sky';
-      else if (hole.sand?.some(s => isIn(s, x, y))) is = (x * 7 + y * 13) % 23 === 0 ? 'orange' : 'yellow';
-      else if (slope) {
-        // Arrows the way it rolls
-        const along = slope.y ? (y - slope.box[1]) : (x - slope.box[0]), across = slope.y ? x : y, v = Math.abs((across % 18) - 9);
-        is = (along + v) % 14 < 2 && v < 6 ? 'white' : 'teal';
-      } else if (is === 'lime') is = 'green';
-      // Mown in squares, faintly
-      else if ((x + y) % 2 && (x % 6 === 0)) is = 'lime';
-    } else if (within(x - 1, y) || within(x + 1, y) || within(x, y - 1) || within(x, y + 1)) is = 'black';
-    else if (within(x - 3, y) || within(x + 3, y) || within(x, y - 3) || within(x, y + 3)) is = 'orange';
-    dots[y * GREEN.w + x] = ink(is);
+  const hole = holeOf(level), world = WORLDS[worldAt(level)], within = (x: number, y: number) => onGreen(hole, x + 0.5, y + 0.5);
+  const at = (x: number, y: number): Ink => {
+    if (!within(x, y)) {
+      if (within(x - 1, y) || within(x + 1, y) || within(x, y - 1) || within(x, y + 1)) return 'black';
+      if (within(x - 3, y) || within(x + 3, y) || within(x, y - 3) || within(x, y + 3)) return world.rim;
+      return inside(hole.edge, x + 0.5, y + 0.5) ? world.block : world.outside;
+    }
+    if (hole.water?.some(w => isIn(w, x, y))) return world.wet[(x + (y % 8 < 4 ? 0 : 5)) % 10 < 4 && y % 4 === 1 ? 1 : 0];
+    if (hole.sand?.some(s => isIn(s, x, y))) return world.sand[(x * 7 + y * 13) % 23 ? 0 : 1];
+    if (hole.ice?.some(s => isIn(s, x, y))) return (x + y) % 19 < 2 && (x * 3 + y) % 28 < 15 ? 'white' : 'sky';
+    /** Arrows that way */
+    const arrows = (box: Box, dx: number, dy: number) => {
+      const along = dy ? (y - box[1]) * Math.sign(dy) : (x - box[0]) * Math.sign(dx), across = dy ? x - box[0] - box[2] / 2 : y - box[1] - box[3] / 2, v = Math.abs((((across + 9) % 18) + 18) % 18 - 9);
+      return (((along + v) % 14) + 14) % 14 < 2 && v < 6;
+    };
+    const slope = hole.slopes?.find(s => isIn(s.box, x, y)), pad = hole.boosts?.find(b => isIn(b.box, x, y));
+    if (slope) return world.slope[arrows(slope.box, slope.x, slope.y) ? 1 : 0];
+    if (pad) return arrows(pad.box, pad.x, pad.y) ? 'black' : 'yellow';
+    // Mown in squares, faintly; stars, in space
+    if (world.fleck === 'white' && world.ground === 'blue') return Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1 < 0.005 ? world.fleck : world.ground;
+    return !((Math.floor(x / 12) + Math.floor(y / 12)) % 2) && (x + y) % 2 && x % 6 === 0 ? world.fleck : world.ground;
+  };
+  for (let y = 0; y < GREEN.h; y++) for (let x = 0; x < GREEN.w; x++) dots[y * GREEN.w + x] = ink(at(x, y));
+  const spot = (x: number, y: number, r: number, is: Ink) => {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.hypot(dx, dy) < r + 0.3 && within(x + dx, y + dy)) dots![(y + dy) * GREEN.w + x + dx] = ink(is);
+  };
+  for (const { x, y, r } of hole.bumpers ?? []) {
+    spot(x, y, r, 'black');
+    spot(x, y, r - 1, 'red');
+    spot(x, y, r - 4, 'yellow');
+  }
+  (hole.portals ?? []).forEach((ends, i) => {
+    for (const [x, y] of ends) {
+      spot(x, y, 8, 'white');
+      spot(x, y, 7, RINGS[i % 2]);
+      spot(x, y, 4, 'black');
+      spot(x, y, 1, 'white');
+    }
+  });
+  for (const { x, y, r, hole: swallows } of hole.planets ?? []) {
+    // How far out it draws a ball hardest
+    for (let a = 0; a < 48; a += swallows ? 1 : 2) spot(Math.round(x + Math.cos(a / 48 * Math.PI * 2) * (r + 9)), Math.round(y + Math.sin(a / 48 * Math.PI * 2) * (r + 9)), 0, swallows ? 'purple' : 'sky');
+    spot(x, y, r, swallows ? 'purple' : 'orange');
+    spot(x, y, r - 2, swallows ? 'black' : 'orange');
+    if (!swallows) for (const [dx, dy, size] of [[-0.35, -0.3, 0.25], [0.35, 0.1, 0.3], [-0.2, 0.5, 0.2]]) spot(Math.round(x + dx * r), Math.round(y + dy * r), Math.max(1, Math.round(size * r)), 'brown');
   }
   drawn.set(level, dots);
   return dots;
 };
 const drawSmall = (pen: Pen, level: number) => {
-  const dots = dotsOf(level), hole = holeOf(level), by = GREEN.w / 26;
-  for (let y = 0; y < 18; y++) for (let x = 0; x < 26; x++) {
-    const is = INKS[dots[Math.floor((y + 0.5) * by) * GREEN.w + Math.floor((x + 0.5) * by)]];
-    // Black round the green, so that in grey, still locked, it stands out too
-    pen.rect(x, y, 1, 1, is === 'brown' || is === 'orange' ? 'black' : is === 'lime' ? 'green' : is);
+  const dots = dotsOf(level), hole = holeOf(level), { outside, rim, ground, fleck, aim } = WORLDS[worldAt(level)], by = GREEN.w / SMALL.w;
+  for (let y = 0; y < SMALL.h; y++) for (let x = 0; x < SMALL.w; x++) {
+    const px = Math.floor((x + 0.5) * by), py = Math.floor((y + 0.5) * by), is = INKS[dots[Math.min(GREEN.h - 1, py) * GREEN.w + px]];
+    // Black round the ground, so that in grey, still locked, it stands out too
+    pen.rect(x, y, 1, 1, onGreen(hole, px, py) ? (is === fleck && !hole.sand?.some(s => isIn(s, px, py)) ? ground : is) : is === outside || is === rim ? 'black' : is);
   }
-  pen.rect(Math.floor(hole.tee[0] / by), Math.floor(hole.tee[1] / by), 1, 1, 'white');
+  pen.rect(Math.floor(hole.tee[0] / by), Math.floor(hole.tee[1] / by), 1, 1, aim);
   pen.rect(Math.floor(hole.cup[0] / by) - 1, Math.floor(hole.cup[1] / by) - 1, 2, 2, 'red');
+};
+/** What moves by itself, as it is now */
+const drawMoving = (pen: Pen, { gates, tides, mills, edge }: Hole, world: World, time: number) => {
+  const xs = edge.map(p => p[0]), ys = edge.map(p => p[1]), left = Math.min(...xs), top = Math.min(...ys);
+  if (tides) pen.within(left, top, Math.max(...xs) - left, Math.max(...ys) - top, pen => {
+    for (const tide of tides) {
+      const [x, y, w, h] = slid(tide, time).map(Math.round), px = x - left, py = y - top;
+      pen.rect(px, py, w, h, world.wet[0]);
+      pen.frame(px, py, w, h, world.wet[1]);
+      for (let i = 6; i < h - 2; i += 8) for (let k = 4 + (i % 16 ? 6 : 0); k < w - 6; k += 13) pen.rect(px + k, py + i, 5, 1, world.wet[1]);
+    }
+  });
+  for (const gate of gates ?? []) {
+    const [x, y, w, h] = slid(gate, time);
+    pen.rect(Math.round(x) - 1, Math.round(y) - 1, w + 2, h + 2, 'black');
+    pen.box(Math.round(x), Math.round(y), w, h, world.gate);
+  }
+  for (const mill of mills ?? []) {
+    const [[ax, ay], [bx, by]] = sails(mill, time);
+    for (const [dx, dy, is] of [[0, 1, 'black'], [1, 0, 'black'], [0, -1, 'yellow'], [0, 0, 'yellow']] as const) line(pen, ax + dx, ay + dy, bx + dx, by + dy, is);
+    disc(pen, mill.x, mill.y, 4, 'black');
+    disc(pen, mill.x, mill.y, 3, 'red');
+  }
 };
 
 /** The strokes at every hole, a row for each player, and their totals */
@@ -252,13 +346,14 @@ const drawCard = (pen: Pen, { match, level }: GolfGame, head: string, ...rest: s
   pen.box(x, y, w, 66 + rest.length * 12, 'mist');
   pen.middle(head, GREEN.w / 2, y + 6, 'black', true);
   const across = (i: number) => x + 64 + i * 15;
-  HOLES.forEach((_, i) => pen.middle(`${i + 1}`, across(i), y + 21, i === level - 1 ? 'purple' : 'slate'));
+  const { holes } = WORLDS[worldAt(level)];
+  holes.forEach((_, i) => pen.middle(`${i + 1}`, across(i), y + 21, i === numberOf(level) - 1 ? 'purple' : 'slate'));
   pen.middle('All', x + w - 14, y + 21, 'slate');
   match!.cards.forEach((card, player) => {
     const top = y + 34 + player * 14;
     disc(pen, x + 9, top + 3, BALL, PLAYERS[player]);
     pen.text(`Player ${player + 1}`, x + 15, top, 'black');
-    card.forEach((n, i) => pen.middle(`${n}`, across(i), top, n < HOLES[i].par ? 'green' : 'black', n < HOLES[i].par));
+    card.forEach((n, i) => pen.middle(`${n}`, across(i), top, n < holes[i].par ? 'green' : 'black', n < holes[i].par));
     pen.middle(`${totals[player]}`, x + w - 14, top, 'black', true);
   });
   rest.forEach((text, i) => pen.middle(text, GREEN.w / 2, y + 63 + i * 12, 'slate'));
@@ -271,12 +366,14 @@ const MODE = { x: GREEN.w / 2 + 4, y: BAR + 138, w: 84, h: 17 };
 const SLIP = { before: 70, far: 9 };
 
 export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
-  const levels = createLevels(disk, 'golf', GREEN.w / 2 - 46, BAR + 138, pick);
+  const levels = createLevels(disk, 'golf', GREEN.w / 2 - 46, BAR + 138, pick, () => 'Worlds');
   let game = newGolf(levels.begin()), pull: { x: number; y: number; dx: number; dy: number } | undefined, begun = false, turned = 0, power = 0.5;
   /** Where the pull was, and when */
   let trail: { time: number; dx: number; dy: number }[] = [];
   /** Matches won by each since 2 players was chosen */
   let won: [number, number] = [0, 0];
+  /** This round is the best yet in its world */
+  let newBest = false;
   /** Seconds since a tie, for the parade */
   let tied = 0;
   const isTie = () => game.state === 'over' && !!game.match && totalOf(game.match.cards[0]) === totalOf(game.match.cards[1]);
@@ -288,7 +385,7 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
   const twoPlayers = (on: boolean) => {
     fresh();
     won = [0, 0];
-    if (on) game = newMatch();
+    if (on) game = newMatch(game.level);
   };
   const strike = (dx: number, dy: number) => {
     if (!hit(game, dx, dy)) return;
@@ -297,9 +394,11 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
   };
   const go = () => {
     if (game.state === 'over') {
-      const again = !!game.match;
+      const again = game.match && game.level;
+      // On to the next world, and round to the first
+      if (!again) levels.startAt((game.level % HOLES.length) + 1);
       fresh();
-      if (again) game = newMatch();
+      if (again) game = newMatch(again);
     } else if (game.state === 'in') {
       if (!nextHole(game) || !game.match) return;
       const [a, b] = game.match.cards.map(totalOf);
@@ -315,16 +414,10 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
     width: GREEN.w,
     height: GREEN.h + BAR,
     fresh,
-    levels: {
-      ...levels,
-      last: HOLES.length,
-      start: level => {
-        levels.startAt(level);
-        fresh();
-      },
-      goal: level => `get it in (par ${holeOf(level).par})`,
-      picture: { w: 26, h: 18, draw: drawSmall }
-    },
+    worlds: () => createWorlds(disk, GREEN.h + BAR, game.level, level => {
+      levels.startAt(level);
+      fresh();
+    }, drawSmall),
     loud: true,
     key: key => {
       if (key === ' ' || key === 'Enter') {
@@ -387,44 +480,51 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
         tied += dt;
         return 'changed';
       }
-      const gates = !!holeOf(game.level).gates;
-      if (game.state === 'over' || game.state === 'in' || (game.state === 'still' && !gates && !game.wet)) return 'rest';
+      const moves = isMoving(holeOf(game.level));
+      if (game.state === 'over' || game.state === 'in' || (game.state === 'still' && !moves && !game.wet)) return 'rest';
       const met = stepGolf(game, dt);
       if (met === 'water') play('splash');
       else if (met === 'wall') play('land');
+      else if (met === 'button') play('boing');
+      else if (met === 'portal') play('warp');
+      else if (met === 'pad') play('launch');
       else if (met === 'cup') {
         play('cup');
-        levels.reach(Math.min(HOLES.length, game.level + 1));
-        if (!game.match) levels.score(game.score);
+        const { shots, best, bests: { golf } } = disk, world = worldAt(game.level);
+        while (shots.length < game.level) shots.push(0);
+        shots[game.level - 1] = Math.min(shots[game.level - 1] || DONE, game.strokes);
+        if (!game.match) {
+          while (golf.length <= world) golf.push(0);
+          newBest = game.score > golf[world];
+          golf[world] = Math.max(golf[world], game.score);
+          best.golf = Math.max(best.golf, game.score);
+        }
       }
       return 'changed';
     },
     draw: pen => {
-      const hole = holeOf(game.level), { ball } = game;
-      const { match } = game, player = (match?.turn ?? 0) + 1;
-      drawBar(pen, GREEN.w, match ? { score: `Player ${player}`, said: `Strokes ${game.strokes}   Par ${hole.par}`, level: game.level } : { score: `Score ${game.score}`, said: begun ? `Strokes ${game.strokes}   Par ${hole.par}` : `Par ${hole.par}   Best ${disk.best.golf}`, level: game.level });
+      const hole = holeOf(game.level), world = WORLDS[worldAt(game.level)], { ball, match } = game, player = (match?.turn ?? 0) + 1;
+      drawBar(pen, GREEN.w, match ? { score: `Player ${player}`, said: `Strokes ${game.strokes}   Par ${hole.par}`, unit: 'Hole', level: numberOf(game.level) } : { score: `Score ${game.score}`, said: begun ? `Strokes ${game.strokes}   Par ${hole.par}` : `Par ${hole.par}   Best ${disk.bests.golf[worldAt(game.level)] ?? 0}`, unit: 'Hole', level: numberOf(game.level) });
       pen.within(0, BAR, GREEN.w, GREEN.h, pen => {
         pen.picture(dotsOf(game.level), GREEN.w, GREEN.h, 0, 0, true);
-        for (const gate of hole.gates ?? []) {
-          const [x, y, w, h] = gateAt(gate, game.time);
-          pen.box(Math.round(x), Math.round(y), w, h, 'red');
-        }
+        drawMoving(pen, hole, world, game.time);
         const [cx, cy] = hole.cup;
+        disc(pen, cx, cy, CUP + 1, world.ground === 'slate' ? 'white' : world.ground);
         disc(pen, cx, cy, CUP, 'black');
         const aim = pull ?? (keys && game.state === 'still' ? byKeys() : undefined);
         if (aim && game.state === 'still') {
           const { vx, vy, part } = shotFor(aim.dx, aim.dy), far = Math.hypot(vx, vy);
           // Dots the way it will go: more of them, and redder, the harder it is
-          if (far) for (let i = 1; i <= 3 + part * 9; i++) pen.rect(Math.round(ball.x + (vx / far) * i * 8) - 1, Math.round(ball.y + (vy / far) * i * 8) - 1, 2, 2, part > 0.75 ? 'red' : part > 0.4 ? 'yellow' : 'white');
+          if (far) for (let i = 1; i <= 3 + part * 9; i++) pen.rect(Math.round(ball.x + (vx / far) * i * 8) - 1, Math.round(ball.y + (vy / far) * i * 8) - 1, 2, 2, part > 0.75 ? 'red' : part > 0.4 ? 'orange' : world.aim);
           if (pull && far) for (let i = 1; i < 4; i++) pen.rect(Math.round(ball.x + (aim.dx * i) / 5), Math.round(ball.y + (aim.dy * i) / 5), 1, 1, 'black');
         }
         if (game.state !== 'in' && game.state !== 'over') {
-          disc(pen, ball.x + 1, ball.y + 1, BALL, 'black');
-          disc(pen, ball.x, ball.y, BALL, match ? PLAYERS[match.turn] : 'white');
+          disc(pen, ball.x + 0.5, ball.y + 0.5, BALL + 1, 'black');
+          disc(pen, ball.x, ball.y, BALL, match ? PLAYERS[match.turn] : world.ball);
         }
-        pen.rect(cx, cy - 20, 1, 20, 'white');
+        pen.rect(cx, cy - 20, 1, 20, world.aim);
         pen.sprite(['xxx....', 'xxxxx..', 'xxxxxxx', 'xxxxx..', 'xxx....'], cx + 1, cy - 20, { x: 'red' });
-        if (game.wet) pen.middle('Splash!', ball.x, ball.y - 16, 'white', true);
+        if (game.wet) pen.middle(world.lost, ball.x, ball.y - 16, world.aim, true);
         const on = finger ? 'Tap to go on' : 'Click to go on', again = finger ? 'Tap to play again' : 'Click to play again';
         const said = game.strokes >= MOST ? `${MOST} strokes is the most` : `${nameFor(game.strokes, hole.par)}${game.strokes === 1 ? '' : ` ${game.strokes} strokes`}`;
         if (match && game.state === 'over') {
@@ -432,12 +532,14 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
           drawCard(pen, game, a === b ? 'It\'s a tie!' : `Player ${a < b ? 1 : 2} wins!`, `Games won: ${won[0]} to ${won[1]}`, again);
           if (a === b) drawParade(pen, PARTY, tied, GREEN.w, GREEN.h - 20);
         } else if (match && game.state === 'in') {
-          if (bothIn(game)) drawCard(pen, game, `Hole ${game.level}`, on);
+          if (bothIn(game)) drawCard(pen, game, `Hole ${numberOf(game.level)}`, on);
           else drawWords(pen, GREEN.w / 2, 54, said, `Now Player ${3 - player}`, on);
         } else if (match && !game.strokes && !pull) pen.middle(begun || keys ? `Player ${player} to play` : `Player ${player}: pull back, and let go`, GREEN.w / 2, 3, 'white', true);
         else if (game.state === 'in') drawWords(pen, GREEN.w / 2, 60, nameFor(game.strokes, hole.par), `+${pointsFor(game.strokes, hole.par)} points`, on);
-        else if (game.state === 'over') drawWords(pen, GREEN.w / 2, 54, 'All nine played', `${game.score} points, ${game.over ? `${Math.abs(game.over)} ${game.over > 0 ? 'over' : 'under'} par` : 'level with par'}`, again);
+        else if (game.state === 'over') drawWords(pen, GREEN.w / 2, 46, `${world.name}: all nine played`, `${game.score} points, ${game.over ? `${Math.abs(game.over)} ${game.over > 0 ? 'over' : 'under'} par` : 'level with par'}`, newBest ? 'Your best round here yet!' : `Best round here: ${disk.bests.golf[worldAt(game.level)]}`, `${finger ? 'Tap' : 'Click'} for ${WORLDS[(worldAt(game.level) + 1) % WORLDS.length].name}`);
         else if (!begun && !pull && !keys) pen.middle(finger ? 'Pull back anywhere, and let go' : 'Press, pull back and let go', GREEN.w / 2, 3, 'white', true);
+        // The hole's name, until it is hit
+        else if (!match && !game.strokes && !pull) pen.middle(`${numberOf(game.level)}. ${hole.name}`, GREEN.w / 2, 3, 'white', true);
       });
       if (begun || pull || keys || game.state !== 'still') return;
       levels.draw(pen);

@@ -274,44 +274,55 @@ const skiing = async () => {
   });
 };
 /** Tries a few hundred shots in its head and takes the one that ends nearest, on foot, but its hand isn't as good as its eye */
-const golf = async () => {
-  const { GREEN, hit, holeOf, HOLES, inside, newGolf, stepGolf } = await load('golf'), CELL = 4, W = GREEN.w / CELL, H = GREEN.h / CELL;
+/** One world, or them all: `golf:3`. Four at once, a world or two each, take a minute */
+const golf = async only => {
+  const { hit, inside, newGolf, stepGolf } = await load('golf'), { GREEN, holeOf, HOLES, NINE, worldAt, WORLDS } = await load('courses');
+  const CELL = 4, W = GREEN.w / CELL, H = GREEN.h / CELL, cell = ([x, y]) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
   for (let level = 1; level <= HOLES.length; level++) {
-    const hole = holeOf(level), wet = (x, y) => hole.water?.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h);
-    const free = (i, j) => { const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL; return inside(hole.edge, x, y) && !hole.blocks?.some(b => inside(b, x, y)) && !wet(x, y); };
-    const far = new Map(), queue = [[Math.floor(hole.cup[0] / CELL), Math.floor(hole.cup[1] / CELL)]];
-    far.set(queue[0].join(), 0);
-    for (const [i, j] of queue) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const key = `${i + a},${j + b}`;
-      if (i + a < 0 || j + b < 0 || i + a >= W || j + b >= H || far.has(key) || !free(i + a, j + b)) continue;
-      far.set(key, far.get(`${i},${j}`) + 1);
-      queue.push([i + a, j + b]);
+    if (only && worldAt(level) !== only - 1) continue;
+    if (level % NINE === 1) console.log(WORLDS[worldAt(level)].name);
+    const hole = holeOf(level), wet = (x, y) => hole.water?.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h) || hole.planets?.some(p => Math.hypot(x - p.x, y - p.y) < p.r + 2);
+    const free = (i, j) => { const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL; return i >= 0 && j >= 0 && i < W && j < H && inside(hole.edge, x, y) && !hole.blocks?.some(b => inside(b, x, y)) && !wet(x, y); };
+    const doors = (hole.portals ?? []).flatMap(([a, b]) => [[cell(a), cell(b)], [cell(b), cell(a)]]);
+    const far = new Map([[cell(hole.cup), 0]]), queue = [cell(hole.cup)];
+    for (const key of queue) {
+      const [i, j] = key.split(',').map(Number);
+      for (const next of [...[[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]].filter(([a, b]) => free(a, b)).map(String), ...doors.filter(d => d[0] === key).map(d => d[1])]) {
+        if (far.has(next)) continue;
+        far.set(next, far.get(key) + 1);
+        queue.push(next);
+      }
     }
+    let longest = 0, out = 0;
     const roll = (game, dx, dy) => {
       hit(game, dx, dy);
-      for (let t = 0; t < 12 && game.state === 'rolling'; t += TICK) stepGolf(game, TICK);
-      return game.state === 'in' ? -10 : far.get(`${Math.floor(game.ball.x / CELL)},${Math.floor(game.ball.y / CELL)}`) ?? 99;
+      let t = 0;
+      for (; t < 15 && game.state === 'rolling'; t += TICK) stepGolf(game, TICK);
+      longest = Math.max(longest, t);
+      if (!inside(hole.edge, game.ball.x, game.ball.y)) out++;
+      return game.state === 'in' ? -10 : far.get(cell([game.ball.x, game.ball.y])) ?? 99;
     };
-    const line = [['a perfect hand', 0], ['a good one', 0.035], ['a poor one', 0.1]].map(([who, slip]) => {
+    const line = [['a good hand', 0.035], ['a poor one', 0.1]].map(([who, slip]) => {
       const took = [];
-      for (let n = 1; n <= 9; n++) {
+      for (let n = 1; n <= 7; n++) {
         const chance = dice(n * 17 + level), game = newGolf(level);
-        for (; game.state !== 'in' && game.strokes < 15;) {
+        while (game.state !== 'in' && game.strokes < 15) {
           let best = Infinity, shot = [0, 0];
-          for (let k = 0; k < 160; k++) {
-            const way = chance() * Math.PI * 2, back = 8 + chance() * 57, dx = Math.cos(way) * back, dy = Math.sin(way) * back;
-            const end = roll({ ...game, ball: { ...game.ball }, from: { ...game.from } }, dx, dy);
+          for (let k = 0; k < 90 && best >= 0; k++) {
+            const way = chance() * Math.PI * 2, back = 8 + chance() * 57;
+            const end = roll({ ...game, ball: { ...game.ball }, from: { ...game.from } }, Math.cos(way) * back, Math.sin(way) * back);
             if (end < best) [best, shot] = [end, [way, back]];
-            if (best < 0) break;
           }
           const way = shot[0] + (chance() - 0.5) * 2 * slip, back = shot[1] * (1 + (chance() - 0.5) * 3 * slip);
-          roll(game, Math.cos(way) * back, Math.sin(way) * back);
+          // Nobody lets go at the very moment they meant to
+          for (let wait = chance() * 0.4; wait > 0; wait -= TICK) stepGolf(game, TICK);
+          if (game.state === 'still') roll(game, Math.cos(way) * back, Math.sin(way) * back);
         }
         took.push(game.state === 'in' ? game.strokes : 99);
       }
       return `${who} ${middle(took)} (${Math.min(...took)} to ${Math.max(...took)})`;
     });
-    console.log(`Golf ${level}, par ${hole.par}: ${line.join(', ')}`);
+    console.log(`Golf ${level} ${hole.name}, par ${hole.par}: ${line.join(', ')}; at most ${longest.toFixed(1)} s${out ? `, OUT ${out} times` : ''}${far.has(cell(hole.tee)) ? '' : ', NO WAY THROUGH'}`);
   }
 };
 /** Follows the ball a sixth of a second late, and meets it a little off */

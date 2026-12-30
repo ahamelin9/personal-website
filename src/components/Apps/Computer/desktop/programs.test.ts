@@ -457,19 +457,24 @@ describe('Picking a level', () => {
     expect(chooseByKey(ten, select, 'Enter')).toBe(true);
     expect(ten.at()).toBe(1);
   });
-  it('keeps the best score for the level a game began at, however far it got', () => {
+  it('keeps for each level the most points earned on it, not the whole game\'s', () => {
     const { disk, ...rest } = host(4), levels = createLevels(disk, 'pacman', 0, 0, rest.pick);
     levels.startAt(3);
     levels.begin();
     levels.score(500);
-    levels.reach(4);
+    // The last of level 3 comes as level 4 begins
+    levels.reach(4, 600);
+    levels.score(600);
     levels.score(900);
-    levels.score(200);
-    expect([1, 2, 3, 4].map(levels.bestFrom)).toEqual([0, 0, 900, 0]);
+    expect([1, 2, 3, 4].map(levels.bestOn)).toEqual([0, 0, 600, 300]);
+    expect(levels.best()).toBe(900);
     levels.startAt(4);
     levels.begin();
     levels.score(700);
-    expect(disk.bestFrom.pacman).toEqual([0, 0, 900, 700]);
+    levels.startAt(3);
+    levels.begin();
+    levels.score(200);
+    expect(disk.bests.pacman).toEqual([0, 0, 600, 700]);
     expect(disk.best.pacman).toBe(900);
   });
   it('counts down what is left of a level while it is played, and shows the best score otherwise', () => {

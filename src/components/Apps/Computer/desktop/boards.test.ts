@@ -266,7 +266,7 @@ describe('a game on a board', () => {
     expect(said()).toEqual(expect.arrayContaining(['You won!', 'Next: the Crab']));
     program.key!('u');
     expect(disk.levels.connect).toEqual({ reached: 2 });
-    expect(disk.bestFrom.connect).toEqual([1]);
+    expect(disk.bests.connect).toEqual([1]);
     expect(disk.boards.connect).toBeUndefined();
     program.key!('Enter');
     expect(said()).toContain('Crab');

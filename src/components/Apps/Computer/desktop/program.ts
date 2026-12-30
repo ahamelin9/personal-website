@@ -1,6 +1,10 @@
+import type { Picker } from './levels';
 import type { Pen } from './pen';
 import type { KeptGame } from './solitaire';
 import type { SoundName } from './sounds';
+
+/** A hole that was done before its strokes were kept, or in more than anyone would want to read */
+export const DONE = 99;
 
 /** The computer's disk in localStorage (save.ts) */
 export const DISK_KEY = 'computer-disk-v1';
@@ -39,15 +43,16 @@ export interface Levels {
   /** The one it is at, and the furthest that can be picked */
   at: () => number;
   reached: () => number;
-  /** The best score of a game begun there, 0 for none */
-  bestFrom: (level: number) => number;
+  /** The most points earned on it, 0 for none, and of a whole game */
+  bestOn: (level: number) => number;
+  best: () => number;
   /** A new game at that level, waiting to begin */
   start: (level: number) => void;
   /** What ends a level, in a few words: "eat 8 apples" */
   goal: (level: number) => string;
   /** How many there are, for a game whose levels don't go round again */
   last?: number;
-  /** What the small number under each is, if not its best score */
+  /** What the small number under each is, if not points */
   tally?: string;
   /** A small picture of a level, and its size: 26 by 30 dots at most */
   picture: { w: number; h: number; draw: (pen: Pen, level: number) => void };
@@ -75,10 +80,14 @@ export interface Program {
   playing?: () => boolean;
   /** It makes sounds, so its window has a button to turn them off */
   loud?: boolean;
+  /** Being played by moving the mouse, with nothing pressed: it is followed outside the window too */
+  follows?: () => boolean;
   /** Two players have a finger on it at once, so two fingers are no pinch */
   shared?: () => boolean;
   pad?: Pad;
   levels?: Levels;
+  /** Its own level select, in place of the usual grid */
+  worlds?: () => Picker;
   /** New, in its menu */
   fresh?: () => void;
 }
@@ -114,8 +123,10 @@ export interface Disk {
   best: Record<LevelGame, number> & Partial<Record<Timed, number>>;
   /** The furthest level got to in each game (levels.ts) */
   levels: Record<LevelGame, { reached: number }>;
-  /** The best score of a game begun at each level, the first level's first; 0 for none */
-  bestFrom: Record<LevelGame, number[]>;
+  /** The most points earned on each level, the first level's first; 0 for none. For a game against someone, the times won there; for golf, the best round in each world */
+  bests: Record<LevelGame, number[]>;
+  /** The fewest strokes each hole of golf was done in, or DONE; 0 for not yet */
+  shots: number[];
   /** Games of Solitaire won */
   wins: number;
   /** The game of it left part way */
@@ -130,5 +141,5 @@ export interface Disk {
 const each = <T>(make: () => T) => Object.fromEntries(LEVEL_GAMES.map(game => [game, make()])) as Record<LevelGame, T>;
 export const createDisk = (): Disk => ({
   note: '', best: each(() => 0), muted: false, wins: 0, boards: {}, recent: ['snake', 'tetris', 'pacman'],
-  levels: each(() => ({ reached: 1 })), bestFrom: each(() => [])
+  levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: []
 });

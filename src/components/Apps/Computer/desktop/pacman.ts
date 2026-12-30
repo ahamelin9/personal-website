@@ -480,7 +480,7 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
       if (game.state === 'waiting' || game.state === 'over') return 'rest';
       const { eaten, scare, streak, fruit, state, score, level, lives } = game;
       stepPacMan(game, dt);
-      if (game.level > level) levels.reach(game.level);
+      if (game.level > level) levels.reach(game.level, game.score);
       if (game.state !== state) {
         if (game.state === 'dying') play('caught');
         if (game.state === 'cleared') play('level');

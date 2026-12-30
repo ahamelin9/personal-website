@@ -92,6 +92,16 @@ const spy = async (t) => {
 })()`);
 };
 
+/** Keeps the small desktop's own picture as window.__screen, to see where something in it is. Before the app opens */
+const seeScreen = (t) => t.ev(`(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...a) {
+      const c = get.call(this, kind, ...a);
+      // The wallpaper's is the same size, but is drawn once and never read
+      if (kind === '2d' && a[0]?.willReadFrequently && this.width === 320 && this.height === 240) window.__screen = c;
+      return c;
+    };
+  })()`);
 const helpers = (t) => {
   // Until its first picture is up too: in software, with other checks beside it, that alone can take 15 seconds
   const ready = () => t.waitFor(`document.querySelector('${APP} .computer-canvas') && !document.querySelector('${APP} .computer-message, ${APP} .computer-opening')`, 'the computer', 50000);
@@ -1032,6 +1042,7 @@ const games = async () => {
     await sleep(500);
     await t.waitFor(`document.querySelector('.dock-item')`, 'the desktop', 20000);
     await spy(t);
+    await seeScreen(t);
     await t.openApp('Computer');
     await h.ready();
     await h.sit();
@@ -1059,6 +1070,35 @@ const games = async () => {
     await h.tapKey('KeyN', 'n');
     await sleep(1300);
     t.check('…and the note goes on from where it was', (await t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1')).note`)) === 'mn');
+
+    // Bricks by the mouse: under the game's window, and outside the computer altogether
+    await h.game('bricks');
+    await h.tapKey('Space', ' ');
+    /** The left end of the bat, across the small desktop */
+    const bat = () => t.ev(`(async () => {
+      const { createDisk } = await import('/src/components/Apps/Computer/desktop/program.ts'), { createBricks } = await import('/src/components/Apps/Computer/desktop/bricks.ts');
+      const { SCREEN_COLOURS } = await import('/src/components/Apps/Computer/palette.ts');
+      let ink;
+      const game = createBricks({ disk: createDisk(), held: new Set(), play() {}, pick() {} }), nothing = () => {}, seen = [];
+      const pen = { frame: nothing, sprite: nothing, picture: nothing, text: nothing, middle: nothing, button: nothing, rect: (x, y, w, h, c) => seen.push([y, w, h, c]), box: (x, y, w, h, c) => seen.push([y, w, h, c]), within: (x, y, w, h, draw) => draw(pen) };
+      game.draw(pen);
+      ink = seen.filter(([y, w, h]) => w > 15 && w < 60 && h < 9).sort((a, b) => b[0] - a[0])[0][3];
+      const colour = SCREEN_COLOURS[ink].match(/\\w\\w/g).map(c => parseInt(c, 16)), { data } = window.__screen.getImageData(0, 0, 320, 240);
+      for (let y = 215; y > 150; y--) for (let x = 0, run = 0; x < 320; x++) {
+        run = colour.every((c, i) => data[(y * 320 + x) * 4 + i] === c) ? run + 1 : 0;
+        if (run === 12) return x - 11;
+      }
+      return -1;
+    })()`);
+    const over = async (x, y) => {
+      await h.mouse('mouseMoved', x, y, false);
+      await sleep(150);
+      return bat();
+    };
+    const [x1, low] = await h.dot(90, 236), [x2] = await h.dot(170, 236), under = [await over(x1, low), await over(x2, low)];
+    t.check('Bricks: the bat goes on following the mouse below the game\'s window', under[0] >= 0 && Math.abs(under[1] - under[0] - 80) < 8, under.join());
+    const edge = await t.ev(`document.querySelector('${APP}').closest('.window').getBoundingClientRect().bottom`), outside = [await over(x1, edge + 12), await over(x2, edge + 12)];
+    t.check('…and outside the whole app', edge < 880 && outside[0] >= 0 && Math.abs(outside[1] - outside[0] - 80) < 8, `${edge}: ${outside}`);
   } catch (e) { t.check('games script', false, e.message); }
   finally { t.finish(); await t.close(); }
 };
@@ -1231,16 +1271,7 @@ const swipes = async () => {
   try {
     await t.s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
     await spy(t);
-    // The small desktop's own picture, to see where the snake is
-    await t.ev(`(() => {
-      const get = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (kind, ...a) {
-        const c = get.call(this, kind, ...a);
-        // The wallpaper's is the same size, but is drawn once and never read
-        if (kind === '2d' && a[0]?.willReadFrequently && this.width === 320 && this.height === 240) window.__screen = c;
-        return c;
-      };
-    })()`);
+    await seeScreen(t);
     await t.openApp('Computer');
     await h.ready();
     await t.ev(`document.querySelector('.window-maximize').click()`);
@@ -1273,6 +1304,28 @@ const swipes = async () => {
     await h.still();
     const to = await head();
     t.check('a finger: Snake goes the way it is swiped, wherever the finger is', from > 0 && to > 0 && to < from, `row ${from} to ${to}`);
+
+    // ---- Mini Golf's worlds, by a finger
+    await tap(...(await h.dot(294, 32)));
+    await tap(...(await h.dot(...(await h.tileOf('golf')))));
+    await h.button('Levels');
+    await h.still();
+    const picking = () => t.ev(`document.querySelector('${APP} button[aria-label="Levels"]')?.getAttribute('aria-pressed') === 'true'`);
+    const list = () => t.ev(`window.__screen.getImageData(8, 60, 220, 138).data.join()`), top = await list();
+    for (let i = 0; i < 2; i++) await swipe(await h.dot(120, 185), await h.dot(120, 65));
+    await h.still();
+    const end = await list();
+    t.check('a finger: the list of worlds scrolls, and presses nothing as it does', end !== top && (await picking()));
+    // The last world, and then its first hole
+    await tap(...(await h.dot(120, 178)));
+    await sleep(700);
+    await h.still();
+    t.check('a finger: a world opens where it is pressed', (await list()) !== end && (await picking()));
+    await t.shot('computer-phone-worlds.png');
+    await tap(...(await h.dot(33, 122)));
+    await h.still();
+    t.check('a finger: its first hole starts', !(await picking()));
+    await t.shot('computer-phone-golf.png');
 
     // ---- Two players at Pong, a finger each
     await tap(...(await h.dot(294, 32)));

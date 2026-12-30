@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createAsteroids, fieldOf, FIELDS, leftIn, newAsteroids, SKY, stepAsteroids } from './asteroids';
 import { createFrogger, CROSSINGS, crossingOf, DOORS, homesLeft, hop, newFrogger, POND, stepFrogger, thingsIn } from './frogger';
-import { createGolf, GREEN, hit, HOLES, holeOf, MOST, newGolf, newMatch, nextHole, onGreen, pointsFor, shotFor, stepGolf, totalOf } from './golf';
+import { GREEN, HOLES, holeOf, NINE, WORLDS } from './courses';
+import { createGolf, hit, MOST, newGolf, newMatch, nextHole, onGreen, pointsFor, shotFor, stepGolf, totalOf } from './golf';
 import { createInvaders, newInvaders, shoot, SPACE, stepInvaders, WAVES } from './invaders';
 import { createPong, moveBat, newPong, RIVALS, stepPong, TABLE, TO_WIN } from './pong';
 import type { Pen } from './pen';
@@ -200,9 +201,9 @@ describe('Mini Golf', () => {
       for (const [x, y] of hole.edge) expect(x > 4 && y > 4 && x < GREEN.w - 4 && y < GREEN.h - 4).toBe(true);
     });
   });
-  it('keeps the ball on the grass and comes to rest, whatever it is hit with', () => {
+  it.each(WORLDS.map((world, i) => [world.name, i] as const))('keeps the ball on the grass and comes to rest, whatever it is hit with: %s', (_, world) => {
     const chance = seeded(9);
-    for (let level = 1; level <= HOLES.length; level++) for (let n = 0; n < 25; n++) {
+    for (let level = world * NINE + 1; level <= (world + 1) * NINE; level++) for (let n = 0; n < 25; n++) {
       const game = newGolf(level);
       for (let stroke = 0; stroke < 4 && game.state === 'still'; stroke++) {
         const way = chance() * Math.PI * 2, back = 5 + chance() * 80;
@@ -224,9 +225,9 @@ describe('Mini Golf', () => {
     expect(hit(game, 2, 0)).toBe(false);
     expect(game.strokes).toBe(0);
   });
-  it('drops in when it is slow enough, scores, and ends after the ninth', () => {
-    const game = newGolf(9);
-    Object.assign(game.ball, { x: holeOf(9).cup[0] - 12, y: holeOf(9).cup[1] });
+  it.each([9, 27, 54])('drops in when it is slow enough, scores, and ends after the ninth of a world: hole %i', level => {
+    const game = newGolf(level);
+    Object.assign(game.ball, { x: holeOf(level).cup[0] - 12, y: holeOf(level).cup[1] });
     hit(game, -14, 0);
     roll(game);
     expect(game).toMatchObject({ state: 'in', strokes: 1, score: 300 });
@@ -239,14 +240,15 @@ describe('Mini Golf', () => {
     hit(game, -12, 0);
     roll(game);
   };
-  it('takes two players through every hole, each to its end, going first by turns', () => {
-    const game = newMatch(), went: number[] = [];
-    for (let i = 0; i < HOLES.length * 2; i++) {
-      expect(game.level).toBe(Math.floor(i / 2) + 1);
+  it('takes two players through every hole of a world, each to its end, going first by turns', () => {
+    // From the world of the hole it was at
+    const game = newMatch(14), went: number[] = [];
+    for (let i = 0; i < NINE * 2; i++) {
+      expect(game.level).toBe(Math.floor(i / 2) + 10);
       went.push(game.match!.turn);
       putt(game);
       expect(game.state, `hole ${game.level}`).toBe('in');
-      expect(nextHole(game)).toBe(i === HOLES.length * 2 - 1);
+      expect(nextHole(game)).toBe(i === NINE * 2 - 1);
     }
     expect(went.slice(0, 6)).toEqual([0, 1, 1, 0, 0, 1]);
     expect(game.state).toBe('over');
@@ -263,6 +265,61 @@ describe('Mini Golf', () => {
       expect(game.state).toBe(game.match ? 'in' : 'still');
       if (game.match) expect(game.match.cards[0]).toEqual([MOST]);
     }
+  });
+  /** Rolls from there, hit so hard (dots a second), until it stops */
+  const from = (level: number, x: number, y: number, vx: number, vy: number) => {
+    const game = newGolf(level), met: string[] = [];
+    Object.assign(game.ball, { x, y });
+    hit(game, -10, 0);
+    Object.assign(game.ball, { vx, vy });
+    for (let i = 0; i < 1500 && game.state === 'rolling'; i++) met.push(stepGolf(game, STEP) ?? '');
+    return { game, met };
+  };
+  const holeNamed = (name: string) => HOLES.findIndex(hole => hole.name === name) + 1;
+  it('has six worlds of nine, and each says what it is', () => {
+    expect(WORLDS.map(world => world.holes.length)).toEqual([9, 9, 9, 9, 9, 9]);
+    expect(new Set(HOLES.map(hole => hole.name)).size).toBe(54);
+    for (const { name, about, holes } of WORLDS) {
+      expect(textWidth(about, false), name).toBeLessThan(150);
+      holes.forEach((hole, i) => expect(textWidth(`${i + 1}. ${hole.name}, par ${hole.par}`, true), hole.name).toBeLessThan(230));
+    }
+  });
+  it('keeps the cup and the tee clear of whatever else is there', () => {
+    for (const { name, tee, cup, bumpers = [], portals = [], planets = [], mills = [], boosts = [], tides = [] } of HOLES) for (const [x, y] of [tee, cup]) {
+      for (const b of [...bumpers, ...planets]) expect(Math.hypot(b.x - x, b.y - y), name).toBeGreaterThan(b.r + 8);
+      for (const [px, py] of portals.flat()) expect(Math.hypot(px - x, py - y), name).toBeGreaterThan(14);
+      for (const mill of mills) expect(Math.hypot(mill.x - x, mill.y - y), name).toBeGreaterThan(mill.long + 6);
+      for (const { box: [a, b, w, h] } of boosts) expect(x > a && x < a + w && y > b && y < b + h, name).toBe(false);
+      for (const { box: [a, b, w, h], x: far, y: down } of tides) for (const part of [0, 0.5, 1]) expect(x > a + far * part && x < a + far * part + w && y > b + down * part && y < b + down * part + h, name).toBe(false);
+    }
+  });
+  it('slides further on ice than on grass, and is shot off by a launch pad', () => {
+    const ice = from(holeNamed('Black ice'), 100, 120, 30, 0).game.ball.x, snow = from(holeNamed('The cabin'), 30, 120, 30, 0).game.ball.x;
+    expect(ice - 100).toBeGreaterThan((snow - 30) * 1.4);
+    const { met, game } = from(holeNamed('Turbo'), 201, 128, 0, 5);
+    expect(met).toContain('pad');
+    expect(game.ball.y).toBeLessThan(80);
+  });
+  it('goes in at one end of a wormhole and out at the other, once', () => {
+    const { game, met } = from(holeNamed('The wormhole'), 60, 54, 90, 0);
+    expect(met.filter(m => m === 'portal')).toHaveLength(1);
+    expect(game.ball.x).toBeGreaterThan(130);
+  });
+  it('is knocked away by a button, drawn aside by a planet, and swallowed by a black hole', () => {
+    const boing = from(holeNamed('Boing'), 80, 82, 80, 0);
+    expect(boing.met).toContain('button');
+    expect(boing.game.ball.x).toBeLessThan(100);
+    expect(from(holeNamed('Lift off'), 60, 104, 150, 0).game.ball.y).toBeLessThan(100);
+    expect(from(holeNamed('The black hole'), 80, 82, 60, 0)).toMatchObject({ game: { state: 'still', ball: { x: 80, y: 82 } } });
+  });
+  it('loses a ball the tide comes in over, though it lies still', () => {
+    const game = newGolf(holeNamed('Low tide'));
+    Object.assign(game.ball, { x: 120, y: 80 });
+    game.from = { x: 120, y: 80 };
+    let met: string | undefined;
+    for (let i = 0; i < 60 * 5 && met !== 'water'; i++) met = stepGolf(game, STEP);
+    expect(met).toBe('water');
+    expect([game.ball.x, game.ball.y]).toEqual(holeOf(game.level).tee);
   });
   it('comes back from the water to where it was hit from', () => {
     const game = newGolf(8);
@@ -356,7 +413,7 @@ describe('the quick games', () => {
       expect(game.width).toBeLessThanOrEqual(256);
       expect(game.height).toBeLessThanOrEqual(240 - 14 - 19);
       expect(game.step!(0.05)).toBe('rest');
-      expect(game.levels!.at()).toBe(1);
+      expect(game.levels?.at() ?? 1).toBe(1);
     }
   });
 });

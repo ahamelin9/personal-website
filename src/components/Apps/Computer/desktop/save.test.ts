@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PAPER, blankPaper } from './paint';
-import { createDisk } from './program';
+import { createDisk, DONE } from './program';
 import { keepBest, packDisk, unpackDisk } from './save';
 
 describe('what the computer keeps', () => {
@@ -11,7 +11,8 @@ describe('what the computer keeps', () => {
     disk.best = { ...disk.best, snake: 4, bricks: 90, pacman: 1200, tetris: 1766, mines: 41, solitaire: 305 };
     disk.wins = 3;
     disk.levels.snake = { reached: 5 };
-    disk.bestFrom.snake = [12, 0, 7];
+    disk.bests.snake = [12, 0, 7];
+    disk.shots = [2, 0, 99];
     disk.recent = ['chess', 'golf', 'mines'];
     disk.boards.chess = { two: true, level: 2, moves: [3364, 796] };
     disk.painting = blankPaper();
@@ -29,7 +30,7 @@ describe('what the computer keeps', () => {
     for (const text of [null, '', '{', 'null', '7', '[]', '{}']) expect(unpackDisk(text), String(text)).toEqual(createDisk());
     const odd = unpackDisk(JSON.stringify({ note: 5, muted: 'yes', best: { snake: -1, bricks: 'x', tetris: 9.7, mines: null }, painting: 'z'.repeat(PAPER.w * PAPER.h) }));
     expect(odd).toEqual({ ...createDisk(), best: { ...createDisk().best, tetris: 9 } });
-    expect(unpackDisk(JSON.stringify({ bestFrom: { snake: [3, 'x', -1, null], bricks: 7, tetris: null } })).bestFrom).toEqual({ ...createDisk().bestFrom, snake: [3, 0, 0, 0] });
+    expect(unpackDisk(JSON.stringify({ bests: { snake: [3, 'x', -1, null], bricks: 7, tetris: null } })).bests).toEqual({ ...createDisk().bests, snake: [3, 0, 0, 0] });
     expect(unpackDisk(JSON.stringify({ note: 'a'.repeat(9000) })).note).toHaveLength(4000);
   });
 
@@ -43,14 +44,25 @@ describe('what the computer keeps', () => {
     expect(mine.levels.tetris).toEqual({ reached: 6 });
   });
 
+  it('carries over what was kept when golf had nine holes, and scores were a whole game\'s', () => {
+    const old = (reached: number) => unpackDisk(JSON.stringify({ best: { golf: 1250, snake: 90 }, levels: { golf: { reached } }, bestFrom: { golf: [1250], snake: [90], pong: [2, 1] } }));
+    expect(old(9)).toMatchObject({ shots: Array(9).fill(DONE), best: { golf: 1250, snake: 90 }, bests: { golf: [1250], snake: [], pong: [2, 1] } });
+    expect(old(4).shots).toEqual([DONE, DONE, DONE]);
+    // And only once
+    expect(unpackDisk(packDisk(old(4)))).toEqual(old(4));
+    expect(unpackDisk('{}').shots).toEqual([]);
+  });
   it('takes the better of two tabs: more points, but fewer seconds', () => {
     const mine = createDisk(), other = createDisk();
     mine.best = { ...mine.best, snake: 5, bricks: 0, pacman: 10, tetris: 0, mines: 50 };
     other.best = { ...other.best, snake: 3, bricks: 7, pacman: 20, tetris: 0, mines: 30, solitaire: 200 };
-    mine.bestFrom.bricks = [5, 9];
-    other.bestFrom.bricks = [7, 2, 4];
+    mine.bests.bricks = [5, 9];
+    other.bests.bricks = [7, 2, 4];
+    mine.shots = [2, 5];
+    other.shots = [3, 3, 4];
     keepBest(mine, other);
-    expect(mine.bestFrom.bricks).toEqual([7, 9, 4]);
+    expect(mine.bests.bricks).toEqual([7, 9, 4]);
+    expect(mine.shots).toEqual([2, 3, 4]);
     expect(mine.best).toMatchObject({ snake: 5, bricks: 7, pacman: 20, tetris: 0, mines: 30, solitaire: 200 });
   });
 });

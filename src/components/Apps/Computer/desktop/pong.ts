@@ -131,6 +131,7 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
       }
     },
     loud: true,
+    follows: () => !!game && !game.over,
     playing: () => !!game && !game.over,
     shared: () => !!game?.two && !game.over,
     get pad() { return game?.two ? TWO : ONE; },

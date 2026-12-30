@@ -9,10 +9,10 @@ export const LIVES = 3;
 export type State = 'waiting' | 'ready' | 'playing' | 'over';
 
 /** `said`: what is left of the level while it is played, and the best score when it isn't */
-export const drawBar = (pen: Pen, w: number, { score, said, level, lives }: { score: string; said: string; level: number; lives?: number }) => {
+export const drawBar = (pen: Pen, w: number, { score, said, level, lives, unit = 'Level' }: { score: string; said: string; level: number; lives?: number; unit?: string }) => {
   pen.rect(0, 0, w, BAR, 'mist');
   pen.text(score, 4, 4, 'black');
-  const right = lives === undefined ? w - 4 : w - LIVES * 8 - 6, named = `Level ${level}`;
+  const right = lives === undefined ? w - 4 : w - LIVES * 8 - 6, named = `${unit} ${level}`;
   pen.text(named, right - textWidth(named), 4, 'black');
   const from = 4 + textWidth(score), to = right - textWidth(named);
   pen.middle(said, (from + to) / 2, 4, 'slate');

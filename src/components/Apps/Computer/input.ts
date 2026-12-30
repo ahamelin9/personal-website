@@ -24,6 +24,8 @@ export interface Controls {
   isSeated: () => boolean;
   /** Whether two players each have a finger on the screen: then a second one is no pinch, and `second` on it says it is the other's */
   isShared: () => boolean;
+  /** A game that follows the mouse is going on, wherever the mouse is */
+  isFollowed: () => boolean;
   sit: () => void;
   /** Taps something in the room */
   tap: (name: string) => void;
@@ -236,7 +238,7 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
       if (e.pointerType === 'touch') return;
       const under = controls.spotAt(e.clientX, e.clientY);
       const over = under?.kind === 'mouse' && under.button ? 'button' : under?.kind === 'thing' ? under.name : under?.kind;
-      if (over === 'screen' && controls.isSeated()) controls.screen('move', e.clientX, e.clientY, false);
+      if ((over === 'screen' && controls.isSeated()) || controls.isFollowed()) controls.screen('move', e.clientX, e.clientY, false);
       else if (el.dataset.over === 'screen' && controls.isSeated()) controls.leaveScreen(false);
       controls.reachFor(under?.kind === 'thing' ? under.name : undefined);
       if (over) el.dataset.over = over;
@@ -279,9 +281,15 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
   on('pointerleave', () => {
     if (using) return;
     controls.reachFor();
-    if (el.dataset.over === 'screen' && controls.isSeated()) controls.leaveScreen(false);
+    if (el.dataset.over === 'screen' && controls.isSeated() && !controls.isFollowed()) controls.leaveScreen(false);
     delete el.dataset.over;
   });
+
+  // A game played by the mouse goes on with it over the rest of the page
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || pointers.size || el.contains(e.target as Node) || !controls.isFollowed()) return;
+    controls.screen('move', e.clientX, e.clientY, false);
+  }, { signal: stop.signal });
 
   const lift = (e: PointerEvent) => {
     const player = players.get(e.pointerId);

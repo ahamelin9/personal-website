@@ -888,6 +888,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     typeCode: (code, shift) => type(typedBy(code, shift, capsLight), code),
     isSeated: seated,
     isShared: () => seated() && desktop.about().shared,
+    isFollowed: () => seated() && desktop.about().followed,
     isPlaying: playing,
     play: () => play(true),
     noteAt: (clientX, clientY) => {

@@ -354,7 +354,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
       stepTetris(game, dt);
       heard(landed);
       if (levelOf(game) > level) {
-        levels.reach(levelOf(game));
+        levels.reach(levelOf(game), game.score);
         play('level');
       }
       levels.score(game.score);

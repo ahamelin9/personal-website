@@ -241,6 +241,7 @@ export const createSkiing = ({ disk, held, play, finger, pick }: Host): Program 
       picture: { w: 26, h: 28, draw: drawSmall }
     },
     loud: true,
+    follows: () => game.state === 'playing' || game.state === 'ready',
     playing: () => game.state === 'playing' || game.state === 'ready',
     pad: { ways: ['Left', 'Right'], acts: [{ label: 'Go', key: ' ' }] },
     key: key => {
@@ -265,7 +266,7 @@ export const createSkiing = ({ disk, held, play, finger, pick }: Host): Program 
       const off = aim === undefined ? 0 : aim - game.x;
       stepSkiing(game, dt, way || (Math.abs(off) < 2 ? 0 : Math.min(1, Math.max(-1, off / 22))));
       if (game.level > level) {
-        levels.reach(game.level);
+        levels.reach(game.level, scoreOf(game));
         play('level');
       } else if (game.lives < lives) play(game.yeti?.ate ? 'gulp' : game.lives ? 'miss' : 'over');
       else if (game.air > air) play('hop');

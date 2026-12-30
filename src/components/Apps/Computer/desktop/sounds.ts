@@ -45,6 +45,9 @@ export const SOUNDS = {
   // Mini Golf
   putt: [beep(700, 0.03, 0.5, 0, 420, 'triangle')],
   cup: [beep(300, 0.05, 0.45, 0, 220, 'triangle'), beep(260, 0.05, 0.4, 0.07, 190, 'triangle'), ...tune([523, 659, 784], 0.08, 0.35).map(n => ({ ...n, at: n.at + 0.18 }))],
+  boing: [beep(210, 0.16, 0.5, 0, 620, 'triangle')],
+  warp: [beep(1400, 0.14, 0.3, 0, 240, 'sine'), beep(240, 0.18, 0.3, 0.14, 1400, 'sine')],
+  launch: [beep(170, 0.24, 0.3, 0, 900), beep(0, 0.2, 0.25, 0, undefined, 'noise')],
   // Things in the room
   switch: [beep(1500, 0.012, 0.3), beep(900, 0.02, 0.2, 0.012)],
   whoosh: [beep(0, 0.9, 0.5, 0, undefined, 'noise'), beep(160, 0.9, 0.2, 0, 330, 'triangle')],

@@ -201,7 +201,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
       const { score, level } = game;
       moveSnake(game);
       if (game.level > level) {
-        levels.reach(game.level);
+        levels.reach(game.level, game.score);
         play('level');
         wait = 0;
       } else if (game.score > score) play('bite');

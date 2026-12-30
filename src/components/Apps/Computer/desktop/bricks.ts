@@ -219,6 +219,7 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
       picture: { w: 30, h: 21, draw: drawSmall }
     },
     loud: true,
+    follows: () => game.state === 'playing' || game.state === 'ready',
     playing: () => game.state === 'playing',
     pad: { ways: ['Left', 'Right'], acts: [{ label: 'Go', key: ' ' }] },
     key: key => {
@@ -239,7 +240,7 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
       const { score, lives, level, wide, slow, balls } = game, falling = balls.map(b => b.vy > 0), many = balls.length;
       moveBalls(game, dt);
       if (game.level > level) {
-        levels.reach(game.level);
+        levels.reach(game.level, game.score);
         play('level');
       } else if (game.lives < lives) play(game.lives ? 'miss' : 'over');
       else if (game.wide > wide || game.slow > slow || game.balls.length > many) play('cherry');

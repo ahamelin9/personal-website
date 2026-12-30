@@ -5,43 +5,58 @@
 // but for the pen.
 import { textWidth } from './font';
 import type { Ink, Pen } from './pen';
-import type { Disk, LevelGame, Levels } from './program';
+import type { Disk, LevelGame, Levels, Stepped } from './program';
 
 const SQUARES = ['xxx.xxx', 'xxx.xxx', 'xxx.xxx', '.......', 'xxx.xxx', 'xxx.xxx', 'xxx.xxx'];
-const LOCK = ['..xxx..', '.x...x.', '.x...x.', 'xxxxxxx', 'xxx.xxx', 'xxx.xxx', 'xxxxxxx'];
+export const LOCK = ['..xxx..', '.x...x.', '.x...x.', 'xxxxxxx', 'xxx.xxx', 'xxx.xxx', 'xxxxxxx'];
 const BACK = ['...x', '..xx', '.xxx', 'xxxx', '.xxx', '..xx', '...x'];
 const ON = BACK.map(row => [...row].reverse().join(''));
+
+/** A level that has been passed */
+export const TICK = ['......x', '.....xx', 'x...xx.', 'xx.xx..', '.xxx...', '..x....'];
 
 /** The button on a first screen, in dots. A press may miss it by a little */
 const BUTTON = { w: 84, h: 17 }, SLACK = 3;
 
 /** `middle` and `top`: where the game draws its button. `pick` opens the level select */
-export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: number, pick: () => void) => {
-  const kept = disk.levels[game], best = disk.bestFrom[game];
+export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: number, pick: () => void, named = (level: number) => `Level ${level}`) => {
+  const kept = disk.levels[game], best = disk.bests[game];
   // Level 1 each time the game is opened, so that anyone handed the phone gets the easy one (Alex)
   let from = 1, now = 1;
+  /** The score as this level began. What a level keeps is the points earned on it, not the whole game's (Alex) */
+  let before = 0;
+  const keep = (level: number, points: number) => {
+    while (best.length < level) best.push(0);
+    best[level - 1] = Math.max(best[level - 1], points);
+  };
   return {
     at: () => now,
     reached: () => kept.reached,
-    bestFrom: (level: number) => best[level - 1] ?? 0,
-    /** The level for a new game: the one last picked, not the one last lost on. Its score counts for that one, however far it gets */
-    begin: () => (now = from),
+    bestOn: (level: number) => best[level - 1] ?? 0,
+    best: () => disk.best[game],
+    /** The level for a new game: the one last picked, not the one last lost on */
+    begin: () => {
+      before = 0;
+      return (now = from);
+    },
+    /** The game's score so far */
     score: (points: number) => {
       disk.best[game] = Math.max(disk.best[game], points);
-      if (points <= (best[from - 1] ?? 0)) return;
-      while (best.length < from) best.push(0);
-      best[from - 1] = points;
+      keep(now, points - before);
     },
     /** Beat the one it began against: what counts there is how many times */
     won: () => {
-      while (best.length < from) best.push(0);
-      best[from - 1]++;
+      keep(from, (best[from - 1] ?? 0) + 1);
       disk.best[game]++;
     },
     /** Picked in the level select: new games start there until this one is closed */
     startAt: (level: number) => { from = level; },
-    /** A level has begun, so it can be picked after this */
-    reach: (level: number) => {
+    /** A level has begun, so it can be picked after this. `points`: the score so far, the end of the last level's */
+    reach: (level: number, points?: number) => {
+      if (points !== undefined && level !== now) {
+        keep(now, points - before);
+        before = points;
+      }
       now = level;
       kept.reached = Math.max(kept.reached, level);
     },
@@ -55,7 +70,7 @@ export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: n
       const left = Math.round(middle - BUTTON.w / 2);
       pen.box(left, top, BUTTON.w, BUTTON.h, 'mist');
       pen.sprite(SQUARES, left + 7, top + 5, { x: 'purple' });
-      pen.middle(`Level ${now}`, left + BUTTON.w / 2 + 8, top + 5, 'black', true);
+      pen.middle(named(now), left + BUTTON.w / 2 + 8, top + 5, 'black', true);
     }
   };
 };
@@ -124,7 +139,7 @@ export const chooseByKey = (levels: Levels, select: Select, key: string): boolea
 /** A level still ahead, in greys: its ground pale, and what stands on it lighter or darker */
 const GREYS: Partial<Record<Ink, Ink>> = { black: 'silver', blue: 'slate', purple: 'slate', orange: 'slate', teal: 'slate', brown: 'slate', green: 'slate', red: 'slate', silver: 'white', yellow: 'white', white: 'white', lime: 'white', sky: 'white' };
 const grey = (ink: Ink): Ink => GREYS[ink] ?? 'mist';
-const greyed = (pen: Pen): Pen => {
+export const greyed = (pen: Pen): Pen => {
   const rect: Pen['rect'] = (x, y, w, h, ink) => pen.rect(x, y, w, h, grey(ink));
   // Without the bright edge a box has in colour
   return { ...pen, rect, box: (x, y, w, h, face) => {
@@ -139,35 +154,58 @@ export const short = (points: number) => (points < 100000 ? `${points}` : points
 /** Without it nobody could tell when a level would end (Alex) */
 export const goalLine = (levels: Levels, level: number) => `To pass level ${level}: ${levels.goal(level)}`;
 
+/** One level, with a small picture of it. `done`: passed, which has a tick */
+export const drawTile = (pen: Pen, { x, y, w, h }: { x: number; y: number; w: number; h: number }, { label, open, marked, pressed, done, note, picture, draw }: {
+  label: string; open: boolean; marked: boolean; pressed: boolean; done: boolean; note: string; picture: { w: number; h: number }; draw: (pen: Pen) => void;
+}) => {
+  pen.box(x, y, w, h, open ? 'white' : 'mist', pressed || !open);
+  if (marked) {
+    pen.frame(x, y, w, h, 'purple');
+    pen.frame(x + 1, y + 1, w - 2, h - 2, 'purple');
+  }
+  const under = y + h - 21, beside = !open || done, left = Math.round(x + (w - (beside ? 10 : 0) - textWidth(label, open)) / 2);
+  pen.within(Math.floor(x + (w - picture.w) / 2), Math.floor(y + 3 + (h - 24 - picture.h) / 2), picture.w, picture.h, small => draw(open ? small : greyed(small)));
+  if (beside) pen.sprite(open ? TICK : LOCK, left, under, { x: open ? 'green' : 'slate' });
+  pen.text(label, left + (beside ? 10 : 0), under, open ? 'black' : 'slate', open);
+  pen.middle(note, x + w / 2, y + h - 10, 'purple');
+};
+
 export const drawSelect = (pen: Pen, levels: Levels, select: Select, width: number, height: number, pressed?: Target) => {
   pen.rect(0, 0, width, height, 'mist');
   pen.middle(select.refused ? 'Not reached yet' : 'Pick a level', width / 2, 5, select.refused ? 'red' : 'black', true);
   pen.middle(goalLine(levels, select.marked), width / 2, 16, 'slate');
-  const scored = Array.from({ length: levels.reached() }, (_, i) => levels.bestFrom(i + 1)).some(Boolean);
   for (const { target, x, y, w, h } of boxes(levels, select, width, height)) {
     if (target === 'back') {
       pen.button('Back', x, y, w, h, pressed === target);
-      // What the small numbers are
-      if (scored) pen.text(levels.tally ?? 'Best scores', x + w + 5, y + 5, 'purple');
+      const said = levels.tally ? (Array.from({ length: levels.reached() }, (_, i) => levels.bestOn(i + 1)).some(Boolean) ? levels.tally : '') : levels.best() ? `Best game ${short(levels.best())}` : '';
+      pen.text(said, x + w + 5, y + 5, 'purple');
     } else if (typeof target === 'string') {
       pen.box(x, y, w, h, 'mist', pressed === target);
       pen.sprite(target === 'after' ? ON : BACK, x + 13, y + 5, { x: 'black' });
     } else {
-      const open = target <= levels.reached(), marked = target === select.marked;
-      pen.box(x, y, w, h, open ? 'white' : 'mist', pressed === target || !open);
-      if (marked) {
-        pen.frame(x, y, w, h, 'purple');
-        pen.frame(x + 1, y + 1, w - 2, h - 2, 'purple');
-      }
-      const under = y + h - 21, { picture } = levels, best = open ? levels.bestFrom(target) : 0;
-      pen.within(Math.floor(x + (w - picture.w) / 2), Math.floor(y + 3 + (h - 24 - picture.h) / 2), picture.w, picture.h, small => picture.draw(open ? small : greyed(small), target));
-      if (best) pen.middle(short(best), x + w / 2, y + h - 10, 'purple');
-      if (open) pen.middle(`${target}`, x + w / 2, under, 'black', true);
-      else {
-        const left = Math.round(x + (w - 10 - textWidth(`${target}`, false)) / 2);
-        pen.sprite(LOCK, left, under, { x: 'slate' });
-        pen.text(`${target}`, left + 10, under, 'slate');
-      }
+      const open = target <= levels.reached(), best = open ? levels.bestOn(target) : 0;
+      drawTile(pen, { x, y, w, h }, { label: `${target}`, open, marked: target === select.marked, pressed: pressed === target, done: !levels.tally && target < levels.reached(), note: best ? short(best) : '', picture: levels.picture, draw: small => levels.picture.draw(small, target) });
     }
   }
+};
+
+/** A level select, open over its game: this one, or golf's worlds (worlds.ts) */
+export interface Picker {
+  targetAt: (x: number, y: number) => string | number | undefined;
+  /** Presses it. True if the select is to close */
+  choose: (target: string | number) => boolean;
+  key: (key: string) => boolean;
+  draw: (pen: Pen, pressed?: string | number) => void;
+  /** A finger that moved so far down, for one that scrolls */
+  drag?: (by: number) => void;
+  step?: (dt: number) => Stepped;
+}
+export const gridPicker = (levels: Levels, width: number, height: number): Picker => {
+  const select = openSelect(levels);
+  return {
+    targetAt: (x, y) => targetAt(levels, select, width, height, x, y),
+    choose: target => choose(levels, select, target as Target),
+    key: key => chooseByKey(levels, select, key),
+    draw: (pen, pressed) => drawSelect(pen, levels, select, width, height, pressed as Target)
+  };
 };

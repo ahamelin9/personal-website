@@ -225,7 +225,7 @@ export const createFrogger = ({ disk, play, finger, pick }: Host): Program => {
     const { level, lives, y } = game;
     if (!hop(game, way)) return;
     if (game.level > level) {
-      levels.reach(game.level);
+      levels.reach(game.level, game.score);
       play('level');
     } else if (game.lives < lives) play(game.lives ? 'miss' : 'over');
     else play(y === 1 && game.y === START ? 'cherry' : 'hop');
