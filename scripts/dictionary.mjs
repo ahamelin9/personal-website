@@ -25,7 +25,11 @@ const GROWN_UP = /\b(?!asexual)\w*sexual\w*(?! reproduc| (cell|organism|generati
 /** Left out whatever else they may mean: slurs, and swear words nobody needs explained on this site */
 const OUT_ALTOGETHER = new Set(`arse arsehole ass asshole bastard bitch bitchy bullshit bunghole chinaman chink cock cocksucker coolie cooly coon crap cum cunt dago darkey darkie darky dick dickhead dyke fag faggot
   fuck fucker fucking ginzo gip gook greaseball gringo gyp homo honkey honkie honky horseshit injun jap kaffir kafir kike kraut mick minge motherfucker nance negro nigger nookie nooky papist pecker picaninny
-  piccaninny pickaninny piss poof pouf prick pussy redskin retard sheeny shegetz shiksa shikse shit shite shitty shtup slut rape sex sexed sexes sexier sexily sexy spic spick spik squaw tit tits tranny turd twat wank wanker wetback whitey whore wog wop yid`.split(/\s+/));
+  piccaninny pickaninny piss poof pouf prick pussy redskin retard sheeny shegetz shiksa shikse shit shite shitty shtup slut rape sex sexed sexes sexier sexily sexy spic spick spik squaw tit tits tranny turd twat wank wanker wetback whitey whore wog wop yid
+  bastardisation bastardise bastardised bastardization bastardize bastardized bastardly bastardy bimbo bitchery bitchiness boob bugger chickenshit concubinage concubine courtesan crapper crappy cretin
+  cretinism cretinous eunuch fart farting fuckhead fuckup gigolo gypsy harem hermaphrodite hermaphroditic hermaphroditism horny hussy lewdness libidinal masochist masochistically midget mongolism mongoloid mulatto
+  negroid octoroon orgiastic orgy phallic pimp pissed pisser pissing quadroon retarded sadomasochism sadomasochist salaciousness salacity shithead shitless shitlist shitter shitting sluttish sluttishness
+  smut smuttily smuttiness smutty sodom sodomise sodomize spastic strumpet trollop voyeuristic voyeuristically whoremaster whoremonger whoreson`.split(/\s+/));
 /** Little words it leaves out, as they name nothing, and a few it is too grown-up about. These are ours */
 const LITTLE = {
   a: 'x|one, but no particular one', an: 'x|a, before a vowel sound', the: 'x|the one already spoken of or known',

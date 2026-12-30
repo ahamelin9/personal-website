@@ -386,7 +386,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     }
     const { create, at } = PROGRAMS[id];
     pause(front(), true);
-    const w: OpenWindow = { id, program: create({ disk, held, play, finger, pick: () => pickLevel(w), open: start }), x: at[0], y: at[1] };
+    const w: OpenWindow = { id, program: create({ disk, held, play, finger, pick: () => pickLevel(w), open: (other, part) => {
+      start(other);
+      if (part) front()?.program.turnTo?.(part);
+    } }), x: at[0], y: at[1] };
     windows.push(w);
   };
   const setPower = (on: boolean) => {

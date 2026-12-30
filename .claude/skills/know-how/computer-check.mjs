@@ -885,8 +885,17 @@ const inside = async () => {
       await h.clickDot(10 + 3 + 120, 20 + 16 + 183);
       await sleep(700);
     }
+    await t.shot('computer-my-words.png', '.window');
     // Only so many are remembered, and the dev server's own fill it
     await t.ev('performance.clearResourceTimings()');
+    // From My words to all of them, then to Q on the strip of letters
+    await h.clickDot(6 + 3 + 150, 20 + 16 + 12);
+    await sleep(300);
+    await h.clickDot(6 + 3 + 4 + 16.5 * (232 / 26), 20 + 16 + 29);
+    await t.waitFor(`performance.getEntriesByName(location.origin + '/dictionary/q.json').length > 0`, 'the words with Q', 4000).catch(() => {});
+    t.check('Dictionary turns to any letter of all its words', (await t.ev(`performance.getEntriesByName(location.origin + '/dictionary/q.json').length`)) === 1);
+    await sleep(400);
+    await t.shot('computer-all-words.png', '.window');
     await write('fern');
     await t.waitFor(`performance.getEntriesByName(location.origin + '/dictionary/f.json').length > 0`, 'the page of the dictionary', 4000).catch(() => {});
     await sleep(400);

@@ -177,7 +177,7 @@ export const createWordProcessor = ({ disk, play, finger, open }: Host, now: () 
     if (screen === 'end') return [back,
       { name: 'next', x: 10, y: 174, w: 72, h: 18, label: round?.day === undefined ? 'Next word' : 'Free play', act: playFree },
       // Where every word played is kept, with this one
-      { name: 'dictionary', x: 84, y: 174, w: 72, h: 18, label: 'My words', act: () => open?.('dictionary') },
+      { name: 'dictionary', x: 84, y: 174, w: 72, h: 18, label: 'My words', act: () => open?.('dictionary', 'mine') },
       { name: 'home', x: 158, y: 174, w: 72, h: 18, label: 'Home', act: goHome }];
     if (finger) return [back];
     return [back, ...ROWS.flatMap((row, j): Button[] => [

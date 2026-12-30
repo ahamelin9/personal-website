@@ -100,8 +100,9 @@ After the last arrangement the levels go round again.
   `word|meaning|fact`: only facts that are sure. **To add some, put them under a line
   with the date** (`answers.ts`), or every day's word moves; a test says so.
   `computer-bots.mjs words` says how hard each length is.
-- **Dictionary** isn't a game, so it is an icon under Paint (Alex): the words played, with Play to go to
-  the game (which has My words to come back by), and a look-up of 59,000 more. They are WordNet's, in `public/dictionary/`, a file a
+- **Dictionary** isn't a game, so it is an icon under Paint (Alex). It opens on all 59,000 words, a
+  letter at a time by its strip of A to Z (Alex: "so we can see everything"); **My words** has those
+  played, and Play goes to the game (whose own My words comes back to them, by `turnTo`). They are WordNet's, in `public/dictionary/`, a file a
   letter, so it needs no outside service. `scripts/dictionary.mjs` makes them and leaves out slurs,
   swearing and anything about sex, whoever it is about (Alex: family friendly).
 - **Frogger**: a road and a river from `CROSSINGS`, a row each, in letters. The

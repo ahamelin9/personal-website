@@ -284,6 +284,7 @@ describe('Dictionary', () => {
     record(disk.words, 'fern', 3, TODAY, false);
     record(disk.words, 'mixtape', 0, TODAY, false);
     const t = await open(disk);
+    t.book.turnTo!('mine');
     expect(t.see().said).toContain(`2 of ${ANSWERS.length} found`);
     expect(t.see().said).toContain('Play');
     t.book.key!('ArrowDown');
@@ -293,12 +294,39 @@ describe('Dictionary', () => {
     expect(t.see().said).toMatch(/It got away/);
     expect(t.see().over).toEqual([]);
   });
+  it('opens on every word there is, a letter at a time, and goes to My words and back', async () => {
+    const disk = createDisk();
+    record(disk.words, 'fern', 3, TODAY, false);
+    const t = await open(disk), tap = (x: number, y: number) => {
+      t.book.pointer!('down', x, y, false);
+      t.book.pointer!('up', x, y, false);
+    };
+    expect(t.see().said).toMatch(/aardvark/);
+    expect(t.see().over).toEqual([]);
+    // F, on the strip of letters
+    tap(4 + 5.5 * (232 / 26), 29);
+    await settle();
+    expect(t.see().said).toMatch(/begin with/);
+    expect(t.see().said).toMatch(/fable/);
+    // To the end by the bar
+    t.book.pointer!('down', 79, 60, false);
+    t.book.pointer!('move', 79, 191, false);
+    t.book.pointer!('up', 79, 191, false);
+    expect(t.see().said).toMatch(/fuzzy/);
+    tap(150, 12);
+    expect(t.see().said).toContain('1 of');
+    expect(t.see().said).toContain('All words');
+    expect(t.see().over).toEqual([]);
+    tap(150, 12);
+    expect(t.see().said).toMatch(/fable/);
+    expect(t.see().over).toEqual([]);
+  });
   it('keeps the fact of a word not played yet to itself, and leaves out what is not for a family', async () => {
     const t = await open();
     await t.type('fern');
     expect(t.see().said).toMatch(/feathery/);
     expect(t.see().said).not.toMatch(/dinosaurs/);
-    for (const [letter, words] of Object.entries({ s: ['sex', 'sexy'], b: ['bisexual'], h: ['heterosexual', 'homosexual'], e: ['erotic'] })) {
+    for (const [letter, words] of Object.entries({ s: ['sex', 'sexy'], b: ['bisexual'], h: ['heterosexual', 'homosexual'], e: ['erotic'], m: ['mongolism'], f: ['fart'], g: ['gypsy'] })) {
       const entries = JSON.parse(shelves(`${letter}.json`));
       for (const word of words) expect(entries[word], word).toBeUndefined();
     }

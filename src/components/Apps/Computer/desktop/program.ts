@@ -32,7 +32,7 @@ export interface Host {
   /** Opens the level select over it, for a game with `levels` */
   pick: () => void;
   /** Opens another program beside it, for the two that go together */
-  open?: (id: 'words' | 'dictionary') => void;
+  open?: (id: 'words' | 'dictionary', part?: string) => void;
 }
 
 /** What a phone, which has no keys, shows beside the screen: ways to go, and other buttons. Each presses a key */
@@ -78,6 +78,8 @@ export interface Program {
   /** A KeyboardEvent.key: a character, or a name such as Enter. Only once for each press, unless it `repeats` */
   key?: (key: string) => void;
   repeats?: boolean;
+  /** Turns to one part of it, for a program that opens it there */
+  turnTo?: (part: string) => void;
   /** Written in: every letter is its own, so M is no short way to turn the sound off */
   types?: boolean;
   /** The letters a phone is to show big enough to type on, while there is something to type: for each from A to Z, `.`, or how it is marked, `r` in its place, `n` elsewhere, `x` not in it */
