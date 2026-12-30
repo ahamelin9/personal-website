@@ -1,19 +1,51 @@
 import { describe, expect, it } from 'vitest';
 import { createFrogger, CROSSINGS, crossingOf, DOORS, homesLeft, hop, newFrogger, POND, stepFrogger, thingsIn } from './frogger';
 import { BIG, HOLES, holeOf, NINE, sizeOf, WORLDS } from './courses';
-import { createGolf, hit, MOST, newGolf, newMatch, nextHole, onGreen, pointsFor, shotFor, stepGolf, totalOf } from './golf';
+import { createGolf, TUNES, hit, MOST, newGolf, newMatch, nextHole, onGreen, pointsFor, shotFor, stepGolf, totalOf } from './golf';
 import { createInvaders, newInvaders, shoot, SPACE, stepInvaders, WAVES } from './invaders';
 import { createPong, moveBat, newPong, RIVALS, stepPong, TABLE, TO_WIN } from './pong';
 import type { Pen } from './pen';
 import { createDisk, GONE, type Host, type Program } from './program';
 import { CLEAR, createSkiing, laySlope, newSkiing, runOf, RUNS, scoreOf, stepSkiing } from './skiing';
 import { textWidth } from './font';
+import { CASTS } from './cast';
+import { createLevels } from './levels';
+import { marches, PARADE } from './opponents';
+import { SOUNDS, type SoundName } from './sounds';
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647;
 };
 const STEP = 1 / 60;
+
+describe('how a game sounds', () => {
+  it('has a voice for everyone there is to play against, and a tune for every world, no two alike', () => {
+    const all = [...Object.values(CASTS).flatMap(cast => cast.map(who => who.name.toLowerCase())), ...TUNES] as SoundName[];
+    expect(new Set(all.map(name => JSON.stringify(SOUNDS[name]))).size).toBe(all.length);
+    expect(all.filter(name => !SOUNDS[name]?.length)).toEqual([]);
+    expect(TUNES).toHaveLength(WORLDS.length);
+  });
+
+  it('ends in a fanfare only when it beat an earlier best', () => {
+    const disk = createDisk(), levels = createLevels(disk, 'snake', 0, 0, () => {});
+    levels.begin();
+    expect(levels.ended(30)).toBe('over');
+    levels.begin();
+    expect([levels.ended(30), levels.overText()]).toEqual(['over', 'Game over']);
+    levels.begin();
+    expect([levels.ended(40), levels.overText()]).toEqual(['best', 'New best!']);
+    levels.begin();
+    expect(levels.overText()).toBe('Game over');
+  });
+
+  it('marches round and round after a tie, and stops with the parade', () => {
+    let begins = 0;
+    for (let t = 0; t < PARADE; t += 0.05) if (marches(t, 0.05)) begins++;
+    expect(begins).toBe(3);
+  });
+});
+
 const host = (finger = false): Host => ({ disk: createDisk(), held: new Set<string>(), play: () => {}, finger, pick: () => {} });
 
 describe('Space Invaders', () => {

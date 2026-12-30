@@ -51,7 +51,10 @@ export const typeKey = (w: Writing, key: string): Writing => {
   return w;
 };
 
-export const createNotePad = ({ disk }: Host): Program => {
+/** As a typewriter would: a key, the bell at the end of a line, and rubbing out */
+const soundOf = (key: string) => (key === 'Enter' ? 'bell' : key.length === 1 ? 'tap' : key === 'Backspace' || key === 'Delete' ? 'rub' : undefined);
+
+export const createNotePad = ({ disk, play }: Host): Program => {
   let writing: Writing = { text: disk.note, at: disk.note.length };
   let top = 0;
   const keep = (next: Writing) => {
@@ -65,8 +68,17 @@ export const createNotePad = ({ disk }: Host): Program => {
     width: WIDTH,
     height: HEIGHT,
     repeats: true,
-    fresh: () => keep({ text: '', at: 0 }),
-    key: key => keep(typeKey(writing, key)),
+    types: true,
+    loud: true,
+    fresh: () => {
+      keep({ text: '', at: 0 });
+      play('sweep');
+    },
+    key: key => {
+      const next = typeKey(writing, key), sound = soundOf(key);
+      if (next !== writing && sound) play(sound);
+      keep(next);
+    },
     pointer: (kind, x, y) => {
       if (kind === 'up') return;
       const lines = wrap(writing.text, ROOM);

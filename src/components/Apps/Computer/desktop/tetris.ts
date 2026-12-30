@@ -276,7 +276,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
   /** Says what came of a piece that has just landed */
   const heard = (landed: number) => {
     if (game.landed === landed) return;
-    if (game.state === 'over') play('over');
+    if (game.state === 'over') play(levels.ended(game.score));
     else if (game.full.length) play(game.full.length === 4 ? 'four' : 'row');
     else play('land');
   };
@@ -289,6 +289,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
     }
     if (game.state !== 'waiting') return false;
     game.state = 'playing';
+    play('goTetris');
     sideIn = downIn = SLIDE.wait;
     return true;
   };
@@ -302,6 +303,11 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
     slam(game);
     heard(landed);
   };
+  const hold = () => {
+    const { swapped } = game;
+    keep(game);
+    if (game.swapped !== swapped) play('hold');
+  };
   const doing: Record<string, () => void> = {
     ArrowLeft: () => slide(-1), a: () => slide(-1), Left: () => slide(-1),
     ArrowRight: () => slide(1), d: () => slide(1), Right: () => slide(1),
@@ -310,7 +316,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
     z: () => spin(3),
     // On a keyboard only: a Drop button was too easy to hit by accident (Alex, 2026-12-29)
     ' ': drop,
-    c: () => keep(game)
+    c: hold
   };
   return {
     width: WIDTH,
@@ -341,12 +347,12 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
       down = button?.label;
       if (button) doing[button.label]();
       else if (x < WIDE) spin(1);
-      else if (y >= 49 && y < 88) keep(game);
+      else if (y >= 49 && y < 88) hold();
     },
     step: dt => {
       if (game.state === 'waiting' || game.state === 'over') return 'rest';
       const look = () => `${game.piece.x} ${game.piece.y} ${game.piece.id} ${game.state} ${game.score} ${game.state === 'level' ? countOf(game) : ''}`;
-      const before = look(), { landed } = game, level = levelOf(game);
+      const before = look(), { landed, state } = game, count = countOf(game), level = levelOf(game);
       const left = isHeld('Left', 'a'), right = isHeld('Right', 'd');
       if (left !== right) side = left ? -1 : 1;
       if (left || right) for (sideIn -= dt; sideIn <= 0; sideIn += SLIDE.each) shift(game, side);
@@ -356,6 +362,9 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
       if (levelOf(game) > level) {
         levels.reach(levelOf(game), game.score);
         play('level');
+      } else if (state === 'level') {
+        if (game.state === 'playing') play('go');
+        else if (countOf(game) !== count) play('count');
       }
       levels.score(game.score);
       return game.state === 'clearing' || before !== look() ? 'changed' : 'busy';
@@ -386,7 +395,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
         if (game.state !== 'waiting' && game.state !== 'over') return;
         const over = game.state === 'over';
         well.box(1, 62, WELL.w * CELL - 2, over ? 46 : 54, 'mist');
-        well.middle(over ? 'Game over' : 'Tetris', (WELL.w * CELL) / 2, over ? 70 : 67, 'black', true);
+        well.middle(over ? levels.overText() : 'Tetris', (WELL.w * CELL) / 2, over ? 70 : 67, 'black', true);
         well.middle(over ? (finger ? 'Tap' : 'Click or space') : finger ? 'Tap to start' : 'Arrow or click', (WELL.w * CELL) / 2, over ? 84 : 81, 'slate');
         if (over) well.middle('to play again', (WELL.w * CELL) / 2, 95, 'slate');
       });

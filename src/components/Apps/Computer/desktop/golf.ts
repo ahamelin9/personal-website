@@ -5,7 +5,7 @@ import { GREEN, HOLES, holeOf, NINE, numberOf, sizeOf, WORLDS, worldAt, type Box
 import { textWidth } from './font';
 import { createLevels } from './levels';
 import { PARTY } from './cast';
-import { drawParade, PARADE } from './opponents';
+import { drawParade, marches, PARADE } from './opponents';
 import { INKS, type Ink, type Pen } from './pen';
 import { DONE, isGivenUp, type Host, type Program } from './program';
 import { disc, line } from './shapes';
@@ -446,6 +446,9 @@ const LOOK = { waits: 0.9, takes: 2.2 };
 /** A thumb slips as it lifts: a pull is taken as it was so many milliseconds before, if it has moved no more than so many dots since */
 const SLIP = { before: 70, far: 9 };
 
+/** The tune of each world, as a round there begins */
+export const TUNES = ['park', 'beach', 'snow', 'volcano', 'haunted', 'toys', 'space'] as const;
+
 export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
   const levels = createLevels(disk, 'golf', GREEN.w / 2 - 46, BAR + 138, pick, () => 'Worlds');
   let game = newGolf(levels.begin()), pull: { x: number; y: number; dx: number; dy: number } | undefined, begun = false, turned = 0, power = 0.5;
@@ -504,6 +507,7 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
     won = [0, 0];
     if (on) game = newMatch(game.level);
   };
+  const sing = () => play(TUNES[worldAt(game.level)]);
   const strike = (dx: number, dy: number) => {
     if (!hit(game, dx, dy)) return;
     begun = true;
@@ -516,11 +520,18 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
       if (!again) levels.startAt((game.level % HOLES.length) + 1);
       fresh();
       if (again) game = newMatch(again);
+      sing();
     } else if (game.state === 'in') {
-      if (!nextHole(game) || !game.match) return;
+      if (!nextHole(game)) return;
+      if (!game.match) {
+        play(newBest ? 'best' : 'four');
+        return;
+      }
       const [a, b] = game.match.cards.map(totalOf);
       tied = 0;
-      if (a !== b) won[a < b ? 0 : 1]++;
+      // A tie has its parade, and that its tune
+      if (a === b) return;
+      won[a < b ? 0 : 1]++;
       play('four');
     }
   };
@@ -540,6 +551,7 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
     worlds: () => createWorlds(disk, GREEN.h + BAR, game.level, level => {
       levels.startAt(level);
       fresh();
+      sing();
     }, drawSmall),
     loud: true,
     key: key => {
@@ -603,6 +615,7 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
     },
     step: dt => {
       if (isTie() && tied < PARADE) {
+        if (marches(tied, dt)) play('parade');
         tied += dt;
         return 'changed';
       }
@@ -617,7 +630,7 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
       else if (met === 'ghost') play('ghost');
       else if (met === 'thrown') play('thrown');
       else if (met === 'cup') {
-        play('cup');
+        play(game.strokes === 1 ? 'ace' : 'cup');
         const { shots, best, bests: { golf } } = disk, world = worldAt(game.level);
         while (shots.length < game.level) shots.push(0);
         shots[game.level - 1] = Math.min(shots[game.level - 1] || DONE, game.strokes);

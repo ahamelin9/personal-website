@@ -225,7 +225,10 @@ export const createSkiing = ({ disk, held, play, finger, pick }: Host): Program 
   };
   const go = () => {
     if (game.state === 'over') fresh();
-    else if (game.state === 'waiting') game.state = 'playing';
+    else if (game.state === 'waiting') {
+      game.state = 'playing';
+      play('goSkiing');
+    }
   };
   return {
     width: SLOPE.w,
@@ -261,14 +264,16 @@ export const createSkiing = ({ disk, held, play, finger, pick }: Host): Program 
         if ((wait += dt) < 1.6) return 'busy';
         wait = 0;
         game.state = 'playing';
+        play('go');
       }
-      const { level, lives, extra, air } = game, way = Number(isHeld(held, KEYS.right)) - Number(isHeld(held, KEYS.left));
+      const { level, lives, extra, air, yeti } = game, way = Number(isHeld(held, KEYS.right)) - Number(isHeld(held, KEYS.left));
       const off = aim === undefined ? 0 : aim - game.x;
       stepSkiing(game, dt, way || (Math.abs(off) < 2 ? 0 : Math.min(1, Math.max(-1, off / 22))));
       if (game.level > level) {
         levels.reach(game.level, scoreOf(game));
         play('level');
-      } else if (game.lives < lives) play(game.yeti?.ate ? 'gulp' : game.lives ? 'miss' : 'over');
+      } else if (game.lives < lives) play(game.yeti?.ate ? 'gulp' : game.lives ? 'miss' : levels.ended(scoreOf(game)));
+      else if (game.yeti && !yeti) play('growl');
       else if (game.air > air) play('hop');
       else if (game.extra > extra) play('cherry');
       levels.score(scoreOf(game));
@@ -309,7 +314,7 @@ export const createSkiing = ({ disk, held, play, finger, pick }: Host): Program 
         if (game.note) pen.middle(game.note.text, game.x, AT - 26, night ? 'yellow' : 'purple', true);
         if (game.state === 'playing') return;
         if (game.state === 'ready') drawWords(pen, SLOPE.w / 2, 92, `Level ${game.level}`, run.name);
-        else if (game.state === 'over') drawWords(pen, SLOPE.w / 2, 92, game.yeti?.ate ? 'Eaten!' : 'Game over', how(finger, true));
+        else if (game.state === 'over') drawWords(pen, SLOPE.w / 2, 92, game.yeti?.ate ? 'Eaten!' : levels.overText(), how(finger, true));
         else drawWords(pen, SLOPE.w / 2, 80, 'Skiing', finger ? 'Slide a finger to steer' : 'The mouse steers', how(finger, false));
       });
       if (game.state === 'waiting') levels.draw(pen);

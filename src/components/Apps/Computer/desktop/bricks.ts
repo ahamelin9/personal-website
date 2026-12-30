@@ -203,7 +203,10 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
   const fresh = () => { game = newBricks(levels.begin()); };
   const go = () => {
     if (game.state === 'over') fresh();
-    else launch(game);
+    else {
+      if (game.state === 'waiting') play('goBricks');
+      launch(game);
+    }
   };
   return {
     width: ROOM.w,
@@ -242,7 +245,7 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
       if (game.level > level) {
         levels.reach(game.level, game.score);
         play('level');
-      } else if (game.lives < lives) play(game.lives ? 'miss' : 'over');
+      } else if (game.lives < lives) play(game.lives ? 'miss' : levels.ended(game.score));
       else if (game.wide > wide || game.slow > slow || game.balls.length > many) play('cherry');
       else if (game.score > score) play('brick');
       else if (balls.some((b, i) => falling[i] && b.vy < 0)) play('bat');
@@ -269,7 +272,7 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
         for (const ball of game.balls) room.rect(Math.round(ball.x), Math.round(ball.y), BALL, BALL, lit(game.slow) ? 'lime' : 'white');
         if (game.state === 'playing') return;
         const start = `${finger ? 'Tap' : 'Click or press space'} to ${game.state === 'over' ? 'play again' : 'start'}`;
-        if (game.state !== 'waiting') room.middle(game.state === 'over' ? 'Game over' : `Level ${game.level}`, ROOM.w / 2, 88, 'white', true);
+        if (game.state !== 'waiting') room.middle(game.state === 'over' ? levels.overText() : `Level ${game.level}`, ROOM.w / 2, 88, 'white', true);
         room.middle(start, ROOM.w / 2, game.state === 'waiting' ? 90 : 104, 'silver');
         if (game.mended) room.middle('One life back', ROOM.w / 2, 117, 'red', true);
       });

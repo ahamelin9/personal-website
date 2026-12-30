@@ -212,7 +212,10 @@ export const createInvaders = ({ disk, held, play, finger, pick }: Host): Progra
   };
   const go = () => {
     if (game.state === 'over') fresh();
-    else if (game.state === 'waiting') game.state = 'playing';
+    else if (game.state === 'waiting') {
+      game.state = 'playing';
+      play('goInvaders');
+    }
   };
   return {
     width: SPACE.w,
@@ -256,18 +259,21 @@ export const createInvaders = ({ disk, held, play, finger, pick }: Host): Progra
         if ((wait += dt) < 1.6) return 'busy';
         wait = 0;
         game.state = 'playing';
+        play('go');
         return 'changed';
       }
       const way = Number(isHeld(held, KEYS.right)) - Number(isHeld(held, KEYS.left));
       if (way) moveShip(game, game.ship + way * 130 * dt);
       if ((firing || held.has(' ')) && shoot(game)) play('shot');
-      const { level, lives, score } = game;
+      const { level, lives, score, saucer, odd } = game;
       stepInvaders(game, dt);
       if (game.level > level) {
         levels.reach(game.level, game.score);
         play('level');
-      } else if (game.lives < lives) play(game.lives ? 'miss' : 'over');
+      } else if (game.lives < lives) play(game.lives ? 'miss' : levels.ended(game.score));
       else if (game.score > score) play('blast');
+      else if (game.saucer && !saucer) play('saucer');
+      else if (game.odd !== odd) play(odd ? 'left' : 'right');
       levels.score(game.score);
       return 'changed';
     },
@@ -295,7 +301,7 @@ export const createInvaders = ({ disk, held, play, finger, pick }: Host): Progra
         pen.rect(0, SPACE.h - 3, SPACE.w, 1, 'green');
         if (game.state === 'playing') return;
         if (game.state === 'ready') drawWords(pen, SPACE.w / 2, 100, `Level ${game.level}`);
-        else drawWords(pen, SPACE.w / 2, 92, game.state === 'over' ? 'Game over' : 'Space Invaders', game.state === 'over' ? how(finger, true) : finger ? 'Hold and slide to shoot' : 'Hold the mouse to shoot');
+        else drawWords(pen, SPACE.w / 2, 92, game.state === 'over' ? levels.overText() : 'Space Invaders', game.state === 'over' ? how(finger, true) : finger ? 'Hold and slide to shoot' : 'Hold the mouse to shoot');
       });
       if (game.state === 'waiting') levels.draw(pen);
     }

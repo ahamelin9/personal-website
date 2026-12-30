@@ -53,7 +53,7 @@ export const fill = (paper: Uint8Array, pressX: number, pressY: number, ink: num
   }
 };
 
-export const createPaint = ({ disk }: Host): Program => {
+export const createPaint = ({ disk, play }: Host): Program => {
   const paper = (disk.painting ??= blankPaper());
   let tool: Tool = 'brush', ink = INKS.indexOf('blue');
   let last: { x: number; y: number } | undefined;
@@ -67,7 +67,11 @@ export const createPaint = ({ disk }: Host): Program => {
   return {
     width: WIDTH,
     height: HEIGHT,
-    fresh: () => { paper.fill(WHITE); },
+    loud: true,
+    fresh: () => {
+      paper.fill(WHITE);
+      play('sweep');
+    },
     pointer: (kind, x, y) => {
       const px = x - left, py = y - top;
       if (kind === 'up') {
@@ -77,19 +81,25 @@ export const createPaint = ({ disk }: Host): Program => {
       if (kind === 'down') {
         if (x < SIDE) {
           const at = Math.floor((y - 3) / 22);
-          if (TOOLS[at]) tool = TOOLS[at];
+          if (!TOOLS[at]) return;
+          tool = TOOLS[at];
+          play('click');
           return;
         }
         if (py >= PAPER.h) {
           const at = Math.floor((x - SIDE - 1) / 12.5);
-          if (INKS[at]) ink = at;
+          if (!INKS[at]) return;
+          ink = at;
+          play(`ink-${INKS[at]}`);
           return;
         }
         if (tool === 'fill') {
           fill(paper, px, py, ink);
+          play('pour');
           return;
         }
         last = { x: px, y: py };
+        play(tool === 'rubber' ? 'scrub' : `ink-${INKS[ink]}`);
       }
       if (!last) return;
       stroke(paper, last.x, last.y, px, py, THICK[tool], tool === 'rubber' ? WHITE : ink);

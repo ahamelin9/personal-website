@@ -81,9 +81,23 @@ export const createMines = ({ disk, play }: Host): Program => {
     time = 0;
     pressed = undefined;
   };
+  const pickFlag = () => {
+    flagging = !flagging;
+    play('click');
+  };
+  const again = () => {
+    fresh();
+    play('shuffle');
+  };
   const squareAt = (x: number, y: number) => {
     const i = Math.floor((x - 4) / CELL), j = Math.floor((y - BAR) / CELL);
     return i >= 0 && j >= 0 && i < BOARD.w && j < BOARD.h ? j * BOARD.w + i : undefined;
+  };
+  /** Keeps the time; true if it beat an earlier one */
+  const won = () => {
+    const before = disk.best.mines ?? 0, now = Math.floor(time);
+    disk.best.mines = Math.min(disk.best.mines ?? Infinity, now);
+    return now < before;
   };
   const ended = () => game.state === 'won' || game.state === 'lost';
   return {
@@ -92,27 +106,30 @@ export const createMines = ({ disk, play }: Host): Program => {
     fresh,
     loud: true,
     key: key => {
-      if (key.toLowerCase() === 'f') flagging = !flagging;
-      if ((key === ' ' || key === 'Enter') && ended()) fresh();
+      if (key.toLowerCase() === 'f') pickFlag();
+      if ((key === ' ' || key === 'Enter') && ended()) again();
     },
     pointer: (kind, x, y, second) => {
       const at = squareAt(x, y);
       if (kind === 'down') {
         pressed = at === undefined ? undefined : { at, second };
         if (y < BAR - 2) {
-          if (x < 40) flagging = !flagging;
-          else if (Math.abs(x - width / 2) < 22) fresh();
+          if (x < 40) pickFlag();
+          else if (Math.abs(x - width / 2) < 22) again();
         }
         return;
       }
       if (pressed && at !== pressed.at) pressed = undefined;
       if (kind !== 'up' || !pressed) return;
-      if (pressed.second || flagging) flagSquare(game, pressed.at);
+      if (pressed.second || flagging) {
+        const square = game.squares[pressed.at], { flag } = square;
+        flagSquare(game, pressed.at);
+        if (square.flag !== flag) play(flag ? 'unflag' : 'flag');
+      }
       else {
-        const shut = !game.squares[pressed.at].open && !ended();
+        const shut = !game.squares[pressed.at].open && !ended(), opened = game.squares.filter(s => s.open).length;
         openSquare(game, pressed.at);
-        if (shut) play(game.state === 'lost' ? 'boom' : game.state === 'won' ? 'level' : 'click');
-        if (shut && game.state === 'won') disk.best.mines = Math.min(disk.best.mines ?? Infinity, Math.floor(time));
+        if (shut) play(game.state === 'lost' ? 'boom' : game.state === 'won' ? (won() ? 'best' : 'level') : game.squares.filter(s => s.open).length > opened + 4 ? 'clear' : 'click');
       }
       pressed = undefined;
     },

@@ -147,6 +147,11 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
     game = newSnake(levels.begin());
     wait = 0;
   };
+  const start = (act: () => void) => {
+    const { state } = game;
+    act();
+    if (state === 'waiting' && game.state === 'playing') play('goSnake');
+  };
   return {
     width: w,
     height: h + BAR,
@@ -167,14 +172,14 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
       const to = DIRECTIONS[key.length === 1 ? key.toLowerCase() : key];
       if (game.state === 'over') {
         if (key === ' ' || key === 'Enter') fresh();
-      } else if (to) turnSnake(game, to);
-      else if ((key === ' ' || key === 'Enter') && game.state === 'waiting') game.state = 'playing';
+      } else if (to) start(() => turnSnake(game, to));
+      else if ((key === ' ' || key === 'Enter') && game.state === 'waiting') start(() => { game.state = 'playing'; });
     },
     // A finger swipes the way to go. A tap, or a click, turns it towards where it lands, so it can be played without keys
     pointer: (kind, x, y) => {
       if (finger) {
         const swiped = swipes(kind, x, y);
-        if (swiped && swiped !== 'tap') turnSnake(game, swiped);
+        if (swiped && swiped !== 'tap') start(() => turnSnake(game, swiped));
         if (swiped !== 'tap') return;
       } else if (kind !== 'down') return;
       if (game.state === 'over') {
@@ -184,7 +189,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
       if (game.state === 'waiting' && levels.press(x, y)) return;
       const head = game.body[0], going = game.turns.at(-1) ?? game.going;
       const dx = (x - 1) / CELL - head.x - 0.5, dy = (y - 1 - BAR) / CELL - head.y - 0.5;
-      turnSnake(game, going.x ? { x: 0, y: dy < 0 ? -1 : 1 } : { x: dx < 0 ? -1 : 1, y: 0 });
+      start(() => turnSnake(game, going.x ? { x: 0, y: dy < 0 ? -1 : 1 } : { x: dx < 0 ? -1 : 1, y: 0 }));
     },
     step: dt => {
       if (game.state === 'waiting' || game.state === 'over') return 'rest';
@@ -193,6 +198,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
         if (wait < LOOK) return 'busy';
         wait = 0;
         game.state = 'playing';
+        play('go');
         return 'changed';
       }
       const pace = paceOf(game.level, game.eaten);
@@ -205,8 +211,8 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
         play('level');
         wait = 0;
       } else if (game.score > score) play('bite');
-      if ((game.state as string) === 'over') play('over');
-      levels.score(game.score);
+      if ((game.state as string) === 'over') play(levels.ended(game.score));
+      else levels.score(game.score);
       return 'changed';
     },
     draw: pen => {
@@ -240,7 +246,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
         }
         const over = game.state === 'over';
         field.box(26, 38, w - 52, over ? 44 : 60, 'mist');
-        field.middle(over ? 'Game over' : 'Snake', w / 2, 45, 'black', true);
+        field.middle(over ? levels.overText() : 'Snake', w / 2, 45, 'black', true);
         field.middle(over ? (finger ? 'Tap to play again' : 'Space or a click to play again') : finger ? 'Swipe to start' : 'Press an arrow key to start', w / 2, 60, 'slate');
       });
       if (game.state === 'waiting') levels.draw(pen);

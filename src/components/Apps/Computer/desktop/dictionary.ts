@@ -20,7 +20,7 @@ const SLIP = 4;
 
 type Line = { text: string; ink?: Ink; bold?: boolean; big?: boolean; tick?: boolean; gap?: number; bar?: number };
 
-export const createDictionary = ({ disk, finger, open }: Host): Program => {
+export const createDictionary = ({ disk, play, finger, open }: Host): Program => {
   const { words: kept } = disk;
   /** What is typed, and the word chosen from the list */
   let typed = '', chosen: string | undefined;
@@ -51,6 +51,7 @@ export const createDictionary = ({ disk, finger, open }: Host): Program => {
   };
   const choose = (w: string | undefined) => {
     if (!w) return;
+    if (w !== chosen) play('page');
     chosen = w;
     down = 0;
     book(w).get();
@@ -131,13 +132,18 @@ export const createDictionary = ({ disk, finger, open }: Host): Program => {
     height: HEIGHT,
     repeats: true,
     types: true,
+    loud: true,
     keys: () => (finger ? '.'.repeat(26) : undefined),
     key: name => {
       const letter = name.toLowerCase(), words = list(), at = chosen ? words.indexOf(chosen) : -1;
       if (/^[a-z]$/.test(letter)) {
-        if (typed.length < LONGEST) look(typed + letter);
-      } else if (name === 'Backspace') look(typed.slice(0, -1));
-      else if (name === 'Enter') choose(word() ?? words[0]);
+        if (typed.length >= LONGEST) return;
+        look(typed + letter);
+        play('tap');
+      } else if (name === 'Backspace') {
+        if (typed) play('rub');
+        look(typed.slice(0, -1));
+      } else if (name === 'Enter') choose(word() ?? words[0]);
       else if (name === 'ArrowDown' || name === 'ArrowUp') {
         const to = clamp(at + (name === 'ArrowDown' ? 1 : -1), words.length - 1);
         choose(words[to]);
@@ -160,7 +166,10 @@ export const createDictionary = ({ disk, finger, open }: Host): Program => {
         return;
       }
       if (hold.from === 'button' && y < LIST.y && x > 186) {
-        if (typed || chosen) look('');
+        if (typed || chosen) {
+          look('');
+          play('click');
+        }
         else open?.('words');
       }
       if (hold.from === 'list' && !hold.moved && y >= LIST.y + 2) choose(list()[top + Math.floor((y - LIST.y - 2) / ROW)]);

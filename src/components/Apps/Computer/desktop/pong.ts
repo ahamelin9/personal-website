@@ -4,7 +4,7 @@
 import { BAR, drawWords, isHeld, KEYS } from './arcade';
 import { RUNGS } from './cast';
 import { createLevels } from './levels';
-import { createOpening, drawNext, opponentAt, opponentLevels, type Choice } from './opponents';
+import { createOpening, createTalker, drawNext, opponentAt, opponentLevels, type Choice } from './opponents';
 import type { Host, Pad, Program } from './program';
 
 export const TABLE = { w: 236, h: 160 };
@@ -95,6 +95,7 @@ const TWO: Pad = { ways: ['Up', 'Down'], acts: [{ label: 'Player 2 up', key: 'w'
 
 export const createPong = ({ disk, held, play, finger, pick }: Host): Program => {
   const levels = createLevels(disk, 'pong', TABLE.w / 2, 113, pick), opening = createOpening('Pong', levels, TABLE.w / 2, 46, () => false);
+  const talker = createTalker('pong', play);
   /** Games won by each since 2 players was chosen */
   let won: [number, number] = [0, 0];
   let game: PongGame | undefined, counted = false, wait = 0;
@@ -104,6 +105,8 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
     game = newPong(two, levels.begin());
     counted = false;
     grips.clear();
+    if (two) play('versus');
+    else talker.say(game.level);
   };
   const choose = (choice: Choice | undefined) => {
     won = [0, 0];
@@ -141,6 +144,7 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
     },
     pointer: (kind, x, y, second) => {
       if (!game) {
+        if (kind === 'down' && x > TABLE.w - 50 && y > BAR + 66 && y < BAR + 114) talker.say(levels.at());
         choose(opening.pointer(kind, x, y));
         return;
       }
@@ -155,7 +159,8 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
       if (side !== undefined && kind !== 'up') moveBat(game, side, y - BAR);
     },
     step: dt => {
-      if (!game || (game.over && wait <= 0)) return 'rest';
+      const hops = talker.step(dt);
+      if (!game || (game.over && wait <= 0)) return hops ? 'changed' : 'rest';
       if (game.over) {
         wait -= dt;
         return 'busy';
@@ -203,7 +208,7 @@ export const createPong = ({ disk, held, play, finger, pick }: Host): Program =>
       opening.draw(pen);
       // Beside it, on the side they play on, in place of the bat. No plate: raised, it looked like a button
       pen.rect(w - 50, 66, 50, 60, 'black');
-      drawNext(pen, 'pong', levels.at(), w - 26, 71, 'white', 'silver');
+      drawNext(pen, 'pong', levels.at(), w - 26, 71, 'white', 'silver', talker.up());
     }
   };
 };

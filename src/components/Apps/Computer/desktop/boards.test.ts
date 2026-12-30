@@ -192,6 +192,8 @@ describe('a game on a board', () => {
     const { program, disk, click, wait, square, said } = make(createChess);
     expect(said()).toEqual(expect.arrayContaining(['Play the computer', '2 players', 'Level 1', 'Jester']));
     program.key!('Enter');
+    // They say hello, with a hop
+    expect(program.step!(0.5)).toBe('changed');
     expect(program.step!(0.05)).toBe('rest');
     click(...square('e2'));
     click(...square('e4'));

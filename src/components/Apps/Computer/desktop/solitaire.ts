@@ -189,6 +189,7 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
   const fresh = () => {
     time = 0;
     begin(shuffle());
+    play('shuffle');
   };
   const ask = () => {
     if (disk.solitaire) asking = true;
@@ -197,7 +198,10 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
   const answer = (label: string | undefined) => {
     asking = false;
     if (label === 'New cards') fresh();
-    else if (label === 'Same cards') begin(order);
+    else if (label === 'Same cards') {
+      begin(order);
+      play('shuffle');
+    }
   };
   const undo = () => {
     const before = state === 'playing' && past.pop();
@@ -247,10 +251,11 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
   };
   const win = () => {
     disk.wins++;
+    const had = disk.best.solitaire !== undefined;
     newBest = time !== undefined && Math.floor(time) < (disk.best.solitaire ?? Infinity);
     if (newBest) disk.best.solitaire = Math.floor(time!);
     disk.solitaire = undefined;
-    play('four');
+    play(newBest && had ? 'best' : 'four');
     state = 'throwing';
     wait = 0;
     trail.fill(INKS.indexOf(FELT));

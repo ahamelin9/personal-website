@@ -484,7 +484,7 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
       if (game.state !== state) {
         if (game.state === 'dying') play('caught');
         if (game.state === 'cleared') play('level');
-        if ((game.state as string) === 'over') play('over');
+        if ((game.state as string) === 'over') play(levels.ended(game.score));
       } else if (game.lives > lives) play('four');
       else if (game.streak > streak) play('gulp');
       else if (game.scare > scare) play('power');
@@ -527,7 +527,7 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
         if (state === 'ready') maze.middle(`Level ${game.level}`, WIDTH / 2, FRUIT.y * CELL + 1, 'yellow', true);
         if (state !== 'waiting' && state !== 'over') return;
         maze.box(12, 58, WIDTH - 24, state === 'over' ? 44 : 56, 'mist');
-        maze.middle(state === 'over' ? 'Game over' : 'Pac-Man', WIDTH / 2, state === 'over' ? 66 : 63, 'black', true);
+        maze.middle(state === 'over' ? levels.overText() : 'Pac-Man', WIDTH / 2, state === 'over' ? 66 : 63, 'black', true);
         maze.middle(state === 'over' ? (finger ? 'Tap to play again' : 'Space or a click: again') : finger ? 'Swipe to start' : 'Arrow keys, or click', WIDTH / 2, state === 'over' ? 83 : 78, 'slate');
       });
       if (state === 'waiting') levels.draw(pen);

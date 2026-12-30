@@ -46,7 +46,7 @@ it, are in [`computer.md`](computer.md).
   screen, and a test says so): the Snail to the Robot at Checkers, a royal court at Chess, sea
   creatures at Connect 4, and slow to fast animals at Pong.
   Beating one lets the next in, and the level select counts the times beaten.
-- **A tie** counts for neither, and all five of the game's characters hop across the screen,
+- **A tie** counts for neither, and all five of the game's characters hop across the screen to a march,
   once (`drawParade`): Alex wanted something hidden there. Pong can't tie.
   A stalemate says why it isn't a win, and offers **Take it back** to whoever was
   well ahead (`canTakeBack`), as does the same position three times: Alex had

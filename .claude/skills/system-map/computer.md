@@ -41,8 +41,9 @@ a channel like any other. The room round it has its own file,
 - The power button on the front, the one on the keyboard and Shut Down turn
   it off; a click on the dark screen or a power button turns it on.
 - **Games pause** with P, the button in their title, the toolbar's, or by
-  themselves when you go to another app, tab or window. They make sounds;
-  M, the title's other button or the toolbar's turns those off.
+  themselves when you go to another app, tab or window. Everything makes a
+  sound; M, the title's other button or the toolbar's turns it all off, but
+  never the piano.
 - **Fifteen games** ([`computer-games.md`](computer-games.md)): all but
   Solitaire and Mines have **levels**, with a **level select**, or opponents to
   beat one by one. Five can be played by two people. The three last played are on
@@ -211,7 +212,7 @@ true of it (Alex, 2026-12-28).
 | `words/` | Word Processor's words, rules and themes, and what the Dictionary reads (`library.ts`). The words come down when either is opened, not with the desktop |
 | `fair.ts` | Whether a board of Mines can be won without a guess |
 | `cards.ts` | Solitaire's cards as small pictures, each worked out once |
-| `sounds.ts` | Every sound, as lists of notes |
+| `notes.ts`, `sounds.ts`, `voices.ts` | How a sound is written, every sound, and what each opponent says |
 | `swipe.ts` | Reads a finger as swipes and taps, for Snake, Pac-Man and Frogger (one step a touch) |
 | `pen.ts` | Drawing: boxes, buttons, small pictures, text |
 | `wallpaper.ts` | The marble behind the icons, worked out once |
@@ -240,6 +241,15 @@ true of it (Alex, 2026-12-28).
   the keyboard focus, so a game waits while you use another app.
 - Nothing blinks, and the clock draws only as the minute changes. Sitting at
   it in a small window, or on a phone, nothing else moves either, and it rests.
+
+- **Sounds** (Alex, 2026-12-30: "adding interactivity to it anywhere is great").
+  Anything pressed should answer. What is heard all the time (`tick`, `open`,
+  the invaders' feet) is short and soft, and a jingle is under a second or so.
+  Each game has a tune as it starts (`goSnake`…), each golf world one
+  (`TUNES`), and each opponent a voice (`voices.ts`), at the start and when
+  tapped. `levels.ended` says whether a game ends in `over` or, past an earlier
+  best, `best`. Nobody can hear them in the cloud: work out how loud a new one
+  is beside the old ones, and ask Alex.
 
 ## 5. Adding a program
 

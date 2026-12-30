@@ -286,6 +286,7 @@ describe('the small desktop', () => {
     const { disk, desktop, heard, app, game } = make();
     game('tetris');
     desktop.key('ArrowLeft');
+    heard.length = 0;
     desktop.key(' ');
     expect(heard).toEqual(['land']);
     desktop.key('m');
@@ -315,6 +316,59 @@ describe('the small desktop', () => {
     desktop.key('ArrowRight');
     desktop.keyUp('ArrowRight');
     expect(moves(0.3)).toBe(0);
+  });
+
+  it('says so when something opens, closes, waits or is locked', () => {
+    const { desktop, click, icon, app, game, heard } = make();
+    const now = () => heard.splice(0);
+    icon(0);
+    expect(now()).toEqual(['games']);
+    desktop.key('ArrowRight');
+    desktop.key('Backspace');
+    expect(now()).toEqual(['tick', 'shut']);
+    app('Paint');
+    expect(now()).toEqual(['tick', 'open']);
+    click(22 + 8, 32 + 7);
+    expect(now()).toEqual(['shut']);
+    game('snake');
+    now();
+    desktop.key('ArrowUp');
+    desktop.key('p');
+    desktop.key(' ');
+    expect(now()).toEqual(['goSnake', 'wait', 'onward']);
+    // Told to wait by the page, as nobody is looking, it says nothing
+    desktop.pause(true);
+    expect(now()).toEqual([]);
+    desktop.key('l');
+    desktop.key('ArrowRight');
+    desktop.key('Enter');
+    expect(now()).toEqual(['open', 'click', 'nope']);
+    desktop.mute();
+    desktop.key('l');
+    expect(now()).toEqual([]);
+    desktop.mute();
+    desktop.setPower(false);
+    desktop.setPower(true);
+    expect(now()).toEqual(['hello', 'goodbye', 'chime']);
+  });
+
+  it('writes with a typewriter, and paints with a note for each colour', () => {
+    const { desktop, click, app, heard } = make();
+    app('Note Pad');
+    heard.length = 0;
+    desktop.key('a');
+    desktop.key('Enter');
+    desktop.key('Backspace');
+    desktop.key('Home');
+    expect(heard).toEqual(['tap', 'bell', 'rub']);
+    app('Paint');
+    heard.length = 0;
+    // The first colour, a dab of it, and the fill
+    click(22 + 3 + 30, 32 + 15 + 2 + 126 + 8);
+    click(120, 110);
+    click(22 + 3 + 10, 32 + 15 + 75);
+    click(120, 130);
+    expect(heard).toEqual(['ink-black', 'ink-black', 'click', 'pour']);
   });
 
   it('has sounds that are short, and none that is loud', () => {

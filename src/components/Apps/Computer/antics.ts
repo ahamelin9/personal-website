@@ -4,7 +4,7 @@
 // with anybody. Pure: what moves is written here as places in dots, and
 // Opening.tsx turns it into movement.
 import type { Ink } from './desktop/pen';
-import { beep, tune, type Note } from './desktop/sounds';
+import { beep, hiss, later, tune, type Note } from './desktop/notes';
 
 export type Rows = readonly string[];
 /** When (0 to 1), dots across, dots down, degrees round, how wide, how tall, how much of it shows */
@@ -113,8 +113,6 @@ const flow = (by: number, ms: number): Move => ({ ms, even: true, frames: [[0], 
 /** Up and away, fading */
 const drift = (x: number, y: number, ms: number, from: number): Move => ({ ms, from, even: true, frames: [[0, 0, 0, 0, 0.4, 0.4, 0], [0.2, x * 0.2, y * 0.2, 0, 1, 1, 1], [0.7, x * 0.7, y * 0.7, 0, 1, 1, 1], [1, x, y, 0, 1, 1, 0]] });
 /** Wind, water or a bang, by how long */
-const hiss = (long: number, loud: number, at = 0) => beep(0, long, loud, at, undefined, 'noise');
-const later = (by: number, notes: Note[]) => notes.map(n => ({ ...n, at: n.at + by }));
 const waves = (ms: number, y = 11): Part => ({ name: 'water', art: P.water, x: -8, y, window: 32, move: flow(8, ms) });
 
 export const ANTICS: Record<string, Antic> = {

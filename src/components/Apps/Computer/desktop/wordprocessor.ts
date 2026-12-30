@@ -79,6 +79,8 @@ export const createWordProcessor = ({ disk, play, finger, open }: Host, now: () 
     turning = staying = undefined;
     guesses(next.answer.word.length as (typeof LENGTHS)[number]).get();
     screen = isOver(next.answer.word, next.guesses) ? 'end' : 'play';
+    // The end of a line, on a typewriter
+    if (screen === 'play') play('bell');
   };
   const playToday = () => {
     if (!all().length) return;
@@ -98,7 +100,10 @@ export const createWordProcessor = ({ disk, play, finger, open }: Host, now: () 
     kept.free = { word: answer.word, guesses: [] };
     enter({ answer, guesses: kept.free.guesses });
   };
-  const goHome = () => { screen = 'home'; };
+  const goHome = () => {
+    screen = 'home';
+    play('click');
+  };
 
   const guess = () => {
     if (!round || turning !== undefined || staying !== undefined) return;

@@ -1,0 +1,31 @@
+// What each opponent says (cast.ts): as a game against them begins, and when
+// they are tapped. A second at the most, and none like another. All made up
+// for them. Pure.
+import { beep, hiss, later, tune, type Note } from './notes';
+
+export const VOICES = {
+  // ---- Checkers
+  snail: [beep(150, 0.55, 0.45, 0, 210, 'triangle'), beep(210, 0.4, 0.4, 0.5, 140, 'triangle')],
+  duck: [0, 0.2, 0.36].map(at => beep(420, 0.12, 0.35, at, 250)),
+  cat: [beep(520, 0.2, 0.4, 0, 900, 'triangle'), beep(900, 0.38, 0.4, 0.19, 480, 'triangle')],
+  owl: [beep(370, 0.16, 0.5, 0, 350, 'sine'), beep(390, 0.5, 0.5, 0.26, 330, 'sine')],
+  robot: tune([740, 370, 988, 554, 1109], 0.085, 0.28),
+  // ---- Chess
+  jester: tune([659, 784, 659, 988, 880, 1319], 0.075, 0.35, 'triangle'),
+  knight: [...tune([392, 392, 523], 0.11, 0.38), beep(659, 0.3, 0.38, 0.35)],
+  queen: [beep(523, 0.18, 0.4, 0, undefined, 'sine'), beep(784, 0.18, 0.4, 0.17, undefined, 'sine'), beep(698, 0.14, 0.4, 0.35, undefined, 'sine'), beep(1047, 0.42, 0.4, 0.5, undefined, 'sine')],
+  wizard: [beep(294, 0.45, 0.3, 0, 1175, 'sine'), ...later(0.42, tune([1568, 1865, 2093, 2489], 0.07, 0.24, 'sine'))],
+  dragon: [beep(75, 0.75, 0.6, 0, 130), hiss(0.7, 0.75, 0.3), beep(130, 0.5, 0.4, 0.45, 60)],
+  // ---- Connect 4
+  starfish: tune([880, 1175, 1480], 0.13, 0.3, 'sine'),
+  crab: [0, 0.09, 0.27, 0.36].map((at, i) => beep(i % 2 ? 1250 : 950, 0.03, 0.4, at)),
+  pufferfish: [beep(140, 0.5, 0.42, 0, 560, 'triangle'), beep(900, 0.05, 0.4, 0.54, 300), hiss(0.2, 0.35, 0.56)],
+  shark: [0, 0.34, 0.56, 0.74].map((at, i) => beep(98 + i * 5, 0.13, 0.5, at, 78)),
+  octopus: [196, 247, 220, 277, 247, 311, 277, 349].map((p, i) => beep(p, 0.08, 0.42, i * 0.09, p * 1.35, 'triangle')),
+  // ---- Pong
+  turtle: [beep(175, 0.32, 0.5, 0, undefined, 'triangle'), beep(147, 0.45, 0.5, 0.42, undefined, 'triangle')],
+  penguin: [beep(330, 0.1, 0.4, 0, 620), beep(330, 0.1, 0.4, 0.16, 620), beep(620, 0.28, 0.4, 0.32, 260)],
+  frog: [0, 0.05, 0.1, 0.32, 0.37, 0.42].map(at => beep(at < 0.3 ? 165 : 220, 0.04, 0.55, at, at < 0.3 ? 220 : 300)),
+  rabbit: [beep(700, 0.06, 0.38, 0, 1200, 'triangle'), beep(800, 0.06, 0.38, 0.12, 1350, 'triangle'), beep(900, 0.08, 0.38, 0.24, 1700, 'triangle')],
+  cheetah: [beep(200, 0.3, 0.42, 0, 1000), hiss(0.35, 0.5, 0.18), beep(1000, 0.25, 0.32, 0.3, 700)]
+} as const satisfies Record<string, Note[]>;

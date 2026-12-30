@@ -28,11 +28,11 @@ const painted = () => new Promise<void>(done => {
 });
 
 const LESS_MOTION = '(prefers-reduced-motion: reduce)', DARK = '(prefers-color-scheme: dark)';
-const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, low: false, sideways: false, typing: false, closer: false, loud: false, muted: false, paused: false, canPause: false, canPick: false, picking: false, followed: false, shared: false };
+const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, nearer: false, further: false, sideways: false, typing: false, closer: false, loud: false, muted: false, paused: false, canPause: false, canPick: false, picking: false, followed: false, shared: false };
 
 /** The toolbar's pictures, drawn here: ◀ and its kin turn into emoji on a phone */
-const Icon = ({ d }: { d: string }) => (
-  <svg className="computer-icon" viewBox="0 0 16 16" aria-hidden="true"><path d={d} /></svg>
+const Icon = ({ d, big = false }: { d: string; big?: boolean }) => (
+  <svg className={`computer-icon${big ? ' computer-icon-big' : ''}`} viewBox="0 0 16 16" aria-hidden="true"><path d={d} /></svg>
 );
 const ICONS = {
   left: 'M10.5 3 5 8l5.5 5z',
@@ -47,8 +47,8 @@ const ICONS = {
   levels: 'M2.5 2.5H7V7H2.5zM9 2.5h4.5V7H9zM2.5 9H7v4.5H2.5zM9 9h4.5v4.5H9z',
   sound: 'M2 6h2.5L8 3v10L4.5 10H2zM10 5.2l1-1.2a5 5 0 0 1 0 8l-1-1.2a3.4 3.4 0 0 0 0-5.6z',
   muted: 'M2 6h2.5L8 3v10L4.5 10H2zM9.6 6.6l1-1L12.2 7.2l1.6-1.6 1 1L13.2 8.2l1.6 1.6-1 1-1.6-1.6-1.6 1.6-1-1 1.6-1.6z',
-  // Two notes joined
-  notes: 'M6 2.5 13 1v9.8a2 1.6 0 1 1-1.4-1.5V4.4L7.4 5.3v7.2A2 1.6 0 1 1 6 11z',
+  // A page with two joined notes on it
+  sheet: 'M1.5 0h13v16h-13zM3 1.5v13h10v-13zM6 5.2 11.6 4v6.4a1.7 1.4 0 1 1-1.3-1.35V6.5L7.3 7.15v4.8A1.7 1.4 0 1 1 6 10.6z',
   // A phone on its side, and an arrow round to it
   sideways: 'M1.5 8.5h13v6h-13zM3.5 10v3H11v-3zM3 7a5 5 0 0 1 7.2-4.6l.8-1.4L13 5 8.7 5.2l.7-1.3A3.3 3.3 0 0 0 4.7 7z',
   // A turn back to where it started
@@ -168,9 +168,9 @@ const Computer: React.FC = () => {
   const [colour, setColour] = useState<CaseColourId>(CASE_COLOURS[0].id);
   const [now, setNow] = useState(STANDING);
   const { seated, playing, pad } = now;
-  // Up unless there is no room for it, or as was last asked
-  const [wanted, setWanted] = useState<boolean>();
-  const music = wanted ?? !now.low, share = now.sideways ? MUSIC.sideways : MUSIC.upright;
+  // Put away until it is asked for (Alex)
+  const [music, setMusic] = useState(false);
+  const share = now.sideways ? MUSIC.sideways : MUSIC.upright;
   const { minimized } = useOwnWindow();
   // A book on the shelf opens its app. In a ref, as the 3D part is made only once
   const { showApp } = useWindows(), showRef = useRef(showApp);
@@ -289,8 +289,8 @@ const Computer: React.FC = () => {
     setAttempt(n => n + 1);
   };
 
-  const button = (label: string, icon: keyof typeof ICONS, act: (s: ComputerScene) => void) => (
-    <button className="computer-tool" aria-label={label} title={label} disabled={state !== 'ready'} onClick={() => scene && act(scene)}>
+  const button = (label: string, icon: keyof typeof ICONS, act: (s: ComputerScene) => void, idle = false) => (
+    <button className="computer-tool" aria-label={label} title={label} disabled={state !== 'ready' || idle} onClick={() => scene && act(scene)}>
       <Icon d={ICONS[icon]} />
     </button>
   );
@@ -300,10 +300,11 @@ const Computer: React.FC = () => {
     <div className={`computer-app${seated || playing ? ' computer-seated' : ''}`}>
       {/* A press here leaves the focus on the keyboard, so typing goes on working */}
       <div className="kit-toolbar computer-toolbar" onMouseDown={e => e.preventDefault()}>
-        <div className="computer-group computer-standing" role="group" aria-label="Zoom">
-          {button('Zoom out', 'out', s => s.zoom(1.25))}
-          {button('Zoom in', 'in', s => s.zoom(0.8))}
-          {button('Reset', 'reset', s => s.reset())}
+        {/* At the piano, more of its keys or fewer */}
+        <div className={`computer-group${playing ? '' : ' computer-standing'}`} role="group" aria-label="Zoom">
+          {button('Zoom out', 'out', s => s.zoom(1.25), playing && !now.further)}
+          {button('Zoom in', 'in', s => s.zoom(0.8), playing && !now.nearer)}
+          {!playing && button('Reset', 'reset', s => s.reset())}
         </div>
         <button className="computer-tool computer-sit" disabled={state !== 'ready'} onClick={() => (playing ? scene?.play(false) : scene?.sit(!seated))}>{seated || playing ? 'Step Back' : 'Sit Down'}</button>
         {!seated && !playing && <button className="computer-tool" title="Go over to the piano" disabled={state !== 'ready'} onClick={() => scene?.play(true)}>Piano</button>}
@@ -314,10 +315,9 @@ const Computer: React.FC = () => {
             <button className="computer-tool" aria-pressed={now.pedal} title="Notes ring on, as with a foot on the pedal (or hold Space)" onClick={() => scene?.pedal()}>Pedal</button>
             <button className="computer-tool" aria-pressed={now.grand} title={now.grand ? 'Recorded from a real grand piano. Press for the made-up sound' : 'Made up by the browser. Press for the recorded piano'} onClick={() => scene?.grand()}>Grand</button>
             {now.labels !== undefined && <button className="computer-tool" aria-label="Key letters" title={now.labels ? 'Hide the letters on the piano, which are your keyboard’s' : 'Show which of your keyboard’s letters play the piano'} aria-pressed={now.labels} onClick={() => scene?.labels()}>Keys</button>}
-            <button className="computer-tool" aria-label="Sheet music" title="Sheet music" aria-pressed={music} onClick={() => setWanted(!music)}><Icon d={ICONS.notes} /></button>
+            <button className="computer-tool" aria-label="Sheet music" title="Sheet music" aria-pressed={music} onClick={() => setMusic(!music)}><Icon d={ICONS.sheet} big /></button>
             {/* The way back: Play sideways, under the keys, is the way there */}
             {now.sideways && <button className="computer-tool" aria-label="Sideways" title="Turn the piano upright again" aria-pressed onClick={() => scene?.sideways(false)}><Icon d={ICONS.sideways} /></button>}
-            {button(now.muted ? 'Sound on' : 'Sound off', now.muted ? 'muted' : 'sound', s => s.mute())}
           </div>
         )}
         {seated && now.loud && (

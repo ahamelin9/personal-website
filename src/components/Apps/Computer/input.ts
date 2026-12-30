@@ -13,7 +13,8 @@ export type Spot = { kind: 'key'; code: string } | { kind: 'screen' } | { kind: 
 export interface Controls {
   spotAt: (clientX: number, clientY: number) => Spot;
   /** A 3D key goes down, or comes back up */
-  press: (code: string) => void;
+  /** `clicked`: with the mouse or a finger, not typed */
+  press: (code: string, clicked?: boolean) => void;
   release: (code: string) => void;
   releaseAll: () => void;
   /** Types on the small desktop: what a real key says it is (KeyboardEvent.key)… */
@@ -134,7 +135,7 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
   };
   const clickKey = (code: string) => {
     pressed = code;
-    controls.press(code);
+    controls.press(code, true);
     if (code === 'CapsLock') controls.toggleCapsLight();
     else if (code.startsWith('Shift')) {
       if (shift) letGoOfShift();

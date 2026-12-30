@@ -130,6 +130,12 @@ In `src/components/Apps/Computer/`, all loaded with `scene.ts`:
   not there when that is out of the picture: it used to follow whatever part of
   the piano showed, and got in the way (Alex). On a phone it shows whenever the
   music is in view and the room is still. The toolbar has a Piano button too.
+- **Zoom** (Alex, 2026-12-30) shows more of the keys or fewer than the window's
+  width gives (`zoomKeys`, `REACH`), with the toolbar's − and + or a wheel. Never
+  under an octave, so the octave buttons reach every key. A finger can't pinch
+  there: two are two notes.
+- **Nothing mutes the piano** (Alex: "that's its whole thing for being there").
+  The sound being off reaches only the record (`hush`).
 - There, a mouse or fingers play the keys, several at once, and sliding runs
   along them. Letters play as in most music programs (A is C, W is C sharp), Z
   and X move an octave, the space bar is the pedal.
@@ -154,7 +160,7 @@ In `src/components/Apps/Computer/`, all loaded with `scene.ts`:
   or the phone itself is (`resize`), as its own toolbar changes the view's height.
 - **The sheet music** is written in `pieces.ts` as `F#5:1 A5:1|…`. `follow` moves
   the mark on for the tune alone or both hands, in any octave, and waits at a
-  wrong note. A window under 300 pixels tall starts with it put away.
+  wrong note. It is put away until asked for (Alex, 2026-12-30).
 - **Two kinds of letter, a switch for each**, both on at first and remembered.
   **ABC**, on the strip, prints each note's name under the staff (`nameOf`, as
   it sounds: F♯ where the key sharpens it), along one line like a song's words;
@@ -189,7 +195,8 @@ In `src/components/Apps/Computer/`, all loaded with `scene.ts`:
 
 `Thing` in `room.ts` lists them. A click on: the desk lamp turns it on or off;
 the record player plays a record; the cactus on the sill dances; the season
-page turns to the next season; either window sends a hot-air balloon past; the
+page turns to the next season; the mug, the sofa, the big plant and the door
+only make a sound (`SOUNDS_LIKE`), and somebody knocks back; either window sends a hot-air balloon past; the
 airliner, toucan and Saturn prints send theirs. Four books, on the shelf over the
 computer and again on the bookcase, open an app (`OPENS` in `furniture.ts`): Field
 Notes, The Night Sky (NASA News), Flight (Planes) and Jazz (Music). A book slides

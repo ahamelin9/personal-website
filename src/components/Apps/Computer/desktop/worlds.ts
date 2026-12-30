@@ -210,6 +210,7 @@ export const createWorlds = (disk: Disk, high: number, at: number, start: (level
   return {
     targetAt: (x, y) => (y >= HEAD && y < high - FOOT ? inList() : boxes()).find(b => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h)?.target,
     choose,
+    refused: () => refused,
     drag: by => {
       to = undefined;
       down = limit(down - by);

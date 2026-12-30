@@ -222,13 +222,14 @@ export const createFrogger = ({ disk, play, finger, pick }: Host): Program => {
       if (!game.lost) fresh();
       return;
     }
-    const { level, lives, y } = game;
+    const { level, lives, y, state } = game;
     if (!hop(game, way)) return;
+    if (state === 'waiting') play('goFrogger');
     if (game.level > level) {
       levels.reach(game.level, game.score);
       play('level');
-    } else if (game.lives < lives) play(game.lives ? 'miss' : 'over');
-    else play(y === 1 && game.y === START ? 'cherry' : 'hop');
+    } else if (game.lives < lives) play(game.lives ? 'miss' : levels.ended(game.score));
+    else if (state !== 'waiting') play(y === 1 && game.y === START ? 'cherry' : 'hop');
     levels.score(game.score);
   };
   return {
@@ -270,10 +271,11 @@ export const createFrogger = ({ disk, play, finger, pick }: Host): Program => {
       if (game.state === 'ready' && (wait += dt) > 1.6) {
         wait = 0;
         game.state = 'playing';
+        play('go');
       }
       const { lives } = game;
       stepFrogger(game, dt);
-      if (game.lives < lives) play(!game.lives ? 'over' : game.lost?.wet ? 'splash' : 'miss');
+      if (game.lives < lives) play(!game.lives ? levels.ended(game.score) : game.lost?.wet ? 'splash' : 'miss');
       return 'changed';
     },
     draw: pen => {
@@ -311,7 +313,7 @@ export const createFrogger = ({ disk, play, finger, pick }: Host): Program => {
         if (game.note) pen.middle(game.note.text, game.note.x * CELL, game.note.y * CELL + 4, 'yellow', true);
         if (game.state === 'playing' || game.lost) return;
         if (game.state === 'ready') drawWords(pen, w / 2, 76, `Level ${game.level}`, `${homesLeft(game)} homes to fill`);
-        else if (game.state === 'over') drawWords(pen, w / 2, 76, 'Game over', finger ? 'Tap to play again' : 'Space or a click to play again');
+        else if (game.state === 'over') drawWords(pen, w / 2, 76, levels.overText(), finger ? 'Tap to play again' : 'Space or a click to play again');
         else drawWords(pen, w / 2, 78, 'Frogger', finger ? 'Tap to hop, swipe to turn' : 'Hop with the arrow keys');
       });
       if (game.state === 'waiting') levels.draw(pen);

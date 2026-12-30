@@ -43,7 +43,9 @@ if (gone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.0058
 };
 
 /** What in the room does something when it is tapped */
-export type Thing = 'lamp' | 'record' | 'cactus' | 'window' | 'calendar' | 'plane' | 'toucan' | 'rocket' | `book-${AppId}-${number}`;
+export type Thing = 'mug' | 'door' | 'sofa' | 'plant' | 'lamp' | 'record' | 'cactus' | 'window' | 'calendar' | 'plane' | 'toucan' | 'rocket' | `book-${AppId}-${number}`;
+/** Those that only make a sound */
+const SOUNDS_LIKE: Partial<Record<Thing, SoundName>> = { mug: 'mug', door: 'knock', sofa: 'sofa', plant: 'leaves' };
 /** Who goes past the window for each */
 const SENDS: Partial<Record<Thing, Passer>> = { window: 'balloon', plane: 'plane', toucan: 'toucan', rocket: 'rocket' };
 /** How long the cactus dances, in seconds */
@@ -191,6 +193,7 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
   wire(0.14, [[23.5, 0.35, -24.2], [22.6, 0.16, -27], [19.4, 0.16, -31], [18.6, 0.16, DESK.back + 0.8], [18.4, -0.5, edge], [18.3, -5, edge - 0.3], [OUTLET.x + 1, OUTLET.y, OUTLET.z + 0.6]]);
   desk.put(new CylinderGeometry(0.42, 0.5, 1.7, 14).rotateZ(Math.PI / 2), plug, [inlet.x + 0.7, inlet.y, inlet.z]);
   const deskGroup = place(desk, true);
+  tappable(deskGroup, 'mug', [6, 5, 5], [MUG[0] + 0.7, 2.4, MUG[2]]);
 
   // ---- The floor
   const ground = createBatch();
@@ -366,11 +369,14 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
   const frontBooks = openable(), frontGroup = place(front, false, onWall([0, 0, HOUSE.front], [0, 0, -1]), [disc, ...frontBooks.meshes]);
   frontBooks.reach(frontGroup);
   far.push(frontGroup);
+  tappable(frontGroup, 'door', [40, 106, 2], [30, HOUSE.floor + 53, HOUSE.front - 1]);
   tappable(frontGroup, 'record', [21, 7, 15], [DECK, TOP + 3, caseZ]);
   // A linen sofa under the left window
   const sofa = createBatch(), SOFA = { x: HOUSE.left + 16, z: 24, long: 78, deep: 31 };
   addSofa(sofa, SOFA);
-  far.push(place(sofa, false, between(new Vector3(SOFA.x, HOUSE.floor + 14, SOFA.z), 18)));
+  const sofaGroup = place(sofa, false, between(new Vector3(SOFA.x, HOUSE.floor + 14, SOFA.z), 18));
+  far.push(sofaGroup);
+  tappable(sofaGroup, 'sofa', [SOFA.deep, 34, SOFA.long], [SOFA.x, HOUSE.floor + 17, SOFA.z]);
 
   // ---- What stands about
   const stand = (at: Vector3, r: number, shadows: boolean, fill: (batch: ReturnType<typeof createBatch>) => void) => {
@@ -380,10 +386,11 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
     far.push(group);
     return group;
   };
-  stand(new Vector3(52, 8, -22), 24, false, batch => {
+  const monstera = stand(new Vector3(52, 8, -22), 24, false, batch => {
     grounded(batch, 52, -22, 28, 28);
     plants.monstera(batch, [52, HOUSE.floor, -22], 56);
   });
+  tappable(monstera, 'plant', [22, 52, 18], [52, HOUSE.floor + 28, -22]);
   stand(new Vector3(-24, 12, -23), 5, true, batch => plants.snake(batch, [-24, 0, -23]));
   stand(new Vector3(28.5, 5, -25), 5, true, batch => plants.spider(batch, [28.5, 0, -25], 8));
   stand(new Vector3(-52, -20, -24), 10, false, batch => {
@@ -443,6 +450,7 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
         pressed.stays = PULL.stays;
         return 'page';
       }
+      if (SOUNDS_LIKE[thing]) return SOUNDS_LIKE[thing];
       if (thing === 'lamp') flipped = !flipped;
       if (thing === 'record') spinning = !spinning;
       if (thing === 'cactus') {

@@ -5,14 +5,16 @@
 import { CASTS, RUNGS, type Character, type Versus } from './cast';
 import type { createLevels } from './levels';
 import type { Ink, Pen } from './pen';
+import type { SoundName } from './sounds';
+import type { VOICES } from './voices';
 
 /** The last one, however many times it is beaten */
 export const opponentAt = (game: Versus, level: number) => CASTS[game][Math.min(RUNGS, level) - 1];
 export const drawCharacter = (pen: Pen, { rows, key }: Character, x: number, y: number) => pen.sprite(rows, x, y, key);
 /** Who is up, on the first screen: only the one, as five in a column looked like something to choose from (Alex) */
-export const drawNext = (pen: Pen, game: Versus, level: number, middle: number, y: number, ink: Ink = 'black', soft: Ink = 'slate') => {
+export const drawNext = (pen: Pen, game: Versus, level: number, middle: number, y: number, ink: Ink = 'black', soft: Ink = 'slate', up = 0) => {
   const who = opponentAt(game, level);
-  drawCharacter(pen, who, middle - 8, y);
+  drawCharacter(pen, who, middle - 8, y - up);
   pen.middle(who.name, middle, y + 18, ink, true);
   pen.middle(`Level ${level}`, middle, y + 30, soft);
 };
@@ -23,6 +25,31 @@ export const drawParade = (pen: Pen, cast: readonly Character[], time: number, w
   const gap = 25, along = (time / PARADE) * (wide + gap * cast.length);
   // The best leads, so that the slowest is last
   cast.forEach((who, i) => drawCharacter(pen, who, Math.round(along - (cast.length - i) * gap), Math.round(y - Math.abs(Math.sin(time * 6 + i * 0.9)) * 7)));
+};
+/** How long its tune is: it goes round until they are all across */
+const MARCH = 2.1;
+/** Whether the tune begins as `time` goes on by `dt` */
+export const marches = (time: number, dt: number) => time < PARADE - 1 && (!time || Math.floor(time / MARCH) !== Math.floor((time + dt) / MARCH));
+
+/** What they say (voices.ts): as a game against them begins, and whenever they are tapped, when they hop too */
+export const voiceOf = (game: Versus, level: number) => opponentAt(game, level).name.toLowerCase() as keyof typeof VOICES;
+const HOP = 0.45;
+export const createTalker = (game: Versus, play: (name: SoundName) => void) => {
+  let time = HOP;
+  return {
+    say: (level: number) => {
+      time = 0;
+      play(voiceOf(game, level));
+    },
+    /** True while they hop, so there is something new to draw */
+    step: (dt: number) => {
+      if (time >= HOP) return false;
+      time += dt;
+      return true;
+    },
+    /** How far up they are, in dots */
+    up: () => (time >= HOP ? 0 : Math.round(Math.abs(Math.sin((time / HOP) * Math.PI * 2)) * 4))
+  };
 };
 /** What the level select shows of them */
 export const opponentLevels = (game: Versus) => ({

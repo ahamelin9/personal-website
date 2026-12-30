@@ -6,7 +6,7 @@
 import { CASTS, RUNGS } from './cast';
 import { textWidth } from './font';
 import { createLevels } from './levels';
-import { createOpening, drawCharacter, drawNext, drawParade, opponentAt, opponentLevels, PARADE, type Choice } from './opponents';
+import { createOpening, createTalker, drawCharacter, drawNext, drawParade, marches, opponentAt, opponentLevels, PARADE, type Choice } from './opponents';
 import type { Ink, Pen } from './pen';
 import type { BoardGame, Host, KeptBoard, Program } from './program';
 import { disc } from './shapes';
@@ -126,11 +126,17 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     if (kept) disk.boards[game] = kept;
     else delete disk.boards[game];
   };
+  const talker = createTalker(game, play);
+  const greet = () => {
+    if (going!.two) play('versus');
+    else talker.say(going!.level);
+  };
   const begin = (two: boolean, level: number) => {
     going = { two, level, past: [rules.start()], made: [] };
     slide = undefined;
     turned = false;
     takeStock();
+    greet();
   };
   const goOn = () => {
     const kept = disk.boards[game], again = kept && replay(look, kept.moves);
@@ -143,13 +149,13 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     levels.startAt(going.level);
     takeStock();
     turned = turnedNow();
+    greet();
   };
   const turnedNow = () => canTurn && !!going?.two && turns && rules.turn(now()) === 1;
   const choose = (choice: Choice | undefined) => {
     won = [0, 0];
     if (choice === 'keep') goOn();
     else if (choice) begin(choice === 'two', levels.begin());
-    if (choice) play('click');
   };
   const leave = () => {
     going = over = undefined;
@@ -157,7 +163,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     levels.begin();
   };
   const make = (move: M) => {
-    const s = now(), taking = rules.takes(s, move) > 0;
+    const s = now(), taking = rules.takes(s, move) > 0, from = look.from(move);
     going!.made.push(move);
     going!.past.push(rules.play(s, move));
     // One that was dragged is there already
@@ -166,11 +172,14 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     takeStock();
     store();
     if (!over) {
-      play(taking ? 'bite' : 'land');
+      // One that reaches the far side is something else there
+      const crowned = from !== undefined && look.pieces(s)[from] !== look.pieces(now())[look.to(move)];
+      play(look.marks?.(now()).length ? 'check' : crowned ? 'crown' : taking ? 'bite' : 'land');
       return;
     }
     const lost = !going!.two && over.winner === 1;
-    play(over.winner === undefined ? 'row' : lost ? 'over' : 'four');
+    // A tie has its parade, and that its tune
+    if (over.winner !== undefined) play(lost ? 'over' : 'four');
     if (going!.two && over.winner !== undefined) won[over.winner]++;
     if (going!.two || over.winner !== 0) return;
     levels.won();
@@ -266,11 +275,13 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     else {
       const before = picked;
       picked = list.some(m => look.from(m) === square) ? square : undefined;
+      if (picked !== undefined && picked !== before) play('lift');
       return before === square ? 'again' : 'picked';
     }
     return 'moved';
   };
   const act = (id: string | undefined) => {
+    if (id && !['undo', 'back', 'again'].includes(id)) play('click');
     if (id === 'undo' || id === 'back') undo();
     else if (id === 'hint') suggest();
     else if (id === 'new') leave();
@@ -287,7 +298,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     const s = now(), turn = rules.turn(s), middle = side + wide / 2;
     let y = 4;
     if (!going!.two) {
-      drawCharacter(pen, opponentAt(game, going!.level), middle - 8, y);
+      drawCharacter(pen, opponentAt(game, going!.level), middle - 8, y - talker.up());
       pen.middle(opponentAt(game, going!.level).name, middle, y + 18, 'black', true);
       y += 33;
     } else {
@@ -364,6 +375,8 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
     },
     pointer: (kind, x, y) => {
       if (kind === 'down') cursor = undefined;
+      const above = going ? 2 : Math.round(H / 2) - 26;
+      if (kind === 'down' && !going?.two && x > W && y >= above && y < above + 32) talker.say(going?.level ?? levels.at());
       if (!going) {
         choose(opening.pointer(kind, x, y));
         return;
@@ -404,7 +417,8 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       drag = undefined;
     },
     step: dt => {
-      if (!going) return 'rest';
+      const hops = talker.step(dt);
+      if (!going || (hops && !slide)) return hops ? 'changed' : 'rest';
       if (slide) {
         slide.time += dt;
         if (slide.time < SLIDE) return 'changed';
@@ -413,6 +427,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       }
       sinceMove += dt;
       if (over && over.winner === undefined && tied < PARADE) {
+        if (marches(tied, dt)) play('parade');
         tied += dt;
         return 'changed';
       }
@@ -488,7 +503,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
         drawPanel(pen);
       } else {
         pen.rect(W, 0, PANEL, H, 'mist');
-        drawNext(pen, game, levels.at(), side + wide / 2, Math.round(H / 2) - 22);
+        drawNext(pen, game, levels.at(), side + wide / 2, Math.round(H / 2) - 22, 'black', 'slate', talker.up());
         opening.draw(pen);
       }
       if (choosing) {

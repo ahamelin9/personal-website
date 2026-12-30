@@ -12,6 +12,7 @@ import { PICTURE, sag } from './crt';
 import { COIL, MOUSE, buildDesk } from './desk';
 import { ARROW_SIZE, SCREEN, createDesktop, drawArrow, type Front } from './desktop/desktop';
 import { createPen } from './desktop/pen';
+import type { SoundName } from './desktop/sounds';
 import { DISK_KEY, GONE } from './desktop/program';
 import { keepBest, packDisk, unpackDisk } from './desktop/save';
 import { listen, type Controls, type Spot } from './input';
@@ -40,7 +41,9 @@ export interface Now extends Front {
   labels?: boolean;
   upright: boolean;
   /** Too short for the keys and the music both to be any size */
-  low: boolean;
+  /** Whether the piano's view can come closer, and go further off */
+  nearer: boolean;
+  further: boolean;
   sideways: boolean;
 }
 
@@ -95,6 +98,8 @@ export interface ComputerScene {
 const HOME = { round: -0.5, over: 0.23, zoom: 1.08, sit: 0, play: 0 };
 /** At the piano: how wide a white key is, in pixels, and how many show; how steeply they are looked down on */
 const KEYS = { wide: 46, least: 7.6, most: 22, over: 0.98, tall: 8.5 };
+/** How far that can be zoomed: never under an octave, so the octave buttons reach every key, nor keys narrower than so many pixels; and all there are */
+const REACH = { least: 7, wide: 15, all: 52 };
 /** With nothing moving but the weather, this many pictures a second are plenty */
 const DRIFTING = 24;
 /** With only the small desktop changing, the glass is drawn each time, and the light it throws on the front this many times a second */
@@ -314,7 +319,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   /** Says what is showing, if that is new, and saves what there is to save in a moment */
   const tell = () => {
     if (stage.dataset.showing !== desktop.showing()) stage.dataset.showing = desktop.showing();
-    const now: Now = { ...desktop.about(), seated: seated(), playing: playing(), pedal, grand, labels: letters.matches ? labels : undefined, upright: height > width * 1.1, low: Math.max(height, turnedOver() ? width : 0) < 300, sideways: turnedOver() };
+    const now: Now = { ...desktop.about(), seated: seated(), playing: playing(), pedal, grand, labels: letters.matches ? labels : undefined, upright: height > width * 1.1, nearer: canZoom(0.99), further: canZoom(1.01), sideways: turnedOver() };
     speaker.hush(now.muted);
     speaker.atPiano(now.playing);
     if (!told || (Object.keys(now) as (keyof Now)[]).some(k => now[k] !== told![k])) onChange((told = now));
@@ -329,6 +334,8 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   let hand = HAND.start, at = 0, pedal = false, foot = false;
   /** Asked for sideways; how far round that is; and the sheet music's share of the height, and how much of it is there yet */
   let grand = readStored(PIANO_KEY) !== 'made', labels = readStored(LABELS_KEY) !== 'off';
+  /** How many more of the keys show than would by themselves, and how much of that is there yet */
+  let zoom = 1, zoomed = 1;
   let onSide = false, side = 0, music = 0, paper = 0;
   const listeners = new Set<(note: number) => void>();
   const turnedOver = () => onSide;
@@ -384,10 +391,22 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     if (!pedal) damp();
   };
   /** How much of the piano shows, in the world's units, and where the middle of that is for the hand */
-  const reachOfKeys = (over = turnedOver()) => {
+  const reachOfKeys = (over = turnedOver(), by = zoomed) => {
     const [across, down] = over ? [height, width] : [width, height];
     // Never so close that a key is taller than what the music leaves
-    return Math.max(clamp(across / KEYS.wide, { min: KEYS.least, max: KEYS.most }) * KEY, (KEYS.tall * across) / Math.max(1, down * (1 - music)));
+    const usual = clamp(across / KEYS.wide, { min: KEYS.least, max: KEYS.most }), tallest = (KEYS.tall * across) / Math.max(1, down * (1 - music)) / KEY;
+    const base = Math.max(usual, tallest);
+    return clamp(base * by, { min: Math.max(Math.min(usual, REACH.least), tallest), max: Math.max(base, Math.min(REACH.all, across / REACH.wide)) }) * KEY;
+  };
+  const canZoom = (by: number) => Math.abs(reachOfKeys(turnedOver(), zoom * by) - reachOfKeys(turnedOver(), zoom)) > 1e-6;
+  /** More of the keys or fewer than the window's width gives by itself, which is often a bit too many or too few (Alex) */
+  const zoomKeys = (by: number) => {
+    if (!canZoom(by)) return;
+    // As far as it could go, so there is never a press to take back first
+    zoom = reachOfKeys(turnedOver(), zoom * by) / reachOfKeys(turnedOver(), 1);
+    if (calm) zoomed = zoom;
+    tell();
+    wake();
   };
   const along = () => {
     // As many of the 11 white keys the letters play as fit, from the hand's C
@@ -567,6 +586,10 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     if (side !== +turnedOver() || paper !== music) {
       side = calm || !playing() ? +turnedOver() : ease(side, +turnedOver(), BRISK, dt);
       paper = calm || !playing() ? music : ease(paper, music, BRISK, dt);
+      more = fresh = true;
+    }
+    if (zoomed !== zoom) {
+      zoomed = calm || !playing() ? zoom : ease(zoomed, zoom, BRISK, dt);
       more = fresh = true;
     }
     if (playing() && at !== along()) {
@@ -866,6 +889,9 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   const WAKING = ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const;
   const wakeSpeaker = () => speaker.wake();
 
+  /** One of the room's, which the small desktop's button turns off too */
+  const sound = (name: SoundName) => { if (!desktop.about().muted) speaker.play(name); };
+
   const controls: Controls = {
     spotAt: (clientX, clientY): Spot => {
       const below = aim(clientX, clientY);
@@ -887,7 +913,9 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       const code = p ? keyAt(p.x, p.y)?.code : object.name;
       return code ? { kind: 'key', code } : undefined;
     },
-    press: code => {
+    press: (code, clicked) => {
+      // A program that is typed in has a sound of its own for each
+      if (clicked && !(seated() && desktop.about().typing)) sound('clack');
       const key = moving.get(code) ?? { down: 0, speed: 0, held: true, since: 0 };
       key.held = true;
       key.since = 0;
@@ -946,8 +974,8 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       }
     },
     tap: name => {
-      const sound = room.tap(name as Thing, camera, calm);
-      if (sound && !desktop.about().muted) speaker.play(sound);
+      const made = room.tap(name as Thing, camera, calm);
+      if (made) sound(made);
       speaker.record(room.isSpinning());
       renderer.shadowMap.needsUpdate = true;
       wake();
@@ -978,6 +1006,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     },
     mouseButton: (down, cancel) => {
       button = down;
+      if (down) sound('clack');
       // A press given up counts for nothing: it is let go of far away
       if (cancel) desktop.pointer('up', GONE, GONE);
       point(cancel ? 'move' : down ? 'down' : 'up', arrow.x, arrow.y, true);
@@ -1010,7 +1039,10 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
         if (factor > 1) sit(false);
         return;
       }
-      if (playing()) return;
+      if (playing()) {
+        zoomKeys(factor);
+        return;
+      }
       goal.zoom = clamp(goal.zoom * factor, ZOOM);
       if (calm) view.zoom = goal.zoom;
       wake();
@@ -1041,14 +1073,15 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
 
   return {
     setColour: id => {
+      if (id !== colour.id) sound(id);
       colour = CASE_COLOURS.find(c => c.id === id)!;
       for (const part of [machine, ...both().flatMap(one => [one.keyboard, one.desk])]) part.setColour(colour);
       renderer.shadowMap.needsUpdate = true;
       wake();
     },
     zoom: factor => {
-      if (seated()) controls.zoomBy(factor);
-      else moveTo({ zoom: clamp(goal.zoom * factor, ZOOM), play: 0 });
+      if (seated() || playing()) controls.zoomBy(factor);
+      else moveTo({ zoom: clamp(goal.zoom * factor, ZOOM) });
     },
     sit,
     play: on => {
@@ -1084,6 +1117,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     },
     setMusic: share => {
       music = share;
+      tell();
       wake();
     },
     setPiece: piece => {

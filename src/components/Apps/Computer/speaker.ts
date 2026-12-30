@@ -22,7 +22,7 @@ export interface Speaker {
   record: (on: boolean) => void;
   /** At the piano, or not. An iPhone's silent switch mutes the beeps, but music someone has sat down to play is meant to be heard */
   atPiano: (on: boolean) => void;
-  /** The piano and the record, silent or not */
+  /** The record, silent or not. Never the piano: nobody goes over to one to hear nothing (Alex) */
   hush: (on: boolean) => void;
   /** Silent while the window or the browser tab is hidden */
   rest: (on: boolean) => void;
@@ -48,7 +48,7 @@ const atRate = (sound: AudioBuffer, rate: number) => {
 
 export const createSpeaker = (): Speaker => {
   let context: AudioContext | undefined, out: GainNode | undefined, hiss: AudioBuffer | undefined;
-  let music: GainNode | undefined, wet: GainNode | undefined, hushed = false;
+  let music: GainNode | undefined, disc: GainNode | undefined, wet: GainNode | undefined, hushed = false;
   const grand = createGrand();
   let recorded = false;
   let resting = false, closed = false, seated = false;
@@ -149,7 +149,7 @@ export const createSpeaker = (): Speaker => {
     let next = 0, on = context;
     // A round is put on the browser's clock just before it is due, so it never slips
     const look = () => {
-      if (!context || !music || context.state !== 'running') return;
+      if (!context || !disc || context.state !== 'running') return;
       // A new sound's clock starts at nought again
       if (on !== context) {
         on = context;
@@ -161,7 +161,7 @@ export const createSpeaker = (): Speaker => {
       const start = Math.max(next, now + 0.25);
       playing = playing.filter(p => p.at > now - 6);
       for (const { at, note, long, loud } of RECORD.notes) {
-        const when = start + at * beat, stop = pluck(context, music, note, loud * 0.7, when);
+        const when = start + at * beat, stop = pluck(context, disc, note, loud * 0.7, when);
         stop(when + long * beat);
         playing.push({ stop, at: when });
       }
@@ -187,8 +187,11 @@ export const createSpeaker = (): Speaker => {
     meter = undefined;
     out.connect(end).connect(c.destination);
     music = c.createGain();
-    music.gain.value = hushed ? 0 : MUSIC;
+    music.gain.value = MUSIC;
     music.connect(end);
+    disc = c.createGain();
+    disc.gain.value = hushed ? 0 : 1;
+    disc.connect(music);
     const echo = c.createConvolver(), sides = room();
     wet = c.createGain();
     const heard = new AudioBuffer({ length: sides[0].length, sampleRate: RATE, numberOfChannels: 2 });
@@ -257,7 +260,7 @@ export const createSpeaker = (): Speaker => {
     },
     hush: on => {
       hushed = on;
-      if (context && music) music.gain.setTargetAtTime(on ? 0 : MUSIC, context.currentTime, 0.02);
+      if (context && disc) disc.gain.setTargetAtTime(on ? 0 : 1, context.currentTime, 0.02);
     },
     wake: () => {
       if (closed || resting) return;

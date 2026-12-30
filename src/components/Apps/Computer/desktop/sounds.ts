@@ -2,12 +2,18 @@
 // the ones games of the time made, all made up for it. Pure: speaker.ts
 // plays them.
 
-/** One note: when it starts and how long it lasts, in seconds, and its pitch, sliding to `to` if there is one */
-export interface Note { at: number; long: number; from: number; to?: number; wave: 'square' | 'triangle' | 'sine' | 'noise'; loud: number }
+import { beep, hiss, later, tune, type Note } from './notes';
+import type { Ink } from './pen';
+import { VOICES } from './voices';
 
-export const beep = (from: number, long: number, loud = 0.5, at = 0, to?: number, wave: Note['wave'] = 'square'): Note => ({ at, long, from, to, wave, loud });
-/** Notes one after another, each so long */
-export const tune = (pitches: number[], each: number, loud = 0.5, wave: Note['wave'] = 'square') => pitches.map((p, i) => beep(p, each * 0.9, loud, i * each, undefined, wave));
+export { beep, tune, type Note } from './notes';
+
+/** Paint: each colour is a note, dark to bright, on a scale with no two that clash, so any picture sounds all right */
+const SCALE: Record<Ink, number> = {
+  black: 196, brown: 220, purple: 262, blue: 294, slate: 330, green: 392, teal: 440, red: 523,
+  orange: 587, pink: 659, silver: 784, sky: 880, lime: 1047, mist: 1175, yellow: 1319, white: 1568
+};
+const inks = Object.fromEntries(Object.entries(SCALE).map(([ink, pitch]) => [`ink-${ink}`, [beep(pitch, 0.13, 0.3, 0, undefined, 'triangle')]])) as Record<`ink-${Ink}`, Note[]>;
 
 export const SOUNDS = {
   // Starting up: a soft chord that opens out from the bottom
@@ -64,6 +70,77 @@ export const SOUNDS = {
   shimmer: tune([784, 988, 1175, 1568, 1976], 0.11, 0.25, 'sine'),
   cha: [0, 0.32, 0.64, 0.8, 0.96, 1.28, 1.6, 1.76, 1.92].map((at, i) => beep(i % 5 > 1 ? 392 : 294, 0.09, 0.35, at, undefined, 'triangle')),
   burner: [beep(0, 0.7, 0.22, 0, undefined, 'noise'), beep(0, 0.8, 0.26, 1.2, undefined, 'noise')],
-  page: [beep(0, 0.09, 0.22, 0, undefined, 'noise'), beep(196, 0.07, 0.25, 0.05, 150, 'triangle')]
+  page: [beep(0, 0.09, 0.22, 0, undefined, 'noise'), beep(196, 0.07, 0.25, 0.05, 150, 'triangle')],
+  mug: [beep(1870, 0.32, 0.3, 0, undefined, 'sine'), beep(2790, 0.2, 0.16, 0, undefined, 'sine')],
+  // Somebody knocks back
+  knock: [0, 0.17, 0.34].map(at => beep(190, 0.06, 0.85, at, 95, 'triangle')).concat([1.05, 1.22].map(at => beep(150, 0.06, 0.45, at, 80, 'triangle'))),
+  sofa: [hiss(0.4, 0.55), beep(130, 0.28, 0.5, 0, 62, 'triangle')],
+  leaves: [0, 0.09, 0.2, 0.28].map((at, i) => hiss(0.09, 0.62 - i * 0.09, at)),
+  // The 3D keyboard and mouse, and a new colour for the case
+  clack: [beep(620, 0.014, 0.3, 0, 300, 'triangle'), hiss(0.02, 0.35)],
+  teal: tune([392, 587, 784], 0.07, 0.3, 'sine'),
+  grape: tune([330, 494, 659], 0.07, 0.3, 'sine'),
+  strawberry: tune([523, 659, 1047], 0.07, 0.3, 'sine'),
+  tangerine: tune([440, 659, 880], 0.07, 0.3, 'sine'),
+  graphite: tune([294, 440, 587], 0.07, 0.3, 'sine'),
+  // ---- The small desktop: heard all the time, so short and soft
+  tick: [beep(1300, 0.012, 0.16)],
+  open: [beep(440, 0.05, 0.24, 0, undefined, 'triangle'), beep(659, 0.09, 0.24, 0.05, undefined, 'triangle')],
+  shut: [beep(659, 0.05, 0.24, 0, undefined, 'triangle'), beep(440, 0.09, 0.24, 0.05, undefined, 'triangle')],
+  // Games: the rocket on its icon, going up
+  games: tune([392, 494, 587, 784, 988], 0.045, 0.24, 'triangle'),
+  drop: [beep(210, 0.05, 0.4, 0, 130, 'triangle')],
+  wait: tune([587, 440], 0.09, 0.3, 'triangle'),
+  onward: tune([440, 587], 0.09, 0.3, 'triangle'),
+  // The sound is on again
+  hello: tune([784, 1047], 0.08, 0.35, 'triangle'),
+  // The starting chord, closing back up
+  goodbye: [587, 440, 294, 220, 147].map((p, i) => beep(p, 1.1 - i * 0.08, 0.4, i * 0.14, undefined, i % 2 ? 'triangle' : 'sine')),
+  // ---- What the games share
+  best: [...tune([523, 659, 784], 0.09, 0.42), beep(1047, 0.16, 0.42, 0.27), beep(880, 0.08, 0.4, 0.45), beep(1047, 0.45, 0.42, 0.54), ...later(0.56, tune([1568, 2093, 1568, 2093], 0.1, 0.16, 'sine'))],
+  count: [beep(523, 0.09, 0.35)],
+  go: [beep(1047, 0.2, 0.35)],
+  versus: tune([392, 523, 392, 659], 0.09, 0.38),
+  // Everybody hops across after a tie, and this goes round as they do (opponents.ts, MARCH)
+  parade: [...[523, 0, 659, 523, 784, 0, 659, 0, 698, 587, 698, 880, 784, 0, 392, 0].flatMap((p, i) => (p ? [beep(p, 0.1, 0.32, i * 0.13)] : [])), ...[0, 2, 4, 6, 8, 10, 12, 14].map(i => beep(i % 4 ? 196 : 131, 0.09, 0.45, i * 0.13, undefined, 'triangle'))],
+  // ---- Each game as it starts. Pac-Man has `ready`, and a game against somebody has their voice
+  goSnake: [beep(330, 0.09, 0.36), beep(392, 0.09, 0.36, 0.1), beep(330, 0.09, 0.36, 0.2), beep(494, 0.2, 0.36, 0.3, 659)],
+  goBricks: tune([262, 330, 392, 523, 392, 523], 0.065, 0.36),
+  goTetris: [...tune([440, 523, 494, 659], 0.1, 0.34), beep(587, 0.22, 0.34, 0.4)],
+  goInvaders: [beep(110, 0.12, 0.5), beep(104, 0.12, 0.5, 0.16), beep(98, 0.12, 0.5, 0.32), beep(196, 0.3, 0.32, 0.48, 1100)],
+  goFrogger: [392, 494, 440, 587].map((p, i) => beep(p, 0.08, 0.42, i * 0.12, p * 1.4, 'triangle')),
+  goSkiing: [...tune([1175, 988, 880, 784], 0.08, 0.3, 'triangle'), hiss(0.5, 0.35, 0.3)],
+  // ---- And what single games were missing
+  hold: [beep(330, 0.05, 0.32, 0, 494, 'triangle'), beep(494, 0.05, 0.28, 0.06, 392, 'triangle')],
+  // Space Invaders: their feet, which never stop, so softly; and a saucer
+  left: [beep(98, 0.06, 0.2)],
+  right: [beep(82, 0.06, 0.2)],
+  saucer: [0, 1, 2, 3].flatMap(i => [beep(620, 0.12, 0.2, i * 0.24, 820), beep(820, 0.12, 0.2, i * 0.24 + 0.12, 620)]),
+  growl: [beep(70, 0.6, 0.6, 0, 115), beep(74, 0.6, 0.5, 0.02, 100), hiss(0.5, 0.4, 0.1)],
+  // Picking up a piece, a check, and one that reaches the far side
+  lift: [beep(330, 0.03, 0.26, 0, 440, 'triangle')],
+  check: tune([784, 622, 784], 0.08, 0.38),
+  crown: tune([659, 831, 988, 1319], 0.07, 0.36, 'triangle'),
+  flag: [beep(700, 0.04, 0.3, 0, 1000, 'triangle')],
+  unflag: [beep(900, 0.04, 0.3, 0, 560, 'triangle')],
+  clear: tune([523, 587, 659, 784, 880], 0.035, 0.26, 'triangle'),
+  shuffle: [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map(at => hiss(0.03, 0.4, at)).concat([beep(150, 0.06, 0.45, 0.4, 80, 'triangle')]),
+  ace: [...tune([784, 988, 1175, 1568], 0.07, 0.36), ...later(0.3, tune([1175, 1568, 1976, 2349], 0.08, 0.24, 'sine'))],
+  // ---- Mini Golf's worlds, in their order (golf.ts, TUNES)
+  park: tune([523, 659, 587, 784, 659, 1047], 0.1, 0.36, 'triangle'),
+  beach: [[392, 0], [523, 0.18], [659, 0.27], [587, 0.45], [784, 0.54], [659, 0.72]].map(([p, at]) => beep(p, 0.11, 0.38, at, undefined, 'triangle')),
+  snow: [[1319, 0], [1568, 0.12], [1976, 0.24], [1760, 0.42], [2349, 0.56]].map(([p, at]) => beep(p, 0.42, 0.24, at, undefined, 'sine')),
+  volcano: [beep(65, 0.8, 0.55, 0, 98), hiss(0.7, 0.55, 0.1), ...later(0.45, tune([196, 233, 294], 0.12, 0.36))],
+  haunted: [[440, 415], [311, 294], [349, 330], [220, 196]].map(([from, to], i) => beep(from, 0.32, 0.36, i * 0.24, to, 'sine')),
+  toys: tune([1047, 784, 1175, 784, 1319, 1175, 1047, 1568], 0.075, 0.26, 'triangle'),
+  space: [beep(220, 0.5, 0.3, 0, 1320, 'sine'), beep(1320, 0.4, 0.26, 0.45, 660, 'sine'), beep(990, 0.4, 0.22, 0.7, 1980, 'sine')],
+  // ---- The programs
+  bell: [beep(2093, 0.45, 0.26, 0, undefined, 'sine')],
+  rub: [beep(420, 0.022, 0.2, 0, 300, 'triangle')],
+  scrub: [hiss(0.09, 0.4), hiss(0.07, 0.3, 0.1)],
+  pour: [beep(260, 0.32, 0.32, 0, 780, 'sine'), hiss(0.18, 0.22, 0.05)],
+  sweep: [hiss(0.4, 0.45), beep(900, 0.35, 0.2, 0, 200, 'sine')],
+  ...inks,
+  ...VOICES
 } as const satisfies Record<string, Note[]>;
 export type SoundName = keyof typeof SOUNDS;

@@ -441,6 +441,9 @@ const room = async () => {
     t.check('hovering finds what is hidden in the opening view', missing.length === 0, missing.length ? `no ${missing.join(', ')}` : Object.keys(seen).join(' '));
     for (const name of ['lamp', 'cactus', 'calendar', 'window']) if (seen[name]) { await h.click(...seen[name]); await sleep(300); }
     await sleep(2500);
+    await t.ev(`(() => { window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...a) { window.notes++; return start.apply(this, a); }; })()`);
+    if (seen.mug) await h.click(...seen.mug);
+    t.check('…the mug rings', (await t.ev('window.notes')) === 2, String(await t.ev('window.notes')));
     t.check('…and a click on one leaves you where you were', !(await h.seated()) && (await data('playing')) === undefined);
 
     // ---- The piano
@@ -584,6 +587,9 @@ const music = async () => {
     await t.ev(`document.querySelector('.window-maximize').click()`);
     early = await recordings();
     await h.button('Piano');
+    await sleep(300);
+    t.check('the music is put away until it is asked for, and there is nothing to mute', !(await has('.computer-music')) && !(await has('[aria-label="Sound off"]')) && (await has('[aria-label="Sheet music"]')));
+    await h.button('Sheet music');
     await t.waitFor(`document.querySelector('${APP} .computer-music canvas, ${APP} .computer-music img')`, 'the sheet music', 5000);
     await h.still();
   };
@@ -739,6 +745,16 @@ const music = async () => {
       return [...new Set(found)];
     })()`);
     const upright = await keys(false);
+    await h.button('Zoom out');
+    await sleep(700);
+    const more = await keys(false);
+    for (let i = 0; i < 3; i++) await h.button('Zoom in');
+    await sleep(700);
+    const fewer = await keys(false);
+    t.check('phone: the piano zooms out to more keys and in to fewer, but never under an octave', more.length > upright.length && fewer.length < upright.length && fewer.length >= 6 && (await t.ev(`document.querySelector('${APP} [aria-label="Zoom in"]').disabled`)), `${more.length}, ${upright.length}, ${fewer.length} white keys`);
+    await h.button('Zoom out');
+    await sleep(700);
+    const again = await keys(false);
     await h.button(' Play sideways');
     await sleep(900);
     const sideways = await keys(true);
@@ -756,12 +772,14 @@ const music = async () => {
     t.check('…and back again after', await t.ev(`${STAGE}.hasAttribute('data-sideways')`));
     await h.button('Sideways');
     await sleep(700);
-    t.check('…and upright again', !(await t.ev(`${STAGE}.hasAttribute('data-sideways')`)) && (await keys(false)).length === upright.length);
+    t.check('…and upright again', !(await t.ev(`${STAGE}.hasAttribute('data-sideways')`)) && (await keys(false)).length === again.length);
 
     // An iPhone with Safari's own bars up: the piano's toolbar is taller sideways, which once turned it back, and so on, 30 times a second
     for (const [width, height] of [[375, 610], [393, 640], [393, 660], [402, 670], [430, 690]]) {
       await t.s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
       await sleep(400);
+      const rows = await t.ev(`new Set([...document.querySelectorAll('${APP} .computer-toolbar .computer-tool')].filter(b => b.offsetWidth).map(b => Math.round(b.getBoundingClientRect().top))).size`);
+      t.check(`phone ${width}x${height}: the piano's buttons are on one row`, rows === 1, `${rows}`);
       await h.button(' Play sideways');
       const flips = await t.ev(`new Promise(done => { let n = 0; const m = new MutationObserver(l => { n += l.length; }); m.observe(${STAGE}, { attributeFilter: ['data-sideways'] }); setTimeout(() => { m.disconnect(); done(n); }, 600); })`);
       t.check(`phone ${width}x${height}: sideways, it stays there`, flips === 0 && (await t.ev(`${STAGE}.hasAttribute('data-sideways')`)), `${flips} changes`);
@@ -1053,10 +1071,13 @@ const games = async () => {
     await h.game('tetris');
     t.check('before a game starts there is no Pause', !(await has('Pause')) && (await has('Sound off')));
     await h.tapKey('ArrowLeft', 'ArrowLeft');
+    await sleep(100);
+    const begun = await notes();
     await h.tapKey('Space', ' ');
     await sleep(400);
     const first = await notes();
-    t.check('a landing piece is heard', first > 0, first);
+    // Its windows opening and the game's own tune were heard before it
+    t.check('a landing piece is heard', first > begun, `${begun}, then ${first}`);
     await h.tapKey('KeyP', 'p');
     t.check('P pauses it', (await has('Go on')) && (await h.still()));
     await t.shot('computer-paused.png', '.window');

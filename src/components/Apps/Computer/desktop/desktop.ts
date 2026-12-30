@@ -243,11 +243,13 @@ interface Menu { title: string; items: (MenuItem | null)[]; x: number; w: number
 
 /** A finger that moves so many dots scrolls, and presses nothing */
 const SCROLLS = 4;
+/** The keys a level select takes */
+const PICKS = /^(Arrow.*|[wasd ]|Enter)$/;
 const canPick = ({ levels, worlds }: Program) => !!(levels ?? worlds);
 
 /** What a press got hold of, until it lets go */
 type Hold =
-  | { kind: 'title'; dx: number; dy: number }
+  | { kind: 'title'; dx: number; dy: number; moved?: boolean }
   | { kind: 'box'; does: TitleBox; inside: boolean }
   | { kind: 'inside'; window: OpenWindow }
   | { kind: 'level'; window: OpenWindow; target?: string | number; inside: boolean; /** Where the finger was, and whether it is scrolling */ y: number; scrolls: boolean }
@@ -310,7 +312,10 @@ const outer = (w: OpenWindow) => ({ x: w.x, y: w.y, w: w.program.width + EDGE * 
 export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () => {}, finger = false): Desktop => {
   const held = new Set<string>();
   const play = (name: SoundName) => { if (!disk.muted) sound(name); };
-  const mute = () => { disk.muted = !disk.muted; };
+  const mute = () => {
+    disk.muted = !disk.muted;
+    play('hello');
+  };
   let power: 'on' | 'off' | 'starting' = 'on', starting = 0;
   /** The front one last */
   let windows: OpenWindow[] = [];
@@ -322,11 +327,24 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
 
   const front = () => windows.at(-1);
   const isCloser = (w: OpenWindow | undefined) => finger && !!w?.program.keys && !w.select;
-  const close = (w: OpenWindow | undefined) => { windows = windows.filter(o => o !== w); };
+  const close = (w: OpenWindow | undefined) => {
+    windows = windows.filter(o => o !== w);
+    play('shut');
+  };
   /** Starts it again if it is paused already; only a game that is going on can be */
   const pause = (w: OpenWindow | undefined, on = !w?.paused) => {
     // It stays paused under its level select
     if (w && (on || !w.select)) w.paused = on && (w.paused || !!w.program.playing?.());
+  };
+  /** The same by the player, who hears it */
+  const holdOn = (w: OpenWindow | undefined) => {
+    const was = !!w?.paused;
+    pause(w);
+    if (w && !!w.paused !== was) play(was ? 'onward' : 'wait');
+  };
+  const goOn = (w: OpenWindow) => {
+    w.paused = false;
+    play('onward');
   };
   /** The game waits under it, and is still paused once it closes, for the player to go on when ready */
   const pickLevel = (w: OpenWindow | undefined) => {
@@ -334,8 +352,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     pause(w, true);
     const { levels, worlds, width, height } = w.program;
     w.select = w.select ? undefined : worlds?.() ?? gridPicker(levels!, width, height);
+    play(w.select ? 'open' : 'shut');
   };
   const chosen = (w: OpenWindow, close: boolean, picked: boolean) => {
+    play(w.select?.refused() ? 'nope' : 'click');
     if (!close) return;
     w.select = undefined;
     // A new game has nothing to go on with
@@ -349,9 +369,15 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   const showAll = () => {
     pause(front(), true);
     all = {};
+    play('games');
+  };
+  const shutAll = () => {
+    all = undefined;
+    play('shut');
   };
   const start = (id: ProgramId) => {
     all = undefined;
+    play('open');
     if (isGame(id)) disk.recent = [id, ...disk.recent.filter(o => o !== id)].slice(0, RECENT);
     const there = windows.find(w => w.id === id);
     if (there) {
@@ -371,7 +397,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     all = hold = undefined;
     open = picked = undefined;
     held.clear();
-    if (on) play('chime');
+    play(on ? 'chime' : 'goodbye');
   };
 
   const menus = (): Menu[] => {
@@ -454,7 +480,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         open = undefined;
         return;
       }
-      if (title !== undefined) open = open === title ? undefined : title;
+      if (title !== undefined) {
+        open = open === title ? undefined : title;
+        play('tick');
+      }
       hold = { kind: 'menu' };
       return;
     }
@@ -478,7 +507,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     else if (w.select) {
       const target = levelAt(w, x, y);
       if (target !== undefined || w.select.drag) hold = { kind: 'level', window: w, target, inside: true, y, scrolls: false };
-    } else if (w.paused) w.paused = false;
+    } else if (w.paused) goOn(w);
     else {
       hold = { kind: 'inside', window: w };
       toProgram(w, 'down', x, y, second);
@@ -497,7 +526,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     if (open !== undefined) {
       const title = titleAt(x, y);
       // Along the bar with a menu open, the next one opens
-      if (kind === 'move' && title !== undefined) open = title;
+      if (kind === 'move' && title !== undefined && title !== open) {
+        open = title;
+        play('tick');
+      }
       picked = itemAt(menus()[open], x, y);
     }
     if (kind === 'down') return true;
@@ -505,6 +537,9 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     switch (hold?.kind) {
       case 'title':
         if (!w) break;
+        // Put down somewhere else, not only pressed
+        if (kind === 'move') hold.moved ||= Math.hypot(x - hold.dx - w.x, y - hold.dy - w.y) >= 1;
+        else if (hold.moved) play('drop');
         // Its title can always be reached again
         w.x = Math.round(Math.min(SCREEN.w - 30, Math.max(30 - outer(w).w, x - hold.dx)));
         w.y = Math.round(Math.min(SCREEN.h - TITLE, Math.max(BAR, y - hold.dy)));
@@ -513,7 +548,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         hold.inside = !!w && boxAt(w, x, y) === hold.does;
         if (kind !== 'up' || !hold.inside) break;
         if (hold.does === 'close') close(w);
-        else if (hold.does === 'pause') pause(w);
+        else if (hold.does === 'pause') holdOn(w);
         else if (hold.does === 'levels') pickLevel(w);
         else mute();
         break;
@@ -536,7 +571,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         hold.inside = tileAt(x, y) === hold.at;
         if (kind !== 'up' || !hold.inside) break;
         // Beside them all, it closes
-        if (hold.at === undefined) all = undefined;
+        if (hold.at === undefined) shutAll();
         else start(GAMES[hold.at]);
         break;
       case 'inside':
@@ -681,24 +716,32 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       if (all) {
         const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -GRID.across, ArrowDown: GRID.across } as Record<string, number>)[key];
         const to = all.marked === undefined ? 0 : all.marked + (step ?? 0);
-        if (step && to >= 0 && to < GAMES.length) all.marked = to;
+        if (step && to >= 0 && to < GAMES.length) {
+          all.marked = to;
+          play('tick');
+        }
         else if ((key === 'Enter' || key === ' ') && all.marked !== undefined) start(GAMES[all.marked]);
-        else if (key === 'Backspace') all = undefined;
+        else if (key === 'Backspace') shutAll();
         return;
       }
       if (!w || (repeat && !w.program.repeats)) return;
       if (plain === 'l' && canPick(w.program)) pickLevel(w);
       else if (w.select) {
         if (plain === 'm') mute();
-        else chosen(w, w.select.key(plain), true);
-      } else if (plain === 'p' && w.program.playing) pause(w);
+        else if (PICKS.test(plain)) chosen(w, w.select.key(plain), true);
+      } else if (plain === 'p' && w.program.playing) holdOn(w);
       else if (plain === 'm' && w.program.loud && !w.program.types) mute();
       else if (!w.paused) w.program.key?.(key);
-      else if (key === ' ' || key === 'Enter') w.paused = false;
+      else if (key === ' ' || key === 'Enter') goOn(w);
     },
     keyUp: key => { held.delete(plainKey(key)); },
     keysUp: () => held.clear(),
-    pause: on => { if (!all) pause(front(), on); },
+    pause: on => {
+      if (all) return;
+      // Told to, it is because nobody is looking
+      if (on === undefined) holdOn(front());
+      else pause(front(), on);
+    },
     mute,
     levels: () => { if (!all) pickLevel(front()); },
     step: dt => {

@@ -5,6 +5,7 @@
 // but for the pen.
 import { textWidth } from './font';
 import type { Ink, Pen } from './pen';
+import type { SoundName } from './sounds';
 import type { Disk, LevelGame, Levels, Stepped } from './program';
 
 const SQUARES = ['xxx.xxx', 'xxx.xxx', 'xxx.xxx', '.......', 'xxx.xxx', 'xxx.xxx', 'xxx.xxx'];
@@ -25,6 +26,13 @@ export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: n
   let from = 1, now = 1;
   /** The score as this level began. What a level keeps is the points earned on it, not the whole game's (Alex) */
   let before = 0;
+  /** The best there was as this game began */
+  let toBeat = 0;
+  const isBest = () => toBeat > 0 && disk.best[game] > toBeat;
+  const score = (points: number) => {
+    disk.best[game] = Math.max(disk.best[game], points);
+    keep(now, points - before);
+  };
   const keep = (level: number, points: number) => {
     while (best.length < level) best.push(0);
     best[level - 1] = Math.max(best[level - 1], points);
@@ -37,13 +45,18 @@ export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: n
     /** The level for a new game: the one last picked, not the one last lost on */
     begin: () => {
       before = 0;
+      toBeat = disk.best[game];
       return (now = from);
     },
     /** The game's score so far */
-    score: (points: number) => {
-      disk.best[game] = Math.max(disk.best[game], points);
-      keep(now, points - before);
+    score,
+    /** The game is over, with that score: what it sounds like. A first game has nothing to beat */
+    ended: (points: number): SoundName => {
+      score(points);
+      return isBest() ? 'best' : 'over';
     },
+    /** What the end of one says */
+    overText: () => (isBest() ? 'New best!' : 'Game over'),
     /** Beat the one it began against: what counts there is how many times */
     won: () => {
       keep(from, (best[from - 1] ?? 0) + 1);
@@ -199,6 +212,8 @@ export interface Picker {
   /** A finger that moved so far down, for one that scrolls */
   drag?: (by: number) => void;
   step?: (dt: number) => Stepped;
+  /** What was just pressed is locked */
+  refused: () => boolean;
 }
 export const gridPicker = (levels: Levels, width: number, height: number): Picker => {
   const select = openSelect(levels);
@@ -206,6 +221,7 @@ export const gridPicker = (levels: Levels, width: number, height: number): Picke
     targetAt: (x, y) => targetAt(levels, select, width, height, x, y),
     choose: target => choose(levels, select, target as Target),
     key: key => chooseByKey(levels, select, key),
+    refused: () => !!select.refused,
     draw: (pen, pressed) => drawSelect(pen, levels, select, width, height, pressed as Target)
   };
 };
