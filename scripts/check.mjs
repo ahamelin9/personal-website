@@ -38,7 +38,7 @@ const started = Date.now();
 const secs = (ms) => `${Math.round(ms / 1000)}s`;
 
 /** Minutes one command may take before it is stopped as stuck: three times what the longest takes in a cloud session */
-const STUCK = 10;
+const STUCK = process.env.CI ? 20 : 10;
 /** What is running now, each with all it started (its Chromes), to stop with it */
 const going = new Set();
 const stop = (p) => { try { process.kill(-p.pid, 'SIGKILL'); } catch { /* gone */ } };
@@ -183,7 +183,7 @@ const runQueue = () => new Promise(resolve => {
 const [fastResults] = await Promise.all([Promise.all(fastJobs), runQueue()]);
 stopSpare();
 /** Seconds one check, or one part of Computer's, may take before the summary says so. In a cloud session the longest, the room, takes about 140 */
-const SLOW = 180;
+const SLOW = process.env.CI ? 400 : 180;
 const slow = [], unsteady = [];
 if (browserResults.length && !live && !record) {
   for (const r of browserResults) {

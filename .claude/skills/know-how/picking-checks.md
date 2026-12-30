@@ -78,6 +78,7 @@ the limit, or go back to `--all`.**
 | An app tangled up with others, so a change to it runs a lot | the same, "runs four checks at most" |
 | A check script, or a part of Computer's, that nothing runs | the same |
 | A check that has grown long | `slow:` under the summary, over `SLOW` in `check.mjs` |
+| A check that hangs, which held everything up for good | It is stopped after `STUCK` minutes in `check.mjs`, and fails |
 | A check that fails now and then | `unsteady:` under the summary: it failed and then passed with the same files |
 
 What nothing can watch: two apps that share something with no import between them, such as a
@@ -89,6 +90,8 @@ What nothing can watch: two apps that share something with no import between the
 `.github/workflows/weekly-check.yml` runs everything on GitHub on Sundays, 08:41 UTC, for
 what the picking could miss (Alex, 2026-12-30). It is free, as the repo is public, and nobody has to look at it:
 
+- **Six computers share the checks out**, by `--share=2/6`, which counts from `check-map.mjs`: a new
+  check is in one of them by itself.
 - **What fails is run again**, and only what fails twice opens an issue, "The weekly
   check found something broken", given to Alex. There is only ever one, and it closes by itself when a
   week passes.

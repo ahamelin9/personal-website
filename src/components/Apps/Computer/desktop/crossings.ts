@@ -164,7 +164,8 @@ export const createLayer = (chance: Chance) => {
   const lay = (letter: string, n: number, world: number, hard: number, den?: readonly [number, number]): Row => {
     const base: Row = { kind: 'safe', world, row: '', go: 0, squares: OPEN, phase: 0, every: 1, ghost: false, hard };
     if (letter === '.' || letter === 'b') {
-      base.squares = strew(den ? 0.24 : 0.16, !n);
+      // Nor anything in front of you as you set off
+      base.squares = strew(den ? 0.24 : 0.16, n < 2);
       if (den) {
         base.den = den;
         // One towards the top, and in a big place late on another

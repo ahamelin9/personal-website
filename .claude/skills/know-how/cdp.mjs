@@ -140,12 +140,15 @@ export async function apiFetch(url, init = {}) {
   return res;
 }
 
+/** GitHub's computers draw 3D several times slower than ours, and Computer's clock slows with them. Waiting longer costs nothing when it comes */
+export const PATIENCE = process.env.CI ? 4 : 1;
+
 /**
  * Opens appUrl in a fresh headless Chrome. Screenshots go to outDir (made if
  * missing; a temp folder if omitted). Returns helpers; always call close().
  * chromeArgs adds Chrome flags, e.g. FAKE_CAMERA for a test webcam.
  */
-export async function launch(appUrl, outDir, { width = 1280, height = 1000, chromeArgs = [] } = {}) {
+export async function launch(appUrl, outDir, { width = 1280, height = 1000, chromeArgs = [], sharp = 1 } = {}) {
   outDir = outDir || mkdtempSync(join(tmpdir(), 'cdp-out-'));
   mkdirSync(outDir, { recursive: true });
   // The profile lives in the system temp folder and is deleted on close()
@@ -201,7 +204,7 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
   await s('Runtime.enable');
   // Headless Chrome won't make its window narrower than about 500px, so set
   // the viewport directly; under 500 wide it also acts as a touch phone.
-  await s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+  await s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: sharp, mobile: width < 500 });
   // A light computer, whatever this Mac is set to: headless Chrome can take
   // the Mac's dark setting, and the site's System theme would follow it.
   // A check that wants dark sets prefers-color-scheme itself.
@@ -319,7 +322,7 @@ export async function launch(appUrl, outDir, { width = 1280, height = 1000, chro
   };
   /** Poll until the expression is truthy. Wrapped in !!() so a DOM node never has to be serialised. */
   const waitFor = async (expression, label, timeout = 60000) => {
-    const end = Date.now() + timeout;
+    const end = Date.now() + timeout * PATIENCE;
     while (Date.now() < end) {
       if (await ev(`!!(${expression})`)) return true;
       await sleep(100);

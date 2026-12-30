@@ -135,6 +135,12 @@ describe('Frogger', () => {
     for (let i = 0; i < 20; i++) stepFrogger(game, BEAT);
     expect(it).toMatchObject({ x: it.home.x, n: it.home.n });
   });
+  it('has nothing in the way of the first hop of endless mode, however it is laid', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const { x, n, rows } = newEndless(seeded(seed));
+      expect(rows[n + 1].squares[Math.round(x)]).toBe('.');
+    }
+  });
   it('waits for nobody in endless mode', () => {
     const game = newEndless(seeded(5));
     for (let i = 0; i < 100; i++) stepFrogger(game, BEAT);
