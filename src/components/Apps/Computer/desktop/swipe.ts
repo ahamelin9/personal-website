@@ -1,4 +1,4 @@
-import type { PointerKind } from './program';
+import { isGivenUp, type PointerKind } from './program';
 
 /** How far a finger goes, in dots, before it is a swipe and not a tap: more than a finger rolls, and little enough for a quick turn */
 const FAR = 10;
@@ -25,6 +25,10 @@ export const createSwipes = (once = false) => {
       return undefined;
     }
     if (!from) return undefined;
+    if (kind === 'up' && isGivenUp(x, y)) {
+      from = undefined;
+      return undefined;
+    }
     const dx = x - from.x, dy = y - from.y, across = Math.abs(dx), down = Math.abs(dy);
     const far = Math.max(across, down), way = across > down ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
     if (kind === 'up') from = undefined;

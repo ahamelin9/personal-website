@@ -5,7 +5,7 @@ import { createLevels } from './levels';
 import { PARTY } from './cast';
 import { drawParade, PARADE } from './opponents';
 import { INKS, type Ink, type Pen } from './pen';
-import type { Host, Program } from './program';
+import { isGivenUp, type Host, type Program } from './program';
 import { disc } from './shapes';
 
 export const GREEN = { w: 240, h: 164 };
@@ -366,6 +366,11 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
         return;
       }
       if (!pull) return;
+      // Given up, not let go of: it once went off at full power
+      if (kind === 'up' && isGivenUp(x, y)) {
+        pull = undefined;
+        return;
+      }
       Object.assign(pull, { dx: x - pull.x, dy: y - pull.y });
       const time = performance.now();
       if (kind !== 'up') {

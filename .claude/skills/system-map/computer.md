@@ -146,10 +146,15 @@ In `src/components/Apps/Computer/`:
   drawn into the bottom of the same canvas. One camera can't show a screen big
   enough to play on and the whole keyboard at phone width. `split()` decides
   from the stage's shape alone, so a tall narrow window on a laptop gets it too.
-  `aim` picks the camera for a press. There the keyboard has no number pad
+  `aim` picks the camera for a press; once it is on the screen it stays with the
+  screen's (`aimAtScreen`), or a drag that runs on to the desk jumps elsewhere,
+  which in Mini Golf was a shot at full power. There the keyboard has no number pad
   (`SHORT` in `layout.ts`) and the mouse stands closer, so its keys are a third
   bigger; `layShort` swaps the two, and the short one is built the first time. While it shows, a drag doesn't stand up:
   a finger slips too easily.
+- **A press can be given up**: a second finger comes down, or the phone takes it.
+  It is let go of at `GONE`, far away, so it lands on nothing; a program that goes
+  by how far a drag went has to ask `isGivenUp` (golf and `swipe.ts` do).
 - **The page's own game buttons** (`GamePad`) press real 3D keys through
   `hold`. Each program lists its own in `pad`; only a finger sees them
   (`pointer: coarse`).

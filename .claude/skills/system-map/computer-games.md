@@ -174,6 +174,8 @@ at `MOST` positions. Nothing runs while it is your turn.
   overlook things (`miss`), and the casual person wins about 4 in 5 at level 1,
   2 in 3 or more at level 2 (Alex: "a bit of challenge"), under half at 3, and
   hardly ever at 5.
+  Connect 4 begins harder, where its level 3 was: Alex found the first two too
+  easy there. Its level 5 should be beatable, only less often than the rest.
 - They compare one version with another. They can't say how hard it feels: ask
   Alex, who plays on a phone.
 - **See it** with `computer-pictures.mjs`: any game, at any level, after any

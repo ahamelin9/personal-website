@@ -12,6 +12,7 @@ import { PICTURE, sag } from './crt';
 import { COIL, MOUSE, buildDesk } from './desk';
 import { ARROW_SIZE, SCREEN, createDesktop, drawArrow, type Front } from './desktop/desktop';
 import { createPen } from './desktop/pen';
+import { GONE } from './desktop/program';
 import { DISK_KEY, keepBest, packDisk, unpackDisk } from './desktop/save';
 import { listen, type Controls, type Spot } from './input';
 import { HAND, createEar, noteFor } from './music';
@@ -775,7 +776,13 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   const play = (on: boolean) => moveTo(on ? { ...facing(), play: 1 } : facing(), SITTING);
 
   const raycaster = new Raycaster(), pointer = new Vector2();
-  /** Points the ray through a place on the page; true if that is in the picture of the desk under the screen */
+  /** Points the ray through a place on the page, as the screen's own picture has it */
+  const aimAtScreen = (clientX: number, clientY: number) => {
+    const box = canvas.getBoundingClientRect();
+    placeCamera();
+    raycaster.setFromCamera(pointer.set(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), camera);
+  };
+  /** The same, whichever picture is there; true if that is in the picture of the desk under the screen */
   const aim = (clientX: number, clientY: number) => {
     const box = canvas.getBoundingClientRect(), desk = deskShowing(), up = box.bottom - clientY;
     if (desk && up < desk) {
@@ -784,8 +791,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       raycaster.setFromCamera(pointer.set(((clientX - box.left) / box.width) * 2 - 1, ((up - desk + deep) / deep) * 2 - 1), deskCamera);
       return true;
     }
-    placeCamera();
-    raycaster.setFromCamera(pointer.set(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), camera);
+    aimAtScreen(clientX, clientY);
     return false;
   };
   /**
@@ -924,20 +930,21 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
         controls.togglePower();
         return;
       }
-      aim(clientX, clientY);
+      // Even once a drag has run on to the desk under it, whose camera would send it somewhere else
+      aimAtScreen(clientX, clientY);
       const spot = onGlass();
       point(kind, (spot.x / PICTURE.w + 0.5) * SCREEN.w, (0.5 - spot.y / PICTURE.h) * SCREEN.h, false, second);
     },
     leaveScreen: cancel => {
       // A press given up counts for nothing: it is let go of far away
-      if (cancel) desktop.pointer('up', -999, -999);
+      if (cancel) desktop.pointer('up', GONE, GONE);
       desktop.showArrow();
       changed();
     },
     mouseButton: (down, cancel) => {
       button = down;
       // A press given up counts for nothing: it is let go of far away
-      if (cancel) desktop.pointer('up', -999, -999);
+      if (cancel) desktop.pointer('up', GONE, GONE);
       point(cancel ? 'move' : down ? 'down' : 'up', arrow.x, arrow.y, true);
     },
     slideMouse: (dx, dy) => {

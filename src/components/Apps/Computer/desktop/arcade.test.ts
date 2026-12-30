@@ -5,7 +5,7 @@ import { createGolf, GREEN, hit, HOLES, holeOf, MOST, newGolf, newMatch, nextHol
 import { createInvaders, newInvaders, shoot, SPACE, stepInvaders, WAVES } from './invaders';
 import { createPong, moveBat, newPong, RIVALS, stepPong, TABLE, TO_WIN } from './pong';
 import type { Pen } from './pen';
-import { createDisk, type Host, type Program } from './program';
+import { createDisk, GONE, type Host, type Program } from './program';
 import { CLEAR, createSkiing, laySlope, newSkiing, runOf, RUNS, scoreOf, stepSkiing } from './skiing';
 import { textWidth } from './font';
 
@@ -289,6 +289,15 @@ describe('two players', () => {
     game.pointer!('down', 20, 100, false);
     game.pointer!('up', 20, 100, false);
     expect(said(game)).toContain('Score 20');
+  });
+  it('strikes the ball at Mini Golf as the pull is let go of, and not if it is given up', () => {
+    const golf = createGolf(host(true));
+    for (const [at, waits] of [[GONE, true], [90, false]] as const) {
+      golf.pointer!('down', 60, 60, false);
+      golf.pointer!('move', 90, 90, false);
+      golf.pointer!('up', at, at, false);
+      expect(said(golf).includes('Pull back anywhere, and let go'), said(golf).join()).toBe(waits);
+    }
   });
   it('chooses two at Mini Golf by its button, and one again', () => {
     const golf = createGolf(host(true)), press = () => {

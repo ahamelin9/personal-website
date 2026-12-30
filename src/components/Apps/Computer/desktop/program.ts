@@ -3,6 +3,10 @@ import type { KeptGame } from './solitaire';
 import type { SoundName } from './sounds';
 
 export type PointerKind = 'down' | 'move' | 'up';
+/** Where a press is let go of when it is given up: a second finger came down, or the phone took it. It counts for nothing */
+export const GONE = -999;
+/** Whether an 'up' was one of those, as a program sees it: for one that goes by how far, not where */
+export const isGivenUp = (x: number, y: number) => x < GONE * 0.6 && y < GONE * 0.6;
 
 /** After a moment passes: nothing left to do, waiting for its next move, or something to draw */
 export type Stepped = 'rest' | 'busy' | 'changed';

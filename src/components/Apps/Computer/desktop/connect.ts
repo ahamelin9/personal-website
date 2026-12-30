@@ -24,7 +24,7 @@ const COLUMNS = [3, 2, 4, 1, 5, 0, 6];
 export const fourIn = ({ board, last }: Connect) => (last === undefined ? undefined : THROUGH[last].find(four => four.every(i => board[i] === board[last])));
 
 /** The five opponents (cast.ts), measured with computer-bots.mjs against players who overlook things too */
-export const CONNECT_SKILLS: readonly Skill[] = [{ deep: 1, slip: 60, wild: 0.3, miss: 0.5 }, { deep: 2, slip: 45, wild: 0.14, miss: 0.4 }, { deep: 2, slip: 35, wild: 0.08, miss: 0.3 }, { deep: 3, slip: 20, wild: 0.03, miss: 0.15 }, { deep: 5, slip: 10, wild: 0, miss: 0.04 }];
+export const CONNECT_SKILLS: readonly Skill[] = [{ deep: 2, slip: 35, wild: 0.08, miss: 0.3 }, { deep: 2, slip: 28, wild: 0.05, miss: 0.23 }, { deep: 3, slip: 24, wild: 0.04, miss: 0.18 }, { deep: 3, slip: 18, wild: 0.02, miss: 0.11 }, { deep: 4, slip: 12, wild: 0, miss: 0.05 }];
 
 export const CONNECT: Rules<Connect, number> = {
   start: () => ({ board: new Int8Array(RACK.across * RACK.down), turn: 0, gone: 0 }),

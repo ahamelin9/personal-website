@@ -11,7 +11,7 @@ import { BOARD, flagSquare, newMines, openSquare } from './mines';
 import { typeKey } from './notepad';
 import { createPacMan, isOpen, mazeOf, MAZES, newPacMan, SIZE, stepPacMan, turnPac, type PacGame, type Way } from './pacman';
 import { blankPaper, fill, PAPER, stroke } from './paint';
-import { createDisk, type Disk, type Host } from './program';
+import { createDisk, GONE, type Disk, type Host } from './program';
 import { packDisk, unpackDisk } from './save';
 import { createSkiing } from './skiing';
 import { applesAt, createSnake, FIELD, isWall, moveSnake, newSnake, paceOf, pointsFor, SNAKE_LEVELS, turnSnake } from './snake';
@@ -799,6 +799,14 @@ describe('Swipes', () => {
     const seen = arc.map(([x, y], i) => swipes(i ? 'move' : 'down', x, y)).filter(Boolean);
     expect(seen.length).toBeGreaterThan(0);
     for (const way of seen) expect(way).toEqual(up);
+  });
+  it('takes no notice of a press that is given up', () => {
+    for (const once of [false, true]) {
+      const swipes = createSwipes(once);
+      swipes('down', 50, 50);
+      expect(swipes('up', GONE - 20, GONE - 30)).toBeUndefined();
+      expect(swipes('up', 50, 50)).toBeUndefined();
+    }
   });
   it('takes a very short flick for a swipe and not a tap, unless a tap is a step too', () => {
     for (const [once, way] of [[false, up], [true, 'tap']] as const) {

@@ -1130,6 +1130,16 @@ const phone = async () => {
     const kept = () => t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1') ?? '{}')`);
     t.check('phone: sitting, the desk shows under the screen', (await desk()) > 100, await desk());
     await t.shot('computer-phone-seated.png');
+    // The desk has a camera of its own: a drag that ran on to it once jumped somewhere else, at full power in Mini Golf
+    const arrowAt = async () => (await t.ev(`${STAGE}.dataset.arrow`)).split(' ').map(Number), ran = [];
+    const [fromX, fromY] = await h.dot(100, 190), to = await t.ev(`${STAGE}.getBoundingClientRect().bottom - 10`);
+    await touch('touchStart', [fromX, fromY]);
+    for (let i = 0; i <= 10; i++) {
+      await touch('touchMove', [fromX, fromY + ((to - fromY) * i) / 10]);
+      ran.push(await arrowAt());
+    }
+    await touch('touchEnd');
+    t.check('phone: a finger dragged off the screen on to the desk carries straight on', ran.every(([x, y], i) => Math.abs(x - 100) < 12 && (!i || y >= ran[i - 1][1])) && ran.at(-1)[1] > 230, ran.join(' | '));
     await tapIcon(0);
     await t.shot('computer-phone-games.png');
     await tap(...(await h.dot(...(await h.tileOf('tetris')))));
