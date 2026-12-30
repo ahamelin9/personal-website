@@ -25,6 +25,7 @@ const make = (shots: number[] = [], at = 1) => {
 describe('Golf\'s worlds', () => {
   it('has every world open from the start, and its holes one after the other', () => {
     expect([1, 2, 9, 10, 11, 46].map(level => isOpen({ shots: [] }, level))).toEqual([true, false, false, true, false, true]);
+    expect(isOpen({ shots: [] }, 55)).toBe(true);
     expect([1, 2, 3, 4].map(level => isOpen({ shots: [2, 3] }, level))).toEqual([true, true, true, false]);
   });
   it('opens on the world being played, with all nine of its holes in view', () => {
@@ -35,7 +36,7 @@ describe('Golf\'s worlds', () => {
   });
   it('opens one world at a time, wherever it is in the list, and closes it again', () => {
     const { list, settle, shown } = make();
-    for (let world = 5; world >= 0; world--) {
+    for (let world = 6; world >= 0; world--) {
       expect(list.choose(`world ${world}`)).toBe(false);
       settle();
       const levels = [...shown().keys()].filter(target => typeof target === 'number');
@@ -56,13 +57,13 @@ describe('Golf\'s worlds', () => {
   it('scrolls by a finger and by its arrows, and no further than its ends', () => {
     const { list, settle, shown } = make();
     list.drag!(-1000);
-    expect(shown().has('world 5')).toBe(true);
+    expect(shown().has('world 6')).toBe(true);
     expect(shown().has('world 0')).toBe(false);
     list.drag!(1000);
     expect(shown().get('world 0')!.y).toBeLessThan(20);
     for (let i = 0; i < 9; i++) list.choose('after');
     settle();
-    expect(shown().has('world 5')).toBe(true);
+    expect(shown().has('world 6')).toBe(true);
     for (let i = 0; i < 9; i++) list.choose('before');
     settle();
     expect(shown().has('world 0')).toBe(true);
@@ -70,7 +71,7 @@ describe('Golf\'s worlds', () => {
   it('reaches every world and every open hole by the keys, always in view', () => {
     const { list, started, settle, shown } = make(HOLES.map(() => 3));
     for (let i = 0; i < 12; i++) list.key('ArrowUp');
-    for (let world = 0; world < 6; world++) {
+    for (let world = 0; world < 7; world++) {
       // The first is open already
       if (world) list.key('Enter');
       settle();
@@ -82,6 +83,6 @@ describe('Golf\'s worlds', () => {
       expect(list.key(' ')).toBe(true);
       list.key('ArrowDown');
     }
-    expect(started).toEqual([9, 18, 27, 36, 45, 54]);
+    expect(started).toEqual([9, 18, 27, 36, 45, 54, 63]);
   });
 });

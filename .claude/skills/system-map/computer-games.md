@@ -103,13 +103,18 @@ After the last arrangement the levels go round again.
   more. The yeti is slower than going straight down.
 - **Bricks, Pong, Space Invaders and Skiing follow a mouse** anywhere on the
   page while they are played (`follows`): Alex kept slipping off the bottom of the window.
-- **Mini Golf**: six worlds of nine holes (`courses.ts`, Alex, 2026-12-30). The
+- **Mini Golf**: seven worlds of nine holes (`courses.ts`, Alex, 2026-12-30). The
   Park is plain; each other world brings its own thing: a tide, ice, launch pads and lava,
-  bouncy buttons and windmills, planets and wormholes. Its level select is a list of the worlds
+  ghosts, bouncy buttons and windmills, planets and wormholes. Its level select is a list of the worlds
   with a picture of each, one open at a time to show its holes (`worlds.ts`). Every world
   is open from the start, and its holes one after the other. The world keeps the
   best round, a hole the fewest strokes. After the ninth comes the next world.
-  To add a hole, run `computer-bots.mjs golf:3` (its world): it says what a good and
+  The **ninth is a final** (Alex: like the last boss in Mario): bigger than the window (`BIG`),
+  asking for all its world has taught. It isn't zoomed out, as the ball would be too
+  small to see: the view shows the cup, goes back to the ball and follows it, with a small map.
+  A **ghost** (`haunt`; a crab, a robot or an alien in later worlds) comes for a ball that lies
+  still for `PATIENCE` seconds and throws it, at no stroke. Never before the first stroke, so there is time to look.
+  To add a hole, run `computer-bots.mjs golf:3` (its world; `golf:last` for the finals): it says what a good and
   a poor hand take, for the par, and whether a ball can get stuck or out. A gap
   narrower than the ball traps it.
   Press anywhere, pull back and let go.

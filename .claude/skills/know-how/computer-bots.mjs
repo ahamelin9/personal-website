@@ -274,14 +274,14 @@ const skiing = async () => {
   });
 };
 /** Tries a few hundred shots in its head and takes the one that ends nearest, on foot, but its hand isn't as good as its eye */
-/** One world, or them all: `golf:3`. Four at once, a world or two each, take a minute */
+/** One world, the ninth of each, or them all: `golf:3`, `golf:last`. Four at once, a world or two each, take a minute */
 const golf = async only => {
-  const { hit, inside, newGolf, stepGolf } = await load('golf'), { GREEN, holeOf, HOLES, NINE, worldAt, WORLDS } = await load('courses');
-  const CELL = 4, W = GREEN.w / CELL, H = GREEN.h / CELL, cell = ([x, y]) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+  const { hit, inside, newGolf, stepGolf } = await load('golf'), { holeOf, HOLES, NINE, sizeOf, worldAt, WORLDS } = await load('courses');
+  const CELL = 4, cell = ([x, y]) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
   for (let level = 1; level <= HOLES.length; level++) {
-    if (only && worldAt(level) !== only - 1) continue;
+    if (only === 'last' ? level % NINE : only && worldAt(level) !== only - 1) continue;
     if (level % NINE === 1) console.log(WORLDS[worldAt(level)].name);
-    const hole = holeOf(level), wet = (x, y) => hole.water?.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h) || hole.planets?.some(p => Math.hypot(x - p.x, y - p.y) < p.r + 2);
+    const hole = holeOf(level), W = sizeOf(hole).w / CELL, H = sizeOf(hole).h / CELL, wet = (x, y) => hole.water?.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h) || hole.planets?.some(p => Math.hypot(x - p.x, y - p.y) < p.r + 2);
     const free = (i, j) => { const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL; return i >= 0 && j >= 0 && i < W && j < H && inside(hole.edge, x, y) && !hole.blocks?.some(b => inside(b, x, y)) && !wet(x, y); };
     const doors = (hole.portals ?? []).flatMap(([a, b]) => [[cell(a), cell(b)], [cell(b), cell(a)]]);
     const far = new Map([[cell(hole.cup), 0]]), queue = [cell(hole.cup)];

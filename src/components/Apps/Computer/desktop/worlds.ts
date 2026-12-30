@@ -80,6 +80,25 @@ const SCENES: readonly ((pen: Pen) => void)[] = [
     for (const [x, y] of [[14, 6], [37, 5], [40, 12], [11, 13]]) pen.rect(x, y, 2, 2, 'orange');
   },
   pen => {
+    pen.rect(0, 0, 52, 34, 'black');
+    disc(pen, 39, 10, 7, 'yellow');
+    for (const [x, y] of [[4, 6], [20, 3], [27, 12], [49, 20]]) pen.rect(x, y, 1, 1, 'white');
+    hill(pen, 14, 19, 26, 'purple');
+    hill(pen, 44, 24, 24, 'purple');
+    // A crooked house on the hill
+    pen.rect(6, 12, 12, 12, 'slate');
+    peak(pen, 12, 5, 8, 1, 'brown');
+    pen.rect(8, 14, 3, 3, 'yellow');
+    pen.rect(13, 14, 3, 3, 'yellow');
+    pen.rect(11, 19, 3, 5, 'black');
+    pen.sprite(['..www..', '.wwwww.', '.wkwkw.', '.wwwww.', 'wwwkwww', '.wwwww.', '.w.w.w.'], 25, 14, { w: 'white', k: 'black' });
+    pen.box(37, 24, 5, 8, 'silver');
+    disc(pen, 47, 28, 3, 'orange');
+    pen.rect(47, 24, 1, 2, 'green');
+    pen.rect(45, 27, 1, 1, 'black');
+    pen.rect(48, 27, 1, 1, 'black');
+  },
+  pen => {
     pen.rect(0, 0, 52, 34, 'pink');
     for (let x = 3; x < 52; x += 8) pen.rect(x, 0, 2, 26, 'white');
     pen.rect(0, 26, 52, 8, 'orange');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAsteroids, fieldOf, FIELDS, leftIn, newAsteroids, SKY, stepAsteroids } from './asteroids';
 import { createFrogger, CROSSINGS, crossingOf, DOORS, homesLeft, hop, newFrogger, POND, stepFrogger, thingsIn } from './frogger';
-import { GREEN, HOLES, holeOf, NINE, WORLDS } from './courses';
+import { BIG, HOLES, holeOf, NINE, sizeOf, WORLDS } from './courses';
 import { createGolf, hit, MOST, newGolf, newMatch, nextHole, onGreen, pointsFor, shotFor, stepGolf, totalOf } from './golf';
 import { createInvaders, newInvaders, shoot, SPACE, stepInvaders, WAVES } from './invaders';
 import { createPong, moveBat, newPong, RIVALS, stepPong, TABLE, TO_WIN } from './pong';
@@ -198,7 +198,7 @@ describe('Mini Golf', () => {
         expect(onGreen(hole, x, y), `${i + 1}`).toBe(true);
         expect(hole.water?.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h) ?? false).toBe(false);
       }
-      for (const [x, y] of hole.edge) expect(x > 4 && y > 4 && x < GREEN.w - 4 && y < GREEN.h - 4).toBe(true);
+      for (const [x, y] of hole.edge) expect(x > 4 && y > 4 && x < sizeOf(hole).w - 4 && y < sizeOf(hole).h - 4).toBe(true);
     });
   });
   it.each(WORLDS.map((world, i) => [world.name, i] as const))('keeps the ball on the grass and comes to rest, whatever it is hit with: %s', (_, world) => {
@@ -225,7 +225,7 @@ describe('Mini Golf', () => {
     expect(hit(game, 2, 0)).toBe(false);
     expect(game.strokes).toBe(0);
   });
-  it.each([9, 27, 54])('drops in when it is slow enough, scores, and ends after the ninth of a world: hole %i', level => {
+  it.each([9, 27, 63])('drops in when it is slow enough, scores, and ends after the ninth of a world: hole %i', level => {
     const game = newGolf(level);
     Object.assign(game.ball, { x: holeOf(level).cup[0] - 12, y: holeOf(level).cup[1] });
     hit(game, -14, 0);
@@ -276,9 +276,9 @@ describe('Mini Golf', () => {
     return { game, met };
   };
   const holeNamed = (name: string) => HOLES.findIndex(hole => hole.name === name) + 1;
-  it('has six worlds of nine, and each says what it is', () => {
-    expect(WORLDS.map(world => world.holes.length)).toEqual([9, 9, 9, 9, 9, 9]);
-    expect(new Set(HOLES.map(hole => hole.name)).size).toBe(54);
+  it('has seven worlds of nine, and each says what it is', () => {
+    expect(WORLDS.map(world => world.holes.length)).toEqual([9, 9, 9, 9, 9, 9, 9]);
+    expect(new Set(HOLES.map(hole => hole.name)).size).toBe(63);
     for (const { name, about, holes } of WORLDS) {
       expect(textWidth(about, false), name).toBeLessThan(150);
       holes.forEach((hole, i) => expect(textWidth(`${i + 1}. ${hole.name}, par ${hole.par}`, true), hole.name).toBeLessThan(230));
@@ -311,6 +311,68 @@ describe('Mini Golf', () => {
     expect(boing.game.ball.x).toBeLessThan(100);
     expect(from(holeNamed('Lift off'), 60, 104, 150, 0).game.ball.y).toBeLessThan(100);
     expect(from(holeNamed('The black hole'), 80, 82, 60, 0)).toMatchObject({ game: { state: 'still', ball: { x: 80, y: 82 } } });
+  });
+  it('has a bigger ninth in every world, and no other', () => {
+    HOLES.forEach((hole, i) => expect(!!hole.size, hole.name).toBe(i % NINE === NINE - 1));
+  });
+  it('sends a ghost for a ball that lies too long, which throws it at no stroke, and none before the first', () => {
+    const game = newGolf(holeNamed('Who is there?')), met: { at: number; met: string }[] = [];
+    const wait = (seconds: number) => {
+      for (let i = 0; i < seconds * 60; i++) {
+        const said = stepGolf(game, STEP);
+        if (said === 'ghost' || said === 'thrown') met.push({ at: i / 60, met: said });
+        if (said === 'thrown') return;
+      }
+    };
+    wait(20);
+    expect(met).toEqual([]);
+    hit(game, -14, 0);
+    roll(game);
+    const lay = game.ball.x;
+    wait(30);
+    expect(met.map(m => m.met)).toEqual(['ghost', 'thrown']);
+    // Long enough to take a shot, and then to see it coming
+    expect(met[0].at).toBeGreaterThan(3);
+    expect(met[1].at - met[0].at).toBeGreaterThan(1.5);
+    expect(game).toMatchObject({ state: 'rolling', strokes: 1 });
+    roll(game);
+    expect(Math.hypot(game.ball.x - lay, game.ball.y - 82)).toBeGreaterThan(5);
+  });
+  it('sends the ghost home once the ball is hit', () => {
+    const game = newGolf(holeNamed('Who is there?'));
+    hit(game, -14, 0);
+    roll(game);
+    for (let i = 0; i < 60 * 5 && !game.held; i++) stepGolf(game, STEP);
+    expect(game.hunter).toBe(0);
+    if (!game.held) expect(hit(game, -10, 10)).toBe(true);
+    roll(game);
+    for (let i = 0; i < 60 * 3; i++) stepGolf(game, STEP);
+    expect(game.ghosts).toEqual(holeOf(game.level).ghosts);
+  });
+  it('looks over a big hole from its cup to the ball, then keeps the ball in view, and a press cuts that short', () => {
+    const disk = createDisk();
+    disk.shots = HOLES.map(() => 2);
+    const golf = createGolf({ ...host(true), disk });
+    /** Where the world is drawn: how far it is moved for the view */
+    const eye = () => {
+      let at = [0, 0];
+      const nothing = () => {}, pen: Pen = { rect: nothing, frame: nothing, box: nothing, sprite: nothing, picture: nothing, text: nothing, middle: nothing, button: nothing, within: (x, y, w, _h, draw) => { if (w === BIG.w) at = [0 - x, 0 - y]; draw(pen); } };
+      golf.draw(pen);
+      return at;
+    };
+    golf.worlds!().choose(9);
+    golf.step!(STEP);
+    // The cup is at the top on the right, the ball at the top on the left
+    expect(eye()).toEqual([160, 0]);
+    for (let i = 0; i < 60 * 4; i++) golf.step!(STEP);
+    expect(eye()).toEqual([0, 0]);
+    golf.worlds!().choose(18);
+    golf.step!(STEP);
+    golf.pointer!('down', 60, 60, false);
+    golf.pointer!('up', 60, 60, false);
+    for (let i = 0; i < 60 * 1.5; i++) golf.step!(STEP);
+    const [x, y] = eye();
+    expect([Math.round(x), Math.round(y)]).toEqual([0, 116]);
   });
   it('loses a ball the tide comes in over, though it lies still', () => {
     const game = newGolf(holeNamed('Low tide'));

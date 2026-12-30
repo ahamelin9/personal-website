@@ -48,6 +48,8 @@ export const SOUNDS = {
   boing: [beep(210, 0.16, 0.5, 0, 620, 'triangle')],
   warp: [beep(1400, 0.14, 0.3, 0, 240, 'sine'), beep(240, 0.18, 0.3, 0.14, 1400, 'sine')],
   launch: [beep(170, 0.24, 0.3, 0, 900), beep(0, 0.2, 0.25, 0, undefined, 'noise')],
+  ghost: [beep(330, 0.5, 0.35, 0, 620, 'sine'), beep(620, 0.6, 0.35, 0.5, 260, 'sine')],
+  thrown: [beep(200, 0.3, 0.4, 0, 1100, 'triangle'), beep(520, 0.08, 0.3, 0.3), beep(390, 0.12, 0.3, 0.39)],
   // Things in the room
   switch: [beep(1500, 0.012, 0.3), beep(900, 0.02, 0.2, 0.012)],
   whoosh: [beep(0, 0.9, 0.5, 0, undefined, 'noise'), beep(160, 0.9, 0.2, 0, 330, 'triangle')],
