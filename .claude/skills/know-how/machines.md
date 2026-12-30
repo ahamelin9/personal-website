@@ -113,7 +113,8 @@ iPhone with the simulator tool, then open the dev server's
 - **A game came back from another app with its clock stopped** (Alex, 2026-12-30: Tetris's
   pieces moved, but none landed and no new one came). Leaving sends `blur` to what has
   the focus; coming back need not send `focus`, and `focus()` does nothing as it still has
-  it. So never go by `focus` alone: any press on it counts too (`heed`, `scene.ts`). Acted out in the
+  it. So never go by `focus` alone: the page showing again counts, and any press on it (`back` and `heed`,
+  `scene.ts`). The first matters for Chess and the like, never paused, where the other just never moved. Acted out in the
   check with a `blur` event; the phone's own part is worked out from what Alex saw.
 - **A button can stay down after the finger has gone** (Alex, the same day: Tetris slid left by
   itself), if its last event is lost. Don't wait for one event: a touch event's `touches`

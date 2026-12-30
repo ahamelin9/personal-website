@@ -1069,6 +1069,9 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   /** An iPhone back from another app never says that the page has the focus again, but a press on it does */
   const heed = () => { if (!listening) controls.listen(true); };
   for (const kind of ['pointerdown', 'keydown']) stage.addEventListener(kind, heed);
+  /** Nor need it wait for one: a game against the computer is never paused, so nothing showed that it had stopped */
+  const back = () => { if (document.activeElement === stage) heed(); };
+  window.addEventListener('focus', back);
   // After its own listeners, so a sound that press asked for is waiting
   for (const kind of WAKING) stage.addEventListener(kind, wakeSpeaker);
   window.addEventListener('pagehide', save);
@@ -1195,6 +1198,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       running = on;
       speaker.rest(!on);
       if (on) {
+        back();
         fresh = true;
         changed();
       }
@@ -1227,6 +1231,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       window.removeEventListener('pagehide', save);
       for (const kind of WAKING) stage.removeEventListener(kind, wakeSpeaker);
       for (const kind of ['pointerdown', 'keydown']) stage.removeEventListener(kind, heed);
+      window.removeEventListener('focus', back);
       speaker.dispose();
       watcher.disconnect();
       stopListening();

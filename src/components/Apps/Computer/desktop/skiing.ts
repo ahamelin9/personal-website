@@ -4,7 +4,7 @@
 import { BAR, drawBar, drawWords, how, isHeld, KEYS, LIVES, type State } from './arcade';
 import { createLevels } from './levels';
 import type { Ink, Pen } from './pen';
-import type { Host, Program } from './program';
+import { isGivenUp, type Host, type Program } from './program';
 
 export const SLOPE = { w: 206, h: 178 };
 /** Where the skier stays on the screen, from the top; dots to a metre; and half its width */
@@ -256,7 +256,7 @@ export const createSkiing = ({ disk, held, play, finger, pick }: Host): Program 
         if (game.state !== 'waiting' || !levels.press(x, y)) go();
       }
       // A finger that is lifted lets it run straight; a mouse is always somewhere
-      aim = kind === 'up' && finger ? undefined : x;
+      aim = kind === 'up' && (finger || isGivenUp(x, y)) ? undefined : x;
     },
     step: dt => {
       if (game.state === 'waiting' || (game.state === 'over' && !game.note)) return 'rest';

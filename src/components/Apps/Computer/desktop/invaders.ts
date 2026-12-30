@@ -3,7 +3,7 @@
 import { BAR, drawBar, drawWords, how, isHeld, KEYS, LIVES, type State } from './arcade';
 import { createLevels, toGo } from './levels';
 import type { Ink, Pen } from './pen';
-import type { Host, Program } from './program';
+import { isGivenUp, type Host, type Program } from './program';
 
 export const SPACE = { w: 216, h: 172 };
 const STEP = { x: 18, y: 14 }, BUG = { w: 11, h: 8 }, SHIP = { w: 13, h: 7, y: 158 };
@@ -242,6 +242,7 @@ export const createInvaders = ({ disk, held, play, finger, pick }: Host): Progra
     },
     pointer: (kind, x, y) => {
       if (kind === 'up') firing = false;
+      if (isGivenUp(x, y)) return;
       if (kind === 'down') {
         if (game.state === 'waiting' && levels.press(x, y)) return;
         if (game.state === 'playing') firing = true;

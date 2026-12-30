@@ -1560,6 +1560,26 @@ const swipes = async () => {
     await touch('touchEnd');
     const moved = await bats();
     t.check('two players: …which work both at once', moved[0] < rest[0] - 5 && moved[1] > rest[1] + 5, `${rest} to ${moved}`);
+
+    // ---- Off to another app while the computer thinks: nothing says that waits, so coming back has to be enough
+    await tap(...(await h.dot(294, 32)));
+    await tap(...(await h.dot(...(await h.tileOf('connect')))));
+    await h.tapKey('Digit1', '1');
+    await h.still();
+    const away = (yes) => t.ev(`(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${yes} });
+      if (${yes}) ${STAGE}.dispatchEvent(new FocusEvent('blur'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    })()`);
+    const moves = () => t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1'))?.boards.connect?.moves.length ?? 0`);
+    await h.tapKey('ArrowDown', 'ArrowDown');
+    await h.tapKey('Enter', 'Enter');
+    await away(true);
+    const made = await moves();
+    await sleep(300);
+    await away(false);
+    await t.waitFor(`JSON.parse(localStorage.getItem('computer-disk-v1')).boards.connect?.moves.length === 2`, 'the other to move', 12000).catch(() => {});
+    t.check('back from another app, the computer still makes its move, with nothing pressed', made === 1 && (await moves()) === 2, `${made} move, then ${await moves()}`);
   } catch (e) { t.check('swipes script', false, e.message); }
   finally { t.finish(); await t.close(); }
 };

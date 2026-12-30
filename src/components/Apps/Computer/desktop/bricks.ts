@@ -3,7 +3,7 @@
 // worth catching.
 import { createLevels, toGo } from './levels';
 import type { Ink, Pen } from './pen';
-import type { Host, Program } from './program';
+import { isGivenUp, type Host, type Program } from './program';
 
 export const ROOM = { w: 200, h: 146 };
 const BAR = 14, BAT = { w: 34, wide: 54, h: 5, y: 134 }, BALL = 5;
@@ -233,6 +233,7 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
     },
     pointer: (kind, x, y) => {
       if (kind === 'down' && game.state === 'waiting' && levels.press(x, y)) return;
+      if (isGivenUp(x, y)) return;
       moveBat(game, x - batWidth(game) / 2);
       if (kind === 'down') go();
     },

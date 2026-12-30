@@ -58,7 +58,11 @@ true of it (Alex, 2026-12-28).
   (`closeUp`, `scene.ts`): the 3D keys are too small to type on, and in the way (Alex).
 - **A program is moved on only while its window is in front** and the app has
   the keyboard focus, so a game waits while you use another app. Pausing lets go of the finger or mouse
-  on it first, with an `up` far away (`GONE`), as a program that waits is told nothing.
+  on it first, with an `up` far away (`GONE`), as a program that waits is told nothing. **A game that
+  goes to where the press is has to pass over that one** (`isGivenUp`): the bat, the ship and the
+  skier each jumped to the left (2026-12-30).
+- **`anyhow.test.ts` plays every game in `GAMES` at random**, a new one too: it has to go on, stand still
+  while paused, and draw only numbers. `RUNS=40 npx vitest run anyhow` looks ten times harder: do it for a new game.
 - Nothing blinks, and the clock draws only as the minute changes. Sitting at
   it in a small window, or on a phone, nothing else moves either, and it rests.
 
