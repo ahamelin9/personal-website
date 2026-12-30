@@ -93,7 +93,8 @@ const spy = async (t) => {
 };
 
 const helpers = (t) => {
-  const ready = () => t.waitFor(`document.querySelector('${APP} .computer-canvas') && !document.querySelector('${APP} .computer-message')`, 'the computer', 20000);
+  // Until its first picture is up too: in software, with other checks beside it, that alone can take 15 seconds
+  const ready = () => t.waitFor(`document.querySelector('${APP} .computer-canvas') && !document.querySelector('${APP} .computer-message, ${APP} .computer-opening')`, 'the computer', 50000);
   const draws = () => t.ev('window.__draws');
   /** Whether anything is drawn in the next `ms` */
   const drawing = async (ms = 400) => { const before = await draws(); await sleep(ms); return (await draws()) > before; };
@@ -1077,8 +1078,23 @@ const phone = async () => {
     await t.waitFor(`[...document.querySelectorAll('.computer-message button')].some(b => b.textContent === 'Reload Page')`, 'Reload Page', 10000);
     t.check('…and offers to reload the page the second time', true);
     await t.s('Network.setBlockedURLs', { urls: [] });
-    await h.button('Try Again');
+    await media(t, { moving: true });
+    // Looked at in the same breath as the press, before it can have loaded
+    const opening = await t.ev(`new Promise(done => {
+      [...document.querySelectorAll('.computer-message button')].find(b => b.textContent === 'Try Again').click();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const at = s => document.querySelector('.computer-opening ' + s), moves = document.getAnimations().filter(a => a.effect.target.closest?.('.computer-opening-picture, .computer-opening-stage'));
+        const art = at('.computer-opening-art').getBoundingClientRect(), view = document.querySelector('.computer-view').getBoundingClientRect();
+        done({
+          who: !!at('.computer-opening-who rect'), fits: art.top >= view.top && art.bottom <= view.bottom, moves: moves.length,
+          held: moves.filter(a => a.effect.getTiming().delay || a.effect.getKeyframes().some(k => /steps/.test(k.easing) || Object.keys(k).some(p => !/^(offset|computedOffset|easing|composite|transform|opacity)$/.test(p)))).map(a => a.animationName)
+        });
+      }));
+    })`);
+    t.check('while it loads, somebody is on the progress bar and it all fits', opening.who && opening.fits, JSON.stringify(opening));
+    t.check('…and what moves there can go on while the page is busy: no delay, no steps, only transform and opacity', opening.moves > 10 && !opening.held.length, JSON.stringify(opening));
     await h.ready();
+    await media(t);
     t.check('Try Again works once it can load', (await h.still()) && (await isDrawn(t)));
 
     // ---- A phone (opened wide for the checks above, then the screen shrinks)

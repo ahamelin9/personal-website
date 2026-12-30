@@ -2,6 +2,7 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 // Context
 import { useOwnWindow, useWindows } from '../../../contexts/useWindows';
+import Opening from './Opening';
 import { CASE_COLOURS, type CaseColourId } from './palette';
 // Types only: scene.ts brings three with it, so it is loaded with import() below
 import type { ComputerScene, Now } from './scene';
@@ -15,6 +16,14 @@ const MUSIC = { upright: 0.4, sideways: 0.37 };
 
 /** `failed`: scene.ts didn't load. `none`: this browser has no 3D. `lost`: the graphics card took it back */
 type State = 'loading' | 'ready' | 'failed' | 'none' | 'lost';
+
+/** Milliseconds before Opening shows at all, and the time it takes to go (Opening.css) */
+const SHOWS = 300, GOES = 620;
+/** Once what is on the page now has been drawn: building the room lets nothing else begin. A tab behind another draws nothing, so not for ever */
+const painted = () => new Promise<void>(done => {
+  requestAnimationFrame(() => setTimeout(done, 0));
+  setTimeout(done, 100);
+});
 
 const LESS_MOTION = '(prefers-reduced-motion: reduce)', DARK = '(prefers-color-scheme: dark)';
 const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, low: false, sideways: false, typing: false, loud: false, muted: false, paused: false, canPause: false, canPick: false, picking: false, shared: false };
@@ -97,6 +106,8 @@ const Computer: React.FC = () => {
   const stageRef = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<ComputerScene | null>(null);
   const [state, setState] = useState<State>('loading');
+  /** The room is ready, and Opening is on its way out */
+  const [closing, setClosing] = useState(false);
   // Counts up with Try Again, which starts the whole thing afresh
   const [attempt, setAttempt] = useState(0);
   const [colour, setColour] = useState<CaseColourId>(CASE_COLOURS[0].id);
@@ -124,13 +135,14 @@ const Computer: React.FC = () => {
       return;
     }
     let closed = false;
+    const began = performance.now();
     let made: ComputerScene | undefined;
     const lost = () => setState('lost');
     canvas.addEventListener('webglcontextlost', lost);
     const start = async () => {
       let createScene;
       try {
-        ({ createScene } = await import('./scene'));
+        [{ createScene }] = await Promise.all([import('./scene'), painted()]);
       } catch (err) {
         console.warn('Computer: the 3D part did not load', err);
         if (!closed) setState('failed');
@@ -141,7 +153,14 @@ const Computer: React.FC = () => {
         stage.append(canvas);
         made = createScene(stage, canvas, context, setNow, app => showRef.current(app));
         setScene(made);
-        setState('ready');
+        // Only what was seen has to be seen out
+        const seen = performance.now() - began > SHOWS;
+        // The first picture holds the page up too, so it opens on one that is there
+        await painted();
+        await painted();
+        if (closed) return;
+        setClosing(seen && !window.matchMedia(LESS_MOTION).matches);
+        setState(was => (was === 'loading' ? 'ready' : was));
       } catch (err) {
         console.warn('Computer: could not start', err);
         canvas.remove();
@@ -160,6 +179,11 @@ const Computer: React.FC = () => {
     };
   }, [attempt]);
 
+  useEffect(() => {
+    if (!closing) return;
+    const gone = setTimeout(() => setClosing(false), GOES);
+    return () => clearTimeout(gone);
+  }, [closing]);
   useEffect(() => scene?.setColour(colour), [scene, colour]);
   useEffect(() => scene?.setMusic(playing && music ? share : 0), [scene, playing, music, share]);
 
@@ -284,9 +308,9 @@ const Computer: React.FC = () => {
           </Suspense>
         )}
         {playing && now.upright && !now.sideways && <button className="computer-turn" onClick={() => scene?.sideways(true)}><Icon d={ICONS.sideways} /> Play sideways</button>}
-        {state !== 'ready' && (
+        {(state === 'loading' || closing) && <Opening colour={colour} closing={closing} />}
+        {state !== 'ready' && state !== 'loading' && (
           <div className="computer-message kit-message" role="status">
-            {state === 'loading' && <p>Loading…</p>}
             {state === 'none' && <p>This needs 3D graphics (WebGL), which this browser doesn’t have or has turned off.</p>}
             {state === 'failed' && <p>The 3D part didn’t load. Check your connection and try again{attempt > 0 && ', or reload the page: the site may have been updated since you opened it'}.</p>}
             {state === 'lost' && <p>The browser stopped the 3D graphics.</p>}

@@ -1,0 +1,340 @@
+/* What shows while Computer loads (Opening.tsx). Every rule here is how things
+   end up, and all the moving is at the bottom, for those who don't ask for less
+   of it. Only transform and opacity move: the browser keeps those going while
+   the page is busy building the room. */
+.computer-opening {
+  /* One dot of the small pictures */
+  --computer-dot: 2px;
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+@container computer-view (min-width: 380px) and (min-height: 400px) {
+  .computer-opening {
+    --computer-dot: 3px;
+  }
+}
+
+@container computer-view (min-width: 640px) and (min-height: 540px) {
+  .computer-opening {
+    --computer-dot: 4px;
+  }
+}
+
+/* The same as the stage behind it, in two halves that part */
+.computer-opening::before,
+.computer-opening::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50.1%;
+  background: radial-gradient(ellipse at 50% 40%, var(--tone-100), var(--tone-84)) top / 100% 200%;
+}
+
+.computer-opening::before {
+  top: 0;
+}
+
+.computer-opening::after {
+  bottom: 0;
+  background-position: bottom;
+}
+
+.computer-opening-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.computer-opening-art {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.computer-opening-dots {
+  display: block;
+  width: calc(var(--w) * var(--computer-dot));
+  height: calc(var(--h) * var(--computer-dot));
+}
+
+.computer-opening-machine {
+  position: relative;
+}
+
+.computer-opening-picture {
+  position: absolute;
+  left: calc(var(--x) * var(--computer-dot));
+  top: calc(var(--y) * var(--computer-dot));
+  width: calc(var(--w) * var(--computer-dot));
+  height: calc(var(--h) * var(--computer-dot));
+  overflow: hidden;
+  background: var(--computer-blueprint);
+}
+
+.computer-opening-wipe {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* The progress bar, and whoever is on top of it */
+.computer-opening-stage {
+  width: calc(100 * var(--computer-dot));
+  padding-top: calc(15 * var(--computer-dot));
+  position: relative;
+}
+
+.computer-opening-bar {
+  height: calc(8 * var(--computer-dot));
+  border: var(--computer-dot) solid var(--computer-ink);
+  background: var(--computer-glow);
+}
+
+.computer-opening-fill {
+  height: 100%;
+  overflow: hidden;
+  border: var(--computer-dot) solid var(--computer-glow);
+  background: repeating-linear-gradient(90deg, var(--computer-fill) 0 calc(5 * var(--computer-dot)), transparent 0 calc(6 * var(--computer-dot)));
+}
+
+/* What is still to come. It starts where the bar does, and slides off it */
+.computer-opening-rest {
+  height: 100%;
+  background: var(--computer-glow);
+  margin-left: 100%;
+  margin-right: -100%;
+  transform: translateX(-6.25%);
+}
+
+/* As wide as the bar, and as far along as what is filled: they stand at its end */
+.computer-opening-walk {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(8 * var(--computer-dot));
+  transform: translateX(-6.25%);
+}
+
+.computer-opening-who {
+  width: calc(16 * var(--computer-dot));
+  margin-left: auto;
+  transform-origin: 50% 100%;
+}
+
+.computer-opening-lines {
+  position: relative;
+  width: 100%;
+  height: 1.4em;
+  margin-top: calc(3 * var(--computer-dot));
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--color-text);
+}
+
+.computer-opening-lines p {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+.computer-opening-lines p:last-child {
+  opacity: 1;
+}
+
+.computer-opening-jobs {
+  display: flex;
+  gap: calc(5 * var(--computer-dot));
+  margin-top: calc(3 * var(--computer-dot));
+}
+
+/* No room for them */
+@container computer-view (max-height: 235px) {
+  .computer-opening-jobs {
+    display: none;
+  }
+}
+
+.computer-opening-beam {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - 1px);
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--computer-glow);
+  box-shadow: 0 0 10px 2px var(--computer-teal);
+  opacity: 0;
+}
+
+/* ---- What moves. Safari only goes on by itself with an animation that has
+   begun, and that has no steps() in it: so whoever is on the bar, the bar and
+   the drawing have neither steps nor a delay, and wait by other means */
+@media (prefers-reduced-motion: no-preference) {
+  /* A room that is there at once never shows any of it */
+  .computer-opening-art {
+    animation: computer-opening-in 0.45s backwards;
+  }
+
+  /* All set off at once, each from further away, so they arrive in turn */
+  .computer-opening-wipe {
+    animation: computer-opening-wipe calc((var(--turn) + 2) * 0.2s) linear backwards;
+  }
+
+  .computer-opening-wipe > div {
+    animation: computer-opening-unwipe calc((var(--turn) + 2) * 0.2s) linear backwards;
+  }
+
+  .computer-opening-rest,
+  .computer-opening-walk {
+    animation: computer-opening-along 9s linear backwards;
+  }
+
+  .computer-opening-lines p:not(:last-child) {
+    animation: computer-opening-said 1.1s calc(var(--turn) * 1.1s);
+  }
+
+  .computer-opening-lines p:last-child {
+    animation: computer-opening-unsaid 0.01s calc(var(--turn) * 1.1s) backwards;
+  }
+
+  .computer-opening-jobs > div {
+    animation: computer-opening-pop 0.3s calc(0.25s + var(--turn) * 1.1s) backwards;
+  }
+
+  .computer-opening-hop { animation: computer-opening-hop 0.7s infinite; }
+  .computer-opening-sway { animation: computer-opening-sway 0.9s linear infinite; }
+  .computer-opening-spin { animation: computer-opening-spin 1.2s linear infinite; }
+  .computer-opening-flip { animation: computer-opening-flip 1.6s infinite; }
+  .computer-opening-shuffle { animation: computer-opening-shuffle 0.9s linear infinite; }
+  .computer-opening-boogie { animation: computer-opening-boogie 1.6s linear infinite; }
+
+  /* The picture closes to a line, and the line opens on the room */
+  .computer-opening[data-closing] .computer-opening-art {
+    animation: computer-opening-shut 0.16s ease-in forwards;
+  }
+
+  .computer-opening[data-closing] .computer-opening-beam {
+    animation: computer-opening-beam 0.4s backwards;
+  }
+
+  .computer-opening[data-closing]::before {
+    animation: computer-opening-up 0.34s 0.26s ease-in forwards;
+  }
+
+  .computer-opening[data-closing]::after {
+    animation: computer-opening-down 0.34s 0.26s ease-in forwards;
+  }
+}
+
+@keyframes computer-opening-in {
+  0%, 55% { opacity: 0; }
+}
+
+@keyframes computer-opening-unsaid {
+  from { opacity: 0; }
+}
+
+@keyframes computer-opening-said {
+  0%, 99% { opacity: 1; }
+}
+
+@keyframes computer-opening-wipe {
+  from { transform: translateX(calc((var(--turn) + 2) * -100%)); }
+}
+
+@keyframes computer-opening-unwipe {
+  from { transform: translateX(calc((var(--turn) + 2) * 100%)); }
+}
+
+/* Nobody can say how long it will be: quick at first, then slower, and never quite there */
+@keyframes computer-opening-along {
+  0% { transform: translateX(-90%); }
+  14% { transform: translateX(-60%); }
+  32% { transform: translateX(-36%); }
+  60% { transform: translateX(-16%); }
+}
+
+@keyframes computer-opening-pop {
+  0% { opacity: 0; transform: translateY(60%); }
+  60% { opacity: 1; transform: translateY(-25%); }
+}
+
+@keyframes computer-opening-hop {
+  0%, 100% { transform: scale(1.1, 0.86); }
+  45% { transform: translateY(-34%) scale(0.95, 1.06); }
+}
+
+@keyframes computer-opening-sway {
+  0%, 18%, 100% { transform: rotate(-14deg); }
+  25%, 43% { transform: translateY(-8%); }
+  50%, 68% { transform: rotate(14deg); }
+  75%, 93% { transform: translateY(-8%); }
+}
+
+@keyframes computer-opening-spin {
+  0%, 15%, 100% { transform: none; }
+  30%, 40% { transform: scaleX(-1); }
+  50% { transform: scaleX(-1) translateY(-22%); }
+  60%, 70% { transform: scaleX(-1); }
+}
+
+/* Right over, from the middle, and a small bow after it */
+@keyframes computer-opening-flip {
+  0%, 100% { transform: none; }
+  12% { transform: scale(1.12, 0.8); }
+  35% { transform: translateY(-60%) rotate(180deg) translateY(50%); }
+  58% { transform: rotate(360deg); }
+  64% { transform: rotate(360deg) scale(1.12, 0.84); }
+  72%, 80% { transform: rotate(360deg); }
+}
+
+@keyframes computer-opening-shuffle {
+  0%, 30%, 100% { transform: translateX(-22%) rotate(6deg); }
+  40% { transform: translateY(-14%); }
+  50%, 80% { transform: translateX(22%) rotate(-6deg); }
+  90% { transform: translateY(-14%); }
+}
+
+@keyframes computer-opening-boogie {
+  0%, 9%, 100% { transform: rotate(-10deg); }
+  12%, 21% { transform: rotate(-10deg) translateY(-12%); }
+  25%, 34% { transform: rotate(10deg); }
+  37%, 46% { transform: rotate(10deg) translateY(-12%); }
+  50%, 59% { transform: scale(1.15, 0.75); }
+  64%, 70% { transform: translateY(-28%); }
+  75%, 84% { transform: scaleX(-1); }
+  87%, 96% { transform: scaleX(-1) translateY(-12%); }
+}
+
+@keyframes computer-opening-shut {
+  80% { opacity: 1; }
+  to { transform: scale(1.1, 0.01); opacity: 0; }
+}
+
+@keyframes computer-opening-beam {
+  0%, 34% { opacity: 0; transform: scaleX(0.3); }
+  40% { opacity: 1; transform: scaleX(0.4); }
+  65% { opacity: 1; transform: none; }
+}
+
+@keyframes computer-opening-up {
+  to { transform: translateY(-100%); }
+}
+
+@keyframes computer-opening-down {
+  to { transform: translateY(100%); }
+}

@@ -9,6 +9,10 @@
   --computer-paper: #f7f0e0;
   --computer-ink: #26262c;
   --computer-mark: #0a98a840;
+  /* While it loads: the paper the room is drawn on, and the progress bar. The screen's own colours, from palette.ts */
+  --computer-glow: #ffffff;
+  --computer-blueprint: #2d5cc0;
+  --computer-fill: #7b50b4;
 
   flex: 1;
   min-height: 0;
