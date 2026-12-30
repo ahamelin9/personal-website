@@ -13,10 +13,11 @@ const SCALE: Record<Ink, number> = {
   black: 196, brown: 220, purple: 262, blue: 294, slate: 330, green: 392, teal: 440, red: 523,
   orange: 587, pink: 659, silver: 784, sky: 880, lime: 1047, mist: 1175, yellow: 1319, white: 1568
 };
-const inks = Object.fromEntries(Object.entries(SCALE).map(([ink, pitch]) => [`ink-${ink}`, [beep(pitch, 0.13, 0.3, 0, undefined, 'triangle')]])) as Record<`ink-${Ink}`, Note[]>;
+/** A phone's speaker hardly plays what is under 400, so the dark ones have the same note an octave up as well, and the darkest two octaves */
+const inks = Object.fromEntries(Object.entries(SCALE).map(([ink, pitch]) => [`ink-${ink}`, [beep(pitch, 0.13, 0.3, 0, undefined, 'triangle'), ...(pitch < 400 ? [beep(pitch * 2, 0.13, 0.3 - pitch / 2000, 0, undefined, 'triangle')] : []), ...(pitch < 250 ? [beep(pitch * 4, 0.13, 0.08, 0, undefined, 'triangle')] : [])]])) as Record<`ink-${Ink}`, Note[]>;
 
 // ---- What is put down sounds of what it is made of (Alex, 2026-12-30), and of how hard it lands. Never low
-// alone, as `land` is: a phone's speaker hardly plays what is under 200
+// alone: a phone's speaker hardly plays what is under 400 (computer-loudness.mjs, the know-how skill)
 const each = <N extends string, K extends number>(name: N, of: readonly K[], notes: (n: number) => Note[]) =>
   Object.fromEntries(of.map(n => [`${name}-${n}`, notes(n)])) as Record<`${N}-${K}`, Note[]>;
 const ROWS = [1, 2, 3, 4, 5, 6] as const, KNOCKS = [1, 2, 3] as const, RANKS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
@@ -60,7 +61,8 @@ export const SOUNDS = {
   caught: [0, 1, 2, 3, 4].map(i => beep(700 - i * 110, 0.17, 0.42, 0.3 + i * 0.18, 380 - i * 70)),
   // Tetris
   turn: [beep(480, 0.03, 0.25)],
-  land: [beep(130, 0.08, 0.6, 0, 60, 'triangle')],
+  // A thud, with a knock on top for a phone to play
+  land: [beep(130, 0.08, 0.6, 0, 60, 'triangle'), beep(560, 0.03, 0.34, 0, 280, 'triangle')],
   // A wooden piece put down, one that knocks another off, and a card
   set: [beep(500, 0.035, 0.5, 0, 270, 'triangle'), hiss(0.012, 0.28)],
   take: [beep(690, 0.028, 0.5, 0, 340, 'triangle'), hiss(0.018, 0.4), beep(400, 0.045, 0.42, 0.06, 210, 'triangle')],
@@ -72,7 +74,7 @@ export const SOUNDS = {
   nope: [beep(170, 0.09, 0.4), beep(150, 0.12, 0.4, 0.11)],
   inplace: [beep(880, 0.11, 0.4, 0, undefined, 'triangle')],
   elsewhere: [beep(587, 0.1, 0.4, 0, undefined, 'triangle')],
-  absent: [beep(262, 0.08, 0.35, 0, undefined, 'triangle')],
+  absent: [beep(262, 0.08, 0.35, 0, undefined, 'triangle'), beep(524, 0.08, 0.18, 0, undefined, 'triangle')],
   solved: tune([523, 659, 784, 1047, 1319], 0.09, 0.4),
   // Space Invaders
   shot: [beep(980, 0.09, 0.3, 0, 260)],
@@ -88,7 +90,7 @@ export const SOUNDS = {
   blorp: [beep(150, 0.13, 0.5, 0, 420, 'triangle'), beep(420, 0.16, 0.45, 0.14, 130, 'triangle')],
   // A train is coming
   crossing: [0, 0.22, 0.44].map((at, i) => beep(i % 2 ? 740 : 880, 0.14, 0.26, at, undefined, 'triangle')),
-  bump: [beep(150, 0.05, 0.45, 0, 95, 'triangle')],
+  bump: [beep(150, 0.05, 0.45, 0, 95, 'triangle'), beep(480, 0.03, 0.32, 0, 300, 'triangle')],
   slide: [beep(900, 0.13, 0.2, 0, 1500, 'sine')],
   // How everyone but the frog hops
   hopDuck: [beep(360, 0.06, 0.34, 0, 300), beep(300, 0.04, 0.3, 0.05, 420, 'triangle')],
@@ -101,7 +103,7 @@ export const SOUNDS = {
   hopUnicorn: tune([1319, 1760], 0.045, 0.24, 'sine'),
   hopRobot: [beep(440, 0.03, 0.26), beep(660, 0.03, 0.26, 0.04)],
   hopFox: [beep(460, 0.04, 0.36, 0, 760, 'triangle')],
-  hopCat: [beep(280, 0.05, 0.3, 0, 420, 'sine')],
+  hopCat: [beep(280, 0.05, 0.3, 0, 420, 'sine'), beep(560, 0.05, 0.14, 0, 840, 'sine')],
   hopSnowman: [hiss(0.05, 0.4), beep(260, 0.05, 0.3, 0.01, 330, 'sine')],
   hopWizard: [beep(520, 0.09, 0.26, 0, 1560, 'sine'), beep(1980, 0.05, 0.16, 0.08, undefined, 'sine')],
   hopDinosaur: [beep(110, 0.08, 0.55, 0, 70, 'triangle'), hiss(0.04, 0.25)],
@@ -147,7 +149,7 @@ export const SOUNDS = {
   shut: [beep(659, 0.05, 0.24, 0, undefined, 'triangle'), beep(440, 0.09, 0.24, 0.05, undefined, 'triangle')],
   // Games: the rocket on its icon, going up
   games: tune([392, 494, 587, 784, 988], 0.045, 0.24, 'triangle'),
-  drop: [beep(210, 0.05, 0.4, 0, 130, 'triangle')],
+  drop: [beep(210, 0.05, 0.4, 0, 130, 'triangle'), beep(600, 0.028, 0.28, 0, 360, 'triangle')],
   wait: tune([587, 440], 0.09, 0.3, 'triangle'),
   onward: tune([440, 587], 0.09, 0.3, 'triangle'),
   // The sound is on again
@@ -183,7 +185,7 @@ export const SOUNDS = {
   saucer: [0, 1, 2, 3].flatMap(i => [beep(620, 0.12, 0.2, i * 0.24, 820), beep(820, 0.12, 0.2, i * 0.24 + 0.12, 620)]),
   growl: [beep(70, 0.6, 0.6, 0, 115), beep(74, 0.6, 0.5, 0.02, 100), hiss(0.5, 0.4, 0.1)],
   // Picking up a piece, a check, and one that reaches the far side
-  lift: [beep(330, 0.03, 0.26, 0, 440, 'triangle')],
+  lift: [beep(330, 0.03, 0.26, 0, 440, 'triangle'), beep(660, 0.03, 0.2, 0, 880, 'triangle')],
   check: tune([784, 622, 784], 0.08, 0.38),
   crown: tune([659, 831, 988, 1319], 0.07, 0.36, 'triangle'),
   flag: [beep(700, 0.04, 0.3, 0, 1000, 'triangle')],
@@ -201,7 +203,7 @@ export const SOUNDS = {
   space: [beep(220, 0.5, 0.3, 0, 1320, 'sine'), beep(1320, 0.4, 0.26, 0.45, 660, 'sine'), beep(990, 0.4, 0.22, 0.7, 1980, 'sine')],
   // ---- The programs
   bell: [beep(2093, 0.45, 0.26, 0, undefined, 'sine')],
-  rub: [beep(420, 0.022, 0.2, 0, 300, 'triangle')],
+  rub: [beep(560, 0.022, 0.3, 0, 400, 'triangle')],
   scrub: [hiss(0.09, 0.4), hiss(0.07, 0.3, 0.1)],
   pour: [beep(260, 0.32, 0.32, 0, 780, 'sine'), hiss(0.18, 0.22, 0.05)],
   sweep: [hiss(0.4, 0.45), beep(900, 0.35, 0.2, 0, 200, 'sine')],

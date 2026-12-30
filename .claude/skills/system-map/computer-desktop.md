@@ -73,7 +73,10 @@ true of it (Alex, 2026-12-28).
   is harder the more rows it fell (`disc-1` to `disc-6`), a wooden piece taps (`set`) or knocks one off
   (`take`), a card flicks (`card`) and goes up a scale on its way home (`home-1` to `home-13`), and a
   golf ball tocks as hard as it hit (`tock-1` to `tock-3`). `board.ts` plays it as the piece arrives, and
-  a check, a crown or a win a moment after. They had all shared `land`, which is too low for a phone's speaker. Tetris keeps it.
+  a check, a crown or a win a moment after. They had all shared `land`, Tetris's thud.
+- **Nothing only low**: a phone's speaker hardly plays what is under 400, so a low sound has a higher
+  one on top (Alex, 2026-12-30). Below -30 dB on a phone in `computer-loudness.mjs` is too faint, but for the
+  invaders' feet (`left`, `right`), which never stop.
 
 ## 2. Adding a program
 
