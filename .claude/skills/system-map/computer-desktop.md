@@ -67,8 +67,13 @@ true of it (Alex, 2026-12-28).
   Each game has a tune as it starts (`goSnake`…), each world of golf and Frogger one
   (`TUNES`), and each opponent a voice (`voices.ts`), at the start and when
   tapped. `levels.ended` says whether a game ends in `over` or, past an earlier
-  best, `best`. Nobody can hear them in the cloud: work out how loud a new one
-  is beside the old ones, and ask Alex.
+  best, `best`. Nobody can hear them in the cloud: `computer-loudness.mjs` says how
+  loud a new one is beside the old ones, on a phone too; then ask Alex.
+- **What is put down sounds of what it is made of, as it lands** (Alex, 2026-12-30): a disc's clack
+  is harder the more rows it fell (`disc-1` to `disc-6`), a wooden piece taps (`set`) or knocks one off
+  (`take`), a card flicks (`card`) and goes up a scale on its way home (`home-1` to `home-13`), and a
+  golf ball tocks as hard as it hit (`tock-1` to `tock-3`). `board.ts` plays it as the piece arrives, and
+  a check, a crown or a win a moment after. They had all shared `land`, which is too low for a phone's speaker. Tetris keeps it.
 
 ## 2. Adding a program
 

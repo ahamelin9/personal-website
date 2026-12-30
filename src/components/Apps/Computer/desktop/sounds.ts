@@ -15,6 +15,27 @@ const SCALE: Record<Ink, number> = {
 };
 const inks = Object.fromEntries(Object.entries(SCALE).map(([ink, pitch]) => [`ink-${ink}`, [beep(pitch, 0.13, 0.3, 0, undefined, 'triangle')]])) as Record<`ink-${Ink}`, Note[]>;
 
+// ---- What is put down sounds of what it is made of (Alex, 2026-12-30), and of how hard it lands. Never low
+// alone, as `land` is: a phone's speaker hardly plays what is under 200
+const each = <N extends string, K extends number>(name: N, of: readonly K[], notes: (n: number) => Note[]) =>
+  Object.fromEntries(of.map(n => [`${name}-${n}`, notes(n)])) as Record<`${N}-${K}`, Note[]>;
+const ROWS = [1, 2, 3, 4, 5, 6] as const, KNOCKS = [1, 2, 3] as const, RANKS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
+/** Plastic on plastic, after a fall of so many rows, and then its rattle */
+const discs = each('disc', ROWS, n => {
+  const clack = (loud: number, at: number) => [beep(760 - n * 45, 0.024, loud, at, 380 - n * 20, 'triangle'), hiss(0.016, loud * 0.6, at)];
+  return [...clack(0.3 + n * 0.05, 0), ...clack(0.14 + n * 0.02, 0.07), ...(n > 2 ? clack(0.05 + n * 0.015, 0.115) : [])];
+});
+/** A golf ball off a wall */
+const tocks = each('tock', KNOCKS, n => [beep(560 + n * 60, 0.03, 0.1 + n * 0.13, 0, 330 + n * 30, 'triangle')]);
+/** A card home: up a scale from the ace to the king */
+const STEPS = [0, 2, 4, 5, 7, 9, 11];
+const homes = each('home', RANKS, n => [hiss(0.025, 0.22), beep(523 * 2 ** ((STEPS[(n - 1) % 7] + 12 * Math.floor((n - 1) / 7)) / 12), 0.1, 0.32, 0.015, undefined, 'triangle')]);
+const nearest = <K extends number>(of: readonly K[], n: number) => of[Math.min(of.length, Math.max(1, n)) - 1];
+export const discSound = (rows: number) => `disc-${nearest(ROWS, rows)}` as const;
+/** `part`: how hard, up to 1 */
+export const tockSound = (part: number) => `tock-${nearest(KNOCKS, Math.ceil(part * KNOCKS.length))}` as const;
+export const homeSound = (rank: number) => `home-${nearest(RANKS, rank)}` as const;
+
 export const SOUNDS = {
   // Starting up: a soft chord that opens out from the bottom
   chime: [147, 220, 294, 440, 587].map((p, i) => beep(p, 2 - i * 0.12, 0.42, i * 0.05, undefined, i % 2 ? 'triangle' : 'sine')),
@@ -40,6 +61,10 @@ export const SOUNDS = {
   // Tetris
   turn: [beep(480, 0.03, 0.25)],
   land: [beep(130, 0.08, 0.6, 0, 60, 'triangle')],
+  // A wooden piece put down, one that knocks another off, and a card
+  set: [beep(500, 0.035, 0.5, 0, 270, 'triangle'), hiss(0.012, 0.28)],
+  take: [beep(690, 0.028, 0.5, 0, 340, 'triangle'), hiss(0.018, 0.4), beep(400, 0.045, 0.42, 0.06, 210, 'triangle')],
+  card: [hiss(0.032, 0.34), beep(300, 0.03, 0.24, 0.022, 200, 'triangle')],
   row: tune([523, 659, 784], 0.07, 0.45),
   four: tune([523, 659, 784, 1047, 784, 1047], 0.07, 0.5),
   // Word Processor: a key, a guess that won't do, and each letter as it turns over
@@ -181,6 +206,9 @@ export const SOUNDS = {
   pour: [beep(260, 0.32, 0.32, 0, 780, 'sine'), hiss(0.18, 0.22, 0.05)],
   sweep: [hiss(0.4, 0.45), beep(900, 0.35, 0.2, 0, 200, 'sine')],
   ...inks,
+  ...discs,
+  ...tocks,
+  ...homes,
   ...VOICES
 } as const satisfies Record<string, Note[]>;
 export type SoundName = keyof typeof SOUNDS;

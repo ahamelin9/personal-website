@@ -131,9 +131,11 @@ unit tests' work.
   page itself note a thing as it happens, and wait for the note. The loading screen's trick
   was over before it was looked for.
 - **To look at a page while it loads, hold it there**: `await t.hold('Computer/scene.ts')` keeps a file
-  back until you call what it gives you. The trick's sound was lost one time in four with several
-  checks at once, because building the room froze the page. **Prove such a fix by running six copies at once**: two
-  explanations that sounded right failed that (2026-12-30).
+  back until you call what it gives you.
+- **Before believing why a check fails now and then, force it**: make that very thing happen (a file held
+  back, a page kept busy for 0.8 s), and see the old check fail and the new one pass. The loading
+  screen's trick was silent one run in some because a sound allowed over 0.6 s late is dropped. Running
+  six copies at once passed two fixes that were wrong (2026-12-30).
 - **Waiting longer for something costs nothing when it comes**, so be generous. Computer's clock
   moves a twentieth of a second a picture at most: where 3D is drawn slowly, as on GitHub, all that
   moves takes several times as long, and `waitFor` waits four times as long there (`PATIENCE`).

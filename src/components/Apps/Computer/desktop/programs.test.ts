@@ -13,6 +13,7 @@ import { createDisk, GONE, type Disk, type Host } from './program';
 import { packDisk, unpackDisk } from './save';
 import { createSkiing } from './skiing';
 import { applesAt, createSnake, FIELD, isWall, moveSnake, newSnake, paceOf, pointsFor, SNAKE_LEVELS, turnSnake } from './snake';
+import { homeSound, SOUNDS } from './sounds';
 import { bestPlace, canMove, cardsAt, cardTop, clockText, createSolitaire, draw, finish, isEasy, isWon, lay, move, readGame, shuffle, wonText, type Place, type Table } from './solitaire';
 import { createSwipes } from './swipe';
 import { COLOURS, countOf, createTetris, keep, levelOf, newTetris, rowsToGo, shift, slam, squares, stepTetris, turn, WELL, type TetrisGame } from './tetris';
@@ -606,6 +607,17 @@ describe('Solitaire', () => {
     expect(cardTop(longest, 1) - cardTop(longest, 0)).toBeGreaterThanOrEqual(7);
     expect(3 + widestName()).toBeLessThan(CARD.w - 10);
     expect([suitOf(51), rankOf(51), cardsAt(empty(), { at: 'home', suit: 0 })]).toEqual([3, 13, []]);
+  });
+  it('goes up a note for each card of a suit that goes home', () => {
+    const names = Array.from({ length: 13 }, (_, i) => homeSound(i + 1)), pitches = names.map(name => SOUNDS[name].find(n => n.wave !== 'noise')!.from);
+    expect(new Set(names).size).toBe(13);
+    expect(pitches).toEqual([...pitches].sort((a, b) => a - b));
+    const disk = createDisk(), heard: string[] = [];
+    // All home but the last two of a suit: it plays itself out
+    disk.solitaire = { order: Array.from({ length: 52 }, (_, i) => i), table: { pack: [], waste: [], homes: [13, 13, 13, 10], columns: [[49], [50], [51], [], [], [], []].map(up => ({ down: [], up })) } };
+    const game = createSolitaire({ disk, held: new Set<string>(), play: name => heard.push(name), finger: false, pick: () => {} });
+    for (let i = 0; i < 40; i++) game.step!(0.05);
+    expect(heard.filter(name => name.startsWith('home'))).toEqual(['home-11', 'home-12', 'home-13']);
   });
   it('turns the pack with a tap, and Undo turns it back', () => {
     const heard: string[] = [];

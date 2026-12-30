@@ -1223,8 +1223,8 @@ const phone = async () => {
     await t.waitFor(`[...document.querySelectorAll('.computer-message button')].some(b => b.textContent === 'Reload Page')`, 'Reload Page', 10000);
     t.check('…and offers to reload the page the second time', true);
     await t.s('Network.setBlockedURLs', { urls: [] });
-    // The room waits until the trick is over. Building it can hold a busy page up for longer than the 0.6 s a sound may be
-    // late (`catchUp`, speaker.ts), and by then the loading screen has gone, so there is no second go
+    // The room waits until the trick has been heard. A sound the browser is more than 0.6 s in allowing is dropped (`catchUp`,
+    // speaker.ts), as late is worse than none: on a busy computer that can happen to the first, and with the room built there is no second go
     const letIn = await t.hold('Computer/scene.ts');
     await media(t, { moving: true });
     // Looked at in the same breath as the press, before it can have loaded
@@ -1259,8 +1259,15 @@ const phone = async () => {
     await sleep(80);
     const poked = { before, ...(await t.ev('window.tricks')) };
     t.check('poked, they do a trick, one at a time', !poked.before && poked.once > 6 && poked.parts === poked.once, JSON.stringify(poked));
-    await t.waitFor('window.notes > 1', 'the trick’s sound', 5000).catch(() => {});
-    t.check('…and it makes a sound', (await t.ev('window.notes')) > 1, String(await t.ev('window.notes')));
+    let pokes = 1;
+    const heard = () => t.waitFor('window.notes > 1', 'the trick’s sound', 1500).then(() => true, () => false);
+    while (!(await heard()) && pokes < 3) {
+      // A poke in the middle of a trick does nothing
+      await t.waitFor(`!document.querySelector('.computer-opening-who').getAnimations({ subtree: true }).some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)`, 'the end of the trick', 15000);
+      for (const type of ['mousePressed', 'mouseReleased']) await t.s('Input.dispatchMouseEvent', { type, ...middle, button: 'left', clickCount: 1 });
+      pokes++;
+    }
+    t.check('…and it makes a sound', (await t.ev('window.notes')) > 1, `${await t.ev('window.notes')} notes, ${pokes} pokes`);
     letIn();
     await h.ready();
     const up = await t.ev('performance.now() - window.pressed');

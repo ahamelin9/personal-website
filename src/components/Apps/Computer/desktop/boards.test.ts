@@ -174,7 +174,7 @@ describe('a game on a board', () => {
     return said;
   };
   const make = (create: (host: Host) => Program, disk: Disk = createDisk(), finger = false) => {
-    const program = create({ disk, held: new Set(), play: () => {}, finger, pick: () => {} });
+    const heard: string[] = [], program = create({ disk, held: new Set(), play: name => heard.push(name), finger, pick: () => {} });
     const click = (x: number, y: number) => {
       program.pointer!('down', x, y, false);
       program.pointer!('up', x, y, false);
@@ -185,7 +185,7 @@ describe('a game on a board', () => {
       const i = turned ? 63 - at(name) : at(name);
       return [2 + (i % 8) * 24 + 12, 2 + (i >> 3) * 24 + 12] as const;
     };
-    return { program, disk, click, wait, square, said: () => reader(program) };
+    return { program, disk, heard, click, wait, square, said: () => reader(program) };
   };
 
   it('asks who is playing, and answers the player\'s move', () => {
@@ -205,6 +205,55 @@ describe('a game on a board', () => {
     // Undo takes back both
     program.key!('u');
     expect(disk.boards.chess).toBeUndefined();
+  });
+  it('sounds of a disc as it lands, harder the further it fell, and only then of a win', () => {
+    const { program, heard, click } = make(createConnect);
+    program.key!('2');
+    const drop = (column: number) => {
+      heard.length = 0;
+      click(2 + column * 28 + 14, 60);
+      const before = heard.length;
+      let falls = 0;
+      while (!heard.length && falls < 1) {
+        program.step!(0.01);
+        falls += 0.01;
+      }
+      return { before, falls, lands: heard[0] };
+    };
+    const first = drop(0), second = drop(0);
+    expect([first.before, first.lands, second.lands]).toEqual([0, 'disc-6', 'disc-5']);
+    expect(first.falls).toBeGreaterThan(second.falls);
+    for (const column of [1, 1, 2, 2]) drop(column);
+    expect(drop(3).lands).toBe('disc-6');
+    expect(heard).toEqual(['disc-6']);
+    for (let i = 0; i < 30; i++) program.step!(0.01);
+    expect(heard).toEqual(['disc-6', 'four']);
+  });
+  it('taps as a piece is put down, by hand or not, and knocks for one that is taken', () => {
+    const { program, heard, click, wait, square } = make(createChess), { program: other, ...draughts } = make(createCheckers);
+    program.key!('2');
+    const move = (from: string, to: string, turned: boolean) => {
+      heard.length = 0;
+      click(...square(from, turned));
+      click(...square(to, turned));
+      const early = heard.length;
+      wait(2);
+      return [early, ...heard];
+    };
+    expect(move('e2', 'e4', false)).toEqual([1, 'lift', 'set']);
+    expect(move('d7', 'd5', true)).toEqual([1, 'lift', 'set']);
+    expect(move('e4', 'd5', false)).toEqual([1, 'lift', 'take']);
+    heard.length = 0;
+    program.pointer!('down', ...square('d8', true), false);
+    program.pointer!('move', ...square('d5', true), false);
+    program.pointer!('up', ...square('d5', true), false);
+    program.step!(0.01);
+    expect(heard).toEqual(['lift', 'take']);
+    other.key!('2');
+    draughts.click(...draughts.square('c3'));
+    draughts.click(...draughts.square('d4'));
+    draughts.wait(0.5);
+    expect(draughts.heard.at(-1)).toBe('set');
   });
   it('moves a piece by dragging it, and puts it back if it can\'t go there', () => {
     const { program, disk, square } = make(createChess);

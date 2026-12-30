@@ -4,6 +4,7 @@
 import { CARD, cardDots, isRed, rankOf, suitOf, suitSprite } from './cards';
 import { INKS, type Pen } from './pen';
 import type { Host, Program } from './program';
+import { homeSound } from './sounds';
 
 export interface Column { down: number[]; up: number[] }
 export interface Table {
@@ -231,7 +232,7 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
     play('turn');
   };
   const put = (from: Place, to: Place | undefined) => {
-    if (to && change(t => move(t, from, to))) play(to.at === 'home' ? 'bite' : 'land');
+    if (to && change(t => move(t, from, to))) play(to.at === 'home' ? homeSound(table.homes[to.suit]) : 'card');
   };
 
   const stamp = (dots: Uint8Array, x: number, y: number) => {
@@ -349,7 +350,8 @@ export const createSolitaire = ({ disk, play, finger }: Host): Program => {
       if (state !== 'finishing') return 'rest';
       if ((wait -= dt) > 0) return 'busy';
       wait = 0.07;
-      if (finish(table) === 'home') play('bite');
+      const { homes } = copy(table);
+      if (finish(table) === 'home') play(homeSound(table.homes.find((n, suit) => n > homes[suit])!));
       if (isWon(table)) win();
       return 'changed';
     },

@@ -11,7 +11,7 @@ import { textWidth } from './font';
 import { CASTS } from './cast';
 import { createLevels } from './levels';
 import { marches, PARADE } from './opponents';
-import { SOUNDS, type SoundName } from './sounds';
+import { SOUNDS, tockSound, type SoundName } from './sounds';
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -219,6 +219,20 @@ describe('Mini Golf', () => {
     for (let i = 0; i < 1500 && game.state === 'rolling'; i++) met.push(stepGolf(game, STEP) ?? '');
     return { game, met };
   };
+  it('knocks on a wall as hard as it was hit, square on more than along it', () => {
+    const [x, y] = holeOf(1).tee, knock = (vx: number, vy: number) => {
+      const game = newGolf(1);
+      hit(game, -10, 0);
+      Object.assign(game.ball, { x, y, vx, vy });
+      for (let i = 0; i < 1500 && game.state === 'rolling'; i++) if (stepGolf(game, STEP) === 'wall') return game.knock;
+      return 0;
+    };
+    const straight = knock(0, 300), soft = knock(0, 150), slanted = knock(280, 107);
+    expect(soft).toBeGreaterThan(0);
+    expect(straight).toBeGreaterThan(soft);
+    expect(straight).toBeGreaterThan(slanted);
+    expect([tockSound(straight), tockSound(0.02)]).toEqual(['tock-3', 'tock-1']);
+  });
   const holeNamed = (name: string) => HOLES.findIndex(hole => hole.name === name) + 1;
   it('has seven worlds of nine, and each says what it is', () => {
     expect(WORLDS.map(world => world.holes.length)).toEqual([9, 9, 9, 9, 9, 9, 9]);

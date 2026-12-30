@@ -9,6 +9,7 @@ import { drawParade, marches, PARADE } from './opponents';
 import { INKS, type Ink, type Pen } from './pen';
 import { DONE, isGivenUp, type Host, type Program } from './program';
 import { disc, line } from './shapes';
+import { tockSound } from './sounds';
 import { SMALL } from './worldlist';
 import { createWorlds } from './worlds';
 
@@ -54,6 +55,8 @@ export interface GolfGame {
   lain: number;
   held: number;
   thrown: number;
+  /** How hard it just met a wall, up to 1, for the sound */
+  knock: number;
   /** Two players: whose turn it is, and the strokes each took at every hole so far */
   match?: { turn: 0 | 1; cards: [number[], number[]] };
 }
@@ -61,7 +64,7 @@ export interface GolfGame {
 export const MOST = 9;
 const enter = (level: number) => {
   const [x, y] = holeOf(level).tee;
-  return { ball: { x, y, vx: 0, vy: 0 }, from: { x, y }, time: 0, strokes: 0, level, state: 'still' as const, wet: 0, rolled: 0, calm: 0, through: false, sent: false, ghosts: [...(holeOf(level).ghosts ?? [])], hunter: undefined, lain: 0, held: 0, thrown: 0 };
+  return { ball: { x, y, vx: 0, vy: 0 }, from: { x, y }, time: 0, strokes: 0, level, state: 'still' as const, wet: 0, rolled: 0, calm: 0, through: false, sent: false, ghosts: [...(holeOf(level).ghosts ?? [])], hunter: undefined, lain: 0, held: 0, thrown: 0, knock: 0 };
 };
 export const newGolf = (level = 1): GolfGame => ({ ...enter(level), over: 0, score: 0 });
 /** Two players, from the first hole of a world. Each plays a hole to its end, then the other does; they take it in turns to go first, as the second has seen the way */
@@ -119,21 +122,21 @@ const sails = ({ x, y, long, every }: NonNullable<Hole['mills']>[number], time: 
   return [[x - dx, y - dy], [x + dx, y + dy]];
 };
 
-/** Pushes the ball out along (nx, ny) by so much, and turns it back from what may be moving itself. True if it struck it */
+/** Pushes the ball out along (nx, ny) by so much, and turns it back from what may be moving itself. How fast it struck it, or 0 */
 const turnBack = (ball: GolfGame['ball'], nx: number, ny: number, by: number, vx = 0, vy = 0) => {
   const into = (ball.vx - vx) * nx + (ball.vy - vy) * ny;
   ball.x += nx * by;
   ball.y += ny * by;
-  if (into >= 0) return false;
+  if (into >= 0) return 0;
   ball.vx -= 1.82 * into * nx;
   ball.vy -= 1.82 * into * ny;
-  return into < -25;
+  return into < -25 ? -into : 0;
 };
 /** Off a wall, or a sail that goes round (x, y) so fast */
 const bounce = (ball: GolfGame['ball'], [ax, ay]: Spot, [bx, by]: Spot, round?: { x: number; y: number; every: number }) => {
   const ex = bx - ax, ey = by - ay, part = Math.min(1, Math.max(0, ((ball.x - ax) * ex + (ball.y - ay) * ey) / (ex * ex + ey * ey)));
   const px = ax + ex * part, py = ay + ey * part, dx = ball.x - px, dy = ball.y - py, far = Math.hypot(dx, dy);
-  if (far >= BALL || !far) return false;
+  if (far >= BALL || !far) return 0;
   const fast = round ? (Math.PI * 2) / round.every : 0;
   return turnBack(ball, dx / far, dy / far, BALL - far, round && -(py - round.y) * fast, round && (px - round.x) * fast);
 };
@@ -199,6 +202,12 @@ const roll = (game: GolfGame, dt: number): Met | undefined => {
   game.wet = Math.max(0, game.wet - dt);
   const { ball } = game, hole = holeOf(game.level), world = WORLDS[worldAt(game.level)];
   let met: Met | undefined;
+  const struck = (fast: number) => {
+    if (!fast) return;
+    met = 'wall';
+    game.knock = Math.max(game.knock, fast / HARD);
+  };
+  game.knock = 0;
   if (game.state === 'in' || game.state === 'over') return undefined;
   if (hole.ghosts) met = haunt(game, hole, dt);
   const tides = (hole.tides ?? []).map(tide => slid(tide, game.time)), isWet = (x: number, y: number) => tides.some(t => isIn(t, x, y));
@@ -247,12 +256,12 @@ const roll = (game: GolfGame, dt: number): Met | undefined => {
       ball.y += ball.vy * h;
     }
     // What moves can push a ball lying still
-    for (const corners of walls) for (let i = 0; i < corners.length; i++) if (bounce(ball, corners[i], corners[(i + 1) % corners.length])) met = 'wall';
-    for (const { mill, ends: [a, b] } of turning) if (bounce(ball, a, b, mill)) met = 'wall';
+    for (const corners of walls) for (let i = 0; i < corners.length; i++) struck(bounce(ball, corners[i], corners[(i + 1) % corners.length]));
+    for (const { mill, ends: [a, b] } of turning) struck(bounce(ball, a, b, mill));
     for (const { x, y, r, hole: swallows } of hole.planets ?? []) {
       const dx = ball.x - x, dy = ball.y - y, far = Math.hypot(dx, dy) || 1;
       if (swallows && far < r) return lose();
-      if (!swallows && far < r + BALL && turnBack(ball, dx / far, dy / far, r + BALL - far)) met = 'wall';
+      if (!swallows && far < r + BALL) struck(turnBack(ball, dx / far, dy / far, r + BALL - far));
     }
     if (game.state !== 'rolling') {
       if (Math.hypot(ball.vx, ball.vy) > 4) {
@@ -624,7 +633,7 @@ export const createGolf = ({ disk, play, finger, pick }: Host): Program => {
       if (game.state === 'over' || game.state === 'in' || (game.state === 'still' && !moves && !game.wet)) return followed ? 'changed' : 'rest';
       const met = stepGolf(game, dt);
       if (met === 'water') play('splash');
-      else if (met === 'wall') play('land');
+      else if (met === 'wall') play(tockSound(game.knock));
       else if (met === 'button') play('boing');
       else if (met === 'portal') play('warp');
       else if (met === 'pad') play('launch');

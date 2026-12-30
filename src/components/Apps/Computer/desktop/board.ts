@@ -10,6 +10,7 @@ import { createOpening, createTalker, drawCharacter, drawNext, drawParade, march
 import type { Ink, Pen } from './pen';
 import type { BoardGame, Host, KeptBoard, Program } from './program';
 import { disc } from './shapes';
+import { discSound, type SoundName } from './sounds';
 import { BEST, think, type Ended, type Rules, type Skill } from './think';
 
 /** What one of them looks like, and how a move is made on it */
@@ -50,6 +51,8 @@ interface Going<S, M> { two: boolean; level: number; past: S[]; made: M[] }
 const EDGE = 2, PANEL = 64;
 /** Seconds: a piece's slide, how long the computer seems to think at least, and a look at a move before the board turns round */
 const SLIDE = 0.16, PAUSE = 0.55, LOOK = 0.55;
+/** A disc falls faster and faster: seconds for one row, and by the square root for more. And how long after a piece lands its tune begins */
+const FALL = 0.13, AFTER = 0.2;
 /** How long it may think before the page has its turn again, in milliseconds */
 const SLICE = 7;
 /** How many pieces each side has taken: what the other began with and hasn't now */
@@ -89,7 +92,9 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
   let picked: number | undefined, drag: { x: number; y: number; moved: boolean } | undefined;
   /** Moves alike but for what the pawn becomes: the player chooses */
   let choosing: M[] | undefined;
-  let slide: { move: M; time: number } | undefined, sinceMove = 0;
+  /** On its way: `long`, in seconds, what is heard as it lands, and what comes of it after */
+  let slide: { move: M; time: number; long: number; lands: SoundName; then?: SoundName } | undefined, sinceMove = 0;
+  let next: { sound: SoundName; wait: number } | undefined;
   let thinking: Generator<void, M> | undefined, answer: M | undefined;
   /** The board turns round for the second player, unless they would rather it didn't */
   let turns = true, turned = false;
@@ -133,7 +138,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
   };
   const begin = (two: boolean, level: number) => {
     going = { two, level, past: [rules.start()], made: [] };
-    slide = undefined;
+    slide = next = undefined;
     turned = false;
     takeStock();
     greet();
@@ -159,27 +164,28 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
   };
   const leave = () => {
     going = over = undefined;
-    slide = undefined;
+    slide = next = undefined;
     levels.begin();
   };
   const make = (move: M) => {
     const s = now(), taking = rules.takes(s, move) > 0, from = look.from(move);
     going!.made.push(move);
     going!.past.push(rules.play(s, move));
+    const rows = Math.floor(look.to(move) / across) + 1, long = from === undefined ? FALL * Math.sqrt(rows) : SLIDE;
     // One that was dragged is there already
-    slide = { move, time: drag?.moved ? SLIDE : 0 };
+    const moving: NonNullable<typeof slide> = slide = { move, time: from !== undefined && drag?.moved ? long : 0, long, lands: from === undefined ? discSound(rows) : taking ? 'take' : 'set' };
     sinceMove = 0;
     takeStock();
     store();
     if (!over) {
       // One that reaches the far side is something else there
       const crowned = from !== undefined && look.pieces(s)[from] !== look.pieces(now())[look.to(move)];
-      play(look.marks?.(now()).length ? 'check' : crowned ? 'crown' : taking ? 'bite' : 'land');
+      moving.then = look.marks?.(now()).length ? 'check' : crowned ? 'crown' : undefined;
       return;
     }
     const lost = !going!.two && over.winner === 1;
     // A tie has its parade, and that its tune
-    if (over.winner !== undefined) play(lost ? 'over' : 'four');
+    if (over.winner !== undefined) moving.then = lost ? 'over' : 'four';
     if (going!.two && over.winner !== undefined) won[over.winner]++;
     if (going!.two || over.winner !== 0) return;
     levels.won();
@@ -194,6 +200,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       going.made.pop();
       going.past.pop();
     } while (going.made.length && (mid() || (!going.two && rules.turn(now()) === 1)));
+    next = undefined;
     takeStock();
     store();
     turned = turnedNow();
@@ -421,8 +428,16 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
       if (!going || (hops && !slide)) return hops ? 'changed' : 'rest';
       if (slide) {
         slide.time += dt;
-        if (slide.time < SLIDE) return 'changed';
+        if (slide.time < slide.long) return 'changed';
+        play(slide.lands);
+        next = slide.then && { sound: slide.then, wait: AFTER };
         slide = undefined;
+        return 'changed';
+      }
+      if (next) {
+        if ((next.wait -= dt) > 0) return 'busy';
+        play(next.sound);
+        next = undefined;
         return 'changed';
       }
       sinceMove += dt;
@@ -471,7 +486,7 @@ export const createBoard = <S, M>({ disk, play, finger, pick }: Host, look: Look
         look.piece(pen, pieces[i], x + cell / 2, y + cell / 2);
       }
       if (slide && moving !== undefined) {
-        const to = seat(moving), first = look.from(slide.move), part = Math.min(1, slide.time / SLIDE);
+        const to = seat(moving), first = look.from(slide.move), part = Math.min(1, slide.time / slide.long);
         // One that is dropped speeds up as it falls
         const from = first === undefined ? { x: to.x, y: -cell } : seat(first), gone = first === undefined ? part * part : part;
         look.piece(pen, pieces[moving], Math.round(from.x + (to.x - from.x) * gone) + cell / 2, Math.round(from.y + (to.y - from.y) * gone) + cell / 2);
