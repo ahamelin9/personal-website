@@ -68,7 +68,7 @@ In `src/components/Apps/Computer/`:
 | File | Holds |
 |---|---|
 | `Computer.tsx`, `Computer.css` | The light part: the toolbar, loading, the messages, when to run. It gets the WebGL2 context itself, so a browser without 3D never downloads three |
-| `Opening.tsx`, `Opening.css` | What shows while that loads and the room is built: a small computer drawing the room, and a random one of the games' characters (`cast.ts`) dancing on the progress bar. Section 3, **Loading** |
+| `Opening.tsx`, `Opening.css`, `antics.ts` | What shows while that loads and the room is built: a small computer drawing the room, and one of the games' characters (`cast.ts`) on the progress bar, each up to something of their own. Section 3, **Loading** |
 | `scene.ts` | Camera, lamps, the drawing loop, the picture on the screen, and what each control does. Loaded with `import()` |
 | `studio.ts` | The lights, by day and by night, and what every shiny surface reflects |
 | `room.ts`, `house.ts`, `plants.ts`, `piano.ts`, `music.ts`, `roomArt.ts`, `pieces.ts`, `score.ts`, `abc.ts`, `folkTunes.ts`, `TuneSearch.tsx`, `grand.ts`, `SheetMusic.tsx`, `outside.ts`, `clay.ts`, `passers.ts`, `season.ts` | The room, and outside it ([`computer-room.md`](computer-room.md)) |
@@ -92,15 +92,24 @@ In `src/components/Apps/Computer/`:
 
 - **Units are key widths** (19 mm), and the desk's top is y = 0. The sizes follow
   the real things, from photos.
-- **Loading.** The download is only the first visit's wait; building the room
-  holds the page up on every one. So `Opening.css` moves things with
-  `transform` and `opacity` alone, and whoever is on the bar, the bar and the
-  drawing have no delay and no `steps()`: Safari hands an animation over to
-  run by itself only without them (from memory, not tried on a phone). `painted()`
-  in `Computer.tsx` lets it be drawn before the building starts, and the room's
-  first picture before it opens. It fades in after a quarter of a second, so a quick
-  load hardly shows it, and it never makes anyone wait. The bar is a guess:
-  nothing says how far along it is.
+- **Loading.** `Opening.tsx` is up for five seconds, or for as long as it takes
+  (`MOVIE`; Alex, 2026-12-30: to be watched, and so that nothing stutters once
+  inside). Not for reduced motion, which has nothing to watch. Behind it:
+  - `warm()` in `scene.ts` makes the graphics card's programs beside the page,
+    then draws one picture with everything in it, so that the piano, and on a
+    phone the short keyboard, cost nothing the first time. It took what was
+    left to make on going over to the piano or sitting down to no programs.
+  - The room is not drawn again until it is over (`setRunning` waits for
+    `ready`).
+  - Building holds the page up at times, so what moves uses `transform` and
+    `opacity` alone, and in the bar, the drawing and whoever is there, no delay
+    and no `steps()`: Safari runs an animation by itself only without them (from
+    memory, not tried on a phone).
+  - Everyone's arrival, routine, props and trick are in `antics.ts`, as places
+    in dots. All twenty have a turn before anyone comes round again
+    (`computer-opening-v1` in `localStorage`). A trick is written from where
+    things are at rest: the routine gives way to it.
+  - The bar is a guess: nothing says how far along it is.
 - **Drawing.** `wake()` asks for one frame; `tick` asks for another only
   while something still has to move, and draws only if something changed. The
   weather outside always moves, so with a window in view it draws 24 times a

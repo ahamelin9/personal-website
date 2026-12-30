@@ -1081,6 +1081,7 @@ const phone = async () => {
     await media(t, { moving: true });
     // Looked at in the same breath as the press, before it can have loaded
     const opening = await t.ev(`new Promise(done => {
+      window.pressed = performance.now();
       [...document.querySelectorAll('.computer-message button')].find(b => b.textContent === 'Try Again').click();
       requestAnimationFrame(() => requestAnimationFrame(() => {
         const at = s => document.querySelector('.computer-opening ' + s), moves = document.getAnimations().filter(a => a.effect.target.closest?.('.computer-opening-picture, .computer-opening-stage'));
@@ -1093,7 +1094,17 @@ const phone = async () => {
     })`);
     t.check('while it loads, somebody is on the progress bar and it all fits', opening.who && opening.fits, JSON.stringify(opening));
     t.check('…and what moves there can go on while the page is busy: no delay, no steps, only transform and opacity', opening.moves > 10 && !opening.held.length, JSON.stringify(opening));
+    const poked = await t.ev(`new Promise(done => {
+      const up = document.querySelector('.computer-opening'), tricks = () => document.getAnimations().filter(a => a.effect.target.closest?.('.computer-opening-who') && a.effect.getComputedTiming().iterations === 1 && !a.effect.target.matches('[data-arrives]')).length;
+      const poke = () => up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      const before = tricks();
+      poke();
+      setTimeout(() => { const once = tricks(); poke(); setTimeout(() => done({ before, once, twice: tricks() }), 80); }, 80);
+    })`);
+    t.check('poked, they do a trick, one at a time', !poked.before && poked.once > 6 && poked.twice === poked.once, JSON.stringify(poked));
     await h.ready();
+    const up = await t.ev('performance.now() - window.pressed');
+    t.check('…and it is up for five seconds at the least', up >= 5000, `${Math.round(up)} ms`);
     await media(t);
     t.check('Try Again works once it can load', (await h.still()) && (await isDrawn(t)));
 

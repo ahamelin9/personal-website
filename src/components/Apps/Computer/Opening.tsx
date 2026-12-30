@@ -1,10 +1,11 @@
-// What there is to look at while the 3D part loads and the room is built: a
+// What there is to watch while the 3D part loads and the room is built: a
 // small computer whose screen draws the room, and someone from its games on top
-// of the progress bar (Alex, 2026-12-30). Building the room holds the page up
-// for a moment, so everything moves by `transform` and `opacity` in
-// Opening.css, which the browser goes on with by itself: nothing here is timed
-// by JavaScript.
-import { useState, type CSSProperties, type ReactNode } from 'react';
+// of the progress bar, up to something of their own (antics.ts), who does a
+// trick when poked (Alex, 2026-12-30). Building the room holds the page up at
+// times, so everything moves by `transform` and `opacity`, in Opening.css or
+// handed to the browser once at the start, which it goes on with by itself.
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ANTICS, INKS, type Antic, type Frame, type Rows } from './antics';
 import { CASTS, type Character } from './desktop/cast';
 import type { Ink } from './desktop/pen';
 import { SCREEN_COLOURS, type CaseColourId } from './palette';
@@ -40,15 +41,16 @@ const ROOM: Dab[][] = [
 ];
 
 /** What it says it is doing, each with a small picture that turns up as it does */
-const JOBS: { said: string; rows: readonly string[]; key: Record<string, Ink> }[] = [
-  { said: 'Plugging in the mouse…', key: { k: 'black', w: 'white', t: 'teal' }, rows: ['....k....', '....k....', '..kkkkk..', '.kwwkwwk.', '.kwwkwwk.', '.ktttttk.', '.ktttttk.', '.ktttttk.', '..kkkkk..'] },
-  { said: 'Watering the plants…', key: { k: 'black', g: 'green', l: 'lime', o: 'orange' }, rows: ['.kk...kk.', 'kllk.kggk', 'klllkgggk', '.kllkggk.', '..kkgkk..', '.kkkkkkk.', '.koooook.', '..koook..', '..kkkkk..'] },
-  { said: 'Tuning the piano…', key: { k: 'black', w: 'white' }, rows: ['kkkkkkkkk', 'kwkkwkkwk', 'kwkkwkkwk', 'kwkkwkkwk', 'kwkkwkkwk', 'kwwkwkwwk', 'kwwkwkwwk', 'kwwkwkwwk', 'kkkkkkkkk'] },
-  { said: 'Setting out the chess pieces…', key: { k: 'black', w: 'white' }, rows: ['...kkk...', '..kwwwk..', '..kwwwk..', '...kwk...', '..kwwwk..', '...kwk...', '..kwwwk..', '.kwwwwwk.', '.kkkkkkk.'] }
+const JOBS: { said: string; rows: Rows }[] = [
+  { said: 'Plugging in the mouse…', rows: ['....k....', '....k....', '..kkkkk..', '.kwwkwwk.', '.kwwkwwk.', '.ktttttk.', '.ktttttk.', '.ktttttk.', '..kkkkk..'] },
+  { said: 'Watering the plants…', rows: ['.kk...kk.', 'kllk.kggk', 'klllkgggk', '.kllkggk.', '..kkgkk..', '.kkkkkkk.', '.koooook.', '..koook..', '..kkkkk..'] },
+  { said: 'Tuning the piano…', rows: ['kkkkkkkkk', 'kwkkwkkwk', 'kwkkwkkwk', 'kwkkwkkwk', 'kwkkwkkwk', 'kwwkwkwwk', 'kwwkwkwwk', 'kwwkwkwwk', 'kkkkkkkkk'] },
+  { said: 'Setting out the chess pieces…', rows: ['...kkk...', '..kwwwk..', '..kwwwk..', '...kwk...', '..kwwwk..', '...kwk...', '..kwwwk..', '.kwwwwwk.', '.kkkkkkk.'] },
+  { said: 'Shelving the books…', rows: ['.........', 'kkk..kkk.', 'krkkkkuk.', 'krkgkkuk.', 'kykgkkuk.', 'krkgkkyk.', 'krkgkkuk.', 'krkgkkuk.', 'kkkkkkkk.'] },
+  { said: 'Lighting the lamp…', rows: ['..kkkkk..', '.kyyyyyk.', '.kyywyyk.', 'kyyyyyyyk', 'kkkkkkkkk', '....k....', '....k....', '..kkkkk..', '..kkkkk..'] },
+  { said: 'Finding the floppy disks…', rows: ['kkkkkkkkk', 'kukiiikuk', 'kukikikuk', 'kukiiikuk', 'kuuuuuuuk', 'kuwwwwwuk', 'kuwmmmwuk', 'kuwwwwwuk', 'kkkkkkkkk'] }
 ];
-const CLOCK = { key: { k: 'black', r: 'red', w: 'white' } as Record<string, Ink>, rows: ['.kk...kk.', 'krrkkkrrk', 'kkwwkwwkk', '.kwwkwwk.', '.kwwkkwk.', '.kwwwwwk.', '.kkwwwkk.', '.kkkkkkk.', '.k.....k.'] };
-/** What whoever is on the bar gets up to: Opening.css has each one's moves */
-const ACTS = ['hop', 'sway', 'spin', 'flip', 'shuffle', 'boogie'] as const;
+const HAND: Rows = ['...kk....', '..kwwk...', '..kwwk...', '..kwwkkk.', 'kkkwwkwwk', 'kwkwwwwwk', 'kwwwwwwwk', '.kwwwwwk.', '..kkkkk..'];
 
 const paint = (ink: Fill, colour: CaseColourId) => (ink === 'case' ? `var(--computer-${colour})` : SCREEN_COLOURS[ink]);
 /** Dots as shapes, a square of the page to each */
@@ -56,7 +58,7 @@ const Dots = ({ w, h, children }: { w: number; h: number; children: ReactNode })
   <svg className="computer-opening-dots" style={{ '--w': w, '--h': h } as CSSProperties} viewBox={`0 0 ${w} ${h}`} shapeRendering="crispEdges">{children}</svg>
 );
 const Dabs = ({ dabs, colour = 'teal' }: { dabs: readonly Dab[]; colour?: CaseColourId }) => dabs.map(([ink, x, y, width, height], i) => <rect key={i} {...{ x, y, width, height }} fill={paint(ink, colour)} />);
-const Sprite = ({ rows, inks }: { rows: readonly string[]; inks: Record<string, Ink> }) => (
+const Sprite = ({ rows, inks = INKS }: { rows: Rows; inks?: Record<string, Ink> }) => (
   <Dots w={rows[0].length} h={rows.length}>
     <Dabs dabs={rows.flatMap((row, y) => [...row.matchAll(/([^.])\1*/g)].map((run): Dab => [inks[run[1]], run.index, y, run[0].length, 1]))} />
   </Dots>
@@ -67,17 +69,95 @@ const Wipe = ({ turn, children }: { turn: number; children: ReactNode }) => (
 );
 
 const shuffled = <T,>(list: readonly T[]) => list.map(item => ({ item, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ item }) => item);
-/** Somebody else each time, up to something else, with the jobs in another order: a quick visit sees only the first */
+const SEEN = 'computer-opening-v1', JOBS_SHOWN = 3;
+/** Who has been on the bar since everyone last had a turn */
+const seen = (): string[] => {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(SEEN) ?? '[]');
+    return Array.isArray(list) ? list.filter(name => typeof name === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+/** Nobody comes round again until everyone has been, and the jobs are others too */
 const cast = () => {
-  const everyone: Character[] = Object.values(CASTS).flat(), who = everyone[Math.floor(Math.random() * everyone.length)];
-  return { who, act: ACTS[Math.floor(Math.random() * ACTS.length)], jobs: shuffled([...JOBS, { said: `Waking up the ${who.name}…`, ...CLOCK }]) };
+  const everyone: Character[] = Object.values(CASTS).flat(), been = seen(), left = everyone.filter(one => !been.includes(one.name));
+  const who = shuffled(left.length ? left : everyone.filter(one => one.name !== been.at(-1)))[0], act = ANTICS[who.name];
+  const [first, ...jobs] = shuffled(JOBS).slice(0, JOBS_SHOWN);
+  return { who, act, been: left.length ? [...been, who.name] : [who.name], jobs: [{ said: act.said, rows: act.icon }, first, { said: `Psst… poke the ${who.name}!`, rows: HAND }, ...jobs] };
+};
+
+/** `dot`: how many pixels one is */
+const keyframes = (frames: readonly Frame[], dot: number, even = false): Keyframe[] => frames.map(([offset, x = 0, y = 0, turn = 0, wide = 1, tall = 1, shown = 1]) => ({
+  offset, opacity: shown, transform: `translate(${x * dot}px, ${y * dot}px) rotate(${turn}deg) scale(${wide}, ${tall})`, easing: even ? 'linear' : 'ease-in-out'
+}));
+const REST = 'translate(0px, 0px) rotate(0deg) scale(1, 1)', BURST = 6;
+/** Out in a fan, some further than others, and down */
+const flung = (i: number): Frame[] => {
+  const angle = ((i + 0.5) / BURST) * Math.PI, far = i % 2 ? 30 : 21, x = Math.cos(angle) * far, y = -Math.sin(angle) * far;
+  return [[0, 0, 0, 0, 0.4, 0.4, 0], [0.1, x * 0.2, y * 0.3, 0, 1, 1, 1], [0.5, x * 0.8, y, x * 5], [0.8, x * 1.1, y * 0.6, x * 9, 1, 1, 1], [1, x * 1.2, y * 0.1, x * 11, 0.8, 0.8, 0]];
+};
+const LESS_MOTION = '(prefers-reduced-motion: reduce)';
+
+/** Whoever is on the bar, and what they brought. `pokes`: how many times they have been */
+const Performer = ({ who, act, pokes }: { who: Character; act: Antic; pokes: number }) => {
+  const stage = useRef<HTMLDivElement>(null), trick = useRef<Animation[]>([]);
+  /** What moves all the time is on `data-part`, inside what a trick moves */
+  const find = (name: string) => stage.current!.querySelector<HTMLElement>(name);
+  const size = () => parseFloat(getComputedStyle(stage.current!).getPropertyValue('--computer-dot')) || 2;
+
+  useLayoutEffect(() => {
+    if (window.matchMedia(LESS_MOTION).matches) return;
+    const dot = size(), going = [find('[data-arrives]')!.animate(keyframes(act.arrives.frames, dot, act.arrives.even), act.arrives.ms)];
+    for (const { name, move } of act.parts) {
+      if (move) going.push(find(`[data-part="${name}"]`)!.animate(keyframes(move.frames, dot, move.even), { duration: move.ms, iterations: Infinity, iterationStart: move.from ?? 0 }));
+    }
+    return () => going.forEach(one => one.cancel());
+  }, [act]);
+
+  useEffect(() => {
+    // One at a time: a poke in the middle of a trick is part of the fun, not another trick
+    if (!pokes || trick.current.some(one => one.playState === 'running') || window.matchMedia(LESS_MOTION).matches) return;
+    const dot = size(), { ms, moves } = act.trick;
+    trick.current = [
+      ...Object.entries(moves).map(([name, frames]) => find(name === 'all' ? '[data-all]' : `[data-trick="${name}"]`)!.animate(keyframes(frames, dot), ms)),
+      // What it was doing gives way, from wherever that had got to, and is come back to: a trick is written from where things are at rest
+      ...Object.keys(moves).filter(name => name !== 'all').map(name => find(`[data-part="${name}"]`)!.animate([0.12, 0.88].map(offset => ({ offset, transform: REST })), ms)),
+      ...[...stage.current!.querySelectorAll('[data-flung]')].map((one, i) => one.animate(keyframes(flung(i), dot), { duration: ms * 0.8, easing: 'ease-out' }))
+    ];
+  }, [pokes, act]);
+
+  return (
+    <div ref={stage} className="computer-opening-who">
+      <div data-all>
+        <div data-arrives>
+          {act.parts.map(({ name, art, x, y, window: wide, dips, flip, hidden, about }) => (
+            <div key={name} className="computer-opening-part" data-window={wide && true} data-dips={dips} data-flip={flip} style={{ '--x': x, '--y': y, '--wide': wide } as CSSProperties}>
+              <div data-trick={name} style={{ transformOrigin: about }} data-hidden={hidden}>
+                <div data-part={name} style={{ transformOrigin: about }}>
+                  {art ? <Sprite rows={art} /> : <Sprite rows={who.rows} inks={who.key} />}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {act.trick.burst && Array.from({ length: BURST }, (_, i) => <div key={i} className="computer-opening-flung" data-flung><Sprite rows={act.trick.burst!} /></div>)}
+    </div>
+  );
 };
 
 /** `closing`: the room is ready behind it, and it goes like the picture on an old television */
 const Opening = ({ colour, closing }: { colour: CaseColourId; closing: boolean }) => {
-  const [{ who, act, jobs }] = useState(cast);
+  const [{ who, act, been, jobs }] = useState(cast), [pokes, setPokes] = useState(0);
+  useEffect(() => {
+    try {
+      localStorage.setItem(SEEN, JSON.stringify(been));
+    } catch { /* Then it is anybody's turn */ }
+  }, [been]);
   return (
-    <div className="computer-opening" data-closing={closing || undefined}>
+    // Anywhere will do: they are small, and don't keep still
+    <div className="computer-opening" data-closing={closing || undefined} onPointerDown={() => setPokes(pokes + 1)}>
       <span className="computer-opening-status" role="status">{closing ? '' : 'Loading the computer'}</span>
       <div className="computer-opening-art" aria-hidden="true">
         <div className="computer-opening-machine">
@@ -98,7 +178,7 @@ const Opening = ({ colour, closing }: { colour: CaseColourId; closing: boolean }
         </div>
         <div className="computer-opening-stage">
           <div className="computer-opening-walk">
-            <div className={`computer-opening-who computer-opening-${act}`}><Sprite rows={who.rows} inks={who.key} /></div>
+            <Performer who={who} act={act} pokes={pokes} />
           </div>
           <div className="computer-opening-bar"><div className="computer-opening-fill"><div className="computer-opening-rest" /></div></div>
         </div>
@@ -106,7 +186,7 @@ const Opening = ({ colour, closing }: { colour: CaseColourId; closing: boolean }
           {jobs.map(({ said }, i) => <p key={said} style={{ '--turn': i } as CSSProperties}>{said}</p>)}
         </div>
         <div className="computer-opening-jobs">
-          {jobs.map(({ said, rows, key }, i) => <div key={said} style={{ '--turn': i } as CSSProperties}><Sprite rows={rows} inks={key} /></div>)}
+          {jobs.map(({ said, rows }, i) => <div key={said} style={{ '--turn': i } as CSSProperties}><Sprite rows={rows} /></div>)}
         </div>
       </div>
       <div className="computer-opening-beam" />

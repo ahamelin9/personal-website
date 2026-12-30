@@ -17,8 +17,9 @@ const MUSIC = { upright: 0.4, sideways: 0.37 };
 /** `failed`: scene.ts didn't load. `none`: this browser has no 3D. `lost`: the graphics card took it back */
 type State = 'loading' | 'ready' | 'failed' | 'none' | 'lost';
 
-/** Milliseconds before Opening shows at all, and the time it takes to go (Opening.css) */
-const SHOWS = 300, GOES = 620;
+/** Milliseconds Opening is up for at the least, which the room is got ready in, and the time it takes to go (Opening.css) */
+const MOVIE = 5000, GOES = 1040;
+const sleep = (ms: number) => new Promise<void>(done => { setTimeout(done, ms); });
 /** Once what is on the page now has been drawn: building the room lets nothing else begin. A tab behind another draws nothing, so not for ever */
 const painted = () => new Promise<void>(done => {
   requestAnimationFrame(() => setTimeout(done, 0));
@@ -153,18 +154,22 @@ const Computer: React.FC = () => {
         stage.append(canvas);
         made = createScene(stage, canvas, context, setNow, app => showRef.current(app));
         setScene(made);
-        // Only what was seen has to be seen out
-        const seen = performance.now() - began > SHOWS;
-        // The first picture holds the page up too, so it opens on one that is there
-        await painted();
+        // For the piano: here by the time anyone goes over to it. If it isn't, it is asked for again then
+        import('./SheetMusic').catch(() => {});
+        // Its colour and the time of day come first (the effects below), and then everything that would hold it up later
         await painted();
         if (closed) return;
-        setClosing(seen && !window.matchMedia(LESS_MOTION).matches);
+        await made.warm();
+        // Nothing moves for whoever asks for less of that, so there is nothing to stay for
+        const calm = window.matchMedia(LESS_MOTION).matches;
+        if (!calm) await sleep(MOVIE - (performance.now() - began));
+        if (closed) return;
+        setClosing(!calm);
         setState(was => (was === 'loading' ? 'ready' : was));
       } catch (err) {
         console.warn('Computer: could not start', err);
         canvas.remove();
-        setState('none');
+        setState(was => (was === 'lost' ? was : 'none'));
       }
     };
     void start();
@@ -187,14 +192,15 @@ const Computer: React.FC = () => {
   useEffect(() => scene?.setColour(colour), [scene, colour]);
   useEffect(() => scene?.setMusic(playing && music ? share : 0), [scene, playing, music, share]);
 
-  // Nothing is drawn while the window is minimized (or hidden under the Wii) or the browser tab is
+  // Nothing is drawn while the window is minimized (or hidden under the Wii) or the browser tab is, or behind Opening
+  const ready = state === 'ready';
   useEffect(() => {
-    if (!scene) return;
+    if (!scene || !ready) return;
     const follow = () => scene.setRunning(!minimized && !document.hidden);
     follow();
     document.addEventListener('visibilitychange', follow);
     return () => document.removeEventListener('visibilitychange', follow);
-  }, [scene, minimized]);
+  }, [scene, ready, minimized]);
 
   useEffect(() => {
     if (!scene) return;

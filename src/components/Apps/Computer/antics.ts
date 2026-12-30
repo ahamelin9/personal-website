@@ -1,0 +1,351 @@
+// What everyone gets up to on the progress bar while Computer loads
+// (Opening.tsx): each has a way of arriving, something to do until the room is
+// ready, and a trick for when they are poked (Alex, 2026-12-30). Nobody shares
+// with anybody. Pure: what moves is written here as places in dots, and
+// Opening.tsx turns it into movement.
+import type { Ink } from './desktop/pen';
+
+export type Rows = readonly string[];
+/** When (0 to 1), dots across, dots down, degrees round, how wide, how tall, how much of it shows */
+export type Frame = readonly [at: number, x?: number, y?: number, turn?: number, wide?: number, tall?: number, shown?: number];
+export interface Move {
+  ms: number;
+  frames: readonly Frame[];
+  /** Set off part of the way through, 0 to 1, so that two of a kind don't move as one */
+  from?: number;
+  /** At one speed, for what rolls or flows; anything else speeds up and slows down */
+  even?: boolean;
+}
+export interface Part {
+  /** What a trick calls it. `me` is the character */
+  name: string;
+  /** None for the character */
+  art?: Rows;
+  /** Its top left corner, in dots from that of the character's sixteen by fourteen. The bar is at 14 */
+  x: number;
+  y: number;
+  move?: Move;
+  /** Shows only this many dots of its width, for what flows past */
+  window?: number;
+  /** Hidden below the bar's top, for going under */
+  dips?: boolean;
+  /** Drawn the other way round */
+  flip?: boolean;
+  /** Not seen until a trick shows it */
+  hidden?: boolean;
+  /** What it turns and stretches about, as in CSS: its own middle, unless said */
+  about?: string;
+}
+export interface Antic {
+  /** What the loading screen says of them */
+  said: string;
+  icon: Rows;
+  arrives: Move;
+  parts: readonly Part[];
+  trick: {
+    ms: number;
+    /** By part; `all` is everything at once */
+    moves: Record<string, readonly Frame[]>;
+    /** Six of these fly out of them */
+    burst?: Rows;
+  };
+}
+
+/** One set of letters for everything here */
+export const INKS: Record<string, Ink> = {
+  k: 'black', s: 'slate', i: 'silver', m: 'mist', w: 'white', r: 'red', o: 'orange', y: 'yellow', g: 'green', l: 'lime',
+  t: 'teal', b: 'sky', u: 'blue', p: 'purple', n: 'pink', h: 'brown'
+};
+
+const ball = (ink: string): Rows => ['.kk.', `k${ink}${ink}k`, `k${ink}${ink}k`, '.kk.'];
+const flows = (rows: Rows, times: number): Rows => rows.map(row => row.repeat(times));
+
+export const PROPS = {
+  board: ['krrrrrrrrrrrrrrrrk', '.kkkkkkkkkkkkkkkk.', '..kyk........kyk..', '..kkk........kkk..'],
+  water: flows(['..bbb...', '.bwwwb..', 'bbbbbbbb', 'ubbbubbb'], 5),
+  ring: ['.kkkkkkkkkkkkkkkk.', 'krrwwrrwwrrwwrrwwk', 'krrwwrrwwrrwwrrwwk', '.kkkkkkkkkkkkkkkk.'],
+  yarn: ['..kkk..', '.knnpk.', 'knpnnpk', 'knnpnnk', 'kpnnpnk', '.knpnk.', '..kkk..'],
+  wing: ['...kkkk', '.kkhhhk', 'khhohhk', 'khohhk.', '.khhhk.', '..khk..', '..kkk..'],
+  mirror: ['....k....', '....k....', '..kkkkk..', '.kiwbnik.', 'kwibiwnik', 'kiniwibik', 'kbiwnbiwk', '.kwibnik.', '..kkkkk..'],
+  red: ball('r'), blue: ball('u'), yellow: ball('y'),
+  horse: ['...kk.kk..', '..khhkhhk.', '.kohhhhhk.', 'kohhhkhhhk', 'kohhhhhkhk', '.kohhkkkk.', '.kohhk....', '..kkyk....', '...kyk....', '...kyk....', '...kyk....', '...kkk....'],
+  car: ['....................kk......', '....................kbk.....', 'kkkkk...............kbbk....', 'kppppkkkkkkkkkkkkkkkkkkkkk..', 'kpppppppppppppppppppppppppk.', 'krppppppyyyppppppppppppppyyk', 'kppppppppppppppppppppppppppk', 'kkkkkkkkkkkkkkkkkkkkkkkkkkkk'],
+  wheel: ['.kkk.', 'kiksk', 'kkwkk', 'kskik', '.kkk.'],
+  wand: ['.y...', 'yyy..', '.yh..', '..hh.', '...hh', '....h'],
+  star: ['..y..', '.yyy.', 'yyyyy', '.yyy.', '.y.y.'],
+  puff: ['..iiii...', '.iwwwwii.', 'iwwmwwwwi', 'iwwwwwmwi', 'iwmwwwwwi', '.iiwwwwi.', '...iiii..'],
+  marshmallow: ['......kkkk', 'hhhhhhkwwk', '......kwwk', '......kkkk'],
+  fire: ['..o.o....', 'o.oooo.o.', 'ooyyyooo.', 'oyywyyyoo', 'ooyyyooo.', 'o.oooo.o.', '..o.o....'],
+  surfboard: ['.kkkkkkkkkkkkkkkkkkkkkk.', 'kttttttwwttttttwwttttttk', '.kkkkkkkkkkkkkkkkkkkkkk.'],
+  headphones: ['...pppppppp...', '..pp......pp..', '..p........p..', '..p........p..', '..p........p..', '.kkk......kkk.', 'kyyk......kyyk', 'kyyk......kyyk', '.kkk......kkk.'],
+  note: ['..ppp', '..p.p', '..p.p', 'ppp..', 'ppp..'],
+  bubble: ['.bbb.', 'b.w.b', 'bw..b', 'b...b', '.bbb.'],
+  beachball: ['...kkkk...', '.kkrwwwkk.', '.krrwwwbk.', 'krrrwwbbbk', 'krrrwwbbbk', 'kyyywwgggk', 'kyyywwgggk', '.kyywwwgk.', '.kkywwwkk.', '...kkkk...'],
+  rocket: ['.kkkkkkk..', 'krrkwwwwk.', 'krrkwwuwwk', 'krrkwwwwk.', '.kkkkkkk..'],
+  flame: ['..o.oy', 'o.oyyw', 'ooyyww', 'o.oyyw', '..o.oy'],
+  skis: ['...................kk.', 'kkkkkkkkkkkkkkkkkkkkrk', '.krrrrrrrrrrrrrrrrrrk.'],
+  pole: ['rrr', '.k.', '.k.', '.k.', '.k.', '.k.', '.k.', '.k.', 'kkk', '.k.'],
+  scarf: ['....rr', '.rrwrr', 'rrwr..', 'r.r...'],
+  flake: ['b.b', '.b.', 'b.b'],
+  pads: flows(['...kkkkkkkkkkkkk....', '..kgggglgggglgggk...', '...kkkkkkkkkkkkk....'], 4),
+  fly: ['bb.bb', '.bkb.', '.kkk.'],
+  tongue: ['nnnnnnnnnnnn', '.nnnnnnnnnnn'],
+  pogo: ['rrrrrrrrr', '...iri...', '...rrr...', '...iri...', '...rrr...', '...iri...', '....r....'],
+  dust: ['.iii.', 'iwwwi', 'iwwwi', '.iii.'],
+  streaks: ['iiiiiiiiii....', '..............', '....iiiiiiiiii', '..............', 'iiiiiiiii.....'],
+  shades: ['kkkkkkkkkk', 'kbkkkkkbkk', '.kkk..kkk.'],
+  heart: ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'],
+  confetti: ['rr.yy', 'rr.yy', '.....', 'uu.ll', 'uu.ll'],
+  splash: ['..b..', '.bbb.', 'bbwbb', 'bbbbb', '.bbb.'],
+  spark: ['..o..', '.oyo.', 'oywyo', '.oyo.', '..o..'],
+  tooth: ['wwwww', 'kwwwk', 'kkwkk', '.kwk.', '..k..']
+} as const satisfies Record<string, Rows>;
+const P = PROPS;
+
+const FEET = '50% 100%';
+const me = (y = 0, move?: Move, more: Partial<Part> = {}): Part => ({ name: 'me', x: 0, y, move, about: FEET, ...more });
+/** Rolling, one way round after the other */
+const roll = (ms: number): Move => ({ ms, even: true, frames: [[0], [1, 0, 0, 360]] });
+const flow = (by: number, ms: number): Move => ({ ms, even: true, frames: [[0], [1, -by]] });
+/** Up and away, fading */
+const drift = (x: number, y: number, ms: number, from: number): Move => ({ ms, from, even: true, frames: [[0, 0, 0, 0, 0.4, 0.4, 0], [0.2, x * 0.2, y * 0.2, 0, 1, 1, 1], [0.7, x * 0.7, y * 0.7, 0, 1, 1, 1], [1, x, y, 0, 1, 1, 0]] });
+const waves = (ms: number, y = 11): Part => ({ name: 'water', art: P.water, x: -8, y, window: 32, move: flow(8, ms) });
+
+export const ANTICS: Record<string, Antic> = {
+  Snail: {
+    said: 'Greasing the skateboard…', icon: P.board,
+    arrives: { ms: 1500, frames: [[0, -96], [0.75, 6], [1]] },
+    parts: [
+      me(-4, { ms: 1400, frames: [[0, 0, 0, -5], [0.5, 1, 0, 6], [1, 0, 0, -5]] }),
+      { name: 'board', art: P.board, x: -1, y: 10, move: { ms: 700, frames: [[0], [0.5, 1], [1]] } }
+    ],
+    // A kickflip
+    trick: { ms: 1100, burst: P.star, moves: { me: [[0], [0.15, 0, 1, 0, 1.1, 0.8], [0.5, 0, -17], [0.85, 0, 1, 0, 1.1, 0.8], [1]], board: [[0], [0.15], [0.32, 0, -6, 0, 1, -1], [0.5, 0, -8, 0, 1, 1], [0.68, 0, -5, 0, 1, -1], [0.85, 0, 0, 0, 1, 1], [1]] } }
+  },
+  Duck: {
+    said: 'Filling the pool…', icon: P.ring,
+    arrives: { ms: 1800, frames: [[0, -90], [0.3, -58, 0, -6], [0.6, -26, 0, 6], [1]] },
+    parts: [
+      me(-1, { ms: 1300, frames: [[0, 0, 0, -6], [0.5, 0, 2, 6], [1, 0, 0, -6]] }, { dips: true }),
+      { name: 'ring', art: P.ring, x: -1, y: 8, move: { ms: 1300, frames: [[0, 0, 0, -4], [0.5, 0, 2, 4], [1, 0, 0, -4]] } },
+      waves(900)
+    ],
+    // Under, and up again
+    trick: { ms: 1500, burst: P.splash, moves: { me: [[0], [0.12, 0, -6, 20], [0.3, 0, 17, 70], [0.5, 0, 17, 0], [0.7, 0, -12], [0.88, 0, 1, 0, 1.1, 0.85], [1]], ring: [[0], [0.3, 0, 1], [0.6, 0, -1, 8], [0.8, 0, 1, -8], [1]] } }
+  },
+  Cat: {
+    said: 'Winding the yarn…', icon: P.yarn,
+    arrives: { ms: 1400, frames: [[0, -90], [0.3, -58, -7], [0.45, -48], [0.75, -12, -8], [0.9], [1]] },
+    parts: [
+      me(0, { ms: 1800, frames: [[0, 0, 0, 0, 1.12, 0.84], [0.25, -2, 0, 0, 1.16, 0.78], [0.35, 2, -5, 8], [0.45, 3, 0, 0, 1.08, 0.9], [0.7, 0, 0, -6], [1, 0, 0, 0, 1.12, 0.84]] }),
+      { name: 'yarn', art: P.yarn, x: 17, y: 7, move: { ms: 1800, frames: [[0], [0.33], [0.55, 11, -4, 300], [0.65, 10, 0, 330], [0.95, 0, 0, 0], [1]] } }
+    ],
+    // Has it
+    trick: { ms: 1300, burst: P.heart, moves: { me: [[0], [0.12, -3, 0, 0, 1.2, 0.7], [0.4, 9, -15, 200], [0.6, 14, 0, 360], [0.8, 12, 0, 350], [1, 0, 0, 360]], yarn: [[0], [0.4], [0.55, -2, 0, 0, 1.3, 0.6], [0.75, 0, -14, 400], [0.92], [1]] } }
+  },
+  Owl: {
+    said: 'Clearing the runway…', icon: P.wing,
+    arrives: { ms: 1700, frames: [[0, -80, -46, 16], [0.45, -28, -24, 12], [0.75, 0, -13, -6], [1]] },
+    parts: [
+      { name: 'left', art: P.wing, x: -6, y: 4, about: '100% 20%', move: { ms: 420, frames: [[0, 0, -5, 34], [0.5, 0, -2, -38], [1, 0, -5, 34]] } },
+      { name: 'right', art: P.wing, x: 13, y: 4, flip: true, about: '100% 20%', move: { ms: 420, frames: [[0, 0, -5, 34], [0.5, 0, -2, -38], [1, 0, -5, 34]] } },
+      me(0, { ms: 420, frames: [[0, 0, -2], [0.5, 0, -5], [1, 0, -2]] })
+    ],
+    // Loops the loop
+    trick: { ms: 1500, burst: P.star, moves: { all: [[0], [0.2, 14, -5, -45], [0.4, 18, -24, -130], [0.6, 0, -34, -200], [0.8, -14, -16, -290], [1, 0, 0, -360]] } }
+  },
+  Robot: {
+    said: 'Hanging the disco ball…', icon: P.mirror,
+    arrives: { ms: 1500, frames: [[0, 0, -90], [0.5, 0, 0, 0, 1.25, 0.6], [0.65, 0, -9], [0.8, 0, 0, 0, 1.1, 0.88], [1]] },
+    parts: [
+      me(0, { ms: 2000, frames: [[0, -3], [0.2, -3, 0, -8], [0.25, 3, 0, 0], [0.45, 3, 0, 8], [0.5, 0, 0, 0, -1, 1], [0.7, 0, -4, 0, -1, 1], [0.75, 0, 0, 0, 1, 1], [0.95, 0, -4], [1, -3]] }),
+      { name: 'mirror', art: P.mirror, x: 17, y: -12, about: '50% 0%', move: { ms: 1600, frames: [[0, 0, 0, -9], [0.5, 0, 0, 9], [1, 0, 0, -9]] } },
+      { name: 'light', art: P.star, x: 13, y: 3, move: { ms: 900, frames: [[0, 0, 0, 0, 0.3, 0.3, 0], [0.5, 2, 3, 90, 1, 1, 1], [1, 4, 6, 180, 0.3, 0.3, 0]] } },
+      { name: 'light2', art: P.star, x: 25, y: 2, move: { ms: 900, from: 0.5, frames: [[0, 0, 0, 0, 0.3, 0.3, 0], [0.5, 1, 4, 90, 1, 1, 1], [1, 2, 8, 180, 0.3, 0.3, 0]] } }
+    ],
+    // Spins on its head
+    trick: { ms: 1600, burst: P.spark, moves: { me: [[0], [0.15, 0, -10, 90], [0.25, 0, -14, 180], [0.37, 0, -14, 180, -1, 1], [0.5, 0, -14, 180, 1, 1], [0.62, 0, -14, 180, -1, 1], [0.74, 0, -14, 180, 1, 1], [0.87, 0, -10, 270], [1, 0, 0, 360]] } }
+  },
+  Jester: {
+    said: 'Counting the juggling balls…', icon: P.red,
+    // Head over heels
+    arrives: { ms: 1500, even: true, frames: [[0, -96, 0, -720], [0.5, -40, -8, -360], [0.95, 0, 0, 0], [1]] },
+    parts: [
+      me(0, { ms: 800, frames: [[0, -1, 0, -5], [0.5, 1, 0, 5], [1, -1, 0, -5]] }),
+      ...(['red', 'blue', 'yellow'] as const).map((name, i): Part => ({
+        name, art: P[name], x: 6, y: 2,
+        move: { ms: 1200, from: i / 3, even: true, frames: [[0, -9, 4], [0.12, -8, -6], [0.25, -4, -13], [0.37, 0, -15], [0.5, 4, -13], [0.62, 8, -6], [0.75, 9, 4], [0.87, 0, 7], [1, -9, 4]] }
+      }))
+    ],
+    // All of them, over the computer
+    trick: { ms: 1500, burst: P.confetti, moves: { me: [[0], [0.15, 0, 0, 0, 1.15, 0.75], [0.35, 0, -10, 180], [0.55, 0, 0, 360], [0.75, 0, 0, 360, 1.12, 0.85], [1, 0, 0, 360]], red: [[0], [0.15], [0.45, -20, -34], [0.85], [1]], blue: [[0], [0.15], [0.5, 0, -44], [0.9], [1]], yellow: [[0], [0.15], [0.45, 20, -34], [0.85], [1]] } }
+  },
+  Knight: {
+    said: 'Saddling the horse…', icon: P.horse,
+    arrives: { ms: 1500, even: true, frames: [[0, -96], [0.2, -76, -7, -8], [0.4, -56, 0, 6], [0.6, -36, -7, -8], [0.8, -14, 0, 6], [1]] },
+    parts: [
+      me(-2, { ms: 560, frames: [[0, 0, 0, 4], [0.5, 0, -3, -4], [1, 0, 0, 4]] }),
+      { name: 'horse', art: P.horse, x: 9, y: 2, about: '30% 100%', move: { ms: 560, frames: [[0, 0, 0, 7], [0.5, 0, -3, -8], [1, 0, 0, 7]] } },
+      { name: 'dust', art: P.dust, x: -4, y: 10, move: drift(-9, -3, 560, 0) }
+    ],
+    // Up on its hind leg, and a charge
+    trick: { ms: 1500, burst: P.dust, moves: { all: [[0], [0.2, -4, -2, -26], [0.4, -5, -3, -30], [0.62, 22, 0, 4], [0.75, 20], [1]] } }
+  },
+  Queen: {
+    said: 'Bringing the car round…', icon: P.wheel,
+    arrives: { ms: 1600, frames: [[0, -104], [0.8, 3, 0, 1], [0.9, -1, 0, -1], [1]] },
+    parts: [
+      me(-7, { ms: 1500, frames: [[0, 0, 0, -5], [0.5, 0, 0, 5], [1, 0, 0, -5]] }),
+      { name: 'car', art: P.car, x: -6, y: 4, move: { ms: 260, frames: [[0], [0.5, 0, -0.6], [1]] } },
+      { name: 'back', art: P.wheel, x: -2, y: 9, move: roll(500) },
+      { name: 'front', art: P.wheel, x: 13, y: 9, move: roll(500) },
+      { name: 'smoke', art: P.dust, x: -12, y: 8, move: drift(-8, -5, 900, 0) }
+    ],
+    // On two wheels
+    trick: { ms: 1500, burst: P.confetti, moves: { all: [[0], [0.2, -3, -3, -17], [0.55, 8, -4, -22], [0.72, 6, 0, 3], [0.82, 5, -1, -2], [1]] } }
+  },
+  Wizard: {
+    said: 'Looking up the spell…', icon: P.wand,
+    // Out of a puff of smoke
+    arrives: { ms: 900, frames: [[0, 0, 0, 0, 0.1, 0.1, 0], [0.4, 0, -6, 0, 0.1, 0.1, 0], [0.75, 0, -5, 0, 1.2, 1.2, 1], [1]] },
+    parts: [
+      me(-3, { ms: 2200, frames: [[0, 0, 0, -3], [0.5, 0, -4, 3], [1, 0, 0, -3]] }),
+      { name: 'wand', art: P.wand, x: 14, y: 2, flip: true, about: '100% 100%', move: { ms: 1100, frames: [[0, 0, 0, -12], [0.5, 0, -4, 28], [1, 0, 0, -12]] } },
+      { name: 'star', art: P.star, x: 18, y: 0, move: drift(9, -12, 1100, 0) },
+      { name: 'star2', art: P.star, x: 18, y: 0, move: drift(15, -2, 1100, 0.4) },
+      { name: 'puff', art: P.puff, x: 3, y: 2, hidden: true }
+    ],
+    // Gone, and back somewhere else, twice
+    trick: { ms: 1800, burst: P.star, moves: { me: [[0], [0.1, 0, 0, 0, 0, 1.4, 0], [0.25, -34, 0, 0, 0, 1.4, 0], [0.35, -34, 0, 0, 1, 1, 1], [0.5, -34], [0.58, -34, 0, 0, 0, 1.4, 0], [0.7, 0, 0, 0, 0, 1.4, 0], [0.82, 0, 0, 0, 1, 1, 1], [1]], puff: [[0, 0, 0, 0, 0.5, 0.5, 1], [0.2, 0, -4, 40, 2, 2, 0], [0.24, -34, 0, 0, 0.4, 0.4, 0], [0.28, -34, 0, 0, 0.6, 0.6, 1], [0.5, -34, -4, 40, 2, 2, 0], [0.68, 0, 0, 0, 0.4, 0.4, 0], [0.72, 0, 0, 0, 0.6, 0.6, 1], [1, 0, -4, 40, 2, 2, 0]] } }
+  },
+  Dragon: {
+    said: 'Toasting the marshmallows…', icon: P.marshmallow,
+    arrives: { ms: 1600, frames: [[0, -84, -30], [0.3, -52, -14], [0.6, -20, -22], [0.85, 0, 0, 0, 1.15, 0.8], [1]] },
+    parts: [
+      { name: 'stick', art: P.marshmallow, x: 17, y: 6, flip: true, move: { ms: 1500, frames: [[0, 0, 0, -4], [0.5, 1, -1, 4], [1, 0, 0, -4]] } },
+      { name: 'fire', art: P.fire, x: 12, y: 6, about: '0% 50%', move: { ms: 1500, frames: [[0, 0, 0, 0, 0.1, 0.3, 0], [0.3, 0, 0, 0, 0.1, 0.3, 0], [0.4, 0, 0, 0, 1, 1, 1], [0.5, 0, 0, 0, 0.8, 1.2, 1], [0.6, 0, 0, 0, 1, 0.9, 1], [0.7, 0, 0, 0, 0.2, 0.3, 0], [1, 0, 0, 0, 0.1, 0.3, 0]] } },
+      { name: 'blaze', art: P.fire, x: 12, y: 4, about: '0% 50%', hidden: true },
+      me(0, { ms: 1500, frames: [[0], [0.3, -2, 0, -7], [0.42, 1, 0, 6], [0.6, 1, 0, 6], [0.8], [1]] })
+    ],
+    // A bit much
+    trick: { ms: 1500, burst: P.spark, moves: { me: [[0], [0.25, -5, 0, -12, 1.2, 1.15], [0.35, 1, 0, 8, 0.95, 1], [0.7, 0, 0, 7], [1]], blaze: [[0, 0, 0, 0, 0.1, 0.3, 0], [0.27, 0, 0, 0, 0.1, 0.3, 0], [0.35, 0, 0, 0, 3.4, 2.4, 1], [0.5, 0, 0, 0, 3, 2.9], [0.65, 0, 0, 0, 3.4, 2.3], [0.8, 0, 0, 0, 0.1, 0.3, 0], [1, 0, 0, 0, 0.1, 0.3, 0]], stick: [[0], [0.33], [0.5, -12, -26, 200], [0.8, 0, 0, 360], [1, 0, 0, 360]] } }
+  },
+  Starfish: {
+    said: 'Waxing the surfboard…', icon: P.surfboard,
+    arrives: { ms: 1800, frames: [[0, -96, -16, 14], [0.4, -48, -4, 6], [0.65, -20, -8, -10], [1]] },
+    parts: [
+      me(-5, { ms: 1500, frames: [[0, 0, 0, -9], [0.5, 1, -3, 8], [1, 0, 0, -9]] }),
+      { name: 'board', art: P.surfboard, x: -4, y: 9, move: { ms: 1500, frames: [[0, 0, 0, -7], [0.5, 1, -3, 6], [1, 0, 0, -7]] } },
+      waves(520)
+    ],
+    // Cartwheels off it and back on
+    trick: { ms: 1500, burst: P.splash, moves: { me: [[0], [0.12, 0, 1, 0, 1.1, 0.8], [0.5, 0, -22, 360], [0.85, 0, 0, 720], [1, 0, 0, 720]], board: [[0], [0.2, 0, 1], [0.5, 0, -1, 180], [0.8, 0, 1, 360], [1, 0, 0, 360]] } }
+  },
+  Crab: {
+    said: 'Turning it up…', icon: P.headphones,
+    // Sideways, of course, in time
+    arrives: { ms: 1900, even: true, frames: [[0, -88], [0.2, -66, -4], [0.25, -60], [0.45, -44, -4], [0.5, -38], [0.7, -20, -4], [0.75, -14], [0.95, 0, -4], [1]] },
+    parts: [
+      me(0, { ms: 960, frames: [[0, -4], [0.12, -4, -3], [0.25, -4], [0.37, -4, -3], [0.5, 4], [0.62, 4, -3], [0.75, 4], [0.87, 4, -3], [1, -4]] }),
+      { name: 'headphones', art: P.headphones, x: 1, y: -1, about: FEET, move: { ms: 960, frames: [[0, -4], [0.12, -4, -4], [0.25, -4], [0.37, -4, -4], [0.5, 4], [0.62, 4, -4], [0.75, 4], [0.87, 4, -4], [1, -4]] } },
+      { name: 'note', art: P.note, x: 17, y: -2, move: drift(7, -15, 1400, 0) },
+      { name: 'note2', art: P.note, x: -6, y: -2, move: drift(-7, -15, 1400, 0.5) }
+    ],
+    trick: { ms: 1600, burst: P.note, moves: { all: [[0], [0.12, 0, 0, 0, 1.2, 0.7], [0.25, 0, -16, 0, 1, 1.1], [0.38, 0, 0, 0, 1.2, 0.7], [0.5, 0, -16, 0, -1, 1.1], [0.62, 0, 0, 0, -1.2, 0.7], [0.75, 0, -16, 0, 1, 1.1], [0.88, 0, 0, 0, 1.2, 0.75], [1]] } }
+  },
+  Pufferfish: {
+    said: 'Blowing the bubbles…', icon: P.bubble,
+    // Let go of, like a balloon
+    arrives: { ms: 1900, frames: [[0, -70, -40, 0, 0.6, 0.6], [0.25, -20, -46, 200, 0.7, 0.7], [0.5, -50, -14, 420, 0.8, 0.8], [0.75, -4, -20, 660, 0.9, 0.9], [1, 0, 0, 720]] },
+    parts: [
+      me(-3, { ms: 2400, frames: [[0, 0, 0, 0, 0.72, 0.72], [0.45, 0, -3, 0, 1.12, 1.12], [0.6, 0, -4, 3, 1.14, 1.14], [1, 0, 0, 0, 0.72, 0.72]] }, { about: '50% 50%' }),
+      { name: 'bubble', art: P.bubble, x: 17, y: 5, move: drift(5, -22, 1900, 0) },
+      { name: 'bubble2', art: P.bubble, x: 14, y: 5, move: drift(12, -17, 1900, 0.36) },
+      { name: 'bubble3', art: P.bubble, x: -5, y: 6, move: drift(-6, -20, 1900, 0.7) }
+    ],
+    trick: { ms: 1500, burst: P.bubble, moves: { me: [[0], [0.2, 0, 0, -4, 0.7, 0.7], [0.45, 0, -10, 6, 2.3, 2.3], [0.55, 1, -10, -6, 2.4, 2.4], [0.62, -1, -10, 6, 2.4, 2.4], [0.75, 0, -14, 200, 0.6, 0.6], [1, 0, 0, 360]] } }
+  },
+  Shark: {
+    said: 'Humming that tune…', icon: P.tooth,
+    arrives: { ms: 2100, frames: [[0, -96], [0.55, -14], [0.75, 0], [1]] },
+    parts: [
+      // Only its fin, now and then the rest of it
+      me(0, { ms: 3000, frames: [[0, 0, 8], [0.3, 0, 8], [0.42, 0, -9, -24], [0.52, 2, -7, 6], [0.62, 2, 8, 22], [0.7, 0, 9], [1, 0, 8]] }, { dips: true, about: '50% 50%' }),
+      waves(620)
+    ],
+    trick: { ms: 1500, burst: P.splash, moves: { me: [[0], [0.12, -6, 3], [0.35, 2, -30, -50], [0.5, 8, -34, 10], [0.62, 12, -26, 60], [0.78, 12, 6, 80], [0.85, 0, 8], [1]] } }
+  },
+  Octopus: {
+    said: 'Pumping up the beach ball…', icon: P.beachball,
+    arrives: { ms: 1700, frames: [[0, -92], [0.2, -74, 0, 0, 0.85, 1.12], [0.4, -50, 0, 0, 1.15, 0.86], [0.6, -30, 0, 0, 0.85, 1.12], [0.8, -8, 0, 0, 1.15, 0.86], [1]] },
+    parts: [
+      // Always a little late for it
+      me(0, { ms: 2400, frames: [[0, -2], [0.2, 5, -6], [0.3, 6, 0, 0, 1.12, 0.85], [0.5, 6], [0.7, -4, -7], [0.8, -5, 0, 0, 1.12, 0.85], [1, -2]] }),
+      { name: 'ball', art: P.beachball, x: 3, y: 4, move: { ms: 2400, frames: [[0, -9], [0.12, 6, -20, 90], [0.3, 19, 0, 200], [0.36, 20, -6, 230], [0.44, 19, 0, 260], [0.62, 2, -22, 120], [0.8, -17, 0, 20], [0.86, -17, -6, 10], [0.92, -14], [1, -9]] } }
+    ],
+    // Has got it at last
+    trick: { ms: 1800, burst: P.heart, moves: { me: [[0], [0.15, 0, 0, 0, 1.15, 0.75], [0.35, 0, -10], [0.5, 0, 0, 0, 1.1, 0.88], [0.7, 0, 0, -8], [0.85, 0, 0, 8], [1]], ball: [[0], [0.15], [0.35, 0, -26, 200], [0.5, 0, -14, 500], [0.85, 0, -14, 1400], [1, 0, 0, 1440]] } }
+  },
+  Turtle: {
+    said: 'Lighting the rocket…', icon: P.rocket,
+    arrives: { ms: 1300, frames: [[0, -110], [0.55, 14], [0.75, -4], [1]] },
+    parts: [
+      { name: 'flame', art: P.flame, x: -9, y: -2, about: '100% 50%', move: { ms: 200, frames: [[0, 0, 0, 0, 1, 1], [0.5, 0, 0, 0, 1.5, 0.8], [1, 0, 0, 0, 1, 1]] } },
+      { name: 'rocket', art: P.rocket, x: -3, y: -2, move: { ms: 160, frames: [[0], [0.5, 0, -0.5, 1], [1]] } },
+      me(0, { ms: 900, frames: [[0, 0, 0, -2], [0.5, 1, -2, 2], [1, 0, 0, -2]] }),
+      { name: 'smoke', art: P.dust, x: -14, y: -2, move: drift(-12, 4, 600, 0) }
+    ],
+    // Off the edge of the world, and round again
+    trick: { ms: 1700, burst: P.spark, moves: { all: [[0], [0.12, -6], [0.45, 190, -30, -12], [0.46, 190, -30, -12, 1, 1, 0], [0.5, -190, -10, 0, 1, 1, 0], [0.51, -190, -10, 0, 1, 1, 1], [0.88, 5], [1]] } }
+  },
+  Penguin: {
+    said: 'Making some snow…', icon: P.flake,
+    arrives: { ms: 1700, frames: [[0, -90, -40, 26], [0.4, -36, -14, 22], [0.55, -20, -16, -8], [0.75, 0, 1, 0, 1.1, 0.85], [1]] },
+    parts: [
+      { name: 'scarf', art: P.scarf, x: -3, y: 4, about: '100% 50%', move: { ms: 420, frames: [[0, 0, -2, -10], [0.5, 0, -2, 14], [1, 0, -2, -10]] } },
+      me(-2, { ms: 1300, frames: [[0, 0, 0, 7], [0.5, 0, 0, -5, 1.05, 0.93], [1, 0, 0, 7]] }),
+      { name: 'skis', art: P.skis, x: -2, y: 11, move: { ms: 1300, frames: [[0, -1], [0.5, 2], [1, -1]] } },
+      { name: 'pole', art: P.pole, x: 15, y: 2, about: '50% 10%', move: { ms: 1300, frames: [[0, 0, 0, 38], [0.5, 0, 0, -16], [1, 0, 0, 38]] } },
+      { name: 'flake', art: P.flake, x: 22, y: -14, move: drift(-22, 26, 1500, 0) },
+      { name: 'flake2', art: P.flake, x: 30, y: -10, move: drift(-34, 20, 1500, 0.4) },
+      { name: 'flake3', art: P.flake, x: 8, y: -15, move: drift(-22, 27, 1500, 0.75) }
+    ],
+    // Off a jump, with a backflip
+    trick: { ms: 1600, burst: P.flake, moves: { all: [[0], [0.15, -4, 0, 0, 1.08, 0.86], [0.5, 4, -30, -190], [0.8, 0, 0, -360], [0.88, 0, 0, -360, 1.12, 0.8], [1, 0, 0, -360]] } }
+  },
+  Frog: {
+    said: 'Laying out the lily pads…', icon: P.fly,
+    arrives: { ms: 1500, frames: [[0, -96], [0.17, -78, -16], [0.33, -62, 0, 0, 1.15, 0.8], [0.5, -46, -16], [0.66, -30, 0, 0, 1.15, 0.8], [0.83, -14, -16], [1]] },
+    parts: [
+      { name: 'pads', art: P.pads, x: -11, y: 11, window: 40, move: { ms: 900, frames: [[0], [0.25], [0.75, -20], [1, -20]] } },
+      me(-2, { ms: 900, frames: [[0, 0, 1, 0, 1.12, 0.84], [0.25, 0, 0, 0, 1.12, 0.8], [0.5, 0, -13, 0, 0.94, 1.08], [0.75, 0, 1, 0, 1.14, 0.8], [1, 0, 1, 0, 1.12, 0.84]] }),
+      { name: 'tongue', art: P.tongue, x: 9, y: 6, about: '0% 50%', hidden: true },
+      { name: 'fly', art: P.fly, x: 21, y: -10, move: { ms: 1100, frames: [[0], [0.25, 3, -3], [0.5, 0, -5], [0.75, -3, -2], [1]] } }
+    ],
+    // Got it. There is always another
+    trick: { ms: 1500, burst: P.heart, moves: { tongue: [[0, 0, 0, -45, 0, 1, 0], [0.18, 0, 0, -45, 0, 1, 1], [0.32, 0, 0, -45, 1.4, 1, 1], [0.5, 0, 0, -45, 0, 1, 1], [0.55, 0, 0, -45, 0, 1, 0], [1, 0, 0, -45, 0, 1, 0]], fly: [[0], [0.32], [0.5, -13, 15, 0, 0.6, 0.6], [0.52, -13, 15, 0, 0.6, 0.6, 0], [0.7, 26, -10, 0, 1, 1, 0], [0.72, 26, -10, 0, 1, 1, 1], [1]], me: [[0], [0.5], [0.6, 0, 0, 0, 1.2, 0.85], [0.72, 0, 0, 0, 0.92, 1.1], [0.84, 0, 0, 0, 1.12, 0.9], [1]] } }
+  },
+  Rabbit: {
+    said: 'Oiling the pogo stick…', icon: P.pogo,
+    arrives: { ms: 1500, frames: [[0, -96], [0.17, -78, -24, 8], [0.33, -62], [0.5, -46, -24, 8], [0.66, -30], [0.83, -12, -20, 6], [1]] },
+    parts: [
+      { name: 'pogo', art: P.pogo, x: 2, y: 7, about: FEET, move: { ms: 620, frames: [[0, 0, 0, 0, 1, 0.55], [0.5, 0, -12], [1, 0, 0, 0, 1, 0.55]] } },
+      me(-7, { ms: 620, frames: [[0, 0, 2.5, 0, 1.08, 0.88], [0.5, 0, -12, 0, 0.96, 1.06], [1, 0, 2.5, 0, 1.08, 0.88]] })
+    ],
+    trick: { ms: 1600, burst: P.star, moves: { all: [[0], [0.15, 0, 1, 0, 1.2, 0.6], [0.5, 0, -48, 360], [0.8, 0, 0, 720], [0.87, 0, 1, 720, 1.2, 0.65], [1, 0, 0, 720]] } }
+  },
+  Cheetah: {
+    said: 'Finding the sunglasses…', icon: P.shades,
+    // Too fast to stop: past, and back
+    arrives: { ms: 1500, frames: [[0, -120], [0.3, 42, 0, 14], [0.45, 46, 0, -10], [0.8, -4, 0, -8], [1]] },
+    parts: [
+      { name: 'streaks', art: P.streaks, x: -16, y: 3, about: '100% 50%', move: { ms: 340, even: true, frames: [[0, 6, 0, 0, 0.3, 1, 0], [0.3, 3, 0, 0, 1, 1, 1], [1, -10, 0, 0, 0.6, 1, 0]] } },
+      me(0, { ms: 300, frames: [[0, 0, 0, 6], [0.5, 0, -3, 10], [1, 0, 0, 6]] }),
+      { name: 'shades', art: P.shades, x: 1, y: 5, move: { ms: 300, frames: [[0, 0, 0, 6], [0.5, 0, -3, 10], [1, 0, 0, 6]] } },
+      { name: 'dust', art: P.dust, x: -4, y: 10, move: drift(-14, -2, 420, 0) },
+      { name: 'dust2', art: P.dust, x: -4, y: 10, move: drift(-12, -6, 420, 0.5) }
+    ],
+    // A lap, before you can blink, and the glasses land after
+    trick: { ms: 1500, burst: P.dust, moves: { me: [[0], [0.1, -5, 0, -12], [0.25, 130, 0, 14], [0.26, 130, 0, 14, 1, 1, 0], [0.3, -130, 0, 14, 1, 1, 0], [0.31, -130, 0, 14, 1, 1, 1], [0.5, 3, 0, -10], [0.6], [1]], shades: [[0], [0.12, 0, -10, 90], [0.4, 0, -22, 500], [0.7, 0, -10, 700], [0.85, 0, 0, 720], [1, 0, 0, 720]] } }
+  }
+};

@@ -5,7 +5,7 @@
 // main chunk.
 import {
   CanvasTexture, Group, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry,
-  Raycaster, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderer
+  Raycaster, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderer, type Object3D
 } from 'three';
 import type { AppId } from '../apps';
 import { PICTURE, sag } from './crt';
@@ -80,6 +80,8 @@ export interface ComputerScene {
   sound: () => string;
   /** A button on the page that stands for a key: ' ', a letter or an arrow's name */
   hold: (key: string, down: boolean) => void;
+  /** Does now, before anyone looks, what would hold up the first picture of each part of the room */
+  warm: () => Promise<void>;
   /** Off while the window or the browser tab is hidden: nothing is drawn, and a game waits */
   setRunning: (running: boolean) => void;
   /** Reduced motion: the view and the keys never glide or bounce */
@@ -265,7 +267,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   let rate = BRISK;
   /** When a hand last turned it */
   let turned = -Infinity;
-  let calm = false, running = false, listening = false;
+  let calm = false, running = false, listening = false, gone = false;
   /** How dark it is outside, on its way to what it should be */
   let dusk = 0, night = false;
   /** How brightly the desk lamp is lit, on its way to what it should be */
@@ -622,6 +624,14 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     renderer.autoClear = true;
     glassOnly = true;
   };
+  const renderDesk = () => {
+    // Its front is in the picture above already
+    machine.object.visible = false;
+    room.onlyDesk(true);
+    renderer.render(scene, deskCamera);
+    machine.object.visible = true;
+    room.onlyDesk(false);
+  };
   /** `moving`: another picture follows straight on, so this one may be less sharp. Never while sitting at the screen, which has to be read */
   const draw = (moving = false) => {
     if (!width || !height) return;
@@ -649,12 +659,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       placeDeskCamera();
       renderer.setViewport(0, desk - deep, width, deep);
       renderer.setScissor(0, 0, width, desk);
-      // Its front is in the picture above already
-      machine.object.visible = false;
-      room.onlyDesk(true);
-      renderer.render(scene, deskCamera);
-      machine.object.visible = true;
-      room.onlyDesk(false);
+      renderDesk();
     }
     fresh = glassOnly = false;
     whole = performance.now();
@@ -1091,6 +1096,30 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       } else controls.release(code);
       speaker.wake();
     },
+    warm: async () => {
+      lights.set(dusk, tube.power.value, lamp, view.play);
+      placeCamera();
+      // The graphics card's programs, made beside the page where the browser can. Not for ever: the first picture makes any that are left
+      await Promise.race([renderer.compileAsync(scene, camera), new Promise(done => { setTimeout(done, 4000); })]);
+      if (gone) return;
+      // Then one picture with everything in it, the piano and what is behind the visitor too, so that it is all on the card
+      const unseen: Object3D[] = [];
+      scene.traverse(one => {
+        if (!one.frustumCulled) return;
+        one.frustumCulled = false;
+        unseen.push(one);
+      });
+      // A phone's short keyboard is built, and drawn, as somebody first sits down
+      if (matchMedia('(pointer: coarse)').matches) {
+        layShort(true);
+        placeDeskCamera();
+        renderDesk();
+        layShort(false);
+        await new Promise(done => { setTimeout(done, 0); });
+      }
+      if (!gone) draw();
+      for (const one of unseen) one.frustumCulled = true;
+    },
     setRunning: on => {
       if (on === running) return;
       running = on;
@@ -1118,6 +1147,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       wake();
     },
     dispose: () => {
+      gone = true;
       running = false;
       rest();
       window.clearTimeout(clock);

@@ -39,7 +39,8 @@ it, are in [`computer.md`](computer.md).
   closed. The score starts at 0.
 - **Against the computer** (Checkers, Chess, Connect 4, Pong) a level is an
   character, each better than the last. Every game has five of its own
-  (`cast.ts`): the Snail to the Robot at Checkers, a royal court at Chess, sea
+  (`cast.ts`; each needs something to do in `antics.ts` too, for the loading
+  screen, and a test says so): the Snail to the Robot at Checkers, a royal court at Chess, sea
   creatures at Connect 4, and slow to fast animals at Pong.
   Beating one lets the next in, and the level select counts the times beaten.
 - **A tie** counts for neither, and all five of the game's characters hop across the screen,
