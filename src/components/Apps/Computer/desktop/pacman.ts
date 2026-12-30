@@ -116,6 +116,8 @@ export interface PacGame {
   pac: Walker;
   /** The way asked for, taken at the first square that allows it */
   want: Way;
+  /** A corner just cut: how far from there he was, in squares, and the seconds left to slide it away */
+  cut?: { x: number; y: number; left: number };
   ghosts: Ghost[];
   /** One for each square: 0 nothing, 1 a dot, 2 a big dot */
   dots: Uint8Array;
@@ -236,6 +238,8 @@ const walk = (w: Walker, squares: number, ask: () => Way, reached: () => void = 
   }
 };
 
+/** How far past a corner, in squares, he can still take it, and the seconds he takes to slide over */
+const LATE = 0.8, SLIDE = 0.08;
 export const turnPac = (game: PacGame, to: Way) => {
   if (game.state === 'over') return;
   if (game.state === 'waiting') enter(game, 'ready');
@@ -247,7 +251,15 @@ export const turnPac = (game: PacGame, to: Way) => {
     pac.y += pac.way.y;
     pac.way = to;
     pac.gone = 1 - pac.gone;
+    return;
   }
+  // A corner passed a moment ago is still the one that was meant, unless the next is nearer:
+  // he crosses a square in a seventh of a second, and a thumb is easily that late
+  const maze = mazeOf(game.level), { x, y, way, gone } = pac;
+  if (!gone || !(way.x ? to.y : to.x) || !isOpen(maze, x + to.x, y + to.y)) return;
+  if (gone >= (isOpen(maze, x + way.x + to.x, y + way.y + to.y) ? 0.5 : LATE)) return;
+  pac.way = to;
+  game.cut = { x: (way.x - to.x) * gone, y: (way.y - to.y) * gone, left: SLIDE };
 };
 
 /** Points for one more life, once a game (Alex: ten thousand came too late) */
@@ -306,6 +318,7 @@ export const stepPacMan = (game: PacGame, dt: number, chance: Chance = Math.rand
   }
   const faster = Math.min(1.5, 0.05 * (game.level - 1) * 5);
   game.fruit = Math.max(0, game.fruit - dt);
+  if (game.cut && (game.cut.left -= dt) <= 0) game.cut = undefined;
   if (game.prize && (game.prize.left -= dt) <= 0) game.prize = undefined;
   if (game.scare && (game.scare = Math.max(0, game.scare - dt)) === 0) for (const ghost of game.ghosts) ghost.scared = false;
 
@@ -506,7 +519,8 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
         if (state !== 'over') {
           const moving = !same(pac.way, still);
           const open = state === 'dying' ? Math.max(0, clock - 0.3) * 3.2 : state === 'playing' ? 0.15 + Math.abs(Math.sin(clock * 14)) * 0.75 : 0;
-          drawPac(maze, ...spot(pac), state === 'dying' ? WAYS[0] : moving ? pac.way : WAYS[1], open);
+          const cut = state === 'playing' && game.cut, part = cut ? cut.left / SLIDE : 0, [x, y] = spot(pac);
+          drawPac(maze, x + Math.round(cut ? cut.x * part * CELL : 0), y + Math.round(cut ? cut.y * part * CELL : 0), state === 'dying' ? WAYS[0] : moving ? pac.way : WAYS[1], open);
         }
         if (state !== 'cleared' && !(state === 'dying' && clock > 0.3)) for (const ghost of game.ghosts) drawGhost(maze, ghost, ...spot(ghost), clock, game.scare);
         if (game.prize) maze.middle(game.prize.text, game.prize.x * CELL + 5, game.prize.y * CELL + 1, 'sky', true);

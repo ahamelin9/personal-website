@@ -66,7 +66,9 @@ After the last arrangement the levels go round again.
   silver and takes two hits. A brick may drop a prize: W a wider bat, B another
   ball, S slower balls (`LUCK`, `LASTS`). Clearing a wall gives a life back, up
   to three.
-- **Pac-Man**: a maze from `HALVES`, its colour and its fruit. All share the
+- **Pac-Man**: a maze from `HALVES`, its colour and its fruit. A swipe up to `LATE` past
+  a corner still takes it: he crosses a square in a seventh of a second, so Alex's
+  thumb was often too late, which felt like a slow or wrong swipe. The mazes share the
   rows round the ghosts' house. The tests refuse a dead end, an open square of
   four, or a dot out of reach. One more life comes at 5,000 points (`EXTRA`).
 - **Snake**: walls from `WALLS`, and a short snake again at each level. Eight

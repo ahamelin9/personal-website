@@ -215,6 +215,24 @@ describe('Pac-Man', () => {
     return game;
   };
 
+  it('still takes a corner he has only just passed, and not one well behind him', () => {
+    // Every corner there is with a wall across from it one square on
+    const maze = mazeOf(1);
+    let corners = 0;
+    for (let y = 1; y < SIZE.h - 1; y++) for (let x = 2; x < SIZE.w - 3; x++) for (const down of [1, -1]) {
+      if (!isOpen(maze, x, y) || !isOpen(maze, x + 1, y) || !isOpen(maze, x, y + down) || isOpen(maze, x + 1, y + down)) continue;
+      corners++;
+      for (const [gone, turns] of [[0.6, true], [0.9, false]] as const) {
+        const game = playing();
+        Object.assign(game, { ghosts: [], pac: { x, y, way: { x: 1, y: 0 }, gone }, want: { x: 1, y: 0 } });
+        turnPac(game, { x: 0, y: down });
+        expect(game.pac.way).toEqual(turns ? { x: 0, y: down } : { x: 1, y: 0 });
+        stepPacMan(game, 0.07);
+        if (turns) expect([game.pac.x, game.pac.y]).toEqual([x, y + down]);
+      }
+    }
+    expect(corners).toBeGreaterThan(10);
+  });
   it.each(MAZES.map((_, i) => i + 1))('has a maze %i the same both ways, without dead ends, whose every dot can be reached', level => {
     const maze = mazeOf(level);
     expect(maze).toHaveLength(SIZE.h);
@@ -764,8 +782,8 @@ describe('Swipes', () => {
     expect(swipes('down', 50, 50)).toBeUndefined();
     expect(swipes('move', 55, 51)).toBeUndefined();
     expect(swipes('move', 63, 53)).toEqual(right);
-    expect(swipes('move', 65, 40)).toEqual(up);
-    expect(swipes('up', 65, 40)).toBeUndefined();
+    expect(swipes('move', 65, 36)).toEqual(up);
+    expect(swipes('up', 65, 36)).toBeUndefined();
   });
   it('is one step for each touch if it is asked to be, however long the swipe', () => {
     const swipes = createSwipes(true);
@@ -776,13 +794,26 @@ describe('Swipes', () => {
     swipes('down', 50, 50);
     expect(swipes('up', 51, 50)).toBe('tap');
   });
+  it('takes the end of a swipe that swings round for part of it, not for another', () => {
+    const swipes = createSwipes(), arc = [[50, 100], [51, 88], [53, 76], [57, 65], [64, 56], [73, 50], [80, 47]];
+    const seen = arc.map(([x, y], i) => swipes(i ? 'move' : 'down', x, y)).filter(Boolean);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const way of seen) expect(way).toEqual(up);
+  });
+  it('takes a very short flick for a swipe and not a tap, unless a tap is a step too', () => {
+    for (const [once, way] of [[false, up], [true, 'tap']] as const) {
+      const swipes = createSwipes(once);
+      swipes('down', 50, 50);
+      expect(swipes('up', 51, 44)).toEqual(way);
+    }
+  });
   it('sees a flick that was never seen to move, and tells a tap from a swipe', () => {
     const swipes = createSwipes();
     swipes('down', 50, 50);
     expect(swipes('up', 80, 45)).toEqual(right);
     swipes('down', 50, 50);
-    swipes('move', 53, 48);
-    expect(swipes('up', 53, 48)).toBe('tap');
+    swipes('move', 52, 48);
+    expect(swipes('up', 52, 48)).toBe('tap');
     // A mouse passing over, with nothing pressed
     expect(swipes('move', 90, 90)).toBeUndefined();
   });

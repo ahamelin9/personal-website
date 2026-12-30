@@ -201,7 +201,8 @@ true of it (Alex, 2026-12-28).
 - **`finger` in the `Host`** is true where the game buttons show (`pointer:
   coarse`). There Snake and Pac-Man go the way a finger swipes, wherever it
   starts and without it lifting between turns; a tap still turns them towards
-  where it lands. Start messages say "Swipe" or "Tap". A mouse plays as before.
+  where it lands. A second turn has to be a clear one (`AGAIN`): a thumb swings
+  round as it ends a swipe. Start messages say "Swipe" or "Tap". A mouse plays as before.
 - **A program is moved on only while its window is in front** and the app has
   the keyboard focus, so a game waits while you use another app.
 - Nothing blinks, and the clock draws only as the minute changes. Sitting at
