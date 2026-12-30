@@ -31,18 +31,33 @@ const args = process.argv.slice(2);
 const flag = (f) => args.includes(f);
 const names = args.filter(a => !a.startsWith('--'));
 const all = flag('--all'), fast = flag('--fast'), live = flag('--live'), record = flag('--record'), shots = flag('--shots');
+/** `--share=2/6`: the second of six shares of everything, for the weekly run's six computers. The quick checks go with the first */
+const share = args.find(a => a.startsWith('--share='))?.slice(8).split('/').map(Number);
 const logDir = mkdtempSync(join(tmpdir(), 'check-'));
 const started = Date.now();
 const secs = (ms) => `${Math.round(ms / 1000)}s`;
 
+/** Minutes one command may take before it is stopped as stuck: three times what the longest takes in a cloud session */
+const STUCK = 10;
+/** What is running now, each with all it started (its Chromes), to stop with it */
+const going = new Set();
+const stop = (p) => { try { process.kill(-p.pid, 'SIGKILL'); } catch { /* gone */ } };
+process.on('exit', () => going.forEach(stop));
 /** Run a command, capturing its output to a log; resolves { ok, out, ms } */
 const run = (label, cmd, cmdArgs, env = {}) => new Promise(resolve => {
   const t0 = Date.now();
-  const p = spawn(cmd, cmdArgs, { env: { ...process.env, FORCE_COLOR: '0', ...env } });
+  const p = spawn(cmd, cmdArgs, { env: { ...process.env, FORCE_COLOR: '0', ...env }, detached: true });
+  going.add(p);
   let out = '';
+  const stuck = setTimeout(() => {
+    out += `\nFAIL  it was still going after ${STUCK} minutes, so it was stopped\n`;
+    stop(p);
+  }, STUCK * 60000);
   p.stdout.on('data', d => { out += d; });
   p.stderr.on('data', d => { out += d; });
   p.on('close', code => {
+    clearTimeout(stuck);
+    going.delete(p);
     writeFileSync(join(logDir, `${label}.log`), out);
     resolve({ label, ok: code === 0, out, ms: Date.now() - t0 });
   });
@@ -81,7 +96,8 @@ if (names.length) {
     if (!found.length || parts?.split(',').some(p => !PARTS.includes(p))) { console.error(`check: no browser check matches ${name} (have: ${CHECKS.join(', ')}; computer:${PARTS.join(',')})`); process.exit(2); }
     found.forEach(c => picks.set(c, new Map()));
   }
-} else if (all) ALL.forEach(c => picks.set(c, new Map()));
+} else if (share) ALL.filter((_, i) => i % share[1] === share[0] - 1).forEach(c => picks.set(c, new Map()));
+else if (all) ALL.forEach(c => picks.set(c, new Map()));
 else if (!fast) picks = pick();
 
 // What passed before, with the same files as now, needn't run again. Asked for by name, or with --all, it does
@@ -124,10 +140,10 @@ if (browser.length && !(await listening(appUrl))) {
 }
 const stopSpare = () => { if (spare) try { process.kill(-spare.pid); } catch { /* gone */ } };
 process.on('exit', stopSpare);
-process.on('SIGINT', () => process.exit(130));
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(130));
 
 // ---- Run it all side by side
-const fastJobs = live || record ? [] : [
+const fastJobs = live || record || (share && share[0] > 1) ? [] : [
   run('unit tests', 'npx', ['vitest', 'run']),
   run('types', 'npx', ['tsc', '-b']),
   run('lint', 'npm', ['run', 'lint', '--silent']),

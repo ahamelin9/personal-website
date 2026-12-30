@@ -1,8 +1,8 @@
 # Runs every check once a week, as a change only runs those it can affect
 # (Alex, 2026-12-30: a safety net). It uses whatever Chrome GitHub has by then,
-# so it also finds what a new browser breaks. Nobody has to do anything: if it
-# fails twice in a row it opens one issue, given to the repo's owner, and
-# closes it by itself once a week passes. More: the know-how skill,
+# so it also finds what a new browser breaks. Nobody has to do anything: if
+# something fails twice in a row it opens one issue, given to the repo's owner,
+# and closes it by itself once a week passes. More: the know-how skill,
 # picking-checks.md, "The weekly run".
 name: Weekly check
 
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:        # by hand, from the repo's Actions tab
     inputs:
       pretend:
-        description: 'Pretend that it failed or passed, to try the issue without the checks'
+        description: 'Try only the issue, as if the checks had'
         type: choice
         options: ['no', 'failed', 'passed']
         default: 'no'
@@ -22,92 +22,111 @@ on:
 
 permissions:
   contents: read
-  issues: write
-  actions: write
 
 concurrency:
   group: weekly-check
   cancel-in-progress: false
 
 jobs:
+  # Six computers share the checks out (`--share` in scripts/check.mjs), so a new check is in one of them by itself
   check:
+    if: (inputs.pretend || 'no') == 'no'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5, 6]
     env:
       CHROME_PATH: /usr/bin/google-chrome
-      PRETEND: ${{ inputs.pretend || 'no' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
 
       - name: Install
-        if: env.PRETEND == 'no'
         run: npm ci
 
       - name: Build
-        id: build
-        if: env.PRETEND == 'no'
-        continue-on-error: true
+        if: matrix.share == 1
         run: npm run build
 
-      - name: Every check
+      - name: Its share of the checks
         id: first
-        if: env.PRETEND == 'no'
         continue-on-error: true
+        timeout-minutes: 25
         run: |
           set -o pipefail
-          npm run check --silent -- --all --times | tee result.txt
+          google-chrome --version
+          npm run check --silent -- --share=${{ matrix.share }}/6 --times | tee result-${{ matrix.share }}.txt
 
       # A shared computer can be slow for a minute: only what fails twice is worth telling anyone
-      - name: Again, if it failed
+      - name: Again, if something failed
         id: second
         if: steps.first.outcome == 'failure'
-        continue-on-error: true
+        timeout-minutes: 25
         run: |
           set -o pipefail
-          npm run check --silent -- --all --times | tee result.txt
+          npm run check --silent -- --share=${{ matrix.share }}/6 --times | tee result-${{ matrix.share }}.txt
+          echo "::warning::Something failed, then passed with nothing changed. Its logs are with this run."
 
       - name: Keep the logs of a failure
-        if: steps.first.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        if: always() && steps.first.outcome == 'failure'
+        uses: actions/upload-artifact@v6
         with:
-          name: logs
-          path: /tmp/check-*/*.log
+          name: logs-${{ matrix.share }}
+          path: |
+            result-${{ matrix.share }}.txt
+            /tmp/check-*/*.log
+
+  tell:
+    needs: check
+    if: always() && needs.check.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch what failed
+        if: needs.check.result == 'failure'
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          pattern: logs-*
+          path: logs
 
       - name: Open an issue, or close it
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          BUILD: ${{ steps.build.outcome }}
-          FIRST: ${{ steps.first.outcome }}
-          SECOND: ${{ steps.second.outcome }}
+          FAILED: ${{ needs.check.result == 'failure' || inputs.pretend == 'failed' }}
         run: |
           title='The weekly check found something broken'
           open=$(gh issue list --state open --limit 100 --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
-          failed=no
-          if [ "$BUILD" = failure ] || [ "$SECOND" = failure ] || [ "$PRETEND" = failed ]; then failed=yes; fi
-          if [ "$failed" = no ]; then
-            if [ "$FIRST" = failure ]; then echo "::warning::Something failed, then passed with nothing changed. Its logs are with this run."; fi
+          if [ "$FAILED" = false ]; then
             if [ -n "$open" ]; then gh issue close "$open" --comment "It all passes again: $RUN"; fi
             exit 0
           fi
           # One issue is enough, however many weeks it takes
           if [ -n "$open" ]; then echo "Issue $open is open already."; exit 0; fi
           {
-            echo "Every check of the site ran, twice, and something failed both times. Nothing needs doing in a hurry: the live site may well be fine."
+            echo "The site's checks ran, and something failed twice in a row. Nothing needs doing in a hurry: the live site may well be fine."
             echo
-            echo "**What to do:** ask Claude to \"look at the weekly check's issue\". This closes by itself once a weekly run passes."
+            echo "**What to do:** ask Claude to \"look at the weekly check's issue\". It closes by itself once a weekly run passes."
             echo
-            echo "[The run and its logs]($RUN). The build: ${BUILD:-not run}."
+            echo "[The run and its logs]($RUN)"
             echo
             echo '```'
-            if [ -f result.txt ]; then sed 's/\x1b\[[0-9;]*m//g' result.txt | head -c 5000; else echo "Only pretending, to try this out."; fi
+            # Those that passed the second time say ok
+            found=$(find logs -name 'result-*.txt' 2>/dev/null | sort | xargs -r grep -L '^check: ok')
+            if [ -n "$found" ]; then cat $found | sed 's/\x1b\[[0-9;]*m//g' | head -c 5000; else echo "No list of what failed: see the run."; fi
             echo
             echo '```'
           } > issue.md
@@ -118,13 +137,7 @@ jobs:
       - name: Stay switched on
         if: always()
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           for file in weekly-check.yml new-species.yml; do
-            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$file/enable"
+            gh api -X PUT "repos/$GH_REPO/actions/workflows/$file/enable"
           done
-
-      - name: Say so here too
-        if: steps.build.outcome == 'failure' || steps.second.outcome == 'failure'
-        run: exit 1
