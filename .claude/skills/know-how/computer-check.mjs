@@ -1004,12 +1004,22 @@ const inside = async () => {
     await h.still();
     t.check('with reduced motion it sits down in one step', once > 0 && once < 1500, `${once} draws`);
     await media(t, { moving: true });
+  } catch (e) { t.check('inside script', false, e.message); }
+  finally { t.finish(); await t.close(); }
+};
 
+// ---------- Opened again and again, and without 3D ----------
+const again = async () => {
+  const t = await launch(appUrl, outDir, { width: 1400, height: 900, chromeArgs });
+  const h = helpers(t);
+  try {
+    await spy(t);
     // ---- Ten times over
-    await t.closeApps();
     for (let i = 0; i < 10; i++) {
       await t.openApp('Computer');
-      await h.ready();
+      // The first few once it is all there; the rest as soon as it draws, under its loading screen, which stays five seconds
+      if (i < 3) await h.ready();
+      else await t.waitFor(`document.querySelector('${APP} .computer-canvas')`, 'its canvas', 50000);
       await t.ev(`document.querySelector('.window-close').click()`);
       await t.waitFor(`!document.querySelector('.computer-app')`, 'it to close', 5000);
     }
@@ -1026,7 +1036,7 @@ const inside = async () => {
     t.check('without 3D it says so', await t.ev(`/WebGL/.test(document.querySelector('.computer-message')?.textContent) && !document.querySelector('.computer-canvas')`));
     t.check('…with its buttons off', await t.ev(`[...document.querySelectorAll('.computer-toolbar button')].every(b => b.disabled)`));
     await t.ev('window.__no3d = false');
-  } catch (e) { t.check('inside script', false, e.message); }
+  } catch (e) { t.check('again script', false, e.message); }
   finally { t.finish(); await t.close(); }
 };
 
@@ -1212,17 +1222,23 @@ const phone = async () => {
     t.check('while it loads, somebody is on the progress bar and it all fits', opening.who && opening.fits, JSON.stringify(opening));
     t.check('…and what moves there can go on while the page is busy: no delay, no steps, only transform and opacity', opening.moves > 10 && !opening.held.length, JSON.stringify(opening));
     await t.ev(`(() => { window.notes = 0; for (const k of ['OscillatorNode', 'AudioBufferSourceNode']) { const start = window[k].prototype.start; window[k].prototype.start = function (...a) { if (a[0] > 0) window.notes++; return start.apply(this, a); }; } })()`);
-    // How many tricks are going on now, in their parts
-    const tricks = () => t.ev(`document.getAnimations().filter(a => a.effect.target.closest?.('.computer-opening-who') && a.effect.getComputedTiming().iterations === 1 && !a.effect.target.matches('[data-arrives]')).length`);
+    // Counted by the page, as a trick's parts begin: building the room can hold the page up for longer than a trick
+    // lasts, so asking how many are going on now found none, one run in some. The second poke comes at once, for the same reason
+    await t.ev(`(() => {
+      const animate = Element.prototype.animate, seen = window.tricks = { parts: 0, once: 0 };
+      Element.prototype.animate = function (...a) {
+        if (this.closest('.computer-opening-who') && !seen.parts++) queueMicrotask(() => { seen.once = seen.parts; document.querySelector('.computer-opening').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+        return animate.apply(this, a);
+      };
+    })()`);
     const middle = await t.ev(`(() => { const r = document.querySelector('.computer-opening').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    const before = await t.ev('window.tricks.parts');
     // A real press: only one of those may make a sound
-    const poke = async () => { for (const type of ['mousePressed', 'mouseReleased']) await t.s('Input.dispatchMouseEvent', { type, ...middle, button: 'left', clickCount: 1 }); await sleep(80); };
-    const poked = { before: await tricks() };
-    await poke();
-    poked.once = await tricks();
-    await poke();
-    poked.twice = await tricks();
-    t.check('poked, they do a trick, one at a time', !poked.before && poked.once > 6 && poked.twice <= poked.once, JSON.stringify(poked));
+    for (const type of ['mousePressed', 'mouseReleased']) await t.s('Input.dispatchMouseEvent', { type, ...middle, button: 'left', clickCount: 1 });
+    await t.waitFor('window.tricks.once', 'the trick', 15000).catch(() => {});
+    await sleep(80);
+    const poked = { before, ...(await t.ev('window.tricks')) };
+    t.check('poked, they do a trick, one at a time', !poked.before && poked.once > 6 && poked.parts === poked.once, JSON.stringify(poked));
     await sleep(300);
     t.check('…and it makes a sound', (await t.ev('window.notes')) > 1, String(await t.ev('window.notes')));
     await h.ready();
@@ -1342,6 +1358,8 @@ const phone = async () => {
 };
 
 // A phone from the start, as the games ask once whether a finger plays them
+/** How many dots to a pixel: a phone's three only for a picture somebody will look at. Drawn in software it took twice as long, and a finger lands the same */
+const SHARP = process.env.CHECK_SHOTS === '1' ? 3 : 1;
 const swipes = async () => {
   const t = await launch(appUrl, outDir, { width: 390, height: 844, chromeArgs });
   const h = helpers(t);
@@ -1393,12 +1411,12 @@ const swipes = async () => {
     const marked = (await letters()).filter(b => b.label.includes(',')).length;
     t.check('phone: …a guess is taken, and its letters are marked on them', marked === new Set(guess).size, `${marked} marked of ${guess}`);
     await t.shot('computer-phone-words.png');
-    await t.s('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 3, mobile: true });
+    await t.s('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: SHARP, mobile: true });
     await t.settle();
     const beside = await t.ev(`(() => { const s = ${STAGE}.getBoundingClientRect(), half = s.height * 0.68, mid = s.x + s.width / 2; return [...document.querySelectorAll('.computer-letter')].filter(b => { const r = b.getBoundingClientRect(); return (r.right > mid - half && r.left < mid + half) || r.left < 0 || r.right > innerWidth || r.width < 28; }).length; })()`);
     t.check('phone, sideways: the letters are in two halves, beside the screen and not over it', beside === 0, `${beside} in the way`);
     await t.shot('computer-phone-words-sideways.png');
-    await t.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
+    await t.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: SHARP, mobile: true });
     await t.settle();
     await movedIn(true);
     await sleep(300);
@@ -1518,6 +1536,6 @@ const wii = async () => {
 
 // `--part room,phone` runs only those. Four at a time, the longest first: each is a Chrome drawing in 3D, and with
 // other checks running too, all nine at once is more than the computer can take
-const parts = { room, inside, music, outside, phone, games, deskMouse, wii, swipes }, named = process.argv.indexOf('--part');
+const parts = { room, inside, music, outside, phone, games, deskMouse, wii, swipes, again }, named = process.argv.indexOf('--part');
 const queue = named > 0 ? process.argv[named + 1].split(',') : Object.keys(parts);
 await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await parts[queue.shift()](); }));

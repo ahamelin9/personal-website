@@ -24,6 +24,7 @@ description, so its first five lines say whether to read on.
 | The Field Guide | the `field-guide` skill; `data.md` (what the data means, checking it is right), `new-species.md` |
 | Any CSS or visual change | the `design` skill; `dark-mode.md`, `os-themes.md`, `decisions.md` |
 | A problem that may have been solved before | the `know-how` skill, an index by symptom |
+| Which checks to run, and when | `know-how`: `picking-checks.md` |
 | Checking a change, and proving it in a real browser | `know-how`: `checking.md`, then the app's own in `feature-checks.md`, `computer-checks.md` or `shell-checks.md` |
 | Working in a cloud session, on the Mac, or with a phone | `know-how`: `machines.md`. **In the cloud, read it first** |
 | Where a learning, preference or decision goes; the end of a session | the `wrap-up` skill |
@@ -37,7 +38,7 @@ description, so its first five lines say whether to read on.
 | Unit tests | `npm test` | Vitest. Test files sit next to the code (`*.test.ts`). |
 | Type check | `npx tsc -b` | Its cache, `tsconfig.tsbuildinfo`, is gitignored. |
 | Lint | `npm run lint` | ESLint, the design check (`scripts/design-check.mjs`, the `design` skill), then the notes check (`scripts/notes.mjs`: broken links, missing files, no front matter). All pass; keep it that way. |
-| **Check a change** | `npm run check` | Tests, types and lint, plus the browser checks for the files `git diff` shows, side by side, with canned API replies. One summary line; details only on failure. `--all` before a push. Options: the `know-how` skill, `checking.md`. |
+| **Check a change** | `npm run check` | Tests, types and lint, plus the browser checks that anything not on `main` yet can affect, with canned API replies. Enough before a push too: it runs everything by itself when something shared changed. `-- --why` says what it picks. When to run what: the `know-how` skill, `picking-checks.md`. |
 | Live API probes | `npm run probe` | One small live call per outside service (the `apis` skill). Browser checks never call the live APIs unless asked. |
 | Is it live yet? | `npm run live` | After a push to `main`: waits until the live site serves this version, about two minutes. |
 | Build | `npm run build` | Runs `tsc -b`, then `vite build` into `dist/`. A type error stops the deploy. |
@@ -52,11 +53,10 @@ description, so its first five lines say whether to read on.
    part of the idea, say so. At the end, offer one good follow-up idea, not a
    list.
 3. Build it, then prove it:
-   - **`npm run check` is the check.** It runs only what the change touches.
-     No screenshots unless Alex asks or something visual can't be checked
-     any other way (`--shots`). If a subagent already ran it, don't rerun
-     it all: just `npm run check -- nasa` (the quick checks plus the
-     area you changed);
+   - **`npm run check` is the check, once, when it's finished.** It picks what the
+     change can affect and skips what already passed: don't run `--all` to be
+     safe (Alex, 2026-12-30). No screenshots unless Alex asks or something visual
+     can't be checked any other way (`--shots`);
    - unit tests for logic;
    - a real-browser check for anything you can see (know-how);
    - for anything that shows facts, spot-checks against the live source
@@ -70,7 +70,7 @@ description, so its first five lines say whether to read on.
 
    Don't commit or push unless Alex asks, and then only for that work.
    **One exception** (Alex, 2026-12-29): a small tweak to the Computer app that
-   Alex asked for goes straight to `main` once `npm run check -- computer` and
+   Alex asked for goes straight to `main` once `npm run check` and
    the build pass. Say when it's live (`npm run live`). Ask first for
    anything bigger, or outside that app.
 6. **Notes change with the code**, in the same piece of work: update what's

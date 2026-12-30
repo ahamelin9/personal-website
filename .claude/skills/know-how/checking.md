@@ -12,9 +12,10 @@ Part of the `know-how` skill. The index is in `SKILL.md`.
 *2026-11-15*
 
 ```bash
-npm run check                    # tests, types, lint + browser checks for what git diff shows
-npm run check -- --all           # every browser check: before a push
-npm run check -- nasa pokemon    # the quick checks plus these browser checks
+npm run check                    # tests, types, lint + browser checks for all that isn't on main yet
+npm run check -- --why           # only what it would run, and which file asked for it
+npm run check -- --all           # every browser check, whatever changed
+npm run check -- nasa pokemon    # the quick checks plus these browser checks (computer:games is a part of one)
 npm run check -- --fast          # tests, types and lint only
 npm run check -- --shots         # save screenshots too (only when asked, or nothing else can show it)
 npm run check -- --times         # how long each took; each step's time is in its log
@@ -24,10 +25,8 @@ npm run check -- --record nasa   # the same, saving the replies as the new canne
 
 It lives in `scripts/check.mjs`. How it stays lean:
 
-- **Only what changed.** The browser checks come from `git diff` and
-  untracked files, through the table `RULES` at the top of
-  `scripts/check.mjs`. A test file or a doc needs none. Add a row there
-  when you add a browser check.
+- **Only what a change can affect**, and not what already passed:
+  [picking-checks.md](picking-checks.md), which also says when to run what.
 - **Side by side.** The quick checks and up to four browser checks run at
   once; each Chrome picks its own free DevTools port.
   The longest start first, so none is left running alone at the end: each
@@ -60,8 +59,6 @@ It lives in `scripts/check.mjs`. How it stays lean:
 - **No screenshots** unless `--shots` (`CHECK_SHOTS=1`). `t.shot()` does
   nothing otherwise; pass `{ force: true }` for a picture the check itself
   needs.
-- **After a subagent ran it**, don't rerun it all: `npm run check -- <area>`
-  is the quick checks plus the area you changed.
 
 Re-record when an API's replies change shape: `--record <check>`, or
 `--record --all` for every one (live, one check at a time, about five

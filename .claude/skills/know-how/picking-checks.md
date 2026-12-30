@@ -1,0 +1,103 @@
+---
+name: picking-checks
+description: "Which checks to run and when, so a change isn't slowed by checks it can't affect: what npm run check picks and why, --why, what is skipped, when to run everything, adding a check for something new, keeping a check fast and steady."
+---
+
+# Know-how: which checks to run, and when
+
+Part of the `know-how` skill. The index is in `SKILL.md`. How a browser check
+works is in [checking.md](checking.md).
+
+Alex asked for this on 2026-12-30, after a change to one game ran the whole
+site's checks, 11 minutes of them: run what a change can affect, not
+everything, and lose no quality by it.
+
+## What to do
+
+1. **While building**, run only the unit test beside the code
+   (`npx vitest run src/…/frogger.test.ts`), and look at it. No browser checks yet.
+2. **Before any browser check**, `npm run check -- --fast`: tests, types and lint.
+   An unused import found after four minutes costs those four minutes twice.
+3. **Once, when it's finished: `npm run check`.** It picks by itself, for all that
+   isn't on `main` yet, so it is the same before and after a commit. Don't edit
+   `src` while it runs. `--why` says what it would run, and which file asked, in a second.
+4. **Fix what fails and run it again.** What passed with the same files is skipped.
+5. **That is also the check before a push.** `--all` isn't needed: a change to
+   something the whole site shares picks everything by itself.
+
+`--all` is for when the picking itself is in doubt: a new version of
+Chrome or Node, or a fault on the live site that no check saw.
+
+## How it picks
+
+`scripts/check-map.mjs`, tested by `check-map.test.mjs`:
+
+- **A changed file, and every file that imports it**, however far up. So Field
+  Guide's `osm.ts` also runs Planes' check, which uses its maps. The table by hand that
+  this replaced missed that, and that the Wii shows NASA's picture and a Pokémon.
+- **It stops at what loads whole apps** (`LOADERS`: `launch.tsx`, `Shell.tsx`,
+  Computer's `scene.ts`…), or every change would pick everything.
+- **`RULES`** says which checks look at each file. A game on Computer runs the five
+  parts with its small desktop in, not its room, weather, piano or the Wii.
+- **What no rule names runs everything**: `package.json`, `tokens.css`,
+  `index.html`, `cdp.mjs`, and any new kind of file. A gap costs time, not a missed bug.
+- **A check's own script** runs that check. In `computer-check.mjs` it is only
+  the parts whose code changed, unless what they share did.
+- **What passed is kept** in `node_modules/.cache/check-passed.json`, against
+  what was in the changed files. Naming a check, `--all`, `--again` and `--shots` don't skip.
+
+It takes `main` as sound, so don't push past a failure.
+
+## When something new is added
+
+- **A game or program on Computer**: nothing. `desktop/` is covered.
+- **A new app**: a row in `RULES`. Until then its files run everything, which is the reminder.
+- **A new check script**: its name in `CHECKS`, and a row. A test fails until it is there.
+- **A new part of Computer's check**: its name in `PARTS`, and in `parts` at the end
+  of the script.
+- **Something that loads others by itself** (as `scene.ts` does): in `LOADERS`, only if
+  its own rule covers it.
+- **Prove the picking after changing it**: break a file on purpose, see that
+  `npm run check` fails, and put it back.
+
+## Where a check belongs
+
+The cheapest place that can catch it:
+
+| What could go wrong | Where |
+|---|---|
+| Rules, scores, levels, what is drawn, saving, a tap or key and what it does | A unit test: `create…()` can be played with `pointer`, `key` and `step`, with no browser |
+| Whether every level can be won | A unit test that looks for a way (`frogger.test.ts`, `wayOver`) |
+| How hard it is | `computer-bots.mjs`, once, not in the checks |
+| Real touches, sizes on a phone, sound, 3D, focus, the page around it | One browser check, in the part that is already open there |
+
+One browser check for each new thing you touch is plenty; its rules are the
+unit tests' work.
+
+## Keeping them quick and steady
+
+- **Look where the time goes first**: `--times`, or `CHECK_TIMES=1` on one script.
+  Computer's longest part was half spent opening it ten times, waiting each time for a loading
+  screen that stays five seconds.
+- **Draw no more than is looked at.** A phone's three dots to a pixel only matter to a
+  picture (`SHARP`); without a graphics card they take many times the work.
+- **A long part holds up the rest.** Split one that is over a minute or so, where it opens the app
+  afresh anyway.
+- **A check that fails now and then is broken**: find out why, don't run it again and
+  move on. Mostly it asks how things are now, when a busy page may be seconds late. Have the
+  page itself note a thing as it happens, and wait for the note. The loading screen's trick
+  was over before it was looked for.
+- **Waiting for a long check**: start it in the background with its output in a file, and do
+  the notes meanwhile. Run one at a time.
+
+## How long it takes
+
+In a cloud session with four cores, 2026-12-30:
+
+| What changed | Before | Now |
+|---|---|---|
+| One of Computer's games | 239 s, then 448 s for `--all` before the push | 97 s |
+| Something all of Computer uses | 239 s, then the same 448 s | 194 s |
+| Nothing since it last passed | the same again | 13 s |
+
+On Alex's Mac everything takes about a third of that.

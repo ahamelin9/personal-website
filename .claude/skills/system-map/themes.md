@@ -164,7 +164,7 @@ it lays out Settings its own way), and nothing in any app.
    setting reaches it, and a line in `SETTINGS_SCREENS`
    (`OS/settingsScreens.ts`). `WiiSettings.tsx` is the example.
 6. **Prove it**: a browser check like `wii-check.mjs`, with a row in
-   `RULES` in `scripts/check.mjs`; at 400×300 where it frames windows,
+   `RULES` in `scripts/check-map.mjs`; at 400×300 where it frames windows,
    maximized, on a phone, light and dark.
 7. **Keep Finder's notes true**: the Personal Website and System Preferences
    projects in `finderFiles.ts` name the themes.

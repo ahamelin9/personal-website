@@ -26,7 +26,8 @@ Alex is often on a phone meanwhile, trying the live site.
   directory from the Mac, so what would go there can't be saved: tell Alex.
 - **`npm run check` works as it is.** Chrome is at `/usr/bin/google-chrome` and
   `CHROME_PATH` says so. There is no graphics card, so Computer draws in
-  software: `computer` takes about three minutes and `--all` six.
+  software: all of `computer` takes about three minutes and `--all` seven, but a
+  change seldom needs either ([picking-checks.md](picking-checks.md)).
 - **Run no other 3D browser beside Computer's check.** It already runs four, and
   "timed out waiting for the view to come to rest" is what too many look like.
   (It also came up with nothing beside it, from a limit of 25 s that was too

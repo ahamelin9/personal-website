@@ -16,7 +16,8 @@ short however much the list grows.
 
 | Symptom or task | Entry |
 |---|---|
-| Check a change: what to run, canned API replies, quiet output, timing | [`npm run check`: the one command](checking.md#npm-run-check-the-one-command) |
+| Which checks to run for a change and when, why one was picked or skipped, adding a check for something new, checks that are slow or fail now and then | [picking-checks.md](picking-checks.md) |
+| Check a change: the options, canned API replies, quiet output, timing | [`npm run check`: the one command](checking.md#npm-run-check-the-one-command) |
 | A check says replies were "fetched live once and saved", or an API changed shape | [`npm run check`](checking.md#npm-run-check-the-one-command): commit the saved file, or re-record with `--record` |
 | Prove a change works in a real browser | [Proving a change in a real browser](checking.md#proving-a-change-in-a-real-browser) |
 | Working in a cloud session: what is slower, what is lost, starting a server | [In a cloud session](machines.md#in-a-cloud-session) |
@@ -103,7 +104,7 @@ short however much the list grows.
 ## Scripts in this folder
 
 `npm run check` (`scripts/check.mjs`) runs the `*-check.mjs` ones for you,
-picked from what changed. What each covers is with its entry in the index above,
+picked from what changed (`scripts/check-map.mjs`; [picking-checks.md](picking-checks.md)). What each covers is with its entry in the index above,
 so only the others are listed here. Run one by hand with
 `node .claude/skills/know-how/<script> <appUrl> <outDir>`.
 

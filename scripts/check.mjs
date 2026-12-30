@@ -1,55 +1,31 @@
 // npm run check: the checks a change needs, quietly.
 //
-//   npm run check                   unit tests, types and lint, plus the browser
-//                                   checks for the files changed (git diff)
-//   npm run check -- --all          every browser check (before a push)
+//   npm run check                   unit tests, types and lint, plus the browser checks for
+//                                   everything that isn't on main yet, committed or not.
+//                                   One that already passed with these same files is not run again
+//   npm run check -- --why          only says which it would run, and which file asked for each
+//   npm run check -- --again        runs those that already passed too
+//   npm run check -- --all          every browser check, whatever changed
 //   npm run check -- --fast         unit tests, types and lint only
-//   npm run check -- nasa pokemon   the quick checks plus these browser checks (part of a name will do)
+//   npm run check -- nasa pokemon   the quick checks plus these browser checks (part of a name will do;
+//                                   computer:games,swipes is those parts of Computer's)
 //   npm run check -- --live         browser checks against the real APIs
 //   npm run check -- --record nasa  the same, saving the replies as the new canned ones
 //   npm run check -- --times        how long each took, slowest first (each step's time is in its log)
 //   npm run check -- --shots        save screenshots too (printed folder)
 //
-// Everything runs side by side. The output is one summary line, plus details
-// for anything that failed; full logs are kept in a temp folder. Browser
-// checks use canned API replies (know-how's cdp.mjs) and reuse a dev server on
-// 5173 if one is running, or start a spare one on 5199 and stop it after.
-// The know-how skill, checking.md, "npm run check".
+// Which file needs which check is in check-map.mjs. Everything runs side by
+// side. The output is one summary line, plus details for anything that failed;
+// full logs are kept in a temp folder. Browser checks use canned API replies
+// (know-how's cdp.mjs) and reuse a dev server on 5173 if one is running, or
+// start a spare one on 5199 and stop it after.
+// The know-how skill: picking-checks.md, and checking.md.
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir, availableParallelism } from 'node:os';
-
-const KNOW_HOW = '.claude/skills/know-how';
-
-// Which browser checks a changed file needs. First match wins for each
-// rule; a file can match several rules. Test files only need the unit tests.
-const BROWSER_CHECKS = ['smoke-check', 'window-check', 'app-check', 'minimize-check', 'apple-menu-check',
-  'preferences-check', 'dark-mode-check', 'nasa-check', 'pokemon-forms-check', 'planes-check', 'finder-check', 'new-species-check', 'wii-check', 'wii-settings-check', 'computer-check'];
-const SHELL = ['smoke-check', 'window-check', 'minimize-check', 'apple-menu-check'];
-const RULES = [
-  [/\.test\.[jt]sx?$/, []],
-  [/^src\/components\/Apps\/NasaNews\//, ['nasa-check']],
-  [/^src\/components\/Apps\/Finder\//, ['finder-check']],
-  [/^src\/components\/Apps\/FieldGuide\//, ['new-species-check', 'smoke-check']],
-  [/^src\/components\/Apps\/PokemonSearch\//, ['pokemon-forms-check', 'app-check']],
-  [/^src\/components\/Apps\/Planes\/|^functions\/api\/planes\/|^vite\.config\.ts$/, ['planes-check']],
-  [/^src\/components\/Apps\/Computer\//, ['computer-check']],
-  [/^src\/components\/Apps\/(Camera|Safari)\//, ['app-check']],
-  [/^src\/components\/Apps\/Music\/|^src\/contexts\/(Spotify|useSpotify)/, ['app-check', 'minimize-check']],
-  // The Themes pane, the os setting and the early script's data-os are the Wii's way in
-  [/^src\/components\/Apps\/(Preferences)\/|^src\/contexts\/(Settings|settings|useSettings|storage|desktopPicture)|^index\.html$/, ['preferences-check', 'dark-mode-check', 'wii-check', 'wii-settings-check']],
-  [/^src\/components\/Apps\/(AboutThisMac|ForceQuit)\/|^src\/components\/Desktop\/(AppleMenu|RestartAlert|SleepScreen|menuKeys)/, ['apple-menu-check']],
-  // The OS themes: the Wii's own parts and tokens; the shell and the windows' frames serve both themes
-  [/^src\/components\/OS\/Wii\/|^src\/styles\/os\//, ['wii-check', 'wii-settings-check']],
-  [/^src\/components\/(OS|Window)\//, [...SHELL, 'wii-check']],
-  [/^src\/components\/(Desktop|Dock)\/|^src\/contexts\/(WindowContext|useWindows|showApp)|^src\/(App|main)\.tsx$/, SHELL],
-  [/^src\/components\/Kit\//, ['smoke-check', 'planes-check']],
-  [/^src\/styles\//, ['smoke-check', 'dark-mode-check']],
-  [/^src\/components\/Apps\/[^/]+\.(ts|tsx)$/, ['smoke-check']],
-  [/^src\//, ['smoke-check']],
-  [new RegExp(`^${KNOW_HOW}/cdp\\.mjs$`), BROWSER_CHECKS],
-];
+import { ALL, CHECKS, checksFor, importersOf, KNOW_HOW, PARTS, partsChanged } from './check-map.mjs';
 
 const args = process.argv.slice(2);
 const flag = (f) => args.includes(f);
@@ -73,26 +49,65 @@ const run = (label, cmd, cmdArgs, env = {}) => new Promise(resolve => {
 });
 
 // ---- Which browser checks
-const changedFiles = () => {
-  const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
-  return [...new Set([...git('diff', '--name-only', 'HEAD'), ...git('ls-files', '--others', '--exclude-standard')])];
-};
-let browser = [];
-if (names.length) {
-  browser = BROWSER_CHECKS.filter(c => names.some(n => c.includes(n)));
-  if (!browser.length) { console.error(`check: no browser check matches ${names.join(', ')} (have: ${BROWSER_CHECKS.join(', ')})`); process.exit(2); }
-} else if (all) {
-  browser = BROWSER_CHECKS;
-} else if (!fast) {
-  const picked = new Set();
-  for (const file of changedFiles()) {
-    const own = file.match(new RegExp(`^${KNOW_HOW}/(?:fixtures/)?([\\w-]+)\\.(?:mjs|json\\.gz)$`));
-    if (own && BROWSER_CHECKS.includes(own[1])) { picked.add(own[1]); continue; }
-    const rule = RULES.find(([re]) => re.test(file));
-    rule?.[1].forEach(c => picked.add(c));
+// A pick is a check, or a part of Computer's ("computer-check:games"), and the changed files that asked for it
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+const lines = (text) => text.split('\n').filter(Boolean);
+/** What is live: everything since then has yet to be checked, committed or not */
+const base = (() => { try { return git('merge-base', 'origin/main', 'HEAD').trim(); } catch { return 'HEAD'; } })();
+const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+const pick = () => {
+  const picks = new Map(), changed = [...new Set([...lines(git('diff', '--name-only', '--no-renames', base)), ...lines(git('ls-files', '--others', '--exclude-standard'))])];
+  const importers = importersOf(lines(git('ls-files', '--cached', '--others', '--exclude-standard', 'src')).filter(existsSync), read);
+  const add = (check, file, via) => {
+    if (!picks.has(check)) picks.set(check, new Map());
+    picks.get(check).set(file, via);
+  };
+  for (const file of changed) {
+    // A check's own script, or its canned replies
+    const own = file.match(new RegExp(`^${KNOW_HOW}/(?:fixtures/)?([\\w-]+)\\.(?:mjs|json\\.gz)$`))?.[1];
+    if (own === 'computer-check' && file.endsWith('.mjs')) {
+      let before = '';
+      try { before = git('show', `${base}:${file}`); } catch { /* new, so all of it is */ }
+      for (const part of partsChanged(before, read(file))) add(`computer-check:${part}`, file);
+    } else if (CHECKS.includes(own)) for (const check of ALL.filter(c => c.split(':')[0] === own)) add(check, file);
+    else for (const [check, via] of checksFor(file, importers)) add(check, file, via === file ? undefined : via);
   }
-  browser = BROWSER_CHECKS.filter(c => picked.has(c));
+  return picks;
+};
+let picks = new Map();
+if (names.length) {
+  for (const name of names) {
+    const [check, parts] = name.split(':'), found = ALL.filter(c => c.split(':')[0].includes(check) && (!parts || parts.split(',').includes(c.split(':')[1])));
+    if (!found.length || parts?.split(',').some(p => !PARTS.includes(p))) { console.error(`check: no browser check matches ${name} (have: ${CHECKS.join(', ')}; computer:${PARTS.join(',')})`); process.exit(2); }
+    found.forEach(c => picks.set(c, new Map()));
+  }
+} else if (all) ALL.forEach(c => picks.set(c, new Map()));
+else if (!fast) picks = pick();
+
+// What passed before, with the same files as now, needn't run again. Asked for by name, or with --all, it does
+const PASSED = 'node_modules/.cache/check-passed.json';
+let passed = {};
+try { passed = JSON.parse(readFileSync(PASSED, 'utf8')); } catch { /* nothing yet */ }
+const printOf = (files) => {
+  const hash = createHash('sha256').update(base);
+  for (const file of [...files.keys()].sort()) hash.update(`\n${file}\n`).update(existsSync(file) ? readFileSync(file) : 'gone');
+  return hash.digest('hex');
+};
+// Taken before anything runs: a file changed meanwhile hasn't been checked
+const prints = new Map([...picks].filter(([, files]) => files.size).map(([check, files]) => [check, printOf(files)]));
+const done = live || record || shots || flag('--again') ? [] : [...prints].filter(([check, print]) => passed[check] === print).map(([check]) => check);
+if (flag('--why')) {
+  if (!picks.size) console.log('check: no browser checks needed: nothing they look at has changed since main');
+  for (const [check, files] of picks) {
+    const asked = [...files].map(([file, via]) => (via ? `${file} (used by ${via})` : file));
+    console.log(`${check.replace('-check', '')}${done.includes(check) ? ' (passed already with these files)' : ''}: ${asked.length ? asked.slice(0, 3).join(', ') + (asked.length > 3 ? ` and ${asked.length - 3} more` : '') : 'asked for'}`);
+  }
+  process.exit(0);
 }
+const wanted = [...picks.keys()].filter(check => !done.includes(check));
+const partsOf = (check) => wanted.filter(w => w.startsWith(`${check}:`)).map(w => w.split(':')[1]);
+const browser = CHECKS.filter(c => wanted.some(w => w.split(':')[0] === c));
+const short = (check) => { const parts = partsOf(check); return check.replace(/-check$/, '') + (parts.length && parts.length < PARTS.length ? ` [${parts.join(' ')}]` : ''); };
 
 // ---- A dev server
 const listening = async (url) => { try { return (await fetch(url)).ok; } catch { return false; } };
@@ -137,7 +152,7 @@ const runQueue = () => new Promise(resolve => {
       const [name] = queue.splice(i, 1);
       free -= places(name);
       running++;
-      run(name, 'node', [join(KNOW_HOW, `${name}.mjs`), appUrl, join(shotDir, name)], env).then(result => {
+      run(name, 'node', [join(KNOW_HOW, `${name}.mjs`), appUrl, join(shotDir, name), ...(partsOf(name).length ? ['--part', partsOf(name).join(',')] : [])], env).then(result => {
         browserResults.push(result);
         free += places(name);
         running--;
@@ -151,8 +166,19 @@ const runQueue = () => new Promise(resolve => {
 const [fastResults] = await Promise.all([Promise.all(fastJobs), runQueue()]);
 stopSpare();
 if (browserResults.length && !live && !record) {
-  for (const r of browserResults) if (r.ok) times[r.label] = r.ms;
-  try { mkdirSync(dirname(TIMES), { recursive: true }); writeFileSync(TIMES, JSON.stringify(times)); } catch { /* only the order is lost */ }
+  for (const r of browserResults) {
+    if (r.ok && (!partsOf(r.label).length || partsOf(r.label).length === PARTS.length)) times[r.label] = r.ms;
+    for (const check of wanted.filter(w => w.split(':')[0] === r.label)) {
+      if (r.ok && prints.has(check)) passed[check] = prints.get(check);
+      // One that fails has to run until it passes, even if the files go back to what they were
+      else if (!r.ok) delete passed[check];
+    }
+  }
+  try {
+    mkdirSync(dirname(TIMES), { recursive: true });
+    writeFileSync(TIMES, JSON.stringify(times));
+    writeFileSync(PASSED, JSON.stringify(passed));
+  } catch { /* only the order is lost, and what needn't run again */ }
 }
 
 // ---- Report
@@ -163,8 +189,9 @@ const failed = results.filter(r => !r.ok);
 const passedChecks = browserResults.reduce((n, r) => n + passCount(r.out), 0);
 const parts = [];
 if (fastResults.length) parts.push(fastResults.filter(r => r.ok).length === fastResults.length ? 'tests, types, lint ok' : `${fastResults.filter(r => !r.ok).map(r => r.label).join(', ')} failed`);
-if (browserResults.length) parts.push(`${browserResults.filter(r => r.ok).length}/${browserResults.length} browser checks ok (${browser.map(c => c.replace(/-check$/, '')).join(', ')}: ${passedChecks} steps${live ? ', live APIs' : record ? ', recorded' : ''})`);
-else if (!fast && !live && !record) parts.push('no browser checks needed');
+if (browserResults.length) parts.push(`${browserResults.filter(r => r.ok).length}/${browserResults.length} browser checks ok (${browser.map(short).join(', ')}: ${passedChecks} steps${live ? ', live APIs' : record ? ', recorded' : ''})`);
+else if (!fast && !live && !record && !done.length) parts.push('no browser checks needed');
+if (done.length) parts.push(`${done.length} passed already with these same files`);
 const filledIn = browserResults.filter(r => /^note: .*fetched (it )?live once/m.test(r.out)).map(r => r.label);
 if (filledIn.length) parts.push(`some canned replies were missing, so ${filledIn.join(', ')} fetched them live once and saved them`);
 console.log(`check: ${failed.length ? 'FAILED' : 'ok'}: ${parts.join('; ')} in ${secs(Date.now() - started)}`);

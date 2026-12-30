@@ -20,10 +20,11 @@ node .claude/skills/know-how/computer-check.mjs http://127.0.0.1:5173 <outDir>
 node .claude/skills/know-how/computer-check.mjs http://127.0.0.1:5173 <outDir> --part room,music
 ```
 
-It drives the 3D computer with real mouse, key and touch events, in nine
+It drives the 3D computer with real mouse, key and touch events, in ten
 browsers, four at a time (the outside; the room, its weather and piano; the
 sheet music; sitting at it; the desk's mouse; the games; a phone; swipes on
-a phone; the Wii). Its header lists every
+a phone; the Wii; opening it again and again). A change runs only the parts it
+can affect ([picking-checks.md](picking-checks.md)). Its header lists every
 check. It calls no outside service.
 
 Lessons from writing it:

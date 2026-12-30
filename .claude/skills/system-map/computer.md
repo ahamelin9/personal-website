@@ -292,7 +292,7 @@ true of it (Alex, 2026-12-28).
 
 ## 7. Checks
 
-`know-how/computer-check.mjs` (`npm run check -- computer`; know-how,
+`know-how/computer-check.mjs` (`npm run check` picks its parts; know-how,
 `computer-checks.md`), and unit tests beside the code. Touch and Safari: try them
 in the iOS Simulator (`machines.md`). Speed on a real phone, and how the sounds
 sound, can't be proved there: ask Alex to try them. Know-how's `machines.md` has what only a real iPhone showed, and
