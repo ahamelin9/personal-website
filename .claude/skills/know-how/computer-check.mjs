@@ -867,9 +867,15 @@ const inside = async () => {
     await h.tapKey('Enter', 'Enter');
     await sleep(4000);
     await t.shot('computer-words.png', '.window');
-    await write(its);
-    await h.tapKey('Enter', 'Enter');
-    await sleep(6500);
+    // No letters are taken until the tiles have turned over, which is slow when other checks run beside this one
+    for (let i = 0; i < 4 && (await wordsKept()).today?.guesses?.length !== 2; i++) {
+      for (let n = 0; i && n < its.length; n++) await h.tapKey('Backspace', 'Backspace');
+      await write(its);
+      await h.tapKey('Enter', 'Enter');
+      await t.waitFor(`JSON.parse(localStorage.getItem('computer-disk-v1') ?? '{}').words?.today?.guesses?.length === 2`, 'the second guess', 5000).catch(() => {});
+    }
+    await t.waitFor(`JSON.parse(localStorage.getItem('computer-disk-v1') ?? '{}').words?.played?.length`, 'the word to be over', 15000).catch(() => {});
+    await sleep(1500);
     const after = await wordsKept();
     t.check("Word Processor: typed on the keyboard, the day's word is got in two and counts as a day", after.today?.guesses?.join() === `${first},${its}` && after.streak === 1 && after.played?.[0]?.tries === 2, JSON.stringify(after));
     t.check('…and M did not turn the sound off', (await t.ev(`JSON.parse(localStorage.getItem('computer-disk-v1')).muted`)) === false);
