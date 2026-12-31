@@ -6,9 +6,9 @@ import { textWidth, wrap } from '../font';
 import type { Ink, Pen } from '../pen';
 import { faded, mark, scaled } from './art';
 import { BIG_TROPHY, drawDish, FOOD, TROPHY } from './food';
-import { canCook, dishOf, DISHES, GUESTS, LAST, moneyOf, starsOf, stillToWin, type DishId, type Kept } from './menu';
+import { canCook, dishOf, DISHES, GUESTS, LAST, MEALS, moneyOf, starsOf, stillToWin, type DishId, type Kept } from './menu';
 import type { Cell, View } from './scroll';
-import { DAILY } from './rush';
+import { todayPays } from './perks';
 
 export const HEART = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'];
 /** Three to a dish: small ones, for a mark */
@@ -16,10 +16,10 @@ export const SMALL = ['...x...', '..xxx..', 'xxxxxxx', '.xxxxx.', '.xx.xx.'];
 
 /** By the meal (Alex, 2026-12-31): everybody knows which is which, and any food added has one already */
 export const CHAPTERS: readonly { name: string; ink: Ink; behind: Ink; dishes: readonly DishId[] }[] = [
-  { name: 'Breakfast', ink: 'sky', behind: 'purple', dishes: ['pancakes', 'waffles', 'omelette', 'donuts', 'burrito'] },
-  { name: 'Lunch', ink: 'orange', behind: 'sky', dishes: ['burger', 'fries', 'cheese', 'tacos', 'nuggets', 'panini', 'musubi'] },
-  { name: 'Dinner', ink: 'lime', behind: 'teal', dishes: ['pizza', 'spaghetti', 'mac', 'ramen', 'sushi', 'ribs', 'steak'] },
-  { name: 'Dessert', ink: 'pink', behind: 'lime', dishes: ['cookies', 'cupcakes', 'smores', 'sundae', 'pie', 'birthday', 'wedding'] }
+  { name: 'Breakfast', ink: 'sky', behind: 'purple', dishes: MEALS.Breakfast },
+  { name: 'Lunch', ink: 'orange', behind: 'sky', dishes: MEALS.Lunch },
+  { name: 'Dinner', ink: 'lime', behind: 'teal', dishes: MEALS.Dinner },
+  { name: 'Dessert', ink: 'pink', behind: 'lime', dishes: MEALS.Dessert }
 ];
 /** In the order of their pages */
 export const PAGES: readonly DishId[] = CHAPTERS.flatMap(c => c.dishes);
@@ -101,7 +101,7 @@ const drawLeft = (pen: Pen, kept: Kept, id: DishId, daily: DishId, short?: strin
   if (id === daily) {
     pen.rect(middle - 51, y + 56, 56, 13, 'black');
     pen.rect(middle - 50, y + 57, 54, 11, 'purple');
-    pen.middle(`Today x${DAILY.times}`, middle - 23, y + 59, 'white', true);
+    pen.middle(`Today x${todayPays(kept)}`, middle - 23, y + 59, 'white', true);
   }
   // Who likes it best
   const fan = GUESTS.find(g => g.likes.includes(id));

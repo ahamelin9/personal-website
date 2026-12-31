@@ -23,7 +23,7 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
   Better and sooner pays more, perfect doubles the tip, and a dish somebody likes most (♥)
   tips half as much again. Whoever is being cooked for never leaves, and a dish begun
   before closing time still counts.
-- **The dish of the day** pays double in Dinner Rush (the price, not the tip), and a third of the customers ask
+- **The dish of the day** pays double in Dinner Rush (the price, not the tip; four times in the space station), and a third of the customers ask
   for it. It is on the title screen's chalkboard (a tap opens its page), and tagged x2 on an order. `dailyOf` in `menu.ts`
   draws it from the date, out of what they can make, never the same two days running, so there is nothing to look after. Serving it once gives the game its star in Games (`daily.ts`).
 - **The customers are the other games' characters** (`cast.ts`), and say hello in
@@ -32,6 +32,8 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
   outdoors), paint for the walls and the counter, and six extras, which stand between the customers in the
   rush and each make it pay a little more (`WORTH` in `rush.ts`). A better tool gives more room for error (`HELPS`), and looks
   better: dented and stained, then steel, then trimmed with gold, then crystal, with a name of its own (Dragon Pan).
+- **The kitchen in use has a perk for the rush** (`perks.ts`): some pay more for a kind of food, marked with a green + on the order, and some are
+  about the customers. The shop and the screen before a shift say which. The first flat has none.
 - **The wedding cake is the last dish**: never sold, won with the other twenty-five trophies.
 
 ## 2. Files, in `desktop/cooking/`
@@ -46,6 +48,7 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 | `setting.ts` | Where each step is done (`settingOf`): on the counter from above, on the hob, or in front of the wall close up, in their own kitchen and paint. And steam, spitting fat and what flies up (`createBursts`) |
 | `shop.ts` | What the shop shows, and what can be done with what is marked |
 | `scroll.ts` | A list longer than its page (the contents, the recipes, the kitchens): by a finger, the wheel (`Program.scroll`), its bar, or the keys, which keep the marked one in sight |
+| `perks.ts` | What each kitchen does for the rush, and says of itself |
 | `extras.ts` | How the extras look, and where they stand in the rush |
 | `cooking.ts` | The game: its screens, buttons, keys, and what is drawn |
 
@@ -58,12 +61,12 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
   `art.ts` has to know how to draw.
 - **Never change an `id` or raise a price**: money is all that was ever earned less what
   was bought, as Frogger's coins, so that two tabs can be put together. (Prices went up once, on 2026-12-31, before Alex, the only player, had bought anything.)
-- **A new kitchen** is a row in `STYLES`, a drawing in `kitchen.ts` and the grain of its counter in `setting.ts`. It is also seen close up, behind every step, so look at both.
+- **A new kitchen** is a row in `STYLES`, a perk in `perks.ts`, a drawing in `kitchen.ts` and the grain of its counter in `setting.ts`. It is also seen close up, behind every step, so look at both.
 
 ## 3. How hard it is, and what things cost
 
 `node .claude/skills/know-how/computer-bots.mjs cooking`, `cooking:new` and
-`cooking:practised` for every dish, and `cooking:spend` for how long it takes to buy everything. On 2026-12-31:
+`cooking:practised` for every dish, and `cooking:spend` for how long it takes to buy everything, `cooking:kitchens` for what the perks are worth. On 2026-12-31:
 
 | | Perfect | A short shift | A long one |
 |---|---|---|---|
@@ -81,6 +84,8 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
   price, so they went up a dollar or more on 2026-12-31. What a dish `pays` can change at any time; what it costs can't.
 - Until then the bots waited for another go whenever they were late, which made anything that moves look slow and easy. Now they press late, as
   people do, and earn on a first shift about what Alex did.
+- **A dearer kitchen has a better perk** (`cooking:kitchens`): from about 5% more a shift for the cottage to 20% or more for the space station.
+  Customers who come faster were tried for the food truck, and it earned less than no perk at all: the counter only fills up.
 - The dish of the day adds about a quarter to a shift with nothing bought, and under a tenth with everything. It pays double
   because at 1.5 it added nothing in the end: a cheap dish took the place of a dear one.
 - At first a new cook was perfect 83 times in 100, and it was nothing special.
@@ -108,3 +113,4 @@ All Alex's, 2026-12-31.
    new food always has a meal, so there is never another tab to add.
 7. **A tap only marks a thing in the shop**; buying is a press of its own, as in Frogger's Market.
 8. **Recipes are in the shop as well as the book**: nobody would guess that they are bought in the book. No curry, and no treehouse kitchen.
+9. **Kitchens do something, and not only look nice**: they are the dearest things there are, so which to cook in should be a choice.

@@ -7,6 +7,7 @@ import { faded, scaled } from './art';
 import { DISH_CELL, drawDishCell } from './book';
 import { drawExtra } from './extras';
 import { drawCook, drawCounter, drawTool, drawWall, WALL } from './kitchen';
+import { PERKS } from './perks';
 import type { Cell, View } from './scroll';
 import { steam } from './setting';
 import { canCook, DISHES, EXTRAS, FINEST, hasExtra, hasPaint, hasStyle, levelOf, moneyOf, nextOf, PAINT_PRICE, PAINTS, paintOf, STYLES, styleOf, TOOLS, type DishId, type Kept } from './menu';
@@ -44,7 +45,7 @@ export const offerOf = (kept: Kept, { tab, at, of }: Shelf): Offer => {
       return next ? { says: levelOf(kept, id) === FINEST - 1 ? `The ${best}: ${boasts[0].toLowerCase()}${boasts.slice(1)}` : says, id: next.id, price: next.price } : { says: boasts, on: true, done: 'The finest' };
     }
     case 'Kitchens': {
-      const { id, says, price } = STYLES[at], on = styleOf(kept) === id;
+      const { id, price } = STYLES[at], { says } = PERKS[id], on = styleOf(kept) === id;
       return hasStyle(kept, id) ? { says, on, done: 'In use', use: () => { kept.look.style = id; } } : { says, id: `style-${id}`, price };
     }
     case 'Extras': {

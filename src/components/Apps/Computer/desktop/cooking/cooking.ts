@@ -15,7 +15,8 @@ import { drawExtras } from './extras';
 import { drawDish, FOOD, TROPHY } from './food';
 import { drawCook, drawCounter, drawWall, WALL } from './kitchen';
 import { buy, canAfford, canCook, dailyOf, dishOf, DISHES, FINEST, GUESTS, keepDish, LAST, levelOf, moneyOf, paintOf, percentOf, SAYS, starsFor, styleOf, toolFor, TROPHY_PAYS, type DishId } from './menu';
-import { DAILY, guestsIn, isClosed, newShift, serve, SHIFTS, stepShift, type Paid, type Shift } from './rush';
+import { isFavored, perkOf, todayPays } from './perks';
+import { FRESH, guestsIn, isClosed, newShift, serve, SHIFTS, stepShift, type Paid, type Shift } from './rush';
 import { createScroll, type View } from './scroll';
 import { drawSetting, moved, settingOf, steam, twinkle } from './setting';
 import { cellsOf, drawKitchen, drawShelf, firstOf, offerOf, TABS, viewOf, type Shelf } from './shop';
@@ -192,7 +193,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
         return [...tabs, ...ARROWS.filter(a => (a.id === 'before' ? at > 0 : at < PAGES.length - 1)).map(a => ({ ...a, own: true })),
           ...foot(can ? 'Cook it' : id === LAST ? 'Not yet' : `Learn it for $${price}`, 'yellow', !can && (id === LAST || price > money))];
       }
-      case 'shifts': return [...SHIFTS.map((s, i) => ({ id: `shift-${i}`, x: 20 + i * 104, y: 50, w: 96, h: 74, own: true })), { id: 'back', x: 95, y: 139, w: 50, h: 18, label: 'Back' }];
+      case 'shifts': return [...SHIFTS.map((s, i) => ({ id: `shift-${i}`, x: 20 + i * 104, y: 48, w: 96, h: 62, own: true })), { id: 'back', x: 95, y: 139, w: 50, h: 18, label: 'Back' }];
       case 'shop': {
         const offer = offerOf(kept, shelf);
         return under(whole, viewOf(shelf), [...TABS.map(({ name: label, x, w }, i) => ({ id: `tab-${i}`, x, y: 1, w, h: 17, label, own: true })),
@@ -344,7 +345,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     pen.rect(x + 3, y + 3 + down, w - 6, h - 6, 'green');
     pen.middle('Today', x + w / 2, y + 6 + down, 'white', true);
     pen.within(x + 6, y + 15 + down, FOOD.w, FOOD.h, inside => drawDish(inside, daily()));
-    art.big(pen, `x${DAILY.times}`, x + 46, y + 20 + down, 2, 'yellow', undefined);
+    art.big(pen, `x${todayPays(kept)}`, x + 46, y + 20 + down, 2, 'yellow', undefined);
   };
   const drawFoot = (pen: Pen) => {
     pen.box(4, 159, 232, 15, 'white', true);
@@ -374,14 +375,15 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     pen.box(10, 30, 220, 130, 'mist');
     pen.middle('How long is the kitchen open?', W / 2, 37, 'black', true);
     const { short: brief, name: today } = dishOf(daily());
-    pen.middle(`Today: ${brief ?? today} pays x${DAILY.times}`, W / 2, 127, 'purple', true);
+    pen.middle(`Today: ${brief ?? today} pays x${todayPays(kept)}`, W / 2, 114, 'purple', true);
+    if (styleOf(kept) !== 'flat') pen.middle(perkOf(kept).says, W / 2, 126, 'green');
     for (const { id, x, y, w, h } of buttons()) {
       if (!id.startsWith('shift-')) continue;
       const i = Number(id.slice(6)), { minutes, name } = SHIFTS[i], down = pressed === id && over;
       pen.box(x, y, w, h, down ? 'silver' : i ? 'white' : 'yellow', down);
-      art.big(pen, `${minutes} min`, x + w / 2, y + 12, 2, i ? 'purple' : 'red', undefined);
-      pen.middle(name, x + w / 2, y + 38, 'black', true);
-      pen.middle(kept.best[i] ? `Best $${kept.best[i]}` : 'Not tried yet', x + w / 2, y + 54, kept.best[i] ? 'green' : 'slate');
+      art.big(pen, `${minutes} min`, x + w / 2, y + 8, 2, i ? 'purple' : 'red', undefined);
+      pen.middle(name, x + w / 2, y + 30, 'black', true);
+      pen.middle(kept.best[i] ? `Best $${kept.best[i]}` : 'Not tried yet', x + w / 2, y + 45, kept.best[i] ? 'green' : 'slate');
     }
   };
   const drawShop = (pen: Pen) => {
@@ -419,7 +421,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
         const x = 6 + (i > it.seat! ? i - 1 : i) * 22;
         drawFace(inside, g.who, x, 3, 1);
         inside.rect(x - 1, 19, 18, 4, 'black');
-        inside.rect(x, 20, Math.round((16 * g.waits) / g.most), 2, g.waits / g.most > 0.5 ? 'lime' : g.waits / g.most > 0.25 ? 'yellow' : 'red');
+        inside.rect(x, 20, Math.round((16 * g.waits) / g.most), 2, g.waits / g.most > FRESH ? 'lime' : g.waits / g.most > 0.25 ? 'yellow' : 'red');
       });
       if (it.phase === 'ready') {
         const how = HOW[task.does][finger ? 0 : 1], wide = Math.max(textWidth(task.says, true), textWidth(how)) + 24, up = Math.min(1, it.time * 6);
@@ -519,14 +521,16 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
       for (let j = 0; j < 5; j++) pen.rect(middle - 5 + j, 65 + j, 10 - j * 2, 1, down ? 'silver' : 'white');
       pen.within(middle - 14, 28, FOOD.w, FOOD.h, inside => drawDish(inside, g.dish));
       if (fav) pen.sprite(HEART, x + 53, 27, { x: 'red' });
+      // The kitchen pays more for it (perks.ts)
+      if (isFavored(kept, g.dish)) pen.sprite(['..ggg..', '..ggg..', 'ggggggg', 'ggggggg', 'ggggggg', '..ggg..', '..ggg..'], x + 53, fav ? 36 : 27, { g: 'green' });
       if (g.dish === it.daily) {
         pen.rect(x + 8, 19, 17, 13, 'black');
         pen.rect(x + 9, 20, 15, 11, 'purple');
-        pen.middle(`x${DAILY.times}`, x + 16.5, 22, 'white', true);
+        pen.middle(`x${todayPays(kept)}`, x + 16.5, 22, 'white', true);
       }
       pen.rect(middle - 19, 54, 38, 7, 'black');
       pen.rect(middle - 18, 55, 36, 5, 'white');
-      pen.rect(middle - 18, 55, Math.max(1, Math.round(36 * part)), 5, part > 0.5 ? 'lime' : part > 0.25 ? 'yellow' : 'red');
+      pen.rect(middle - 18, 55, Math.max(1, Math.round(36 * part)), 5, part > FRESH ? 'lime' : part > 0.25 ? 'yellow' : 'red');
     });
     drawCounter(pen, style, paintOf(kept, 'counter'), BAR + WALL.h, H - BAR - WALL.h);
     it.seats.forEach((g, i) => {

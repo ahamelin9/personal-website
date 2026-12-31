@@ -8,7 +8,8 @@ import { dayOf } from '../words/rules';
 import { CELLS, CONTENTS, drawBook, FACTS, PAGES, PAPER, TABS } from './book';
 import { createCooking } from './cooking';
 import { buy, canAfford, canCook, dailyOf, DISHES, EXTRAS, FINEST, GUESTS, hasPaint, hasStyle, HELPS, keepDish, LAST, levelOf, moneyOf, nextOf, percentOf, starsFor, starsOf, stillToWin, TOOLS, STYLES, TROPHY_PAYS, WARES, type DishId, type Task } from './menu';
-import { DAILY, guestsIn, isClosed, newShift, paidFor, SEATS, serve, stepShift, WORTH } from './rush';
+import { isFavored, PERKS, todayPays } from './perks';
+import { guestsIn, isClosed, newShift, paidFor, SEATS, serve, stepShift, WORTH } from './rush';
 import { drawSetting, settingOf, steam } from './setting';
 import { cellsOf, drawShelf, offerOf, TABS as SHELVES, viewOf } from './shop';
 import { HOW, STEPS, type Step } from './steps';
@@ -301,6 +302,30 @@ describe('Dinner Rush', () => {
     const liked = GUESTS.findIndex(g => g.likes.includes('pie'));
     expect(paidFor({ ...guest, who: liked }, 90).tip).toBeGreaterThan(tip({}, 90).tip);
   });
+  it('goes by the kitchen it is in, and each has something of its own', () => {
+    const plain = createDisk().cooking, at = (style: string) => ({ ...plain, bought: WARES.map(w => w.id).filter(id => !id.startsWith('extra-')), look: { ...plain.look, style } });
+    const paid = (style: string, dish: DishId, percent = 90, daily?: DishId) => paidFor({ who: 0, dish, waits: 40, most: 60, here: 0 }, percent, daily, at(style));
+    expect(new Set(STYLES.map(s => PERKS[s.id].says)).size).toBe(STYLES.length);
+    for (const { id } of STYLES) for (const dish of PAGES) {
+      const { dishes, pays = 1 } = PERKS[id], usual = paid('flat', dish);
+      expect(isFavored(at(id), dish)).toBe(!!dishes?.includes(dish));
+      expect(Math.abs(paid(id, dish).pay - usual.pay * (dishes?.includes(dish) ? pays : 1))).toBeLessThanOrEqual(1);
+      expect(paid(id, dish).tip).toBe(usual.tip + (PERKS[id].tip ?? 0) + (PERKS[id].quick ?? 0));
+    }
+    // Nothing for what is hardly eaten
+    expect(paid('mountain', 'pie', 20).tip).toBe(0);
+    expect(paid('space', 'pie', 100, 'pie').pay).toBe(4 * paid('space', 'pie', 100).pay);
+    expect(paid('palace', 'pizza', 100, 'pizza').pay).toBe(2 * paid('palace', 'pizza', 100).pay);
+    const slow = (style: string) => paidFor({ who: 0, dish: 'pie', waits: 20, most: 60, here: 0 }, 90, undefined, at(style)).tip;
+    expect(slow('truck')).toBe(slow('flat'));
+    // And how long they wait
+    const waits = (style: string) => {
+      const shift = newShift(0, undefined, at(style)), random = dice(6);
+      while (!guestsIn(shift).length) stepShift(shift, at(style), 0.1, random);
+      return guestsIn(shift)[0].most;
+    };
+    expect(waits('seaside')).toBeCloseTo(waits('flat') * PERKS.seaside.waits!);
+  });
   it('is a little better for each thing on the counter', () => {
     const plain = createDisk().cooking, having = (id: (typeof EXTRAS)[number]['id']) => ({ ...plain, bought: [`extra-${id}`] });
     const guest = { who: GUESTS.findIndex(g => g.likes.includes('pie')), dish: 'pie', waits: 40, most: 60, here: 0 } as const, tip = (id: Parameters<typeof having>[0], percent = 90) => paidFor(guest, percent, undefined, having(id)).tip;
@@ -571,7 +596,7 @@ describe('the dish of the day', () => {
     }
     expect(asked.filter(id => id === 'pie').length / asked.length).toBeGreaterThan(0.15);
     const guest = { who: 0, dish: 'pie', waits: 40, most: 60, here: 0 } as const, usual = paidFor(guest, 100), today = paidFor(guest, 100, 'pie');
-    expect(today).toEqual({ pay: usual.pay * DAILY.times, tip: usual.tip });
+    expect(today).toEqual({ pay: usual.pay * todayPays(), tip: usual.tip });
     expect(paidFor(guest, 100, 'ramen')).toEqual(usual);
   });
   it('is on the board, which opens the book at it, and stays the same for a shift that goes past midnight', () => {

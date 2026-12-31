@@ -420,7 +420,7 @@ const board = (name, games) => async only => {
   }
 };
 
-/** Knows what to do (each step's `want`), but is a little late or early, and never quite on the spot. How hard each dish is to do perfectly, and what a shift pays, with nothing bought and with everything: for the shop's prices. `cooking:new` or `cooking:practised` is only that one, dish by dish, and `cooking:spend` is how many short shifts it takes to buy it all */
+/** Knows what to do (each step's `want`), but is a little late or early, and never quite on the spot. How hard each dish is to do perfectly, and what a shift pays, with nothing bought and with everything: for the shop's prices. `cooking:new` or `cooking:practised` is only that one, dish by dish, `cooking:spend` is how many short shifts it takes to buy it all, and `cooking:kitchens` what each kitchen's perk is worth */
 const COOKS = { new: { late: 0.075, off: 7, slip: 0.05, thinks: 0.45, speed: 230 }, practised: { late: 0.045, off: 4, slip: 0.015, thinks: 0.3, speed: 330 } };
 const cooking = async only => {
   const { createCooking } = await load('cooking/cooking'), { createDisk } = await load('program'), { buy, canCook, DISHES, FINEST, has, nextOf, TOOLS, WARES } = await load('cooking/menu'), { CELLS, CONTENTS } = await load('cooking/book'), BAR = 14;
@@ -492,6 +492,24 @@ const cooking = async only => {
       } else game.step(TICK);
     }
   };
+  if (only === 'kitchens') {
+    // With a few recipes and the first tools, and then with all there is
+    const { PERKS } = await load('cooking/perks'), some = ['fries', 'tacos', 'cookies', 'waffles', 'spaghetti', 'omelette', 'smores', 'cupcakes', 'ribs'].map(id => `dish-${id}`).concat(TOOLS.map(t => `${t.id}-1`)), many = 40;
+    for (const [what, bought] of [['some of it', some], ['everything', WARES.map(w => w.id)]]) {
+      const takings = Object.keys(PERKS).map(style => {
+        const all = Array.from({ length: many }, (_, n) => {
+          const chance = dice(n * 17 + 3), { game, disk } = open(kept => Object.assign(kept, { earned: 99999, bought: [...new Set([...bought, `style-${style}`])], look: { ...kept.look, style } }), chance, n);
+          tap(game, 120, 146);
+          tap(game, 60, 90);
+          work(game, COOKS[n % 2 ? 'new' : 'practised'], chance);
+          return disk.cooking.best[0];
+        });
+        return { style, takes: all.reduce((a, b) => a + b, 0) / many };
+      });
+      console.log(`Cooking, a short shift with ${what}: ${takings.map(({ style, takes }) => `${style} $${takes.toFixed(0)} (${Math.round((takes / takings[0].takes - 1) * 100)}%)`).join(', ')}`);
+    }
+    return;
+  }
   if (only === 'spend') {
     // One shift after another, spending as it comes, on the cheapest there is or on what earns more first
     const price = (a, b) => a.price - b.price, kind = w => (w.id.startsWith('dish') ? 0 : /^(style|paint)/.test(w.id) ? 2 : 1), PLANS = { 'the cheapest first': price, 'recipes, then tools, then looks': (a, b) => kind(a) - kind(b) || price(a, b) };

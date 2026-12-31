@@ -110,6 +110,14 @@ export type DishId = (typeof DISHES)[number]['id'];
 export const LAST: DishId = 'wedding';
 export const dishOf = (id: DishId): Dish & { id: DishId } => DISHES.find(d => d.id === id)!;
 
+/** The cookbook's chapters (book.ts), which some kitchens pay more for (perks.ts) */
+export const MEALS = {
+  Breakfast: ['pancakes', 'waffles', 'omelette', 'donuts', 'burrito'],
+  Lunch: ['burger', 'fries', 'cheese', 'tacos', 'nuggets', 'panini', 'musubi'],
+  Dinner: ['pizza', 'spaghetti', 'mac', 'ramen', 'sushi', 'ribs', 'steak'],
+  Dessert: ['cookies', 'cupcakes', 'smores', 'sundae', 'pie', 'birthday', 'wedding']
+} as const satisfies Record<string, readonly DishId[]>;
+
 /** Who there is to cook for, from the other games (cast.ts), and what each likes best: every dish is somebody's */
 const LIKES: Record<string, DishId | [DishId, DishId]> = {
   Snail: 'spaghetti', Duck: ['cheese', 'mac'], Cat: 'sushi', Owl: 'cookies', Robot: 'donuts',
@@ -119,17 +127,18 @@ const LIKES: Record<string, DishId | [DishId, DishId]> = {
 };
 export const GUESTS: readonly { is: Character; likes: readonly DishId[] }[] = Object.values(CASTS).flat().map(is => ({ is, likes: [LIKES[is.name]].flat() }));
 
+/** What each does for the rush is in perks.ts */
 export const STYLES = [
-  { id: 'flat', name: 'First Flat', price: 0, says: 'It has a tap. It drips.' },
-  { id: 'cottage', name: 'Cottage', price: 200, says: 'Beams, and flowers in the window' },
-  { id: 'diner', name: 'Diner', price: 300, says: 'Open late' },
-  { id: 'truck', name: 'Food Truck', price: 400, says: 'Parked wherever people are hungry' },
-  { id: 'seaside', name: 'Seaside', price: 500, says: 'You can hear the waves' },
-  { id: 'camp', name: 'Campsite', price: 600, says: 'Everything tastes better outside' },
-  { id: 'rooftop', name: 'Rooftop', price: 750, says: 'The whole city, lit up' },
-  { id: 'mountain', name: 'Mountain Top', price: 900, says: 'Above the clouds. Mind the goat' },
-  { id: 'palace', name: 'Palace', price: 1100, says: 'Dinner is served' },
-  { id: 'space', name: 'Space Station', price: 1500, says: 'Hold on to your lunch' }
+  { id: 'flat', name: 'First Flat', price: 0 },
+  { id: 'cottage', name: 'Cottage', price: 200 },
+  { id: 'diner', name: 'Diner', price: 300 },
+  { id: 'truck', name: 'Food Truck', price: 400 },
+  { id: 'seaside', name: 'Seaside', price: 500 },
+  { id: 'camp', name: 'Campsite', price: 600 },
+  { id: 'rooftop', name: 'Rooftop', price: 750 },
+  { id: 'mountain', name: 'Mountain Top', price: 900 },
+  { id: 'palace', name: 'Palace', price: 1100 },
+  { id: 'space', name: 'Space Station', price: 1500 }
 ] as const;
 export type StyleId = (typeof STYLES)[number]['id'];
 /** For the walls and the counter; the first two are there already */
@@ -144,7 +153,7 @@ export const FINEST = UPGRADES.length;
 
 /** For the rush, and seen in it (extras.ts) */
 export const EXTRAS = [
-  { id: 'jar', name: 'Tip Jar', price: 300, says: 'Every tip is half as big again' },
+  { id: 'jar', name: 'Tip Jar', price: 300, says: 'Every tip is 50% bigger' },
   { id: 'radio', name: 'Radio', price: 200, says: 'Customers wait a while longer' },
   { id: 'cat', name: 'Shop Cat', price: 250, says: 'A perfect dish earns $3 more' },
   { id: 'board', name: 'Big Board', price: 250, says: 'More of them order today\'s dish' },
