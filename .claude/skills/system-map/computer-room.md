@@ -27,8 +27,8 @@ As seen sitting at the desk:
 - **On the desk:** a snake plant, CDs and floppies on the left; a brass lamp,
   a spider plant and a mug on the right. The watches are in its top drawer.
 - **Back wall:** the window with plants on its sill and one hanging by it, a
-  shelf of books and trailing plants, macramé, a print of the season, and
-  high over that the wall clock, which is a watch's face. A monstera in the right corner.
+  shelf of books and trailing plants, macramé, a print of the
+  season, and over the computer the wall clock, which is a watch's face. A monstera in the right corner.
 - **Right wall:** the piano, a Roland FP-30X like Alex's own, with its bench.
   Prints of an airliner (Planes) and a toucan (Field Guide) over it.
 - **Left wall:** a second window, a print of Saturn (NASA News), a linen sofa
@@ -207,13 +207,13 @@ In `src/components/Apps/Computer/`, all loaded with `scene.ts`:
 ## 6. What is hidden
 
 **The wall clock** tells the real time. A click sends its hands round and the day
-on: sunrise, day, sunset, night (`HOURS`). It hangs high, as clocks do (Alex), so
-it isn't in the opening view: dragging on past level looks up (`OVER.min`).
+on: sunrise, day, sunset, night (`HOURS`). In a wide window the view has to be
+level, or further out, for all of it to show.
 
 **The desk's drawers** open the top one, and the view leans over it (`drawer`,
 a part of the view like `sit` and `play`). There, only the watches can be
 pressed, and anywhere else shuts it. One that is picked goes up on the wall and
-the view looks up at it (`lookUp`); the one that is up already changes its dial,
+the view goes to it (`lookUp`); the one that is up already changes its dial,
 if it has several, and the view stays. It is kept in `computer-watch-v1`. The
 Field's seconds hand says "hello" in Morse, which can be read only in the drawer.
 
@@ -263,8 +263,10 @@ All Alex's, 2026-12-28, except where it says so:
    panel are only roughly right: no source for them was found.
 4. **Four panes in the windows**, so the joke in the computer's glass has a
    source.
-5. **The eye stops level with the desk** (Claude), as from below there is only
-   its underside. Dragged further, the view tilts up instead (2026-12-31).
+5. **The view stops level with the desk** (Claude): from below there is only
+   its underside. For a day a drag went on into looking up, at a clock hung near
+   the ceiling. Alex found it hard to control and asked for this back
+   (2026-12-31): **put things where the camera can see, don't stretch the camera.**
 6. **Outside is 3D and in season.** Asked for as "adventure time ish"; a first
    try in flat layers looked flat. It is our own countryside in that rounded,
    candy-coloured spirit, with none of the show's places or people.

@@ -1,5 +1,5 @@
 // The room the computer is in: a bright, boho study, with a maple desk, a lot
-// of plants, and a window that is light by day and dark by night. The walls
+// of plants, and a window on whatever time of day it is out there. The walls
 // face inwards only, so from outside there is nothing there, and whatever
 // stands between the visitor and the computer melts away. Only scene.ts
 // imports this (it touches three).
@@ -30,7 +30,7 @@ import type { SoundName } from './desktop/sounds';
 /** The desk's top is just under 0, where everything on it stands, and the units are key widths (19 mm), as everywhere in the scene */
 const DESK = { left: -34, right: 36, back: -35, front: 11, top: -0.02, thick: 1.9 };
 /** The wall clock: its middle, and its dial's radius */
-const CLOCK = new Vector3(3, 54, HOUSE.back + 2), CLOCK_SIZE = 6;
+const CLOCK = new Vector3(6, 34.2, HOUSE.back + 1.7), CLOCK_SIZE = 4.9;
 /** How long something takes to melt, in seconds */
 const MELTING = 0.28;
 /** The desk lamp's shade: where its bulb is, and what it lights */
@@ -319,7 +319,7 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3, worn: 
   back.put(new RoundedBoxGeometry(5.4, 3.8, 0.5, 2, 0.2), white, [OUTLET.x, OUTLET.y, HOUSE.back + 0.25]);
   shade(back, CLOCK_SIZE * 2.9, CLOCK_SIZE * 2.9, CLOCK_SIZE * 1.1, 0.34, [CLOCK.x + 0.4, CLOCK.y - 1, HOUSE.back + 0.1]);
   // The page that says which season it is, on a board of its own
-  const PAGE: Place = [6, 31, HOUSE.back + 0.75];
+  const PAGE: Place = [-13, 17, HOUSE.back + 0.75];
   plank(back, 11, 14, 0.7, [PAGE[0], PAGE[1], HOUSE.back + 0.35], oak, 1);
   const page = new Mesh(new PlaneGeometry(...PAGE_SIZE), printed(seasonPage(season)));
   page.position.set(...PAGE);
@@ -329,7 +329,7 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3, worn: 
   backBooks.reach(backGroup);
   far.push(backGroup);
   tappable(backGroup, 'calendar', [10, 13, 1], PAGE);
-  // The wall clock: whichever watch was picked, as big as a dinner plate, and as high as a clock hangs (Alex, 2026-12-31)
+  // The wall clock: whichever watch was picked, as big as a dinner plate, and as high as can be seen from level with the desk
   const backGone = parts.at(-1)!.gone, melted = new Map<Material, Material>();
   let clock: BuiltWatch | undefined, whirling = { from: 0, t: 1 }, shows = false;
   const hang = () => {

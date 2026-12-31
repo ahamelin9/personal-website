@@ -96,6 +96,8 @@ const spy = async (t) => {
   // The small desktop's clock stands still, or a new minute between two pictures would look like a change
   Date.prototype.getHours = () => 9;
   Date.prototype.getMinutes = () => 41;
+  // The wall clock's seconds hand would make any two pictures differ
+  Date.prototype.getSeconds = Date.prototype.getMilliseconds = () => 0;
   for (const f of ['drawElements', 'drawArrays']) {
     const real = WebGL2RenderingContext.prototype[f];
     WebGL2RenderingContext.prototype[f] = function (...a) { window.__draws++; return real.apply(this, a); };
@@ -377,14 +379,11 @@ const outside = async () => {
       return Math.round(data.reduce((sum, v, i) => (i % 4 === 3 ? sum : sum + v), 0) / (data.length * 0.75));
     })()`);
     const day = await h.picture(), light = await brightness();
-    // The wall clock's hands would make any two pictures differ
-    await t.ev(`(() => { const p = Date.prototype, was = [p.getMinutes, p.getSeconds, p.getMilliseconds]; p.getMinutes = p.getSeconds = p.getMilliseconds = () => 0; window.unstop = () => { [p.getMinutes, p.getSeconds, p.getMilliseconds] = was; }; })()`);
     await h.drag(0, -300);
     await h.still();
     const up = await h.picture();
     await h.drag(0, -200);
-    t.check('it looks up at the clock, and no further', (await h.same(up, await h.picture())) && up !== day);
-    await t.ev('window.unstop()');
+    t.check('it tilts no lower than level with the desk', (await h.same(up, await h.picture())) && up !== day);
     // All the way round, and back to the same view: everything that melted is back
     await h.button('Reset');
     await h.still();
@@ -473,7 +472,7 @@ const room = async () => {
     // ---- The wall clock, and the watches in the drawer that it can be
     const theme = () => t.ev(`document.documentElement.dataset.theme + getComputedStyle(document.documentElement).colorScheme`);
     const site = await theme(), hours = [await data('hour')];
-    // It hangs high, so the view has to look up
+    // Level with the desk, it shows over the computer
     await h.drag(0, -60);
     await arrived();
     const clock = (await around()).clock;

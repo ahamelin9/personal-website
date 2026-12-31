@@ -116,8 +116,8 @@ const GLOWING = 10;
 const DESK = { min: 84, most: 0.45, edge: 10, field: 24, over: 1.08 };
 /** What shows there, in the world's units: the keyboard and the mouse, or just the letters while writing */
 const WHOLE = { x: 1.2, z: -0.3, wide: 11.9, deep: 4.4 }, LETTERS = { x: -2.3, z: 0.1, wide: 7.9, deep: 3.3 };
-/** From nearly straight down, short of where the picture would flip, to level with the desk; and on from there (under 0) looking up, to where the clock hangs */
-const OVER = { min: -0.42, max: 1.5 };
+/** Level with the desk to nearly straight down, short of where the picture would flip */
+const OVER = { min: 0, max: 1.5 };
 /** How steeply the open drawer is looked down on, and how long a watch that is picked is seen there before the view goes to the wall, in milliseconds */
 const INTO = 1.27, PICKED = 750;
 const ZOOM = { min: 0.42, max: 1.7 };
@@ -553,15 +553,15 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   const placeCamera = () => {
     const { tall, wide } = slopes();
     // Far enough for the whole width to show in a narrow window, or the whole height in a wide one
-    const distance = (Math.max(ROOM.wide / wide, ROOM.tall / tall) + 6) * view.zoom, over = Math.max(0, view.over);
+    const distance = (Math.max(ROOM.wide / wide, ROOM.tall / tall) + 6) * view.zoom;
     from.set(
-      Math.sin(view.round) * Math.cos(over) * distance,
-      Math.sin(over) * distance,
-      Math.cos(view.round) * Math.cos(over) * distance
+      Math.sin(view.round) * Math.cos(view.over) * distance,
+      Math.sin(view.over) * distance,
+      Math.cos(view.round) * Math.cos(view.over) * distance
     ).add(MIDDLE);
     towards.copy(glass.middle).addScaledVector(glass.facing, near().distance);
     camera.position.lerpVectors(from, towards, view.sit);
-    towards.copy(MIDDLE).setY(MIDDLE.y + Math.tan(Math.max(0, -view.over)) * distance).lerp(glass.middle, view.sit);
+    towards.lerpVectors(MIDDLE, glass.middle, view.sit);
     if (view.drawer) {
       const { middle, wide: half, deep } = room.drawer, back = Math.max((half + 1.6) / wide, (deep * Math.sin(INTO) + 2) / tall);
       camera.position.lerp(from.copy(middle).add(new Vector3(0, Math.sin(INTO) * back, Math.cos(INTO) * back)), view.drawer);
@@ -874,10 +874,10 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   const sit = (down: boolean) => moveTo(down ? { ...facing(), sit: 1 } : facing(), SITTING);
   const play = (on: boolean) => moveTo(on ? { ...facing(), play: 1 } : facing(), SITTING);
   const lookIn = (on: boolean) => moveTo(on ? { ...facing(), drawer: 1 } : facing(), SITTING);
-  /** Up at the wall clock, from nearly in front of it */
+  /** At the wall clock: level, and from far enough back for all of it to show */
   const lookUp = () => {
-    const { tall, wide } = slopes(), distance = (Math.max(ROOM.wide / wide, ROOM.tall / tall) + 6) * HOME.zoom + MIDDLE.z - room.clockAt.z;
-    moveTo({ ...facing(), round: nearestTurn(-0.2, view.round), over: clamp(0.13 - Math.atan((room.clockAt.y - MIDDLE.y) / distance), { min: OVER.min, max: 0 }) }, SITTING);
+    const { tall, wide } = slopes(), near = Math.max(ROOM.wide / wide, ROOM.tall / tall) + 6, need = (room.clockAt.y + 9 - MIDDLE.y) / tall - (MIDDLE.z - room.clockAt.z);
+    moveTo({ ...facing(), round: nearestTurn(-0.25, view.round), over: 0.02, zoom: clamp(need / near, { min: HOME.zoom, max: ZOOM.max }) }, SITTING);
   };
 
   const raycaster = new Raycaster(), pointer = new Vector2();
