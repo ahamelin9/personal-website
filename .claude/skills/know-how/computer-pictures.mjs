@@ -43,7 +43,7 @@ try {
       const desktop = createDesktop(disk, () => {}, false);
       const click = (x, y) => ['down', 'up'].forEach(kind => desktop.pointer(kind, x, y));
       if (game !== 'desktop') click(...(at ?? ICONS.games));
-      if (tile >= 0) click(36 + (tile % 5) * 62, 60 + Math.floor(tile / 5) * 59);
+      if (tile >= 0) click(36 + (tile % 5) * 62, Math.min(228, 60 + Math.floor(tile / 5) * 59));
       // A game opens at level 1: this one is picked, as a player would
       // Golf and Frogger list worlds, nine or five levels to each, five to a row
       const each = { golf: 9, frogger: 5 }[game] ?? 99, world = Math.floor((level - 1) / each), times = (n, key) => Array(n).fill(key);

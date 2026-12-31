@@ -112,7 +112,8 @@ export interface Program {
 export const GAMES = [
   'snake', 'bricks', 'pacman', 'tetris', 'invaders',
   'words', 'frogger', 'skiing', 'golf', 'pong',
-  'checkers', 'chess', 'connect', 'solitaire', 'mines'
+  'checkers', 'chess', 'connect', 'solitaire', 'mines',
+  'cooking'
 ] as const;
 export type GameId = (typeof GAMES)[number];
 /** How many of those last played have an icon of their own on the desktop (Alex) */
@@ -160,6 +161,8 @@ export interface Disk {
   shots: number[];
   /** Frogger: the crossings done, the furthest row of endless mode, who was last hopped as (hoppers.ts), all the coins ever found, and what was bought with them (market.ts) */
   frogger: { done: boolean[]; far: number; who: number; earned: number; bought: string[] };
+  /** Cooking Alex (cooking/menu.ts): all the money ever earned and what was bought with it, the dishes with a trophy, the most out of a hundred for each, the best takings of a short shift and a long one, and how the kitchen looks */
+  cooking: { earned: number; bought: string[]; trophies: string[]; marks: Record<string, number>; best: number[]; look: { style: string; wall: string; counter: string } };
   /** Games of Solitaire won */
   wins: number;
   /** The game of it left part way */
@@ -178,5 +181,6 @@ const each = <T>(make: () => T) => Object.fromEntries(LEVEL_GAMES.map(game => [g
 export const createDisk = (): Disk => ({
   note: '', best: each(() => 0), muted: false, wins: 0, boards: {}, recent: ['snake', 'tetris', 'pacman'],
   levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: [], frogger: { done: [], far: 0, who: 0, earned: 0, bought: [] },
+  cooking: { earned: 0, bought: [], trophies: [], marks: {}, best: [0, 0], look: { style: 'flat', wall: 'mist', counter: 'brown' } },
   words: { played: [], theme: 'any', length: 0, streak: 0, streakDay: 0, longest: 0 }
 });

@@ -1,6 +1,6 @@
 ---
 name: computer-games
-description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
+description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines, Cooking Alex): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
 ---
 
 # Computer's games
@@ -177,6 +177,7 @@ After the last arrangement the levels go round again.
   `fair.ts` plays each board out before it is used, trying every way the mines
   could lie along the edge. About one in seven would need a guess, and is laid
   again, in a few milliseconds at most.
+- **Cooking Alex** has a file of its own: [`computer-cooking.md`](computer-cooking.md).
 - **Solitaire**: drag a card, or tap it and it goes where it best fits. A card
   has to cover a third of a pile's width to land there. Undo goes all the way
   back. With every card open it finishes by itself. A game left part way is

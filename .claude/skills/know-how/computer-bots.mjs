@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
-const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess'];
+const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess', 'cooking'];
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const load = name => vite.ssrLoadModule(`/src/components/Apps/Computer/desktop/${name}.ts`);
 
@@ -420,7 +420,98 @@ const board = (name, games) => async only => {
   }
 };
 
-const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20) };
+/** Knows what to do (each step's `want`), but is a little late or early, and never quite on the spot. How hard each dish is to do perfectly, and what a shift pays, with nothing bought and with everything: for the shop's prices. `cooking:new` or `cooking:practised` is only that one, dish by dish */
+const COOKS = { new: { late: 0.075, off: 7, slip: 0.05, thinks: 0.45, speed: 230 }, practised: { late: 0.045, off: 4, slip: 0.015, thinks: 0.3, speed: 330 } };
+const cooking = async only => {
+  const { createCooking } = await load('cooking/cooking'), { createDisk } = await load('program'), { DISHES, WARES } = await load('cooking/menu'), BAR = 14;
+  const open = (change, chance) => {
+    const disk = createDisk();
+    change(disk.cooking);
+    return { disk, game: createCooking({ disk, held: new Set(), play: () => {}, finger: true }, chance) };
+  };
+  const tap = (game, x, y) => { game.pointer('down', x, y, false); game.pointer('up', x, y, false); };
+  const SWIPE = { Left: [-30, 0], Right: [30, 0], Up: [0, -30], Down: [0, 30] };
+  /** One dish, from its first step to its marks. Says how many seconds it took */
+  const cook = (game, who, chance) => {
+    const bell = () => Math.sqrt(-2 * Math.log(chance() + 1e-9)) * Math.cos(chance() * Math.PI * 2);
+    const pointer = (kind, x, y) => game.pointer(kind, x, y + BAR, false);
+    let time = 0, due, down = false, at = { x: 120, y: 95 }, angle = 0, phase;
+    for (; game.now().scene === 'cook' && time < 200; time += TICK) {
+      game.step(TICK);
+      const { want, phase: now } = game.now();
+      if (now !== phase) {
+        phase = now;
+        due = undefined;
+        if (down) pointer('up', at.x, at.y);
+        down = false;
+      }
+      if (!want) { due = undefined; continue; }
+      const [kind] = Object.keys(want), next = kind !== 'hold' || want.hold !== down;
+      if (kind === 'drag') {
+        const [x, y] = want.drag, far = Math.hypot(x - at.x, y - at.y), go = Math.min(1, (who.speed * TICK) / (far || 1));
+        // Round a bowl, or over whatever is left to cover
+        if (Math.abs(Math.hypot(x - 120, y - 95) - 30) < 0.01) {
+          angle += (TICK * who.speed) / 24;
+          at = { x: 120 + Math.cos(angle) * 30, y: 95 + Math.sin(angle) * 30 };
+        } else at = { x: at.x + (x - at.x) * go + bell(), y: at.y + (y - at.y) * go + bell() };
+        pointer(down ? 'move' : 'down', at.x, at.y);
+        down = true;
+        continue;
+      }
+      if (!next) continue;
+      // What moves can be got ready for; what is new has to be seen first
+      due ??= time + (kind === 'swipe' ? who.thinks + Math.abs(bell()) * 0.1 : Math.max(0, 0.03 + bell() * who.late));
+      if (time < due) continue;
+      due = undefined;
+      if (kind === 'press') {
+        pointer('down', want.press[0] + bell() * who.off, want.press[1] + bell() * who.off);
+        pointer('up', ...want.press);
+      } else if (kind === 'hold') {
+        pointer(want.hold ? 'down' : 'up', 120, 95);
+        down = want.hold;
+      } else {
+        const [x, y] = SWIPE[want.swipe], turn = chance() < who.slip ? -1 : 1;
+        pointer('down', 120, 95);
+        for (const does of ['move', 'up']) pointer(does, 120 + x * turn, 95 + y * turn);
+      }
+    }
+    return time;
+  };
+  const kitchens = [['nothing bought', []], ['half of it', WARES.filter(w => w.price <= 120 && !/^(style|paint)/.test(w.id)).map(w => w.id)], ['everything', WARES.map(w => w.id)]];
+  for (const [name, who] of Object.entries(COOKS).filter(([name]) => !only || name === only)) for (const [what, bought] of kitchens) {
+    const all = [];
+    DISHES.forEach((dish, i) => {
+      if (!only && i % 4) return;
+      const marks = [], seconds = [];
+      for (let n = 1; n <= 20; n++) {
+        const chance = dice(n * 31 + i), { game } = open(kept => Object.assign(kept, { earned: 9999, bought: [...new Set([...bought, `dish-${dish.id}`])], trophies: DISHES.map(d => d.id) }), chance);
+        tap(game, 40, 146);
+        tap(game, 25 + (i % 5) * 47, 30 + Math.floor(i / 5) * 34);
+        tap(game, 175, 165);
+        seconds.push(cook(game, who, chance));
+        marks.push(game.now().percent);
+      }
+      all.push(...marks);
+      if (only) console.log(`  ${dish.name}, ${what}: ${middle(marks)}% (${Math.min(...marks)} to ${Math.max(...marks)}), perfect ${marks.filter(m => m === 100).length}/20, ${middle(seconds).toFixed(0)} s`);
+    });
+    const takings = [0, 1].map(is => middle(Array.from({ length: 9 }, (_, n) => {
+      const chance = dice(n * 17 + 3), { game, disk } = open(kept => Object.assign(kept, { earned: 9999, bought }), chance);
+      tap(game, 120, 146);
+      tap(game, 60 + is * 104, 90);
+      while (game.now().scene !== 'closed') {
+        const { scene, shift } = game.now(), [first] = shift.seats.map((g, i) => ({ g, i })).filter(({ g }) => g && g.here > 0.5).sort((a, b) => a.g.waits - b.g.waits);
+        if (scene === 'counter' && first) {
+          tap(game, 41 + first.i * 79, 60);
+          cook(game, who, chance);
+        } else game.step(TICK);
+      }
+      return disk.cooking.best[is];
+    })));
+    console.log(`Cooking, a ${name} cook, ${what}: ${(all.reduce((a, b) => a + b, 0) / all.length).toFixed(0)}% on average, perfect ${Math.round((all.filter(m => m === 100).length / all.length) * 100)} in 100, $${takings[0]} for a short shift and $${takings[1]} for a long one`);
+  }
+};
+
+const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20), cooking };
 for (const name of asked.length ? asked : GAMES) {
   const [game, level] = name.split(':');
   if (play[game]) await play[game](level && (Number(level) || level));

@@ -1,0 +1,90 @@
+---
+name: computer-cooking
+description: "Cooking Alex, Computer's cooking game: its dishes and steps, marks and trophies, Dinner Rush, money and the shop (tools, kitchens, paint), adding a dish or a step, and changing prices or how hard it is."
+---
+
+# Cooking Alex
+
+Computer's sixteenth game (Alex, 2026-12-31): twenty of Alex's favourite
+meals, each made by hand in a few steps, and a restaurant that pays for the rest.
+How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.md).
+
+## 1. How it plays
+
+- **Cook**: any dish that is theirs, as often as they like, with nothing to hurry
+  for but the step itself. Every step gets up to three stars. Three for all of them is
+  100%: a rainbow "PERFECT!", a trophy on that dish for good, and $20 the first time.
+- **The cookbook** is where a dish is picked: two pages each, with its picture, stars, trophy and who
+  likes it best (♥) on the left, and what there is to do and a fun fact on the right. Tabs turn to a
+  chapter, and a swipe, the arrows or the arrow keys to the next page. The first tab, All, is
+  the contents: every dish at once, each with its stars or trophy beside it. A tap there turns to its page.
+- **Dinner Rush**: 3 minutes, or 7 as a long shift. Up to three customers wait at the
+  counter, each with a dish they want and less and less patience. Steps are shorter than in Cook.
+  Better and sooner pays more, perfect doubles the tip, and a dish somebody likes most (♥)
+  tips half as much again. Whoever is being cooked for never leaves, and a dish begun
+  before closing time still counts.
+- **The customers are the other games' characters** (`cast.ts`), and say hello in
+  their own voices. Each likes one dish best, all different.
+- **The shop**: two upgrades for each of six tools, six kitchens, and paint for
+  the walls and the counter. A better tool gives more room for error, and looks
+  better: dented and stained, then steel, then trimmed with gold.
+- **The wedding cake is the last dish**: never sold, won with the other nineteen trophies.
+
+## 2. Files, in `desktop/cooking/`
+
+| File | Holds |
+|---|---|
+| `menu.ts` | The dishes and their steps, all that is sold and for how much, money, stars, percent and trophies |
+| `steps.ts` | The thirteen things a hand does (chop, crack, stir, hold, cook, bake, simmer, roll, cover, place, stack, fold, decorate), each a small game that ends with a score from 0 to 1. `HOW` is what it says first |
+| `rush.ts` | Dinner Rush: who comes, how long they wait, what they pay |
+| `art.ts`, `food.ts`, `kitchen.ts` | How the steps, the finished dishes, and the kitchens and tools look |
+| `book.ts` | The cookbook: `CHAPTERS`, the fun `FACTS`, its pages and its contents |
+| `setting.ts` | Where each step is done (`settingOf`): on the counter from above, on the hob, or in front of the wall close up, in their own kitchen and paint. And steam, spitting fat and what flies up (`createBursts`) |
+| `shop.ts` | What the shop shows, and what can be done with what is marked |
+| `cooking.ts` | The game: its screens, buttons, keys, and what is drawn |
+
+- **`want()`** on a step is what a perfect cook would do at that moment. The tests
+  play every step of every dish by it, and `computer-bots.mjs cooking` plays by it with
+  mistakes. A new step needs one.
+- **A new dish** is a row in `DISHES`, a picture in `food.ts`, a place in `CHAPTERS`, a fact in `FACTS` (looked up,
+  and worded as a claim if it is only that; a test keeps it on the paper), and somebody
+  who likes it in `LIKES` (a test counts them). Its steps are the ones above with a new `of`, which
+  `art.ts` has to know how to draw.
+- **Never change an `id` or raise a price**: money is all that was ever earned less what
+  was bought, as Frogger's coins, so that two tabs can be put together.
+
+## 3. How hard it is, and what things cost
+
+`node .claude/skills/know-how/computer-bots.mjs cooking`, or `cooking:new` and
+`cooking:practised` for every dish. On 2026-12-31:
+
+| | Perfect | A short shift | A long one |
+|---|---|---|---|
+| A new cook, nothing bought | 32 in 100 | $95 | $214 |
+| A new cook, everything bought | 62 in 100 | $236 | $517 |
+| A practised cook, nothing bought | 74 in 100 | $104 | $233 |
+
+- They know what to do and only do it a little wrong, so somebody's
+  first evening is harder than this. Everything in the shop is about $4,200.
+- At first a new cook was perfect 83 times in 100, and it was nothing special.
+  Room for error in `steps.ts` and `FULL` in `menu.ts` are what to change.
+
+## 4. Decisions
+
+All Alex's, 2026-12-31.
+
+1. **Food Alex likes**: panini, Spam musubi, cookies, steak and nuggets went in, dumplings came out,
+   and the meatballs go with the spaghetti.
+2. **Trophies and money are different things**: Cook is for getting good and for trophies, the rush
+   for money, so that neither is only a way to the other.
+3. **What is bought shows**: better tools look cleaner and nicer, and the kitchen can be changed and painted.
+4. **Decorating a cake can't be done wrong.** As many as they like go on, and it is shown as they made it.
+5. **Every step is in a real kitchen, and things move** (it was a plain colour, and Alex asked for Cooking
+   Mama and Dave the Diver): a tray goes into the oven in mitts and comes out steaming, food drops into the pan and spits,
+   eggs fall, flour flies, and the cook hops for three stars. None of it is waited for
+   but the oven, whose clock starts when the door is shut. Behind something done close up, the wall is
+   bigger and has no black in it, so what is in front, edged in black, stands out.
+   Food the colour of the first counter, brown, goes on a board.
+6. **The menu is a book, and the grid its contents** (Alex, thinking of the gun shop's catalogue in Red Dead
+   Redemption 2). The grid was the menu at first; Alex loved seeing everything at a glance, so it stayed, one tab away.
+7. **A tap only marks a thing in the shop**; buying is a press of its own, as in Frogger's Market.

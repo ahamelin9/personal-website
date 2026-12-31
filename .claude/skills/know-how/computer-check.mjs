@@ -236,7 +236,7 @@ const helpers = (t) => {
   /** Where a game is in Games, five to a row */
   const tileOf = async (id) => {
     const i = await t.ev(`import('/src/components/Apps/Computer/desktop/program.ts').then(m => m.GAMES.indexOf(${JSON.stringify(id)}))`);
-    return [36 + (i % 5) * 62, 60 + Math.floor(i / 5) * 59];
+    return [36 + (i % 5) * 62, Math.min(228, 60 + Math.floor(i / 5) * 59)];
   };
   const game = async (id) => {
     await icon(0);
@@ -1531,6 +1531,32 @@ const swipes = async () => {
     await t.waitFor(`document.querySelector('${APP} button[aria-label="Pause"]')`, 'Frogger to start', 5000).catch(() => {});
     t.check('a finger: a swipe hops, and that starts it', await playing());
     await t.shot('computer-phone-frogger.png');
+
+    // ---- Cooking Alex: the sixteenth game, at the foot of the list, and a dish by a finger
+    await tap(...(await h.dot(294, 32)));
+    await tap(...(await h.dot(...(await h.tileOf('cooking')))));
+    // Its first screen never rests: the tap drips
+    await sleep(700);
+    await tap(...(await h.dot(51, 186)));
+    await sleep(300);
+    const page = () => t.ev(`window.__screen.getImageData(20, 62, 100, 100).data.join()`), pizza = await page();
+    await swipe(await h.dot(180, 120), await h.dot(110, 120));
+    await sleep(700);
+    const next = await page();
+    await swipe(await h.dot(110, 120), await h.dot(180, 120));
+    await sleep(700);
+    t.check('a finger: a swipe turns a page of the cookbook, and turns it back', next !== pizza && (await page()) === pizza);
+    await t.shot('computer-phone-book.png');
+    await tap(...(await h.dot(186, 205)));
+    await t.waitFor(`document.querySelector('${APP} button[aria-label="Pause"]')`, 'the cooking to start', 5000).catch(() => {});
+    t.check('a finger: Cooking Alex opens from the foot of the list, and a dish begins', await playing());
+    // How far the dough is rolled, by the left end of its bar
+    const rolled = () => t.ev(`window.__screen.getImageData(73, 206, 4, 2).data.join()`), flat = await rolled();
+    await sleep(1300);
+    for (const [y1, y2] of [[125, 175], [175, 125]]) await swipe(await h.dot(131, y1), await h.dot(131, y2));
+    await sleep(200);
+    t.check('a finger: …and the dough is rolled by a swipe', (await rolled()) !== flat);
+    await t.shot('computer-phone-cooking.png');
 
     // ---- Two players at Pong, a finger each
     await tap(...(await h.dot(294, 32)));

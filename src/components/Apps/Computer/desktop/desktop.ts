@@ -9,6 +9,7 @@ import { suitSprite } from './cards';
 import { KNIGHT } from './chess';
 import { CAPITAL, textWidth } from './font';
 import { createDictionary } from './dictionary';
+import { createCooking } from './cooking/cooking';
 import { createFrogger } from './frogger';
 import { createGolf } from './golf';
 import { createInvaders } from './invaders';
@@ -182,6 +183,15 @@ const icons = {
     pen.rect(x + 2, y + 2, 20, 18, 'blue');
     [0, 0, 1, 0, 2, 1, 1, 2, 2].forEach((is, i) => disc(pen, x + 6 + (i % 3) * 6, y + 5 + Math.floor(i / 3) * 6, 2.5, is ? (is > 1 ? 'yellow' : 'red') : 'black'));
   },
+  cooking: (pen: Pen, x: number, y: number) => {
+    // A pan, with an egg in it
+    pen.rect(x + 1, y + 2, 22, 18, 'black');
+    pen.rect(x + 2, y + 3, 20, 16, 'red');
+    for (let i = 0; i < 6; i++) pen.rect(x + 15 + i, y + 13 + Math.floor(i * 0.7), 2, 3, 'black');
+    disc(pen, x + 10, y + 11, 7, 'black');
+    disc(pen, x + 10, y + 11, 6, 'slate');
+    pen.sprite(['..www...', '.wwwwww.', 'wwwyywww', 'wwyyyyww', '.wwyywww', '..wwwww.'], x + 6, y + 8, { w: 'white', y: 'yellow' });
+  },
   games: (pen: Pen, x: number, y: number) => {
     // A rocket, on its way up, in a round window: every game's picture is square, and this one opens them all (Alex)
     disc(pen, x + 12, y + 11, 11.5, 'black');
@@ -212,6 +222,7 @@ const PROGRAMS = {
   checkers: { title: 'Checkers', create: createCheckers, icon: 'checkers', at: [1, 19] },
   chess: { title: 'Chess', create: createChess, icon: 'chess', at: [1, 19] },
   connect: { title: 'Connect 4', create: createConnect, icon: 'connect', at: [3, 32] },
+  cooking: { title: 'Cooking Alex', short: 'Cooking', create: host => createCooking(host), icon: 'cooking', at: [8, 24] },
   about: { title: 'About', create: createAbout, at: [50, 60] }
 } as const satisfies Record<string, ProgramInfo>;
 export type ProgramId = keyof typeof PROGRAMS;

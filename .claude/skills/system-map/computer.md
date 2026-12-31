@@ -43,7 +43,7 @@ program ([`computer-desktop.md`](computer-desktop.md)), its games
   themselves when you go to another app, tab or window. Going on, they count 3, 2, 1 first. Everything makes a
   sound; M, the title's other button or the toolbar's turns it all off, but
   never the piano.
-- **Fifteen games** ([`computer-games.md`](computer-games.md)): all but
+- **Sixteen games** ([`computer-games.md`](computer-games.md)): all but
   Solitaire and Mines have **levels**, with a **level select**, or opponents to
   beat one by one. Five can be played by two people. The three last played are on
   the desktop, and **Games** shows them all.
@@ -261,7 +261,6 @@ sound, can't be proved there: ask Alex to try them. Know-how's `machines.md` has
 - **A Wii banner of its own** (`themes.md`, section 3): a picture or short
   loop, not live 3D, or the Wii Menu would load three for everyone.
 - Remembering the case colour.
-- **A cooking game**, with a timed mode that earns money (Alex, 2026-12-31): being talked through first.
 - The piano's keys marked with their notes' names (C, D, E), as a third choice
   beside the computer keyboard's letters and none.
 - **A daily crossing in Frogger**, the same for everyone that day, with a gem for

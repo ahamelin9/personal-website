@@ -2,6 +2,7 @@
 // painting, the best scores, the levels reached, the games last played, those of
 // Solitaire and on a board left part way, and whether the sound is off. Pure; scene.ts
 // stores it. What is read back may be old or damaged, so nothing is trusted.
+import { DISHES, hasPaint, hasStyle, PAINTS, STYLES, WARES as FOR_COOKING } from './cooking/menu';
 import { HOLES, NINE } from './courses';
 import { LEVELS } from './crossings';
 import { HOPPERS } from './hoppers';
@@ -29,6 +30,22 @@ const readBoard = (v: unknown): KeptBoard | undefined => {
     ? { two: two === true, level: Math.min(99, Math.max(1, whole(level) ?? 1)), moves } : undefined;
 };
 
+const readCooking = (v: unknown): Disk['cooking'] => {
+  const { earned, bought, trophies, marks, best, look } = record(v), { cooking } = createDisk(), most = record(marks), looks = record(look), dishes = DISHES.map(d => d.id);
+  const those = <T extends string>(of: readonly T[], v: unknown) => (Array.isArray(v) ? of.filter(id => v.includes(id)) : []);
+  cooking.earned = whole(earned) ?? 0;
+  cooking.bought = those(FOR_COOKING.map(w => w.id), bought);
+  cooking.trophies = those(dishes, trophies);
+  for (const id of dishes) if (whole(most[id])) cooking.marks[id] = Math.min(100, whole(most[id])!);
+  if (Array.isArray(best)) cooking.best = [0, 1].map(i => whole(best[i]) ?? 0);
+  // Only what is theirs
+  const style = STYLES.find(s => s.id === looks.style), [wall, counter] = [looks.wall, looks.counter].map(ink => PAINTS.find(p => p === ink && hasPaint(cooking, p)));
+  if (style && hasStyle(cooking, style.id)) cooking.look.style = style.id;
+  if (wall) cooking.look.wall = wall;
+  if (counter) cooking.look.counter = counter;
+  return cooking;
+};
+
 const isWord = (v: unknown): v is string => typeof v === 'string' && /^[a-z]{4,7}$/.test(v);
 const isGuesses = (v: unknown): v is string[] => Array.isArray(v) && v.length <= TRIES && v.every(isWord);
 const readWords = (v: unknown): WordsKept => {
@@ -48,10 +65,10 @@ const readWords = (v: unknown): WordsKept => {
   return words;
 };
 
-export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, words, wins, solitaire, boards, recent, muted, larger }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, cooking, words, wins, solitaire, boards, recent, muted, larger }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, bests, shots, frogger, words, wins, solitaire, boards, recent, muted, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, bests, shots, frogger, cooking, words, wins, solitaire, boards, recent, muted, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -103,6 +120,7 @@ export const unpackDisk = (text: string | null): Disk => {
     disk.bests.frogger = [];
     disk.levels.frogger = { reached: 1 };
   }
+  disk.cooking = readCooking(kept.cooking);
   disk.words = readWords(kept.words);
   disk.wins = whole(kept.wins) ?? 0;
   disk.solitaire = readGame(kept.solitaire);
@@ -130,6 +148,12 @@ export const keepBest = (disk: Disk, other: Disk) => {
   disk.frogger.far = Math.max(disk.frogger.far, other.frogger.far);
   disk.frogger.earned = Math.max(disk.frogger.earned, other.frogger.earned);
   disk.frogger.bought = [...new Set([...disk.frogger.bought, ...other.frogger.bought])];
+  const mine = disk.cooking, { earned, bought, trophies, marks, best } = other.cooking;
+  mine.earned = Math.max(mine.earned, earned);
+  mine.bought = [...new Set([...mine.bought, ...bought])];
+  mine.trophies = [...new Set([...mine.trophies, ...trophies])];
+  for (const [id, percent] of Object.entries(marks)) mine.marks[id] = Math.max(mine.marks[id] ?? 0, percent);
+  mine.best = mine.best.map((most, i) => Math.max(most, best[i] ?? 0));
   // Words: whatever was played there too, and today's as far as it got
   const ours = disk.words, theirs = other.words, had = new Set(ours.played.map(p => p.word));
   const more = theirs.played.filter(p => !had.has(p.word));
