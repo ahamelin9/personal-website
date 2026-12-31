@@ -45,6 +45,8 @@ export interface Now extends Front {
   nearer: boolean;
   further: boolean;
   sideways: boolean;
+  /** Whether the keyboard and mouse under the screen are put away. Undefined where they don't show anyway */
+  bare?: boolean;
 }
 
 export interface ComputerScene {
@@ -57,6 +59,8 @@ export interface ComputerScene {
   play: (on: boolean) => void;
   /** The hand on the piano, by whole octaves */
   octave: (by: number) => void;
+  /** Puts the keyboard and mouse under the screen away, or back */
+  bare: () => void;
   pedal: () => void;
   /** The piano along the longer side of a tall window, for a phone turned on its side with its screen kept upright */
   sideways: (on: boolean) => void;
@@ -140,6 +144,7 @@ const CLOSER = 6.4, LESS_ROOM = 1.4;
 const PIANO_KEY = 'computer-piano-v1';
 /** Whether the piano's keys show the letters that play them */
 const LABELS_KEY = 'computer-key-letters-v1';
+const BARE_KEY = 'computer-desk-v1';
 /** What was written, painted and scored, from last time too */
 const disk = unpackDisk(readStored(DISK_KEY));
 let saved = packDisk(disk);
@@ -305,7 +310,8 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   showArrow();
   /** Puts the mouse on the desk where the arrow says: once a picture at most, and not while the screen hides it */
   const moveMouse = () => {
-    const x = (arrow.x / SCREEN.w - 0.5) * MOUSE_ROOM.x, z = (arrow.y / SCREEN.h - 0.5) * MOUSE_ROOM.z;
+    const full = desktop.full(), half = { min: -0.5, max: 0.5 };
+    const x = clamp((arrow.x / SCREEN.w - 0.5) * full, half) * MOUSE_ROOM.x, z = clamp((arrow.y / SCREEN.h - 0.5) * full, half) * MOUSE_ROOM.z;
     const across = here.short ? x * (1 - LESS_ROOM / MOUSE_ROOM.x) : x;
     here.desk.moveMouse(across, z, button);
     soft[2].position.setX(MOUSE.x - (here.short ? CLOSER : 0) + across).setZ(MOUSE.z + z);
@@ -319,7 +325,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   /** Says what is showing, if that is new, and saves what there is to save in a moment */
   const tell = () => {
     if (stage.dataset.showing !== desktop.showing()) stage.dataset.showing = desktop.showing();
-    const now: Now = { ...desktop.about(), seated: seated(), playing: playing(), pedal, grand, labels: letters.matches ? labels : undefined, upright: height > width * 1.1, nearer: canZoom(0.99), further: canZoom(1.01), sideways: turnedOver() };
+    const now: Now = { ...desktop.about(), seated: seated(), playing: playing(), pedal, grand, labels: letters.matches ? labels : undefined, upright: height > width * 1.1, nearer: canZoom(0.99), further: canZoom(1.01), sideways: turnedOver(), bare: seated() && !desktop.about().closer && split().screen < height ? bare : undefined };
     speaker.hush(now.muted);
     speaker.atPiano(now.playing);
     if (!told || (Object.keys(now) as (keyof Now)[]).some(k => now[k] !== told![k])) onChange((told = now));
@@ -498,24 +504,27 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   /** How closely the desk is seen, sitting in a tall window: 0 is all of it, 1 just the letters */
   let reach = 0;
   const wantedReach = () => (desktop.about().typing ? 1 : 0);
+  /** The keyboard and mouse are put away, for more room (Alex) */
+  let bare = readStored(BARE_KEY) === 'away';
   /** How much of a tall window the screen needs, across the whole width at the top, and how much of the desk shows under it */
   const split = () => {
     const screen = Math.min(height, (width / 1.03) * (PICTURE.h / PICTURE.w) + DESK.edge * 2), left = height - screen;
-    return { screen, desk: left < DESK.min ? 0 : Math.round(Math.min(left, width * DESK.most)) };
+    return { screen, desk: bare || left < DESK.min ? 0 : Math.round(Math.min(left, width * DESK.most)) };
   };
   /** The desk comes up from below in the last half of sitting down */
   const deskShowing = () => Math.round(split().desk * clamp(view.sit * 2 - 1, { min: 0, max: 1 }) * (1 - lean));
-  /** How far in the view is on the front window, for a program typed in on the page's own letters (Front.closer) */
-  let lean = 0, leansOn = { x: 0, y: 0, w: SCREEN.w, h: SCREEN.h };
+  /** How far in the view is on the front window, for a program typed in on the page's own letters (Front.closer), or a game that has the whole screen with the keyboard put away: past the black beside it */
+  let lean = 0, leansOn = { x: 0, y: 0, w: SCREEN.w, h: SCREEN.h, full: 1 };
   const wantedLean = () => {
     // Not with the letters either side of the screen: there it fills the height already (Computer.css)
-    if (!desktop.about().closer || !seated() || (width >= 600 && width >= height * 2.5)) return 0;
-    leansOn = desktop.frontBox() ?? leansOn;
+    const full = desktop.full(), wants = desktop.about().closer ? width < 600 || width < height * 2.5 : bare && full > 1 && split().screen < height;
+    if (!wants || !seated()) return 0;
+    leansOn = { ...(desktop.frontBox() ?? leansOn), full };
     return 1;
   };
   /** The part of the picture that shows then, in the window's own pixels: that window across it, and the whole height of the screen if it fits */
   const closeUp = () => {
-    const { x, y, w, h } = leansOn, dot = (near().share * height) / SCREEN.h, times = Math.max(1, Math.min(width / ((w + LEAN) * dot), height / ((h + LEAN) * dot)));
+    const { x, y, w, h, full } = leansOn, dot = (near().share * height * full) / SCREEN.h, times = Math.max(1, Math.min(width / ((w + LEAN) * dot), height / ((h + LEAN) * dot)));
     const tall = height / (times * dot), half = (h + LEAN) / 2, off = y + h / 2 - SCREEN.h / 2;
     // As near the middle of the screen as leaves all of the window showing
     const down = clamp(0, { min: off - Math.max(0, tall / 2 - half), max: off + Math.max(0, tall / 2 - half) });
@@ -646,11 +655,20 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   /** The window's own pixels to one of the page's: more than two can't be seen */
   const finest = () => Math.min(2, window.devicePixelRatio || 1);
   const sharpness = createSharpness();
+  const pointerSize = () => stage.style.setProperty('--computer-arrow', arrowPointer((near().share * height * tube.full.value) / SCREEN.h));
   const drawDesktop = () => {
     // Its last picture is what collapses as it goes off
     if (stale && desktop.isOn()) {
       desktop.draw(picture.pen);
       picture.texture.needsUpdate = true;
+      const full = desktop.full();
+      if (tube.full.value !== full) {
+        tube.full.value = full;
+        // For the browser check
+        if (full > 1) stage.dataset.full = full.toFixed(4);
+        else delete stage.dataset.full;
+        pointerSize();
+      }
     }
     stale = false;
   };
@@ -692,7 +710,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     }
     // For the browser check: where the screen's first dot is, and how big one is
     if (lean === 1) {
-      const { left, top, w, dot } = closeUp(), one = near().share * height / SCREEN.h, times = width / w;
+      const { left, top, w, dot } = closeUp(), one = near().share * height * leansOn.full / SCREEN.h, times = width / w;
       stage.dataset.closer = [(width / 2 - (SCREEN.w / 2) * one - left) * times, (height / 2 - (SCREEN.h / 2) * one - top) * times, dot].map(n => n.toFixed(2)).join(' ');
     } else delete stage.dataset.closer;
     layShort(desk > 0);
@@ -781,7 +799,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    stage.style.setProperty('--computer-arrow', arrowPointer((near().share * h) / SCREEN.h));
+    pointerSize();
     showSide();
     tell();
     // A resized canvas is empty until drawn on, so draw now rather than flicker
@@ -892,6 +910,8 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   /** One of the room's, which the small desktop's button turns off too */
   const sound = (name: SoundName) => { if (!desktop.about().muted) speaker.play(name); };
 
+  /** When the view was last zoomed in or out, sitting down */
+  let zoomedAt = -Infinity;
   const controls: Controls = {
     spotAt: (clientX, clientY): Spot => {
       const below = aim(clientX, clientY);
@@ -996,7 +1016,8 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       // Even once a drag has run on to the desk under it, whose camera would send it somewhere else
       aimAtScreen(clientX, clientY);
       const spot = onGlass();
-      point(kind, (spot.x / PICTURE.w + 0.5) * SCREEN.w, (0.5 - spot.y / PICTURE.h) * SCREEN.h, false, second);
+      const full = desktop.full();
+      point(kind, (spot.x / PICTURE.w / full + 0.5) * SCREEN.w, (0.5 - spot.y / PICTURE.h / full) * SCREEN.h, false, second);
     },
     leaveScreen: cancel => {
       // A press given up counts for nothing: it is let go of far away
@@ -1012,14 +1033,16 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       point(cancel ? 'move' : down ? 'down' : 'up', arrow.x, arrow.y, true);
     },
     slideMouse: (dx, dy) => {
+      const full = desktop.full();
       // The arrow goes as far across the glass as the hand does across the page, and a little more
-      const dots = (2 * slopes().tall * camera.position.distanceTo(glass.middle)) / Math.max(1, height) * (SCREEN.w / PICTURE.w) * 1.2;
-      // It stops at the edges
-      point('move', clamp(arrow.x + dx * dots, { min: 0, max: SCREEN.w - 1 }), clamp(arrow.y + dy * dots, { min: 0, max: SCREEN.h - 1 }), true);
+      const dots = (2 * slopes().tall * camera.position.distanceTo(glass.middle)) / Math.max(1, height) * (SCREEN.w / PICTURE.w) * 1.2 / full;
+      // It stops at the edges of what shows
+      const stop = (at: number, size: number) => clamp(at, { min: (size / 2) * (1 - 1 / full), max: (size / 2) * (1 + 1 / full) - 1 });
+      point('move', stop(arrow.x + dx * dots, SCREEN.w), stop(arrow.y + dy * dots, SCREEN.h), true);
     },
     drag: (dx, dy) => {
       // On a phone a finger slips too easily for that to be standing up
-      if (goal.play || (goal.sit && split().desk)) return;
+      if (goal.play || (goal.sit && split().screen < height)) return;
       if (goal.sit) moveTo({ sit: 0 }, SITTING);
       goal.round = view.round -= dx * TURN_PER_PIXEL;
       goal.over = view.over = clamp(view.over + dy * TURN_PER_PIXEL, OVER);
@@ -1033,10 +1056,22 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       const spin = clamp(vx * ahead, { min: -4, max: 4 });
       moveTo({ round: view.round - spin, over: clamp(view.over + vy * ahead, OVER) }, GLIDE);
     },
+    scrollBy: pixels => {
+      if (!seated() || !desktop.scroll((pixels * SCREEN.h) / (near().share * height))) return false;
+      changed();
+      return true;
+    },
     zoomBy: factor => {
       if (seated()) {
-        // Out from the screen is standing up again
-        if (factor > 1) sit(false);
+        // A pinch or a turn of the wheel comes as many small ones: only the first of them counts
+        const now = performance.now(), more = now - zoomedAt < 400, { larger, steady } = desktop.about();
+        zoomedAt = now;
+        if (more || steady) return;
+        // In gives the game the whole screen, and out undoes that before it stands up
+        if (larger !== undefined && larger === factor > 1) {
+          desktop.larger();
+          changed();
+        } else if (factor > 1) sit(false);
         return;
       }
       if (playing()) {
@@ -1105,6 +1140,13 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     sideways: on => {
       onSide = on;
       showSide();
+      tell();
+      wake();
+    },
+    bare: () => {
+      bare = !bare;
+      writeStored(BARE_KEY, bare ? 'away' : 'out');
+      changed();
       tell();
       wake();
     },
@@ -1235,7 +1277,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       speaker.dispose();
       watcher.disconnect();
       stopListening();
-      for (const name of ['keysDown', 'showing', 'seated', 'over', 'arrow', 'desk', 'playing', 'notes', 'sideways']) delete stage.dataset[name];
+      for (const name of ['keysDown', 'showing', 'seated', 'over', 'arrow', 'desk', 'full', 'playing', 'notes', 'sideways']) delete stage.dataset[name];
       for (const part of [machine, ...both().flatMap(one => [one.keyboard, one.desk])]) part.dispose();
       picture.texture.dispose();
       shadowShape.dispose();

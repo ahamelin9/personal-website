@@ -54,6 +54,8 @@ export interface Controls {
   reachFor: (name?: string) => void;
   /** Closer (under 1) or further (over 1) */
   zoomBy: (factor: number) => void;
+  /** So many of the page's pixels down a list on the small desktop; false if there is none to scroll */
+  scrollBy: (pixels: number) => boolean;
   /** Any press: stop gliding */
   touched: () => void;
   setCapsLight: (on: boolean) => void;
@@ -79,9 +81,11 @@ export const browserKeeps = (code: string) => /^F\d+$/.test(code);
 /** A press that moves further than this is a drag, not a tap: more for a finger, which rolls */
 export const dragStart = (pointerType: string) => (pointerType === 'mouse' ? 4 : 9);
 
-/** How far a turn of the wheel zooms, whether it counts in pixels, lines or pages */
+/** Whether it counts in pixels, lines or pages */
+const wheelPixels = (e: Pick<WheelEvent, 'deltaY' | 'deltaMode'>) => e.deltaY * [1, 16, 200][e.deltaMode];
+/** How far a turn of the wheel zooms */
 export const wheelZoom = (e: Pick<WheelEvent, 'deltaY' | 'deltaMode' | 'ctrlKey'>) => {
-  const pixels = e.deltaY * [1, 16, 200][e.deltaMode];
+  const pixels = wheelPixels(e);
   // A trackpad pinch arrives as a wheel with ctrlKey, in much smaller steps
   const zoom = Math.exp(pixels * (e.ctrlKey ? 0.01 : 0.0015));
   return Math.min(1.25, Math.max(0.8, zoom));
@@ -364,6 +368,7 @@ export const listen = (el: HTMLElement, controls: Controls): (() => void) => {
 
   on('wheel', e => {
     e.preventDefault();
+    if (!e.ctrlKey && controls.scrollBy(wheelPixels(e))) return;
     controls.touched();
     controls.zoomBy(wheelZoom(e));
   });

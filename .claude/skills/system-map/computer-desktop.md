@@ -20,6 +20,7 @@ true of it (Alex, 2026-12-28).
 | `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, those for each level, the levels, games left part way, the three last played, Solitaire's wins and whether the sound is off. Also `GAMES`, every game in its order |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
 | `levels.ts` | The level to start at, each level's best score, and the level select with its padlocks. `desktop.ts` opens it over the game |
+| `launcher.ts` | Games: the tiles, Back, scrolling and its bar |
 | `worldlist.ts` | The level select of a game with worlds: Mini Golf's and Frogger's |
 | `courses.ts`, `worlds.ts` | Mini Golf's worlds and holes, and their pictures |
 | `crossings.ts`, `hoppers.ts` | Frogger's worlds, crossings and endless rows, and how it all looks |
@@ -51,6 +52,10 @@ true of it (Alex, 2026-12-28).
   starts and without it lifting between turns; a tap still turns them towards
   where it lands. A second turn has to be a clear one (`AGAIN`): a thumb swings
   round as it ends a swipe. Start messages say "Swipe" or "Tap". A mouse plays as before.
+- **The whole screen for a game** (`isFull`, `desktop.ts`): only its window is drawn, in the
+  middle of the 320×240, and the glass shows that part `full()` times as big (`crt.ts`), so its dots
+  stay square at 1.2 times. `scene.ts` turns a press back into dots. A window near 4:3 gains the most.
+  With the desk put away (`bare`, `scene.ts`) the view moves in on it too, by the same `closeUp`.
 - **Typing on a phone**: a program with `keys` gets letters big enough for a thumb
   (`LetterPad`, `Computer.tsx`) on the page under the screen, or either side of it when
   the phone is sideways. They look like the ones the game draws on a laptop. The desk
@@ -89,9 +94,8 @@ true of it (Alex, 2026-12-28).
    (`program.ts` says what each part is for). Rules in plain functions, with
    tests in `programs.test.ts` (`arcade.test.ts`, `boards.test.ts` for a board).
 2. Add it to `PROGRAMS` in `desktop.ts`, with an icon in `icons`. A game also
-   goes in `GAMES` (`program.ts`), and in `LEVEL_GAMES` if it has levels: Games
-   has room for fifteen, so the sixteenth comes with scrolling (Alex, 2026-12-31),
-   as Frogger's worlds have (`worldlist.ts`): smaller tiles are hard to tap. Its window may not
+   goes in `GAMES` (`program.ts`), and in `LEVEL_GAMES` if it has levels.
+   Games scrolls once there are over fifteen (`launcher.ts`). Its window may not
    reach the icons on the right; the tests check.
 3. A game also gives `playing` (it can be paused, and counts back in), `steers` if a press only says which way to
    go, so it is taken during that count, `loud` (it has sounds, from

@@ -48,10 +48,10 @@ const readWords = (v: unknown): WordsKept => {
   return words;
 };
 
-export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, words, wins, solitaire, boards, recent, muted }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, words, wins, solitaire, boards, recent, muted, larger }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, bests, shots, frogger, words, wins, solitaire, boards, recent, muted, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, bests, shots, frogger, words, wins, solitaire, boards, recent, muted, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -67,6 +67,7 @@ export const unpackDisk = (text: string | null): Disk => {
   }
   if (typeof kept.note === 'string') disk.note = kept.note.slice(0, 4000);
   disk.muted = kept.muted === true;
+  if (typeof kept.larger === 'boolean') disk.larger = kept.larger;
   const best = record(kept.best);
   for (const game of LEVEL_GAMES) disk.best[game] = whole(best[game]) ?? 0;
   for (const game of TIMED) disk.best[game] = whole(best[game]);

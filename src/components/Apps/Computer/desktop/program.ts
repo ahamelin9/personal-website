@@ -170,6 +170,8 @@ export interface Disk {
   /** The games last played, the latest first */
   recent: GameId[];
   muted: boolean;
+  /** Whether games fill the view, if that was ever chosen: on a phone they do, unless told not to */
+  larger?: boolean;
 }
 
 const each = <T>(make: () => T) => Object.fromEntries(LEVEL_GAMES.map(game => [game, make()])) as Record<LevelGame, T>;

@@ -5,6 +5,7 @@ import { createBricks } from './bricks';
 import { createDesktop, SCREEN, TITLES } from './desktop';
 import type { Pen } from './pen';
 import { createDisk, GAMES, type GameId } from './program';
+import { packDisk, unpackDisk } from './save';
 import { SOUNDS, type SoundName } from './sounds';
 
 const make = () => {
@@ -91,7 +92,7 @@ describe('the small desktop', () => {
     expect(desktop.showing()).toBe('Word Processor');
   });
 
-  it('goes back from Games by a press beside them, and works it by keys, with the game in front waiting', () => {
+  it('goes back from Games by its button and not by a press beside them, and works it by keys, with the game in front waiting', () => {
     const { desktop, icon, click, game } = make();
     game('invaders');
     desktop.key(' ');
@@ -100,11 +101,92 @@ describe('the small desktop', () => {
     expect(desktop.about()).toMatchObject({ canPause: false, loud: false, pad: undefined });
     expect(desktop.step(0.1)).toBe('rest');
     click(160, 26);
+    expect(desktop.showing()).toBe('Games');
+    click(30, 28);
     expect(desktop.showing()).toBe('Space Invaders');
     expect(desktop.about().paused).toBe(true);
     icon(0);
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'Enter']) desktop.key(key);
     expect(desktop.showing()).toBe('Frogger');
+  });
+
+  it('gives a game the whole screen on a phone, and elsewhere by the button in its title, and remembers', () => {
+    const disk = createDisk();
+    const begin = (finger: boolean) => {
+      const desktop = createDesktop(disk, () => {}, finger);
+      const press = (x: number, y: number) => {
+        desktop.pointer('down', x, y);
+        desktop.pointer('up', x, y);
+      };
+      const button = () => {
+        const { x, y, w } = desktop.frontBox()!;
+        press(x + w - 15 - 34, y + 7);
+      };
+      press(SCREEN.w - 26, 32);
+      // Not while they all show
+      expect(desktop.about().larger).toBeUndefined();
+      expect(desktop.full()).toBe(1);
+      press(98, 60);
+      return { desktop, press, button };
+    };
+    const phone = begin(true).desktop;
+    expect(phone.about().larger).toBe(true);
+    expect(phone.full()).toBeGreaterThan(1.2);
+    // In the middle, as that is the part shown
+    const box = phone.frontBox()!;
+    expect(Math.abs(box.x * 2 + box.w - SCREEN.w)).toBeLessThan(2);
+    expect(Math.abs(box.y * 2 + box.h - SCREEN.h)).toBeLessThan(2);
+
+    const { desktop, press, button } = begin(false), before = desktop.frontBox()!;
+    expect(desktop.full()).toBe(1);
+    button();
+    expect(desktop.full()).toBeGreaterThan(1.2);
+    expect(unpackDisk(packDisk(disk)).larger).toBe(true);
+    // The icons beside it and the menus over it don't show, so they do nothing
+    press(SCREEN.w - 26, 32);
+    press(30, 5);
+    expect(desktop.showing()).toBe('Bricks');
+    button();
+    expect(desktop.frontBox()).toEqual(before);
+    expect(begin(true).desktop.full()).toBe(1);
+  });
+
+  it('has every button of every game in its title, none over another, and all of a game in the picture when it is full', () => {
+    for (const [i, id] of GAMES.entries()) {
+      const desktop = createDesktop(createDisk(), () => {}, false);
+      const press = (x: number, y: number) => {
+        desktop.pointer('down', x, y);
+        desktop.pointer('up', x, y);
+      };
+      press(SCREEN.w - 26, 32);
+      press(36 + (i % 5) * 62, 60 + Math.floor(i / 5) * 59);
+      desktop.larger();
+      const { w, h } = desktop.frontBox()!, full = desktop.full();
+      expect(w * full, id).toBeLessThanOrEqual(SCREEN.w);
+      expect(h * full, id).toBeLessThanOrEqual(SCREEN.h);
+      expect(full, id).toBeGreaterThan(1.05);
+      // Each is pressed where it is drawn: its frame is the only black one of its size
+      const places: number[] = [], { pen } = reader();
+      desktop.draw({ ...pen, frame: (x, _y, wide, high) => { if (wide === 10 && high === 10) places.push(x); } });
+      places.sort((a, b) => a - b);
+      expect(places.length, id).toBeGreaterThanOrEqual(3);
+      places.slice(1).forEach((x, at) => expect(x - places[at], id).toBeGreaterThanOrEqual(13));
+    }
+  });
+
+  it('takes two fingers for a pinch only while nothing is being played, and at Pong never', () => {
+    const { desktop, game } = make(), steady = () => desktop.about().steady;
+    game('bricks');
+    expect(steady()).toBe(false);
+    desktop.key(' ');
+    expect(steady()).toBe(true);
+    desktop.key('p');
+    expect(steady()).toBe(false);
+    game('pong');
+    expect(steady()).toBe(true);
+    desktop.key('2');
+    desktop.key('p');
+    expect(steady()).toBe(true);
   });
 
   it('gives each of two players at Pong a finger of their own', () => {
@@ -222,7 +304,7 @@ describe('the small desktop', () => {
     // Its button is second from the right of the title
     const { pen } = reader(), signs: number[][] = [];
     desktop.draw({ ...pen, sprite: (rows, x, y) => { if (rows.length === 6) signs.push([x, y]); } });
-    expect(signs).toHaveLength(4);
+    expect(signs).toHaveLength(5);
     const [x, y] = signs[2];
     click(x + 2, y + 2);
     expect(desktop.about().paused).toBe(true);

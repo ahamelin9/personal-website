@@ -28,7 +28,7 @@ const painted = () => new Promise<void>(done => {
 });
 
 const LESS_MOTION = '(prefers-reduced-motion: reduce)', DARK = '(prefers-color-scheme: dark)';
-const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, nearer: false, further: false, sideways: false, typing: false, closer: false, loud: false, muted: false, paused: false, canPause: false, canPick: false, picking: false, followed: false, shared: false };
+const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, nearer: false, further: false, sideways: false, typing: false, closer: false, larger: undefined, steady: false, loud: false, muted: false, paused: false, canPause: false, canPick: false, picking: false, followed: false, shared: false };
 
 /** The toolbar's pictures, drawn here: ◀ and its kin turn into emoji on a phone */
 const Icon = ({ d, big = false }: { d: string; big?: boolean }) => (
@@ -43,6 +43,8 @@ const ICONS = {
   in: 'M7 3h2v4h4v2H9v4H7V9H3V7h4z',
   pause: 'M4 3h3v10H4zM9 3h3v10H9z',
   go: 'M4 2.5 13 8l-9 5.5z',
+  // A keyboard: its case, three rows of keys and the space bar
+  desk: 'M0 3h16v10.5H0zM1.5 4.5V12h13V4.5zM2.5 5.5h2v1.4h-2zM5.5 5.5h2v1.4h-2zM8.5 5.5h2v1.4h-2zM11.5 5.5h2v1.4h-2zM2.5 7.7h2v1.4h-2zM5.5 7.7h2v1.4h-2zM8.5 7.7h2v1.4h-2zM11.5 7.7h2v1.4h-2zM4 9.8h8v1.4H4z',
   // Four tiles, for the level select
   levels: 'M2.5 2.5H7V7H2.5zM9 2.5h4.5V7H9zM2.5 9H7v4.5H2.5zM9 9h4.5v4.5H9z',
   sound: 'M2 6h2.5L8 3v10L4.5 10H2zM10 5.2l1-1.2a5 5 0 0 1 0 8l-1-1.2a3.4 3.4 0 0 0 0-5.6z',
@@ -331,6 +333,7 @@ const Computer: React.FC = () => {
           {!playing && button('Reset', 'reset', s => s.reset())}
         </div>
         <button className="computer-tool computer-sit" disabled={state !== 'ready'} onClick={() => (playing ? scene?.play(false) : scene?.sit(!seated))}>{seated || playing ? 'Step Back' : 'Sit Down'}</button>
+        {seated && now.bare !== undefined && <button className="computer-tool" aria-label="Hide the keyboard and mouse" title={now.bare ? 'Bring the keyboard and mouse back' : 'Put the keyboard and mouse away, for more room'} aria-pressed={now.bare} onClick={() => scene?.bare()}><Icon d={ICONS.desk} big /></button>}
         {!seated && !playing && <button className="computer-tool" title="Go over to the piano" disabled={state !== 'ready'} onClick={() => scene?.play(true)}>Piano</button>}
         {playing && (
           <div className="computer-group computer-game" role="group" aria-label="Piano">

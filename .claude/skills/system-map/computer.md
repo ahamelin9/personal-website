@@ -189,7 +189,7 @@ In `src/components/Apps/Computer/`:
   far enough to be a drag. A tap in the crack between two caps counts for the
   key whose place it is (`keyAt`).
 - The stage's `data-keys-down`, `data-showing`, `data-seated`, `data-over`,
-  `data-arrow`, `data-desk`, `data-playing`, `data-notes` and `data-sideways` are for the check and the pointer's look.
+  `data-arrow`, `data-desk`, `data-full`, `data-playing`, `data-notes` and `data-sideways` are for the check and the pointer's look.
 
 ## 4. Rules to keep
 
@@ -261,6 +261,7 @@ sound, can't be proved there: ask Alex to try them. Know-how's `machines.md` has
 - **A Wii banner of its own** (`themes.md`, section 3): a picture or short
   loop, not live 3D, or the Wii Menu would load three for everyone.
 - Remembering the case colour.
+- **A cooking game**, with a timed mode that earns money (Alex, 2026-12-31): being talked through first.
 - The piano's keys marked with their notes' names (C, D, E), as a third choice
   beside the computer keyboard's letters and none.
 - **A daily crossing in Frogger**, the same for everyone that day, with a gem for

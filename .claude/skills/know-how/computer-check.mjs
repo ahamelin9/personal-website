@@ -213,7 +213,9 @@ const helpers = (t) => {
   };
   /** Sitting down, where a dot of the small desktop's 320×240 is in the page: the sums are scene.ts's near() */
   const dot = async (x, y) => {
-    const b = await box(), closer = await t.ev(`${STAGE}.dataset.closer`);
+    const b = await box(), closer = await t.ev(`${STAGE}.dataset.closer`), full = closer ? 1 : +(await t.ev(`${STAGE}.dataset.full`) ?? 1);
+    // A game with the whole screen is the middle of the picture, so many times as big
+    if (full > 1) [x, y] = [(x - 160) * full + 160, (y - 120) * full + 120];
     if (closer) {
       const [left, top, one] = closer.split(' ').map(Number);
       return [b.x + left + x * one, b.y + top + y * one];
@@ -843,8 +845,8 @@ const inside = async () => {
     t.check('…and moving it over nothing draws nothing', (await h.draws()) === idle);
 
     const opened = [];
-    // Each closed again, by its box or a press beside them all, as a window can cover the second column
-    for (const [n, column, ...shut] of [[0, 1, 26, 31], [1, 1, 30, 39], [2, 1, 14, 27], [0, 0, 160, 26], [1, 0, 46, 41], [2, 0], [3, 0]]) {
+    // Each closed again, by its box or by Back, as a window can cover the second column
+    for (const [n, column, ...shut] of [[0, 1, 26, 31], [1, 1, 30, 39], [2, 1, 14, 27], [0, 0, 30, 28], [1, 0, 46, 41], [2, 0], [3, 0]]) {
       await h.icon(n, column);
       opened.push(await h.showing());
       if (shut.length) await h.clickDot(...shut);
@@ -1215,6 +1217,8 @@ const phone = async () => {
   try {
     // ---- Its code doesn't arrive, then does
     await spy(t);
+    // The whole screen, as what is beside a game is tapped too: `swipes` has the larger view
+    await t.ev(`localStorage.setItem('computer-disk-v1', '{"larger":false}')`);
     await t.s('Network.enable');
     await t.s('Network.setBlockedURLs', { urls: ['*Computer/scene.ts*'] });
     await t.openApp('Computer');
@@ -1425,6 +1429,8 @@ const swipes = async () => {
     await t.s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
     await spy(t);
     await seeScreen(t);
+    // On a phone a game has the whole screen. What is tapped here is beside it too, so not until Pong
+    await t.ev(`localStorage.setItem('computer-disk-v1', '{"larger":false}')`);
     await t.openApp('Computer');
     await h.ready();
     await t.ev(`document.querySelector('.window-maximize').click()`);
@@ -1534,11 +1540,18 @@ const swipes = async () => {
     await tap(...(await h.dot(294, 32)));
     await tap(...(await h.dot(...(await h.tileOf('pong')))));
     await h.tapKey('Digit2', '2');
+    const across = async () => (await h.dot(250, 100))[0] - (await h.dot(10, 100))[0], small = await across();
+    // The button in its title that gives it the whole screen: found by its place in the window, 242 across
+    const fill = () => t.ev(`!!${STAGE}.dataset.full`);
+    await tap(...(await h.dot(10 + 242 - 15 - 34, 30 + 8)));
+    await t.waitFor(`!!${STAGE}.dataset.full`, 'the whole screen', 5000);
+    const large = await across();
+    t.check('a game takes the whole screen by the button in its title', large > small * 1.15, `${Math.round(small)} to ${Math.round(large)}`);
     /** The middle of each bat, down the small desktop */
     const bats = () => t.ev(`(async () => {
       const { SCREEN_COLOURS } = await import('/src/components/Apps/Computer/palette.ts');
       const { data } = window.__screen.getImageData(0, 0, 320, 240);
-      return [['sky', 12, 60], ['orange', 180, 255]].map(([ink, from, to]) => {
+      return [['sky', 30, 90], ['orange', 200, 300]].map(([ink, from, to]) => {
         const colour = SCREEN_COLOURS[ink].match(/\\w\\w/g).map(c => parseInt(c, 16)), rows = [];
         for (let y = 62; y < 225; y++) for (let x = from; x < to; x++) if (colour.every((c, i) => data[(y * 320 + x) * 4 + i] === c)) { rows.push(y); break; }
         return rows.length ? (rows[0] + rows.at(-1) + 1) / 2 : -1;
@@ -1551,7 +1564,7 @@ const swipes = async () => {
     await sleep(150);
     const both = await bats();
     t.check('two fingers: each moves its own bat', near(both, [180, 90]), both.join());
-    t.check('two fingers: …and nothing zooms', (await t.ev('visualViewport.scale')) === 1 && (await h.seated()));
+    t.check('two fingers: …and nothing zooms', (await t.ev('visualViewport.scale')) === 1 && (await h.seated()) && (await fill()));
     await t.shot('computer-phone-pong.png');
     await touch('touchEnd');
     await t.settle();
@@ -1563,6 +1576,24 @@ const swipes = async () => {
     await touch('touchEnd');
     const moved = await bats();
     t.check('two players: …which work both at once', moved[0] < rest[0] - 5 && moved[1] > rest[1] + 5, `${rest} to ${moved}`);
+
+    // Two fingers together, once it is paused: still no pinch, as they are two players
+    await h.button('Pause');
+    const [px, py] = await h.dot(130, 120);
+    await touch('touchStart', [px - 60, py], [px + 60, py]);
+    for (let i = 1; i <= 5; i++) await touch('touchMove', [px - 60 + i * 8, py], [px + 60 - i * 8, py]);
+    await touch('touchEnd');
+    await sleep(300);
+    t.check('two fingers: …nor once it is paused', (await h.seated()) && (await fill()));
+    await h.button('Hide the keyboard and mouse');
+    await movedIn(true);
+    const most = await across();
+    t.check('without the keyboard and mouse it moves in past the black, and all of it is on the screen', most > large * 1.03 && (await h.dot(39, 100))[0] >= 0 && (await h.dot(281, 100))[0] <= 390, `${Math.round(large)} to ${Math.round(most)}`);
+    await h.button('Hide the keyboard and mouse');
+    await movedIn(false);
+    await tap(...(await h.dot(39 + 242 - 15 - 34, 23 + 8)));
+    await t.waitFor(`!${STAGE}.dataset.full`, 'its window back', 5000);
+    await h.still();
 
     // ---- Off to another app while the computer thinks: nothing says that waits, so coming back has to be enough
     await tap(...(await h.dot(294, 32)));

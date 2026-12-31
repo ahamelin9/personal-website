@@ -161,7 +161,7 @@ export const buildMachine = (picture: Texture): MachineModel => {
   const capFace = keep(new MeshPhysicalMaterial({ map: capStripes, bumpMap: capStripes, bumpScale: 1.2, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.14 }));
   // The picture's light falls on the plastic round it
   front.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { picture: tube.picture, size: tube.size, power: tube.power });
+    Object.assign(shader.uniforms, { picture: tube.picture, size: tube.size, power: tube.power, full: tube.full });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position + vec3(0.0, 0.0, -0.6);');

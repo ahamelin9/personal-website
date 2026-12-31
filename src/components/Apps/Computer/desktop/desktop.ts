@@ -12,6 +12,7 @@ import { createDictionary } from './dictionary';
 import { createFrogger } from './frogger';
 import { createGolf } from './golf';
 import { createInvaders } from './invaders';
+import { createLauncher, type Target } from './launcher';
 import { gridPicker, type Picker } from './levels';
 import { createMines } from './mines';
 import { createNotePad } from './notepad';
@@ -230,15 +231,8 @@ const APPS: readonly Spot[] = PROPER;
 const isGame = (id: string): id is GameId => (GAMES as readonly string[]).includes(id);
 const iconSpot = (column: number, i: number) => ({ x: SCREEN.w - 50 - column * 50, y: BAR + 6 + i * 43, w: 48, h: 40 });
 
-/** Games: all of them at once, over everything else, like a Mac's Launchpad (Alex) */
-const GRID = { across: 5, x: 5, y: 44, w: 62, h: 59 };
-const tileAt = (x: number, y: number) => {
-  const i = Math.floor((x - GRID.x) / GRID.w), j = Math.floor((y - GRID.y) / GRID.h);
-  return i < 0 || j < 0 || i >= GRID.across || j * GRID.across + i >= GAMES.length ? undefined : j * GRID.across + i;
-};
-
 interface OpenWindow { id: ProgramId; program: Program; x: number; y: number; paused?: boolean; /** Going on after a pause, seconds into 3, 2, 1, and the last key pressed meanwhile */ counting?: { time: number; key?: string }; /** Its level select, while that is open over it */ select?: Picker }
-type TitleBox = 'close' | 'pause' | 'mute' | 'levels';
+type TitleBox = 'close' | 'pause' | 'mute' | 'levels' | 'fill';
 interface MenuItem { label: string; act: () => void }
 interface Menu { title: string; items: (MenuItem | null)[]; x: number; w: number }
 
@@ -257,7 +251,7 @@ type Hold =
   | { kind: 'inside'; window: OpenWindow }
   | { kind: 'level'; window: OpenWindow; target?: string | number; inside: boolean; /** Where the finger was, and whether it is scrolling */ y: number; scrolls: boolean }
   | { kind: 'icon'; id: Spot }
-  | { kind: 'tile'; at: number | undefined; inside: boolean }
+  | { kind: 'tile'; at: Target | undefined; inside: boolean; y: number; scrolls: boolean }
   | { kind: 'menu' };
 
 /** What the front window is, for the buttons round the computer */
@@ -269,6 +263,10 @@ export interface Front {
   keys?: string;
   /** A finger types in it, on letters on the page: the view moves in on it, as the 3D keys are no use then */
   closer: boolean;
+  /** Whether a game is to fill the view, which the player can change; undefined where there is nothing to choose */
+  larger: boolean | undefined;
+  /** Two fingers are no pinch: a game is being played, or is one for two that ever has a finger from each (Alex) */
+  steady: boolean;
   loud: boolean;
   muted: boolean;
   paused: boolean;
@@ -295,6 +293,12 @@ export interface Desktop {
   /** Pauses the game in front, or goes on with it: whichever it isn't, unless told */
   pause: (on?: boolean) => void;
   mute: () => void;
+  /** Gives games the whole screen, or not */
+  larger: () => void;
+  /** How many times its size the glass shows the middle of the picture: over 1 while a game has the whole screen */
+  full: () => number;
+  /** The wheel, in dots: false if there is nothing to scroll */
+  scroll: (by: number) => boolean;
   /** Opens the level select of the game in front, or closes it */
   levels: () => void;
   step: (dt: number) => Stepped;
@@ -310,7 +314,7 @@ export interface Desktop {
 }
 
 const inside = (x: number, y: number, box: { x: number; y: number; w: number; h: number }) => x >= box.x && y >= box.y && x < box.x + box.w && y < box.y + box.h;
-const outer = (w: OpenWindow) => ({ x: w.x, y: w.y, w: w.program.width + EDGE * 2, h: w.program.height + TITLE + EDGE * 2 });
+const sizeOf = (w: OpenWindow) => ({ w: w.program.width + EDGE * 2, h: w.program.height + TITLE + EDGE * 2 });
 
 export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () => {}, finger = false): Desktop => {
   const held = new Set<string>();
@@ -324,12 +328,26 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   let windows: OpenWindow[] = [];
   let hold: Hold | undefined;
   let open: number | undefined, picked: number | undefined;
-  /** Games is open, and the one marked by the keys */
-  let all: { marked?: number } | undefined;
+  /** Games, while it is open */
+  let all: ReturnType<typeof createLauncher> | undefined;
   let arrow: { x: number; y: number } | undefined;
 
   const front = () => windows.at(-1);
-  const isCloser = (w: OpenWindow | undefined) => finger && !!w?.program.keys && !w.select;
+  /** Typed in on the page's own letters, it always is on a phone; for any other game it is the player's choice */
+  const isTyped = (w: OpenWindow) => finger && !!w.program.keys;
+  const isLarger = () => disk.larger ?? finger;
+  const isCloser = (w: OpenWindow | undefined) => !!w && isTyped(w) && !w.select;
+  const canFill = (w: OpenWindow) => isGame(w.id) && !isTyped(w);
+  /** It has the whole screen: only it is drawn, in the middle, and the glass shows that part alone (`full`) */
+  const isFull = (w: OpenWindow | undefined) => !!w && power === 'on' && !all && w === front() && canFill(w) && isLarger();
+  const outer = (w: OpenWindow) => {
+    const { w: wide, h: high } = sizeOf(w);
+    return isFull(w) ? { x: Math.floor((SCREEN.w - wide) / 2), y: Math.floor((SCREEN.h - high) / 2), w: wide, h: high } : { x: w.x, y: w.y, w: wide, h: high };
+  };
+  const fill = () => {
+    disk.larger = !isLarger();
+    play('click');
+  };
   const close = (w: OpenWindow | undefined) => {
     windows = windows.filter(o => o !== w);
     play('shut');
@@ -388,7 +406,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   };
   const showAll = () => {
     pause(front(), true);
-    all = {};
+    all = createLauncher(GAMES.length);
     play('games');
   };
   const shutAll = () => {
@@ -475,20 +493,23 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   const spots = () => [['games' as Spot, ...disk.recent], APPS].flatMap((ids, column) => ids.map((id, i) => ({ id, at: iconSpot(column, i) })));
   const iconAt = (x: number, y: number) => spots().find(({ at }) => inside(x, y, at))?.id;
   const openSpot = (id: Spot) => { if (id === 'games') showAll(); else start(id); };
-  /** The little boxes in its title: close on the left, and a game's levels, pause and sound on the right */
+  /** The little boxes in its title: close on the left, and a game's whole screen, levels, pause and sound on the right */
   const titleBoxes = (w: OpenWindow) => {
-    const { program: { loud, playing }, x, y } = w, right = x + outer(w).w - 15;
+    const { program: { loud, playing } } = w, { x, y, w: wide } = outer(w), right = x + wide - 15;
     const list: { does: TitleBox; x: number; y: number; w: number; h: number }[] = [{ does: 'close', x: x + 5, y: y + 3, w: 10, h: 10 }];
     if (loud) list.push({ does: 'mute', x: right, y: y + 3, w: 10, h: 10 });
     if (playing) list.push({ does: 'pause', x: right - 13, y: y + 3, w: 10, h: 10 });
     if (canPick(w.program)) list.push({ does: 'levels', x: right - 26, y: y + 3, w: 10, h: 10 });
+    if (canFill(w)) list.push({ does: 'fill', x: Math.min(right + 13, ...list.slice(1).map(b => b.x)) - 13, y: y + 3, w: 10, h: 10 });
     return list;
   };
-  const boxAt = (w: OpenWindow, x: number, y: number) => titleBoxes(w).find(b => inside(x, y, b))?.does;
+  /** A finger may land beside one, or just over the title */
+  const boxAt = (w: OpenWindow, x: number, y: number) =>
+    titleBoxes(w).find(b => inside(x, y, finger ? { x: b.x - (b.does === 'close' ? 5 : 1), y: b.y - 8, w: b.does === 'close' ? 20 : 13, h: 19 } : b))?.does;
   const levelAt = (w: OpenWindow, x: number, y: number) =>
-    w.select?.targetAt(x - w.x - EDGE, y - w.y - TITLE - EDGE + 1);
+    w.select?.targetAt(x - outer(w).x - EDGE, y - outer(w).y - TITLE - EDGE + 1);
   const toProgram = (w: OpenWindow, kind: PointerKind, x: number, y: number, second: boolean) =>
-    !w.paused && !w.select && (!w.counting || w.program.steers || kind === 'up') && w.program.pointer?.(kind, x - w.x - EDGE, y - w.y - TITLE - EDGE + 1, second);
+    !w.paused && !w.select && (!w.counting || w.program.steers || kind === 'up') && w.program.pointer?.(kind, x - outer(w).x - EDGE, y - outer(w).y - TITLE - EDGE + 1, second);
 
   /** The game in front is played by moving the mouse, and is going on */
   const isFollowed = () => {
@@ -497,7 +518,8 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   };
 
   const press = (x: number, y: number, second: boolean) => {
-    if (open !== undefined || y < BAR) {
+    const whole = isFull(front()) ? front() : undefined;
+    if (open !== undefined || (y < BAR && !whole)) {
       const title = titleAt(x, y);
       if (open !== undefined && title === undefined && itemAt(menus()[open], x, y) === undefined) {
         open = undefined;
@@ -511,10 +533,12 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       return;
     }
     if (all) {
-      hold = { kind: 'tile', at: tileAt(x, y), inside: true };
+      hold = { kind: 'tile', at: all.targetAt(x, y), inside: true, y, scrolls: false };
+      if (hold.at === 'bar') all.slide(y);
       return;
     }
-    const w = windows.findLast(o => inside(x, y, outer(o)));
+    // Nothing else shows beside one that has the whole screen
+    const w = whole ?? windows.findLast(o => inside(x, y, outer(o)));
     if (!w) {
       const id = iconAt(x, y);
       if (id) hold = { kind: 'icon', id };
@@ -523,9 +547,9 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     bringForward(w);
     const box = boxAt(w, x, y);
     if (box) hold = { kind: 'box', does: box, inside: true };
-    else if (y < w.y + TITLE + 1) {
+    else if (y < outer(w).y + TITLE + 1) {
       // With the view moved in on it, dragging it would take the view along, and so on
-      if (!isCloser(w)) hold = { kind: 'title', dx: x - w.x, dy: y - w.y };
+      if (!isCloser(w) && !whole) hold = { kind: 'title', dx: x - w.x, dy: y - w.y };
     }
     else if (w.select) {
       const target = levelAt(w, x, y);
@@ -576,6 +600,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         if (hold.does === 'close') close(w);
         else if (hold.does === 'pause') holdOn(w);
         else if (hold.does === 'levels') pickLevel(w);
+        else if (hold.does === 'fill') fill();
         else mute();
         break;
       case 'level': {
@@ -594,11 +619,20 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         if (kind === 'up' && iconAt(x, y) === hold.id) openSpot(hold.id);
         break;
       case 'tile':
-        hold.inside = tileAt(x, y) === hold.at;
+        if (!all) break;
+        if (hold.at === 'bar') {
+          if (kind === 'move') all.slide(y);
+          break;
+        }
+        if (hold.at !== 'back' && Math.abs(y - hold.y) > SCROLLS) hold.scrolls = true;
+        if (hold.scrolls && kind === 'move') {
+          all.scroll(hold.y - y);
+          hold.y = y;
+        }
+        hold.inside = !hold.scrolls && all.targetAt(x, y) === hold.at;
         if (kind !== 'up' || !hold.inside) break;
-        // Beside them all, it closes
-        if (hold.at === undefined) shutAll();
-        else start(GAMES[hold.at]);
+        if (hold.at === 'back') shutAll();
+        else if (hold.at !== undefined) start(GAMES[hold.at]);
         break;
       case 'inside': {
         const { window: under } = hold;
@@ -616,7 +650,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         break;
       default:
         // Nothing held: a game may follow the mouse as it passes over, and one that is played by it goes on doing so beside its window (Alex)
-        if (kind === 'move' && open === undefined && !all && w && (isFollowed() || (inside(x, y, outer(w)) && y > w.y + TITLE))) {
+        if (kind === 'move' && open === undefined && !all && w && (isFollowed() || (inside(x, y, outer(w)) && y > outer(w).y + TITLE))) {
           toProgram(w, 'move', x, y, second);
           noticed = true;
         }
@@ -642,7 +676,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         pen.rect(at.x - 1, at.y, 12, 11, 'mist');
         pen.box(at.x, at.y, 10, 10, down ? 'slate' : 'mist', down);
         pen.frame(at.x, at.y, 10, 10, 'black');
-        const sign = at.does === 'close' ? CROSS : at.does === 'mute' ? (disk.muted ? MUTED : SPEAKER) : at.does === 'levels' ? LEVELS : w.paused ? GO : PAUSE;
+        const sign = at.does === 'close' ? CROSS : at.does === 'mute' ? (disk.muted ? MUTED : SPEAKER) : at.does === 'levels' ? LEVELS : at.does === 'fill' ? (isFull(w) ? SHRINK : FILL) : w.paused ? GO : PAUSE;
         // Nothing to pause before it starts or once it is over
         const idle = at.does === 'pause' && (!!w.select || (!w.paused && !w.program.playing?.()));
         pen.sprite(sign, at.x + 2, at.y + 2, { x: down ? 'white' : idle ? 'silver' : 'black', r: down ? 'white' : 'red' });
@@ -654,7 +688,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     });
     if (w.counting) {
       // An outline and no box: what it is over may be just what the player has to see
-      const middle = w.x + EDGE + Math.round(w.program.middle ?? w.program.width / 2), top = Math.round(box.y + box.h / 2) - 12;
+      const middle = box.x + EDGE + Math.round(w.program.middle ?? w.program.width / 2), top = Math.round(box.y + box.h / 2) - 12;
       const number = (dx: number, dy: number, ink: Ink) => drawBig(pen, `${COUNTS - Math.floor(w.counting!.time)}`, middle + 2 + dx, top + dy, 4, ink);
       for (const dx of [-2, 0, 2]) for (const dy of [-2, 0, 2]) if (dx || dy) number(dx, dy, 'black');
       number(0, 0, 'yellow');
@@ -667,18 +701,13 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     pen.middle(finger ? 'Tap to go on' : 'Press P or click', middle, top + 21, 'slate');
   };
 
-  const drawAll = (pen: Pen, { marked }: { marked?: number }) => {
+  const drawAll = (pen: Pen, list: NonNullable<typeof all>) => {
     pen.picture(dim(), SCREEN.w, SCREEN.h, 0, 0, true);
-    pen.middle('Games', SCREEN.w / 2, 23, 'white', true);
-    GAMES.forEach((id, i) => {
-      const x = GRID.x + (i % GRID.across) * GRID.w, y = GRID.y + Math.floor(i / GRID.across) * GRID.h, middle = x + GRID.w / 2;
-      const down = hold?.kind === 'tile' && hold.at === i && hold.inside;
+    list.draw(pen, hold?.kind === 'tile' && hold.inside ? hold.at : undefined, (pen, i, middle, y, down) => {
       pen.box(middle - 17, y, 34, 32, down ? 'silver' : 'mist', down);
-      if (marked === i) pen.frame(middle - 19, y - 2, 38, 36, 'yellow');
-      icons[id](pen, middle - 12, y + 5);
-      pen.middle(nameOf(id), middle, y + 36, down ? 'yellow' : 'white');
+      icons[GAMES[i]](pen, middle - 12, y + 5);
+      pen.middle(nameOf(GAMES[i]), middle, y + 36, down ? 'yellow' : 'white');
     });
-    pen.middle(`${finger ? 'Tap' : 'Click'} beside them to go back`, SCREEN.w / 2, SCREEN.h - 13, 'silver');
   };
 
   const drawMenus = (pen: Pen, now: Date) => {
@@ -725,6 +754,12 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       pen.rect(101, 131, Math.round(118 * Math.min(1, starting / BOOT_SECONDS)), 7, 'purple');
       return;
     }
+    if (isFull(front())) {
+      pen.rect(0, 0, SCREEN.w, SCREEN.h, 'black');
+      drawWindow(pen, front()!, true);
+      if (arrow) drawArrow(pen, arrow.x, arrow.y);
+      return;
+    }
     pen.picture(wallpaper(SCREEN.w, SCREEN.h), SCREEN.w, SCREEN.h, 0, 0, true);
     spots().forEach(({ id, at: { x, y } }) => {
       const title = nameOf(id), more = id === 'games' ? 7 : 0;
@@ -751,13 +786,9 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       if (!repeat) held.add(plain);
       if (open !== undefined) open = picked = undefined;
       if (all) {
-        const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -GRID.across, ArrowDown: GRID.across } as Record<string, number>)[key];
-        const to = all.marked === undefined ? 0 : all.marked + (step ?? 0);
-        if (step && to >= 0 && to < GAMES.length) {
-          all.marked = to;
-          play('tick');
-        }
-        else if ((key === 'Enter' || key === ' ') && all.marked !== undefined) start(GAMES[all.marked]);
+        const marked = all.marked();
+        if (all.key(key)) play('tick');
+        else if ((key === 'Enter' || key === ' ') && marked !== undefined) start(GAMES[marked]);
         else if (key === 'Backspace') shutAll();
         return;
       }
@@ -786,6 +817,19 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       else pause(front(), on);
     },
     mute,
+    larger: fill,
+    full: () => {
+      const w = front();
+      if (!isFull(w)) return 1;
+      const box = sizeOf(w!);
+      return Math.max(1, Math.min(SCREEN.w / (box.w + 2), SCREEN.h / (box.h + 2)));
+    },
+    scroll: by => {
+      if (all) all.scroll(by);
+      else if (front()?.select?.drag) front()!.select!.drag!(-by);
+      else return false;
+      return true;
+    },
     levels: () => { if (!all) pickLevel(front()); },
     step: dt => {
       if (power === 'off') return 'rest';
@@ -811,7 +855,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     about: () => {
       const w = all ? undefined : front();
       return {
-        pad: w?.program.pad, typing: !!w?.program.repeats && !w.program.keys?.(), keys: w?.program.keys?.(), closer: isCloser(w), loud: !!w?.program.loud, muted: disk.muted,
+        pad: w?.program.pad, typing: !!w?.program.repeats && !w.program.keys?.(), keys: w?.program.keys?.(), closer: isCloser(w), larger: w && canFill(w) ? isLarger() : undefined, steady: !!w && !w.select && (!!w.program.shared || (!w.paused && !!w.program.playing?.())), loud: !!w?.program.loud, muted: disk.muted,
         paused: !!w?.paused, canPause: !!w && !w.select && (!!w.paused || !!w.program.playing?.()),
         canPick: !!w && canPick(w.program), picking: !!w?.select,
         followed: isFollowed(),
@@ -827,6 +871,9 @@ const dim = () => (dark ??= wallpaper(SCREEN.w, SCREEN.h).map((ink, i) => ((i % 
 
 /** The × in a window's close box */
 const CROSS = ['x....x', '.x..x.', '..xx..', '..xx..', '.x..x.', 'x....x'];
+/** Has a game take the whole screen, and gives it back */
+const FILL = ['xxxxxx', 'xxxxxx', 'x....x', 'x....x', 'x....x', 'xxxxxx'];
+const SHRINK = ['..xxxx', '..x..x', 'xxxx.x', 'x..xxx', 'x..x..', 'xxxx..'];
 const PAUSE = ['xx..xx', 'xx..xx', 'xx..xx', 'xx..xx', 'xx..xx', 'xx..xx'];
 const GO = ['xx....', 'xxxx..', 'xxxxxx', 'xxxxxx', 'xxxx..', 'xx....'];
 const LEVELS = ['xx..xx', 'xx..xx', '......', '......', 'xx..xx', 'xx..xx'];

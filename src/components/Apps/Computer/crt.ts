@@ -54,7 +54,7 @@ const fragmentShader = /* glsl */ `
 #define HALF vec2(${(PANES.wide / 2).toFixed(1)}, ${((PANES.high - PANES.low) / 2).toFixed(1)})
 uniform sampler2D picture;
 uniform vec2 size;
-uniform float power, seated, glare;
+uniform float power, seated, glare, full;
 uniform vec3 daylight, unlit;
 varying vec2 vSpot;
 varying vec3 vToEye;
@@ -73,14 +73,16 @@ void main() {
   float edge = box(vSpot, size * 0.5 * open, 0.22 * min(open.x, open.y));
   float lit = (1.0 - smoothstep(-0.03, 0.03, edge)) * step(0.001, power);
 
-  vec3 c = dots(uv);
+  // A game that has the whole screen is the middle of the picture, "full" times as big
+  vec2 shown = (uv - 0.5) / full + 0.5;
+  vec3 c = dots(shown);
   // Light spreads in the glass, so what is next to something bright glows
-  vec2 on = clamp(uv, 0.02, 0.98);
+  vec2 on = (clamp(uv, 0.02, 0.98) - 0.5) / full + 0.5;
   vec3 halo = blurred(on, 2.5) * 0.45 + blurred(on, 4.0) * 0.35 + blurred(on, 5.5) * 0.2;
   c = 1.0 - (1.0 - c) * (1.0 - halo * 0.13);
   // The lines it is drawn in, and the red, green and blue in each dot: only where they are
   // several pixels big, or they would beat against the window's own pixels
-  float rows = uv.y * 240.0, columns = uv.x * 320.0;
+  float rows = shown.y * 240.0, columns = shown.x * 320.0;
   float lines = smoothstep(0.36, 0.2, fwidth(rows)), grille = smoothstep(0.3, 0.16, fwidth(columns));
   c *= 1.0 - lines * 0.24 * (0.5 + 0.5 * cos(6.28318 * rows));
   c *= 1.0 + grille * 0.09 * cos(6.28318 * (columns + vec3(0.0, 0.333, 0.667)));
@@ -119,6 +121,8 @@ export interface TubeUniforms {
   power: IUniform<number>;
   seated: IUniform<number>;
   glare: IUniform<number>;
+  /** `Desktop.full` */
+  full: IUniform<number>;
 }
 export const tubeUniforms = (picture: Texture): TubeUniforms => ({
   picture: { value: picture },
@@ -126,6 +130,7 @@ export const tubeUniforms = (picture: Texture): TubeUniforms => ({
   power: { value: 1 },
   seated: { value: 0 },
   glare: { value: 1 },
+  full: { value: 1 },
   daylight: { value: new Color(SCENE_COLOURS.lamp) },
   unlit: { value: new Color(SCENE_COLOURS.glass) }
 });
@@ -137,14 +142,14 @@ export const SPILL = {
   head: /* glsl */ `
 uniform sampler2D picture;
 uniform vec2 size;
-uniform float power;
+uniform float power, full;
 varying vec3 vPlace;
 ${BLUR}`,
   light: /* glsl */ `
 vec2 fromMiddle = vPlace.xy - vec2(0.0, ${PICTURE.y.toFixed(2)});
 float gap = length(max(abs(fromMiddle) - size * 0.5, 0.0));
 float deep = smoothstep(0.42, -0.6, vPlace.z);
-vec3 spill = blurred(clamp(fromMiddle / size + 0.5, 0.06, 0.94), 5.0);
+vec3 spill = blurred(clamp(fromMiddle / size, -0.44, 0.44) / full + 0.5, 5.0);
 totalEmissiveRadiance += spill * power * (0.06 * exp(-gap * 0.9) + 0.5 * deep * step(gap, 1.2));
 diffuseColor.rgb *= 1.0 - 0.75 * deep * step(gap, 1.2);`
 };

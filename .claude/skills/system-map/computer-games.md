@@ -24,7 +24,11 @@ it, are in [`computer-desktop.md`](computer-desktop.md).
   are in a column of their own beside them; an open window can cover those, and
   the apple menu has them too. Games shows all of them
   at once over everything else, like a Mac's Launchpad, in the order of `GAMES`
-  in `program.ts`. The game under it waits, and a press beside them goes back.
+  in `program.ts`. The game under it waits. **Back** is the only way out: with
+  scrolling, a press beside them is too often a slip (Alex, 2026-12-31). It scrolls
+  by itself, with a bar, from the sixteenth game on.
+- **A game can have the whole screen**, by the button in its title (or a pinch or the
+  wheel while nothing is being played). It starts that way on a phone; the choice is kept.
 - The **level select** is a grid with a small picture of each level. Those not
   reached yet are in grey with a padlock, and don't start. It opens from the
   four-tile button in the game's title or the toolbar, the Level button on the
@@ -280,5 +284,9 @@ phone, but for how 8 to 10 are done.
 11. **A paused game counts 3, 2, 1 before it goes on** (Alex, 2026-12-30): it started the moment it was
    tapped. A bat, a ship or a way to go can be steered meanwhile; a turn or a hop waits, and is
    taken if it is still held at the end.
-12. **Frogger is good as it is** (Alex, 2026-12-30, after the coins and the Market). Alex will play on and
+12. **Larger is the game's window filling the small screen**, from a button in its own title (Alex,
+   2026-12-31). Moving the view in on the window was tried: it left half icons at the edges. Its button
+   isn't on the page's toolbar either. On a phone the toolbar has one that puts the 3D keyboard and mouse away
+   (off by default): the view then moves in past the black beside such a game, and Tetris is 1.6 times its first size.
+13. **Frogger is good as it is** (Alex, 2026-12-30, after the coins and the Market). Alex will play on and
    say if anything should change, so ask before adding to it.
