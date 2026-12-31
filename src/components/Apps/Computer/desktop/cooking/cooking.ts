@@ -46,6 +46,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
   const shelf: Shelf = { tab: 0, at: 0, of: 'wall' };
 
   const daily = () => dailyOf(kept, dayOf(now()));
+  let openedOn = 0;
 
   const go = (to: Scene) => {
     scene = to;
@@ -92,6 +93,8 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     }
     const seat = cooking.seat!, { who, dish } = shift.seats[seat]!, paid = serve(shift, seat, percent);
     kept.earned += (paid?.pay ?? 0) + (paid?.tip ?? 0);
+    // For its star in Games
+    if (dish === shift.daily) disk.daily.cooking = { day: openedOn };
     leaving.push({ who, seat, age: 0, paid, percent, loved: GUESTS[who].likes === dish });
     play(percent === 100 ? 'perfect' : 'cash');
     cooking = undefined;
@@ -128,6 +131,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
 
   // ---- Dinner Rush
   const open = (is: number) => {
+    openedOn = dayOf(now());
     shift = newShift(is, daily());
     leaving = [];
     cooking = undefined;

@@ -46,6 +46,11 @@ const readCooking = (v: unknown): Disk['cooking'] => {
   return cooking;
 };
 
+const readDaily = (v: unknown): Disk['daily'] => Object.fromEntries((['cooking', 'mines'] as const).flatMap(game => {
+  const { day, best } = record(record(v)[game]);
+  return whole(day) ? [[game, { day: whole(day)!, ...(whole(best) !== undefined && { best: whole(best) }) }]] : [];
+}));
+
 const isWord = (v: unknown): v is string => typeof v === 'string' && /^[a-z]{4,7}$/.test(v);
 const isGuesses = (v: unknown): v is string[] => Array.isArray(v) && v.length <= TRIES && v.every(isWord);
 const readWords = (v: unknown): WordsKept => {
@@ -65,10 +70,10 @@ const readWords = (v: unknown): WordsKept => {
   return words;
 };
 
-export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, cooking, words, wins, solitaire, boards, recent, muted, larger }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, cooking, words, daily, wins, solitaire, boards, recent, muted, larger }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, bests, shots, frogger, cooking, words, wins, solitaire, boards, recent, muted, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, bests, shots, frogger, cooking, words, daily, wins, solitaire, boards, recent, muted, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -122,6 +127,7 @@ export const unpackDisk = (text: string | null): Disk => {
   }
   disk.cooking = readCooking(kept.cooking);
   disk.words = readWords(kept.words);
+  disk.daily = readDaily(kept.daily);
   disk.wins = whole(kept.wins) ?? 0;
   disk.solitaire = readGame(kept.solitaire);
   for (const game of BOARD_GAMES) {
@@ -161,6 +167,10 @@ export const keepBest = (disk: Disk, other: Disk) => {
   if (theirs.today && (!ours.today || theirs.today.day > ours.today.day || (theirs.today.day === ours.today.day && theirs.today.guesses.length > ours.today.guesses.length))) ours.today = theirs.today;
   if (theirs.streakDay > ours.streakDay) Object.assign(ours, { streak: theirs.streak, streakDay: theirs.streakDay });
   ours.longest = Math.max(ours.longest, theirs.longest);
+  for (const game of ['cooking', 'mines'] as const) {
+    const [a, b] = [disk.daily[game], other.daily[game]];
+    if (b && (!a || b.day > a.day || (b.day === a.day && (b.best ?? Infinity) < (a.best ?? Infinity)))) disk.daily[game] = b;
+  }
   disk.wins = Math.max(disk.wins, other.wins);
   for (const game of TIMED) {
     const times = [disk.best[game], other.best[game]].filter(t => t !== undefined);

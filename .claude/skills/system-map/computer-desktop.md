@@ -20,6 +20,7 @@ true of it (Alex, 2026-12-28).
 | `program.ts` | What a program is, and the `Disk`: the note, the painting, the best scores, those for each level, the levels, games left part way, the three last played, Solitaire's wins and whether the sound is off. Also `GAMES`, every game in its order |
 | `save.ts` | Turning the `Disk` into text for localStorage (`computer-disk-v1`) and back, trusting nothing it reads |
 | `levels.ts` | The level to start at, each level's best score, and the level select with its padlocks. `desktop.ts` opens it over the game |
+| `daily.ts` | Which games have something new each day, whether today's is done, and the ribbon and star that say so |
 | `launcher.ts` | Games: the tiles, Back, scrolling and its bar |
 | `worldlist.ts` | The level select of a game with worlds: Mini Golf's and Frogger's |
 | `courses.ts`, `worlds.ts` | Mini Golf's worlds and holes, and their pictures |

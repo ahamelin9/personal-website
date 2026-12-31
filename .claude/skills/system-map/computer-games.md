@@ -174,9 +174,14 @@ After the last arrangement the levels go round again.
   only its moves are kept, and played again on opening, so one that couldn't
   have been is dropped (`replay`).
 - **Mines** has no levels: its best time would mean nothing across sizes.
+  **Today** is one board a day, worked out from the date, begun from the green square, and shown first until it is won. Its
+  best time is kept apart, as a board can be learned, and a lost one only shows the mine that was hit. **Free play** is the rest.
   `fair.ts` plays each board out before it is used, trying every way the mines
   could lie along the edge. About one in seven would need a guess, and is laid
   again, in a few milliseconds at most.
+- **Daily** (Alex, 2026-12-31): Words, Mines and Cooking Alex wear a ribbon in Games until today's is done, then a star, silver for a
+  word that was missed (`daily.ts`). Four or five games at most, or it is a chore. Next, if Alex wants them: a Solitaire
+  deal that is sure to be winnable, and a hole of the day in Mini Golf. Not those about levels or somebody to beat.
 - **Cooking Alex** has a file of its own: [`computer-cooking.md`](computer-cooking.md).
 - **Solitaire**: drag a card, or tap it and it goes where it best fits. A card
   has to cover a third of a pile's width to land there. Undo goes all the way

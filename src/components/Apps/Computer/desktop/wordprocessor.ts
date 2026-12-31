@@ -8,6 +8,7 @@ import { disc } from './shapes';
 import type { Answer } from './words/answers';
 import { answers, guesses, LENGTHS } from './words/library';
 import { BIG, bigMiddle, bigText } from './words/letters';
+import { drawStar } from './daily';
 import { dayOf, markGuess, markLetters, nextWord, record, streakOn, TRIES, wordOfDay, wordsOf, type Mark } from './words/rules';
 import { MYSTERY, THEME, THEMES, type Theme } from './words/themes';
 
@@ -25,7 +26,6 @@ interface Button { name: string; x: number; y: number; w: number; h: number; lab
 interface Round { answer: Answer; guesses: string[]; /** Today's word, and which day that is */ day?: number }
 
 /** On Today's word once it is got; a silver one if it got away */
-const STAR = ['.....k.....', '....kyk....', '....kyk....', 'kkkkyyykkkk', 'kyyyyyyyyyk', '.kyyyyyyyk.', '..kyyyyyk..', '..kyyyyyk..', '.kyyykyyyk.', '.kykk.kkyk.', '.kk.....kk.'];
 
 const plural = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`;
 
@@ -255,7 +255,7 @@ export const createWordProcessor = ({ disk, play, finger, open }: Host, now: () 
     pen.text("Today's word", 18, 38, 'black', true);
     if (streak > 1) pen.text(`${plural(streak, 'day')} in a row`, 100, 38, 'purple');
     // Nothing of what sort of word it is, or how long
-    if (over) pen.sprite(STAR, 18, 51, { k: 'black', y: day.guesses.includes(word) ? 'yellow' : 'silver' });
+    if (over) drawStar(pen, 18, 51, day.guesses.includes(word) ? 'got' : 'missed');
     const left = TRIES - (day?.guesses.length ?? 0);
     pen.text(over ? `${day.guesses.includes(word) ? 'Solved!' : 'Done.'} A new one tomorrow` : left < TRIES ? `${left} ${left === 1 ? 'guess' : 'guesses'} left` : 'What could it be?', over ? 33 : 18, 53, 'slate');
     pen.box(12, 75, 216, 72, 'mist');

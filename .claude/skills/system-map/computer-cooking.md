@@ -25,7 +25,7 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
   before closing time still counts.
 - **The dish of the day** pays double in Dinner Rush (the price, not the tip), and a third of the customers ask
   for it. It is on the title screen's chalkboard (a tap opens its page), and tagged x2 on an order. `dailyOf` in `menu.ts`
-  draws it from the date, out of what they can make, never the same two days running, so nothing is kept or looked after.
+  draws it from the date, out of what they can make, never the same two days running, so there is nothing to look after. Serving it once gives the game its star in Games (`daily.ts`).
 - **The customers are the other games' characters** (`cast.ts`), and say hello in
   their own voices. Each likes one dish best, all different.
 - **The shop**: two upgrades for each of six tools, six kitchens, and paint for

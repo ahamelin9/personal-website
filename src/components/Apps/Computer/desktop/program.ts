@@ -170,6 +170,8 @@ export interface Disk {
   /** And of those on a board */
   boards: Partial<Record<BoardGame, KeptBoard>>;
   words: WordsKept;
+  /** The last day (rules.ts, dayOf) that the day's own was done in these, and the fewest seconds it took. Words has it in `words` */
+  daily: Partial<Record<'cooking' | 'mines', { day: number; best?: number }>>;
   /** The games last played, the latest first */
   recent: GameId[];
   muted: boolean;
@@ -182,5 +184,6 @@ export const createDisk = (): Disk => ({
   note: '', best: each(() => 0), muted: false, wins: 0, boards: {}, recent: ['snake', 'tetris', 'pacman'],
   levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: [], frogger: { done: [], far: 0, who: 0, earned: 0, bought: [] },
   cooking: { earned: 0, bought: [], trophies: [], marks: {}, best: [0, 0], look: { style: 'flat', wall: 'mist', counter: 'brown' } },
+  daily: {},
   words: { played: [], theme: 'any', length: 0, streak: 0, streakDay: 0, longest: 0 }
 });

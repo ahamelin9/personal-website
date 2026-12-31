@@ -8,6 +8,7 @@ import { createBricks } from './bricks';
 import { suitSprite } from './cards';
 import { KNIGHT } from './chess';
 import { CAPITAL, textWidth } from './font';
+import { DAILIES, drawDaily } from './daily';
 import { createDictionary } from './dictionary';
 import { createCooking } from './cooking/cooking';
 import { createFrogger } from './frogger';
@@ -30,6 +31,7 @@ import type { SoundName } from './sounds';
 import { createTetris } from './tetris';
 import { wallpaper } from './wallpaper';
 import { createWordProcessor } from './wordprocessor';
+import { dayOf } from './words/rules';
 
 export const SCREEN = { w: 320, h: 240 };
 /** What it says as it starts: the real one's system */
@@ -209,7 +211,7 @@ const PROGRAMS = {
   dictionary: { title: 'Dictionary', create: createDictionary, icon: 'dictionary', at: [6, 20] },
   snake: { title: 'Snake', create: createSnake, icon: 'snake', at: [38, 34] },
   bricks: { title: 'Bricks', create: createBricks, icon: 'bricks', at: [34, 28] },
-  mines: { title: 'Mines', create: createMines, icon: 'mines', at: [60, 36] },
+  mines: { title: 'Mines', create: host => createMines(host), icon: 'mines', at: [60, 36] },
   pacman: { title: 'Pac-Man', create: createPacMan, icon: 'pacman', at: [30, 16] },
   tetris: { title: 'Tetris', create: createTetris, icon: 'tetris', at: [40, 22] },
   solitaire: { title: 'Solitaire', create: createSolitaire, icon: 'solitaire', at: [4, 17] },
@@ -712,11 +714,14 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     pen.middle(finger ? 'Tap to go on' : 'Press P or click', middle, top + 21, 'slate');
   };
 
-  const drawAll = (pen: Pen, list: NonNullable<typeof all>) => {
+  const drawAll = (pen: Pen, list: NonNullable<typeof all>, now: Date) => {
+    const today = dayOf(now);
     pen.picture(dim(), SCREEN.w, SCREEN.h, 0, 0, true);
     list.draw(pen, hold?.kind === 'tile' && hold.inside ? hold.at : undefined, (pen, i, middle, y, down) => {
       pen.box(middle - 17, y, 34, 32, down ? 'silver' : 'mist', down);
       icons[GAMES[i]](pen, middle - 12, y + 5);
+      const went = DAILIES[GAMES[i]];
+      if (went) drawDaily(pen, middle - 17, y, went(disk, today));
       pen.middle(nameOf(GAMES[i]), middle, y + 36, down ? 'yellow' : 'white');
     });
   };
@@ -783,7 +788,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       if (more) pen.sprite(['x..', 'xx.', 'xxx', 'xx.', 'x..'], x + 24 + Math.ceil((wide - more) / 2) - 1, y + 26, { x: on ? 'white' : 'black' });
     });
     windows.forEach((w, i) => drawWindow(pen, w, i === windows.length - 1));
-    if (all) drawAll(pen, all);
+    if (all) drawAll(pen, all, now);
     drawMenus(pen, now);
     if (arrow) drawArrow(pen, arrow.x, arrow.y);
   };

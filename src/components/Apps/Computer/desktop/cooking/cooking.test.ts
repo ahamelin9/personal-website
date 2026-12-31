@@ -455,6 +455,15 @@ describe('the dish of the day', () => {
     day = new Date(2027, 4, 2, 0, 1);
     game.step!(1);
     expect(game.now().shift!.daily).toBe(today);
+    // Served, it has its star, for the day they opened
+    const hands = createHands(), at = (kind: 'down' | 'move' | 'up') => (x: number, y: number) => game.pointer!(kind, x, y + 14, false);
+    for (let i = 0; i < 20000 && !disk.daily.cooking && game.now().scene !== 'closed'; i++) {
+      const seat = game.now().shift!.seats.findIndex(g => g && g.here > 0.5);
+      if (game.now().scene === 'counter' && seat >= 0) tap(41 + seat * 79, 60);
+      game.step!(1 / 60);
+      if (game.now().scene === 'cook') hands({ down: at('down'), move: at('move'), up: at('up') }, game.now().want);
+    }
+    expect(disk.daily.cooking).toEqual({ day: dayOf(new Date(2027, 4, 1)) });
   });
 });
 
