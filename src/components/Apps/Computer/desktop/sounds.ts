@@ -37,6 +37,12 @@ export const discSound = (rows: number) => `disc-${nearest(ROWS, rows)}` as cons
 export const tockSound = (part: number) => `tock-${nearest(KNOCKS, Math.ceil(part * KNOCKS.length))}` as const;
 export const homeSound = (rank: number) => `home-${nearest(RANKS, rank)}` as const;
 
+/** Hop, hop, leap, and down again */
+const hook = ([a, b, c, d, e]: readonly number[], each: number, loud: number): Note[] => [
+  ...[a, b].map((p, i) => beep(p, each * 0.8, loud, i * each, undefined, 'triangle')),
+  beep(c, each * 1.45, loud * 1.15, each * 2, undefined, 'triangle'), beep(d, each * 0.5, loud, each * 3.5, undefined, 'triangle'),
+  beep(e, 0.4, loud, each * 4, undefined, 'triangle')
+];
 export const SOUNDS = {
   // Starting up: a soft chord that opens out from the bottom
   chime: [147, 220, 294, 440, 587].map((p, i) => beep(p, 2 - i * 0.12, 0.42, i * 0.05, undefined, i % 2 ? 'triangle' : 'sine')),
@@ -231,7 +237,10 @@ export const SOUNDS = {
   tumble: [beep(1150, 0.6, 0.32, 0, 190, 'triangle')],
   wham: [hiss(0.18, 0.5), beep(420, 0.2, 0.42, 0, 110), beep(1500, 0.12, 0.2, 0, undefined, 'noise')],
   rush: [beep(900, 0.7, 0.2, 0, undefined, 'noise'), beep(330, 0.5, 0.2, 0, 1320, 'sine')],
-  further: [...tune([784, 988, 1175, 1568], 0.08, 0.3), beep(1976, 0.3, 0.18, 0.32, undefined, 'triangle')],
+  // All three are the hook its music begins with (tunnel/airs.ts): passing your best, the end, and the end past it
+  further: hook([494, 587, 988, 880, 784], 0.09, 0.32),
+  'tunnel-over': later(0.3, [...hook([466, 587, 932, 880, 784], 0.17, 0.3), beep(196, 0.7, 0.3, 0.85, undefined, 'triangle'), beep(466, 0.7, 0.16, 0.85, undefined, 'triangle')]),
+  'tunnel-best': later(0.25, [...hook([494, 587, 988, 880, 784], 0.13, 0.36), ...hook([392, 494, 784, 740, 587], 0.13, 0.22), beep(196, 0.6, 0.3, 0.65, undefined, 'triangle'), ...later(0.75, tune([1568, 1976, 2349, 3136], 0.08, 0.16, 'sine'))]),
   bounce: [beep(540, 0.05, 0.13, 0, 760, 'sine')],
   snap: [hiss(0.03, 0.4), beep(700, 0.05, 0.3, 0.01, 380, 'triangle'), hiss(0.05, 0.25, 0.05)],
   // ---- And what single games were missing

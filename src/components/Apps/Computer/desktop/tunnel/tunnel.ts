@@ -31,7 +31,9 @@ const SOUNDS: Partial<Record<Heard, SoundName>> = { spring: 'boing', crack: 'sna
 /** Seconds between two coins that still go on up the same chord */
 const IN_A_ROW = 1.2;
 /** Seconds after the end before there is music again: what is said about it comes first */
-const SILENT = 1.15;
+const SILENT = 1.8;
+/** Feet before the best where the music begins to rise to it, if it is far enough to be worth it */
+const CLOSING = { from: 600, worth: 1200 };
 
 /** The first screen: its plate, who hops between two arrows, and the shop's button, which is there after a game too */
 const W = VIEW.w, PLATE = { x: 20, y: 5, w: W - 40, h: 121 }, WHO = { y: 34, h: 42, before: 30, after: W - 58, w: 28 }, SHOP = { x: PLATE.x, y: 131, w: PLATE.w, h: 18 };
@@ -58,7 +60,7 @@ export const createTunnel = ({ disk, held, play, tones, finger, pick }: Host, no
   const band = createBand(() => {
     if (game.state !== 'playing') return { air: HOME };
     const theme = themeOf(game), { foe } = game;
-    return { air: AIRS[theme.id], at: game.at, quick: theme.twist?.quick, dazed: game.dazed > 0, foe: !foe || foe.does === 'goes' ? undefined : foe.does === 'comes' ? 0 : 1 + foe.taken / theme.foe.shots.length };
+    return { air: AIRS[theme.id], at: game.at, quick: theme.twist?.quick, dazed: game.dazed > 0, closing: past || toBeat < CLOSING.worth ? 0 : Math.max(0, 1 - (toBeat - feetOf(game)) / CLOSING.from), foe: !foe || foe.does === 'goes' ? undefined : foe.does === 'comes' ? 0 : 1 + foe.taken / theme.foe.shots.length };
   });
   /** In tune with the music, where there is anything to play such a thing on */
   const sing = (notes: Note[], or: SoundName) => { if (tones) tones(notes); else play(or); };
@@ -213,7 +215,7 @@ export const createTunnel = ({ disk, held, play, tones, finger, pick }: Host, no
       if (kind === 'up') from = undefined;
     },
     step: dt => {
-      if (game.state === 'waiting' || (game.lost && game.lost.time > 1.3)) return 'rest';
+      if (game.state === 'waiting' || (game.lost && game.lost.time > SILENT + 0.1)) return 'rest';
       const way = Number(isHeld(held, KEYS.right)) - Number(isHeld(held, KEYS.left)), off = mouse ?? 0;
       const heard = stepTunnel(game, dt, way || Math.sign(off) * Math.min(1, Math.max(0, (Math.abs(off) - MOUSE.still) / (MOUSE.full - MOUSE.still))));
       const coins = heard.filter(h => h === 'coin').length;
@@ -231,7 +233,9 @@ export const createTunnel = ({ disk, held, play, tones, finger, pick }: Host, no
       }
       if (!past && toBeat > 0 && far > toBeat) {
         past = 'now';
-        play('further');
+        // The music does it itself, in its own key, unless somebody is shooting
+        if (disk.tuneless || game.foe) play('further');
+        else band.cheer();
       }
       if (past === 'now' && !game.note && !game.lost) {
         past = 'said';
@@ -242,7 +246,7 @@ export const createTunnel = ({ disk, held, play, tones, finger, pick }: Host, no
         game.note = { text: 'Daily done!', says: `${DAY.coins} coins for you`, left: 2 };
       }
       for (const what of new Set(heard)) {
-        const { foe } = themeOf(game), sound = what === 'lost' ? (isBest() ? 'best' : 'over') : what === 'foe' ? foe.comes : what === 'fire' || what === 'throw' ? foe.sound : SOUNDS[what];
+        const { foe } = themeOf(game), sound = what === 'lost' ? (isBest() ? 'tunnel-best' : 'tunnel-over') : what === 'foe' ? foe.comes : what === 'fire' || what === 'throw' ? foe.sound : SOUNDS[what];
         if (what === 'theme') enter();
         else if (what === 'hop') sing(band.hop(), 'bounce');
         else if (what === 'coin') {

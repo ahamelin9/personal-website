@@ -5,7 +5,7 @@
 // changes on a beat. Pure: it says what to play, and speaker.ts plays it.
 import { pitch } from '../../music';
 import { beep, type Band, type Moment, type Note } from '../notes';
-import type { Air } from './airs';
+import { HOOK, type Air } from './airs';
 import { paceAt } from './track';
 
 /** What there is to follow, looked at before every moment of it */
@@ -18,6 +18,8 @@ export interface Mood {
   /** Somebody who shoots is on the way (0), or shooting: from 1 to 2 as its shots go */
   foe?: number;
   dazed?: boolean;
+  /** Nearly as far as ever before: from 0 to 1, as they pass it */
+  closing?: number;
 }
 
 /** Rows along at which there is more of it: 1,000 feet, 2,500, 5,000, 8,000 and 12,000 */
@@ -58,6 +60,8 @@ export interface TunnelBand extends Band {
   begin: () => void;
   /** Somebody is still there: the first screen's goes on */
   stir: () => void;
+  /** Further than ever: the hook, from the next beat, with all there is */
+  cheer: () => void;
   /** In tune with what is playing: coming down, and the so many-th coin in a row */
   hop: () => Note[];
   coin: (nth: number) => Note[];
@@ -65,7 +69,9 @@ export interface TunnelBand extends Band {
 
 export const createBand = (look: () => Mood): TunnelBand => {
   /** Sixteenths since the tune, or whatever else, began */
-  let n = 0, heard = 0, parts = 0, hops = 0, air: Air | undefined, was = '', chord = 0, fresh = true;
+  let n = 0, heard = 0, parts = 0, hops = 0, air: Air | undefined, was = '', chord = 0, fresh = true, cheering = false;
+  /** The hook comes first, before the tune */
+  let opening = false;
 
   /** Under the tune, all the way through: what it is built on */
   const bass = (a: Air, s: number, step: number): Note[] => {
@@ -83,9 +89,9 @@ export const createBand = (look: () => Mood): TunnelBand => {
     return [plucked(beep(pitch(noteOf(a, chordOf(chord, Number(sign)) - (twice ? 0 : 7))), step * (twice ? 1.6 : 2.2), loud, late(s), undefined, 'triangle'))];
   };
   /** `round`: every other time through, another instrument has it */
-  const tune = (a: Air, bar: number, s: number, step: number, loud: number, round = 0): Note[] => {
+  const tune = (a: Air, bar: number, s: number, step: number, loud: number, round = 0, lines = a.tune): Note[] => {
     if (s % 2) return [];
-    const line = a.tune[bar], at = s / 2, degree = DIGITS.indexOf(line[at]);
+    const line = lines[bar], at = s / 2, degree = DIGITS.indexOf(line[at]);
     if (degree < 0) return [];
     let long = 1;
     while (line[at + long] === '-') long++;
@@ -108,6 +114,11 @@ export const createBand = (look: () => Mood): TunnelBand => {
     if (parts >= 2 && bar % 4 === 3 && s >= 12) notes.push(...louder(0.6 + (s - 12) * 0.12, DRUMS[s % 2 ? 't' : 's']));
     return notes;
   };
+  /** Up and up, with a roll that swells, until they are past it */
+  const closer = (a: Air, s: number, step: number, closing: number): Note[] => [
+    ...(s % 2 ? [] : [plucked(beep(pitch(noteOf(a, chordOf(chord, Math.floor(closing * 5)) + 7)), step * 1.8, 0.05 + closing * 0.09, 0, undefined, 'triangle'))]),
+    ...louder(0.15 + closing * 0.55, DRUMS.s)
+  ];
   const hunted = (a: Air, foe: number, step: number): Note[] => {
     const s = n % BAR, bar = Math.floor(n / BAR), root = low(a.root), notes: Note[] = [];
     // On its way: one low note, and a roll that swells
@@ -125,10 +136,15 @@ export const createBand = (look: () => Mood): TunnelBand => {
 
   return {
     stir: () => { heard = 0; },
+    cheer: () => {
+      was = 'cheer';
+      cheering = true;
+    },
     begin: () => {
       n = heard = parts = 0;
       was = '';
       fresh = true;
+      cheering = false;
     },
     hop: () => {
       // Round the chord, so that no two after one another are the same
@@ -140,21 +156,27 @@ export const createBand = (look: () => Mood): TunnelBand => {
       return [beep(at(up), 0.05, 0.28, 0, undefined, 'triangle'), beep(at(up + 1), 0.16, 0.28, 0.05, undefined, 'triangle')];
     },
     next: (): Moment => {
-      const mood = look(), { at, foe, dazed } = mood, calm = at === undefined;
+      const mood = look(), { at, foe, dazed, closing } = mood, calm = at === undefined;
       if (n % 4 === 0) {
         // Something else from the next beat on: the first screen, another tunnel, somebody who shoots or no longer
         const now = `${calm} ${mood.air.root} ${mood.air.chords} ${foe === undefined ? '' : foe < 1 ? 'comes' : 'shoots'}`;
         if (now !== was) {
           fresh = was !== '';
+          if (was !== 'cheer') cheering = false;
           was = now;
+          opening = !calm && foe === undefined;
           air = mood.air;
           n = heard = 0;
+        } else if (opening && n === HOOK.length * BAR) {
+          // And on into the tune
+          opening = cheering = fresh = false;
+          n = 0;
         }
       }
       const a = air ?? mood.air, s = n % BAR, bar = Math.floor(n / BAR) % 8;
       if (s === 0) {
         parts = calm ? 0 : partsAt(at);
-        chord = foe === undefined ? a.chords[bar] : 0;
+        chord = foe === undefined && !opening ? a.chords[bar] : 0;
       }
       const beat = 60 / (calm ? CALM.tempo : tempoAt(at, a, mood.quick)), step = beat / 4;
       const notes: Note[] = [];
@@ -167,7 +189,14 @@ export const createBand = (look: () => Mood): TunnelBand => {
       else if (dazed) {
         // Your head is ringing: a heartbeat, and the rest a long way off
         notes.push(...bass(a, s, step), ...ripple(a, s, step), ...(s % 8 === 0 || s % 8 === 3 ? DRUMS.k : []));
-      } else notes.push(...tune(a, bar, s, step, TUNE[parts], Math.floor(n / ROUND)), ...bass(a, s, step), ...ripple(a, s, step), ...drums(a, bar, s));
+      } else {
+        notes.push(...bass(a, s, step), ...ripple(a, s, step), ...drums(a, bar, s));
+        if (opening) notes.push(...tune(a, bar, s, step, TUNE[parts] * 1.2, 0, HOOK));
+        else notes.push(...tune(a, bar, s, step, TUNE[parts], Math.floor(n / ROUND)));
+        // An octave up as well, and bells
+        if (cheering) notes.push(...tune({ ...a, root: a.root + 12, wave: 'sine' }, bar, s, step, 0.1, 0, HOOK).slice(0, 1), ...(s % 2 ? [] : [plucked(beep(pitch(noteOf(a, chordOf(0, 3 + (s >> 1) % 4) + 7)), step * 1.5, 0.05, 0, undefined, 'sine'))]));
+        if (closing) notes.push(...closer(a, s, step, closing));
+      }
       if (n === 0 && fresh && !calm) notes.push(foe !== undefined && foe < 1 ? { ...CRASH, long: 0.5 } : CRASH);
       const { swing = 0 } = a, off = calm ? 0 : swing;
       n++;

@@ -28,10 +28,11 @@ const playAll = script => {
   for (const [seconds, is, sounds = []] of script) {
     for (const [name, after] of sounds) notes.push(...SOUNDS[name].map(n => ({ ...n, at: n.at + at + after, own: true })));
     const from = at;
+    if (is.cheer) band.cheer();
     while (at < from + seconds) {
       mood = typeof is === 'function' ? is((at - from) / seconds) : is;
       const moment = band.next();
-      notes.push(...moment.notes.map(n => ({ ...n, at: n.at + at, dull: moment.dull })));
+      if (!mood.silent) notes.push(...moment.notes.map(n => ({ ...n, at: n.at + at, dull: moment.dull })));
       at += moment.long;
     }
   }
@@ -94,8 +95,8 @@ const scripts = {
   run: [
     [10, { air: HOME }],
     [22, part => theme('candy', part * 110), [['rush', 0]]], ...hunt('candy', 120), [12, theme('candy', 135), [['relief', 0]]],
-    [16, part => theme('neon', 250 + part * 110), [['rush', 0]]], ...hunt('neon', 380), [3.5, theme('neon', 400, { dazed: true }), [['miss', 0]]], [10, theme('neon', 430), [['awake', 0]]],
-    [16, part => theme('volcano', 600 + part * 130), [['rush', 0]]], ...hunt('volcano', 740)
+    [16, part => theme('neon', 250 + part * 110), [['rush', 0]]], [5, part => theme('neon', 365, { closing: part })], [9, { ...theme('neon', 370), cheer: true }], ...hunt('neon', 380), [3.5, theme('neon', 400, { dazed: true }), [['miss', 0]]], [10, theme('neon', 430), [['awake', 0]]],
+    [16, part => theme('volcano', 600 + part * 130), [['rush', 0]]], ...hunt('volcano', 740), [8, theme('volcano', 760), [['relief', 0]]], [2, { air: { ...HOME, tune: Array(8).fill('........'), ripple: '........', chords: HOME.chords }, at: undefined, silent: true }, [['tumble', 0], ['tunnel-best', 0]]]
   ],
   tour: Object.keys(AIRS).flatMap(id => [[15, theme(id, 260), [['rush', 0]]], ...hunt(id, 300)])
 };

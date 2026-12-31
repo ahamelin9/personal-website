@@ -90,10 +90,13 @@ ended runs two or three times as often as the rest, so its slide was made shorte
 
 Alex, 2026-12-31: more intense the further you go, and in a different way when an enemy appears.
 
+- **The hook** (`HOOK` in `airs.ts`: hop, hop, leap, and down again) is what makes ten tunes one game. It opens the first screen's tune and every tunnel, each in its
+  own scale and sound, brings the music back once whoever shot has gone, and is the end (`tunnel-over`, `tunnel-best`). A new tune goes after it; don't write another hook.
+- **Your best**: over the last 600 feet to it the music rises (`closing`), and passing it is the hook with bells (`cheer`).
 - **Further**: quicker all the time (`tempoAt`, about 108 beats a minute to 150), and one more part at each of `MORE`: 1,000 feet, 2,500, 5,000, 8,000
   and 12,000. Most runs end before 9,000, so most of it has to come early.
 - **Somebody who shoots**: the tune is gone. A roll as they come in, then a bass going round (`hunt`, another in each theme), stabs that belong to no key, and
-  a siren that climbs with every shot. When they go, the tune begins again. Dazed, it is dull and far off, with a heartbeat.
+  a siren that climbs with every shot. When they go, the hook, and the tune begins again. Dazed, it is dull and far off, with a heartbeat.
 - **Played, not beeped** (Alex: the first try was "too robotic"): every note dies away like a string (`plucked`), long ones tremble, the beat is leant on, a few
   come thousandths late, a square has a triangle with it, and another instrument has the tune every other time through. Only the hunt is meant to buzz.
 - **All of it changes on a beat**, so nothing is cut in two. Pause, 3-2-1 and the end are silent.

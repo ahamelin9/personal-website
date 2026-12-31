@@ -33,9 +33,16 @@ export interface Air {
   hunt: string;
 }
 
+/**
+ * The game's own few notes: hop, hop, leap, and down again. Every tunnel begins with them, in its own scale and on its
+ * own instrument, and so does the tune of the first screen, so that they are what is remembered (Alex: "iconic").
+ * `tunnel-over`, `tunnel-best` and `further` in sounds.ts are the same.
+ */
+export const HOOK = ['2.4.9--8', '7-----..'];
+
 export const HOME: Air = {
   scale: SCALES.bright, root: 67, chords: [0, 5, 3, 4, 0, 5, 4, 0], wave: 'triangle', ripple: '01232123',
-  tune: ['4-7-9-7-', '5-7-9---', 'a-7-5-7-', '8-6-4---', '4-7-9-b-', '9-7-5---', 'b-8-6-8-', '7-----..'],
+  tune: [...HOOK, 'a-7-5-7-', '8-6-4---', ...HOOK, 'b-8-6-8-', '7-----..'],
   light: '................', beat: '................', hunt: '................'
 };
 

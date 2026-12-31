@@ -215,11 +215,11 @@ describe('the game', () => {
     for (let i = 0; i < 60 * 120 && game.playing!(); i++) game.step!(STEP);
     expect(game.playing!()).toBe(false);
     expect(disk.tunnel.far).toBeGreaterThan(100);
-    expect(heard).toContain('over');
+    expect(heard).toContain('tunnel-over');
     // The finger that was steering is still at it
     game.pointer!('down', 100, 100, false);
     expect(game.playing!()).toBe(false);
-    for (let i = 0; i < 90; i++) game.step!(STEP);
+    for (let i = 0; i < 130; i++) game.step!(STEP);
     expect(game.step!(STEP)).toBe('rest');
     game.pointer!('down', 100, 100, false);
     expect(game.playing!()).toBe(true);
@@ -469,7 +469,7 @@ describe('the tunnel of the day', () => {
     end();
     // As far again brings only what is found on the way
     const had = disk.tunnel.earned;
-    for (let i = 0; i < 90; i++) game.step!(STEP);
+    for (let i = 0; i < 130; i++) game.step!(STEP);
     press(120, 80);
     const again = goFar();
     expect(disk.tunnel.earned).toBe(had + again.coins);

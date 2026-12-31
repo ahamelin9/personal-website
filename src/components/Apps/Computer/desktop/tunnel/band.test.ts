@@ -4,7 +4,7 @@ import { BAR } from '../arcade';
 import type { Note } from '../notes';
 import { createDisk, type Host } from '../program';
 import { SOUNDS } from '../sounds';
-import { AIRS, HOME } from './airs';
+import { AIRS, HOME, HOOK } from './airs';
 import { CALM, createBand, MORE, partsAt, tempoAt, type Mood } from './band';
 import { THEMES } from './themes';
 import { createTunnel } from './tunnel';
@@ -79,6 +79,38 @@ describe('the music', () => {
       expect(before.has(play(1)[0]), id).toBe(true);
     }
   });
+  /** The pitches of the tune's own instrument as each begins, the loudest at once first */
+  const sung = (mood: Mood, many: number, band = createBand(() => mood)) => listen(mood, many, band).moments.flatMap(({ notes }) => notes.filter(n => n.plucked && n.loud > 0.15 && n.from > 290 && n.at < 0.02).slice(0, 1).map(n => Math.round(12 * Math.log2(n.from / pitch(mood.air.root)))));
+  it('begins every tunnel with the same few notes, and again when whoever shot is gone, and the first screen too', () => {
+    const steps = (scale: readonly number[]) => [2, 4, 9, 8, 7].map(d => scale[d % 7] + 12 * Math.floor(d / 7));
+    expect(HOME.tune.slice(0, 2)).toEqual(HOOK);
+    for (const { id } of THEMES) {
+      const mood: Mood = { air: AIRS[id], at: 0 }, band = createBand(() => mood);
+      expect(sung(mood, 32, band), id).toEqual(steps(AIRS[id].scale));
+      listen(mood, 64, band);
+      mood.foe = 1;
+      listen(mood, 32, band);
+      mood.foe = undefined;
+      expect(sung(mood, 32, band), id).toEqual(steps(AIRS[id].scale));
+    }
+  });
+  it('rises to your best, and has the hook with everything as you pass it, once', () => {
+    const mood: Mood = { air, at: 300 }, band = createBand(() => mood), loud = () => loudness(listen(mood, 16, band).notes);
+    listen(mood, 32, band);
+    const before = loud();
+    mood.closing = 0.2;
+    const early = loud();
+    mood.closing = 0.9;
+    expect(early).toBeGreaterThan(before);
+    expect(loud()).toBeGreaterThan(early);
+    mood.closing = 0;
+    band.cheer();
+    const cheered = listen(mood, 32, band).notes;
+    expect(loudness(cheered)).toBeGreaterThan(loudness(listen({ air, at: 300 }, 32).notes));
+    expect(Math.max(...cheered.filter(n => n.wave !== 'noise').map(n => n.from))).toBeLessThan(4300);
+    // Then the tune, from its beginning
+    expect(sung(mood, 8, band)[0]).toBe(air.scale[4]);
+  });
   it('is dull and thin while you are dazed', () => {
     const well = listen({ air, at: 300 }, 64), dazed = listen({ air, at: 300, dazed: true }, 64);
     expect(well.moments.every(m => !m.dull)).toBe(true);
@@ -121,12 +153,12 @@ describe('the game and its music', () => {
     expect(heard).toEqual(['rush']);
     for (let i = 0; i < 60 * 120 && game.playing!(); i++) game.step!(1 / 60);
     expect(tones.length).toBeGreaterThan(3);
-    expect(heard).toContain('over');
+    expect(heard).toContain('tunnel-over');
     expect(heard.some(s => s === 'tumble' || s === 'wham')).toBe(true);
     expect(game.music!()).toBeUndefined();
     // Before it rests, or nobody would ask again
     let rested = false;
-    for (let i = 0; i < 90 && !game.music!(); i++) rested ||= game.step!(1 / 60) === 'rest';
+    for (let i = 0; i < 130 && !game.music!(); i++) rested ||= game.step!(1 / 60) === 'rest';
     expect(game.music!()).toBeDefined();
     expect(rested).toBe(false);
   });
@@ -144,6 +176,7 @@ describe('the game and its music', () => {
   it('says so as you pass your best, once', () => {
     const { game, disk, heard } = make();
     disk.tunnel.far = 60;
+    disk.tuneless = true;
     game.fresh!();
     game.key!(' ');
     for (let i = 0; i < 60 * 3; i++) game.step!(1 / 60);
