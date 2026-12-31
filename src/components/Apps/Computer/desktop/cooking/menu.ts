@@ -29,16 +29,16 @@ export const DISHES = [
   { id: 'pizza', name: 'Pizza', price: 0, pays: 9, tasks: [
     { does: 'roll', of: 'dough', says: 'Roll the dough' }, { does: 'cover', of: 'pizza', says: 'Spread the sauce' },
     { does: 'place', of: 'pizza', says: 'Add the toppings', n: 7 }, { does: 'bake', of: 'pizza', says: 'Bake it' }] },
-  { id: 'pancakes', name: 'Pancakes', price: 0, pays: 8, tasks: [
+  { id: 'pancakes', name: 'Pancakes', price: 0, pays: 11, tasks: [
     { does: 'stir', of: 'batter', says: 'Stir the batter' }, { does: 'hold', of: 'batter', says: 'Pour three circles', n: 3 },
     { does: 'cook', of: 'pancake', says: 'Flip when golden', n: 3 }, { does: 'stack', of: 'pancakes', says: 'Stack them up' }] },
-  { id: 'burger', name: 'Burger', price: 0, pays: 8, tasks: [
+  { id: 'burger', name: 'Burger', price: 0, pays: 9, tasks: [
     { does: 'chop', of: 'tomato', says: 'Slice the tomato' }, { does: 'cook', of: 'patty', says: 'Grill the patties', n: 2 },
     { does: 'stack', of: 'burger', says: 'Build the burger' }] },
   { id: 'fries', name: 'Fries', price: 30, pays: 9, tasks: [
     { does: 'cover', of: 'potato', says: 'Peel the potato' }, { does: 'chop', of: 'potato', says: 'Slice it', n: 6 },
     { does: 'hold', of: 'fries', says: 'Fry till golden', n: 2 }, { does: 'cover', of: 'salt', says: 'Shake on the salt' }] },
-  { id: 'cheese', name: 'Grilled Cheese', short: 'Cheese', price: 30, pays: 9, tasks: [
+  { id: 'cheese', name: 'Grilled Cheese', short: 'Cheese', price: 30, pays: 10, tasks: [
     { does: 'cover', of: 'butter', says: 'Butter the bread' }, { does: 'stack', of: 'cheese', says: 'Layer it up' },
     { does: 'cook', of: 'sandwich', says: 'Flip when golden', n: 1 }, { does: 'chop', of: 'sandwich', says: 'Cut it', n: 2 }] },
   { id: 'tacos', name: 'Tacos', price: 45, pays: 10, tasks: [

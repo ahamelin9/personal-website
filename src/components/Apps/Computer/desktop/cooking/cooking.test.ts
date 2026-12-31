@@ -168,6 +168,17 @@ describe('where it is done', () => {
   });
 });
 
+describe('stacking', () => {
+  it('brings each layer in from a side, so pressing over and over is no way to win', () => {
+    const task = DISHES.find(d => d.id === 'burger')!.tasks[2], hasty = STEPS.stack(kitchen(), task), careful = STEPS.stack(kitchen(), task), hands = createHands();
+    play(hasty, () => hasty.down?.(120, 95));
+    expect(starsFor(hasty.score())).toBe(0);
+    // And soon over: nobody waits for one to come all the way back
+    expect(play(careful, () => hands(careful, careful.want()))).toBeLessThan(10);
+    expect(starsFor(careful.score())).toBe(3);
+  });
+});
+
 describe('marks, trophies and money', () => {
   it('is 100 only with three stars for every step', () => {
     expect(percentOf([1, 0.95, 0.9])).toBe(100);
@@ -463,6 +474,12 @@ describe('the game', () => {
     tap(175, 165);
     expect(disk.cooking.bought).toEqual(['dish-fries']);
     expect(canCook(disk.cooking, 'fries')).toBe(true);
+    // And then it leads to its page, to be cooked
+    tap(175, 165);
+    tap(175, 165);
+    expect(game.now()).toMatchObject({ scene: 'cook', dish: 'fries' });
+    for (let i = 0; i < 3; i++) game.key!('Backspace');
+    tap(200, 146);
     tap(185, 8);
     tap(120, 60);
     tap(175, 165);

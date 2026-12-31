@@ -41,7 +41,7 @@ export const FACTS: Record<DishId, string> = {
   waffles: 'A founder of Nike ruined his family\'s waffle iron in the 1970s, making a shoe sole.',
   omelette: 'Every Easter, a town in France makes a giant one with about 15,000 eggs.',
   burrito: 'A diner in Santa Fe, New Mexico says it was first to put it on a menu, in 1975.',
-  mac: 'James Hemings, an enslaved chef who trained in France, helped make it popular in America.',
+  mac: 'Thomas Jefferson\'s enslaved chef, James Hemings, trained in France and helped make it popular here.',
   smores: 'It is short for "some more". Girl Scouts were making them in the 1920s.',
   ribs: 'The word barbecue comes from the Taino people, of the Caribbean.',
   spaghetti: 'This one isn\'t from Italy! Italian families in New York came up with it.',

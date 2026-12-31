@@ -67,16 +67,20 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 
 | | Perfect | A short shift | A long one |
 |---|---|---|---|
-| A new cook, nothing bought | 35 in 100 | $121 | $264 |
-| A new cook, everything bought | 68 in 100 | $531 | $1,091 |
-| A practised cook, nothing bought | 72 in 100 | $128 | $290 |
-| A practised cook, everything bought | 92 in 100 | $596 | $1,335 |
+| A new cook, nothing bought | 18 in 100 | $169 | $379 |
+| A new cook, everything bought | 51 in 100 | $598 | $1,240 |
+| A practised cook, nothing bought | 55 in 100 | $180 | $429 |
+| A practised cook, everything bought | 84 in 100 | $654 | $1,440 |
 
 - They know what to do and only do it a little wrong, so somebody's
   first evening is harder than this. Everything in the shop is about $14,500, and $6,250 of that is kitchens.
-- Spending as they go, a cook owns all of it after 33 to 38 short shifts, and every recipe after 10 if those come first, or about 20 if
+- Spending as they go, a cook owns all of it after 28 to 34 short shifts, and every recipe after 8 to 10 if those come first, or 16 to 18 if
   the cheapest thing does. It was 14 to 18: Alex took $152 on a first shift and felt it would go quickly. If it does again, add more to buy, never a higher price.
 - The third upgrade costs far more than the second ($450, $180) and is a bigger step up than either of the others, so that it is worth saving for.
+- **What a dish pays goes with how long it takes** (`cooking:new` says both). Pancakes, the burger and grilled cheese take longest for their
+  price, so they went up a dollar or more on 2026-12-31. What a dish `pays` can change at any time; what it costs can't.
+- Until then the bots waited for another go whenever they were late, which made anything that moves look slow and easy. Now they press late, as
+  people do, and earn on a first shift about what Alex did.
 - The dish of the day adds about a quarter to a shift with nothing bought, and under a tenth with everything. It pays double
   because at 1.5 it added nothing in the end: a cheap dish took the place of a dear one.
 - At first a new cook was perfect 83 times in 100, and it was nothing special.

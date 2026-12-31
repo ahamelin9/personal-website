@@ -436,16 +436,20 @@ const cooking = async only => {
   const cook = (game, who, chance) => {
     const bell = () => Math.sqrt(-2 * Math.log(chance() + 1e-9)) * Math.cos(chance() * Math.PI * 2);
     const pointer = (kind, x, y) => game.pointer(kind, x, y + BAR, false);
-    let time = 0, due, down = false, at = { x: 120, y: 95 }, angle = 0, phase;
+    let time = 0, due, down = false, at = { x: 120, y: 95 }, angle = 0, phase, last;
     for (; game.now().scene === 'cook' && time < 200; time += TICK) {
       game.step(TICK);
-      const { want, phase: now } = game.now();
+      let { want } = game.now();
+      const { phase: now } = game.now();
       if (now !== phase) {
         phase = now;
-        due = undefined;
+        due = last = undefined;
         if (down) pointer('up', at.x, at.y);
         down = false;
       }
+      // Once it is decided, it is pressed, if a little late: the moment for it may be over in a blink
+      if (!want && due !== undefined && last?.press) want = last;
+      last = want;
       if (!want) { due = undefined; continue; }
       const [kind] = Object.keys(want), next = kind !== 'hold' || want.hold !== down;
       if (kind === 'drag') {

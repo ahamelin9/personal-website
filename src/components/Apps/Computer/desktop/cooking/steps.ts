@@ -617,15 +617,16 @@ const place: Make = (kitchen, { of, n = 6 }) => {
   };
 };
 
-/** Each layer swings over the pile, and drops at a press */
+/** Each layer swings in from a side, one and then the other, and drops at a press. From the middle, all the waiting was for it to come back (2026-12-31) */
 const stack: Make = (kitchen, { of }) => {
   const { play, quick, level } = kitchen, words = createWords(kitchen), puffs = createBursts(), all = art.STACKED[of];
   // The top is always the top
   const layers = quick && all.length > 4 ? [...all.slice(0, 3), all.at(-1)!] : all;
   const FLOOR = 142, put: { x: number; y: number; off: boolean }[] = [], scores: number[] = [];
-  let time = 0, falling: { x: number; y: number; speed: number } | undefined, after = 0;
+  const aside = () => (scores.length % 2 ? 0.5 : -0.5) * Math.PI - 0.5;
+  let turn = aside(), falling: { x: number; y: number; speed: number } | undefined, after = 0;
   const top = () => FLOOR - layers.slice(0, scores.length).reduce((sum, l, i) => sum + (put[i].off ? 0 : l.h), 0);
-  const swing = () => MID.x + Math.sin(time * (2.1 + scores.length * 0.12)) * 62;
+  const swing = () => MID.x + Math.sin(turn) * 62;
   const drop = () => {
     if (falling || scores.length === layers.length) return;
     falling = { x: swing(), y: 38, speed: 40 };
@@ -639,7 +640,7 @@ const stack: Make = (kitchen, { of }) => {
         return;
       }
       if (!falling) {
-        time += dt;
+        turn += dt * (2.1 + scores.length * 0.12);
         return;
       }
       falling.speed += 620 * dt;
@@ -653,6 +654,7 @@ const stack: Make = (kitchen, { of }) => {
       for (const d of [-34, 34]) puffs.add(falling.x + d, fell ? FLOOR : floor + layer.h, 'white', 10);
       play(fell ? 'splat' : 'plop');
       falling = undefined;
+      turn = aside();
     },
     down: drop,
     key: key => { if (isPress(key)) drop(); },

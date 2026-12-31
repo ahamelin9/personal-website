@@ -198,7 +198,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
         return under(whole, viewOf(shelf), [...TABS.map(({ name: label, x, w }, i) => ({ id: `tab-${i}`, x, y: 1, w, h: 17, label, own: true })),
           ...cells(whole),
           ...(TABS[shelf.tab].name === 'Paint' ? (['wall', 'counter'] as const).map((of, i) => ({ id: of, x: 140 + i * 48, y: 36, w: 47, h: 18, label: of === 'wall' ? 'Walls' : 'Counter', face: (shelf.of === of ? 'yellow' : 'mist') as Ink })) : []),
-          ...foot(offer.id ? `Buy for $${offer.price}` : offer.on ? offer.done! : 'Use it', 'yellow', offer.id ? offer.price! > money : offer.on)]);
+          ...foot(offer.id ? `Buy for $${offer.price}` : offer.on || offer.page ? offer.done! : 'Use it', 'yellow', offer.id ? offer.price! > money : offer.on)]);
       }
       case 'cook': return [{ id: 'stop', x: W - 33, y: 1, w: 32, h: 12, label: 'Stop' }];
       case 'made': return time < COUNTED ? [] : [{ id: 'menu', x: 20, y: 156, w: 92, h: 18, label: 'Menu' }, { id: 'again', x: 128, y: 156, w: 92, h: 18, label: 'Again', face: 'yellow' }];
@@ -233,14 +233,17 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     lists.shop.to(viewOf(shelf), 0);
     showMarked();
   };
+  const openPage = (id: DishId) => {
+    [marked, contents, turning, shift] = [id, false, undefined, undefined];
+    play('page');
+    go('menu');
+  };
   const act = (id: string) => {
     const [kind, which] = id.split('-');
     if (id === 'back') back();
     else if (id === 'daily') {
       // To its page in the book
-      [marked, contents, turning, shift] = [daily(), false, undefined, undefined];
-      play('page');
-      go('menu');
+      openPage(daily());
     }
     else if (id === 'stop') stop();
     else if (id === 'close') close();
@@ -271,7 +274,8 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
       } else paid(`dish-${marked}`);
     } else if (id === 'do') {
       const offer = offerOf(kept, shelf);
-      if (offer.id) {
+      if (offer.page) openPage(offer.page);
+      else if (offer.id) {
         paid(offer.id);
         // What was just bought is wanted at once
         if (!short) offerOf(kept, shelf).use?.();

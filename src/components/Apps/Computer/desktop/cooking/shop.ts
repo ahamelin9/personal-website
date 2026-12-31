@@ -9,12 +9,12 @@ import { drawExtra } from './extras';
 import { drawCook, drawCounter, drawTool, drawWall, WALL } from './kitchen';
 import type { Cell, View } from './scroll';
 import { steam } from './setting';
-import { canCook, DISHES, EXTRAS, FINEST, hasExtra, hasPaint, hasStyle, levelOf, moneyOf, nextOf, PAINT_PRICE, PAINTS, paintOf, STYLES, styleOf, TOOLS, type Kept } from './menu';
+import { canCook, DISHES, EXTRAS, FINEST, hasExtra, hasPaint, hasStyle, levelOf, moneyOf, nextOf, PAINT_PRICE, PAINTS, paintOf, STYLES, styleOf, TOOLS, type DishId, type Kept } from './menu';
 
 export const TABS = [{ name: 'Recipes', x: 2, w: 45 }, { name: 'Tools', x: 47, w: 33 }, { name: 'Kitchens', x: 80, w: 50 }, { name: 'Paint', x: 130, w: 33 }, { name: 'Extras', x: 163, w: 39 }] as const;
 type Tab = (typeof TABS)[number]['name'];
 export interface Shelf { tab: number; at: number; of: 'wall' | 'counter' }
-export interface Offer { says: string; /** To buy, by its id */ id?: string; price?: number; use?: () => void; on?: boolean; /** What the button says, if there is nothing to press it for */ done?: string }
+export interface Offer { says: string; /** To buy, by its id */ id?: string; price?: number; use?: () => void; on?: boolean; /** A recipe that is theirs, to turn to in the book */ page?: DishId; /** What the button says, if there is nothing to press it for */ done?: string }
 
 /** The cheapest first */
 const RECIPES = DISHES.filter(d => d.price).sort((a, b) => a.price - b.price);
@@ -37,7 +37,7 @@ export const offerOf = (kept: Kept, { tab, at, of }: Shelf): Offer => {
   switch (TABS[tab].name) {
     case 'Recipes': {
       const { id, name, price, pays } = RECIPES[at];
-      return canCook(kept, id) ? { says: `${name}: it is in your cookbook`, on: true, done: 'Learned' } : { says: `${name}: earns $${pays} a plate`, id: `dish-${id}`, price };
+      return canCook(kept, id) ? { says: `${name}: it is in your cookbook`, page: id, done: 'Open its page' } : { says: `${name}: earns $${pays} a plate`, id: `dish-${id}`, price };
     }
     case 'Tools': {
       const { id, says, best, boasts } = TOOLS[at], next = nextOf(kept, id);
