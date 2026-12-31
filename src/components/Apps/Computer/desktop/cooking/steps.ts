@@ -6,7 +6,7 @@ import type { Pen } from '../pen';
 import { isGivenUp } from '../program';
 import type { SoundName } from '../sounds';
 import * as art from './art';
-import { HELPS, SAYS, starsFor, type Does, type Task } from './menu';
+import { gradeOf, HELPS, PERFECT, SAYS, wholeOf, type Does, type Task } from './menu';
 import { createBursts, settingOf, spit, steam } from './setting';
 
 /** Where it is done: the counter, under a strip of wall */
@@ -40,28 +40,29 @@ export interface Step {
 const clamp = (n: number, min = 0, max = 1) => Math.min(max, Math.max(min, n));
 /** All right up to `full` away, and worth nothing from `none` */
 const near = (off: number, full: number, none: number) => clamp(1 - (off - full) / (none - full));
-const mean = (list: readonly number[]) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
+/** Whatever wasn't got to is worth nothing */
+const outOf = (many: number, scores: readonly number[]) => wholeOf([...scores, ...Array<number>(Math.max(0, many - scores.length)).fill(0)]);
 const ARROW: Record<string, Way> = { ArrowLeft: 'Left', a: 'Left', ArrowRight: 'Right', d: 'Right', ArrowUp: 'Up', w: 'Up', ArrowDown: 'Down', s: 'Down' };
 const isPress = (key: string) => key === ' ' || key === 'Enter';
 
 /** A word over each thing done, that floats up and goes */
 const createWords = ({ play }: Kitchen) => {
-  let list: { x: number; y: number; stars: number; age: number }[] = [];
+  let list: { x: number; y: number; grade: number; age: number }[] = [];
   return {
     say: (x: number, y: number, score: number) => {
-      const stars = starsFor(score);
+      const grade = gradeOf(score);
       // In place of one still there
       list = list.filter(w => Math.abs(w.x - x) > 30 || Math.abs(w.y - w.age * 16 - y) > 14);
-      list.push({ x: clamp(x, 30, AREA.w - 30), y, stars, age: 0 });
-      play(stars === 3 ? 'spotOn' : stars === 2 ? 'nice' : stars ? 'soso' : 'nope');
+      list.push({ x: clamp(x, 30, AREA.w - 30), y, grade, age: 0 });
+      play((['nope', 'soso', 'nice', 'nice', 'spotOn'] as const)[grade]);
     },
     step: (dt: number) => {
       list.forEach(w => { w.age += dt; });
       list = list.filter(w => w.age < 0.8);
     },
-    draw: (pen: Pen) => list.forEach(({ x, y, stars, age }) => {
-      if (stars === 3) art.rainbow(pen, SAYS[3], x, y - age * 16, age);
-      else art.word(pen, SAYS[stars], x, y - age * 16, (['red', 'white', 'lime'] as const)[stars]);
+    draw: (pen: Pen) => list.forEach(({ x, y, grade, age }) => {
+      if (grade === PERFECT) art.rainbow(pen, SAYS[grade], x, y - age * 16, age);
+      else art.word(pen, SAYS[grade], x, y - age * 16, (['red', 'white', 'yellow', 'lime'] as const)[grade]);
     })
   };
 };
@@ -126,7 +127,8 @@ const chop: Make = (kitchen, { of, n = 5 }) => {
     down: cut,
     key: key => { if (isPress(key)) cut(); },
     done: () => after > 0.4,
-    score: () => clamp(got.reduce((sum, g) => sum + g.score, 0) / cuts - slips * 0.08),
+    // One slip is enough for it not to be perfect
+    score: () => clamp(outOf(cuts, got.map(g => g.score)) - slips * 0.11),
     draw: pen => {
       art.board(pen);
       art.chopped(pen, of, marks, got.map(g => g.x));
@@ -161,7 +163,7 @@ const crack: Make = (kitchen, { n = 3 }) => {
     down: press,
     key: key => { if (isPress(key)) press(); },
     done: () => scores.length === eggs && wait <= 0,
-    score: () => mean([...scores, ...Array(eggs - scores.length).fill(0)]),
+    score: () => outOf(eggs, scores),
     draw: pen => {
       art.bowl(pen, MID.x, 96, 38, level, 'mist');
       // The last one is still on its way down
@@ -290,7 +292,7 @@ const hold: Make = (kitchen, { of, n = 1 }) => {
     up: grip.up,
     key: grip.key,
     done: () => after > 0.4,
-    score: () => scores.reduce((a, b) => a + b, 0) / many,
+    score: () => outOf(many, scores),
     draw: pen => {
       art.held(pen, of, full, goals, right, scores.length, going, level, dips, time);
       words.draw(pen);
@@ -345,7 +347,7 @@ const cook: Make = (kitchen, { of, n = 1 }) => {
     },
     key: key => { if (isPress(key) && next() >= 0) flip(next()); },
     done: () => things.every(it => it.side > 1 && it.up > 2.2),
-    score: () => things.reduce((sum, it) => sum + it.scores.reduce((a, b) => a + b, 0), 0) / (many * 2),
+    score: () => outOf(many * 2, things.flatMap(it => it.scores)),
     draw: pen => {
       art.pan(pen, MID.x, MID.y, level);
       things.forEach((it, i) => {
@@ -602,7 +604,7 @@ const place: Make = (kitchen, { of, n = 6 }) => {
       if (isPress(key) && spot) drop(MID.x + spot.x + Math.max(0, 1 - left / lasts - 0.45) * 40, MID.y + spot.y);
     },
     done: () => after > 0.45,
-    score: () => mean([...scores, ...Array(many - scores.length).fill(0)]),
+    score: () => outOf(many, scores),
     draw: pen => {
       // The last one comes down from the hand
       art.placed(pen, of, MID.x, MID.y, put.map((p, i) => p && (i === put.length - 1 ? { x: p.x, y: p.y - (1 - fell * fell) * 22 } : p)));
@@ -617,7 +619,8 @@ const place: Make = (kitchen, { of, n = 6 }) => {
   };
 };
 
-/** Each layer swings in from a side, one and then the other, and drops at a press. From the middle, all the waiting was for it to come back (2026-12-31) */
+/** A burger is a lot of these in a row, all of them to be perfect, so there is more room in each than in most (`near`).
+ * Each layer swings in from a side, one and then the other, and drops at a press. From the middle, all the waiting was for it to come back (2026-12-31) */
 const stack: Make = (kitchen, { of }) => {
   const { play, quick, level } = kitchen, words = createWords(kitchen), puffs = createBursts(), all = art.STACKED[of];
   // The top is always the top
@@ -647,7 +650,7 @@ const stack: Make = (kitchen, { of }) => {
       falling.y += falling.speed * dt;
       const layer = layers[scores.length], floor = top() - layer.h;
       if (falling.y < floor) return;
-      const off = Math.abs(falling.x - MID.x), fell = off > 32, score = near(off, 3.5 + HELPS[level] * 1.5, 26);
+      const off = Math.abs(falling.x - MID.x), fell = off > 32, score = near(off, 5.5 + HELPS[level] * 2, 28);
       put.push({ x: falling.x, y: fell ? FLOOR - layer.h : floor, off: fell });
       scores.push(score);
       words.say(falling.x, floor - 10, score);
@@ -659,14 +662,17 @@ const stack: Make = (kitchen, { of }) => {
     down: drop,
     key: key => { if (isPress(key)) drop(); },
     done: () => after > 0.5,
-    score: () => scores.reduce((a, b) => a + b, 0) / layers.length,
+    score: () => outOf(layers.length, scores),
     draw: pen => {
       art.standing(pen, of, MID.x, FLOOR);
       put.forEach((p, i) => layers[i].draw(pen, p.x, p.y));
       const layer = layers[scores.length];
       if (layer) {
-        // Where it ought to land
-        for (let y = 46; y < top() - 2; y += 6) pen.rect(MID.x, y, 1, 2, 'white');
+        // Where it ought to land. Edged, so that it shows on any wall: it was only white, and lost on a white one
+        for (let y = 46; y < top() - 4; y += 7) {
+          pen.rect(MID.x - 1, y - 1, 3, 5, 'black');
+          pen.rect(MID.x, y, 1, 3, 'white');
+        }
         layer.draw(pen, falling?.x ?? swing(), falling?.y ?? 38);
       }
       puffs.draw(pen);
@@ -718,7 +724,7 @@ const fold: Make = (kitchen, { of, n = 6 }) => {
     up: () => { from = undefined; },
     key: key => { if (ARROW[key]) go(ARROW[key]); },
     done: () => after > 0.45,
-    score: () => mean([...scores, ...Array(many - scores.length).fill(0)]),
+    score: () => outOf(many, scores),
     draw: pen => {
       art.folded(pen, of, MID.x, MID.y, shown);
       if (scores.length < many) art.bigArrow(pen, ways[scores.length], MID.x, MID.y, left / lasts);

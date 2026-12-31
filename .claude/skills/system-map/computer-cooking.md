@@ -12,8 +12,8 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 ## 1. How it plays
 
 - **Cook**: any dish that is theirs, as often as they like, with nothing to hurry
-  for but the step itself. Every step gets up to three stars, and says Oops, OK, Great! or, for three, Perfect! (`SAYS`). Three for all of them is
-  100%: a rainbow "PERFECT!", a trophy on that dish for good, and $20 the first time.
+  for but the step itself. Every step gets up to three stars, and says Oops, OK, Good, Great! or Perfect! (`SAYS`). Great! and Perfect! are both three
+  stars, but a step is perfect only when every part of it was (`wholeOf`). Every step perfect is 100%: a rainbow "PERFECT!", a trophy on that dish for good, and $20 the first time.
 - **The cookbook** is where a dish is picked: two pages each, with its picture, stars, trophy and who
   likes it best (♥) on the left, and what there is to do and a fun fact on the right. Tabs turn to a
   chapter, one for each meal (Breakfast, Lunch, Dinner, Dessert), and a swipe, the arrows on the pages' outer edges or the arrow keys to the next page. It opens at the first tab, All,
@@ -62,6 +62,7 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 - **Never change an `id` or raise a price**: money is all that was ever earned less what
   was bought, as Frogger's coins, so that two tabs can be put together. (Prices went up once, on 2026-12-31, before Alex, the only player, had bought anything.)
 - **A new kitchen** is a row in `STYLES`, a perk in `perks.ts`, a drawing in `kitchen.ts` and the grain of its counter in `setting.ts`. It is also seen close up, behind every step, so look at both.
+  A guide drawn over it needs an edge: the walls come in every color, and a white line was lost on the white one.
 
 ## 3. How hard it is, and what things cost
 
@@ -70,14 +71,14 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 
 | | Perfect | A short shift | A long one |
 |---|---|---|---|
-| A new cook, nothing bought | 18 in 100 | $169 | $379 |
-| A new cook, everything bought | 51 in 100 | $598 | $1,240 |
-| A practised cook, nothing bought | 55 in 100 | $180 | $429 |
-| A practised cook, everything bought | 84 in 100 | $654 | $1,440 |
+| A new cook, nothing bought | 8 in 100 | $163 | $365 |
+| A new cook, everything bought | 24 in 100 | $522 | $1,142 |
+| A practised cook, nothing bought | 18 in 100 | $169 | $413 |
+| A practised cook, everything bought | 55 in 100 | $619 | $1,349 |
 
 - They know what to do and only do it a little wrong, so somebody's
   first evening is harder than this. Everything in the shop is about $14,500, and $6,250 of that is kitchens.
-- Spending as they go, a cook owns all of it after 28 to 34 short shifts, and every recipe after 8 to 10 if those come first, or 16 to 18 if
+- Spending as they go, a cook owns all of it after 30 to 37 short shifts, and every recipe after 9 to 10 if those come first, or 16 to 20 if
   the cheapest thing does. It was 14 to 18: Alex took $152 on a first shift and felt it would go quickly. If it does again, add more to buy, never a higher price.
 - The third upgrade costs far more than the second ($450, $180) and is a bigger step up than either of the others, so that it is worth saving for.
 - **What a dish pays goes with how long it takes** (`cooking:new` says both). Pancakes, the burger and grilled cheese take longest for their
@@ -88,7 +89,9 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
   Customers who come faster were tried for the food truck, and it earned less than no perk at all: the counter only fills up.
 - The dish of the day adds about a quarter to a shift with nothing bought, and under a tenth with everything. It pays double
   because at 1.5 it added nothing in the end: a cheap dish took the place of a dear one.
-- At first a new cook was perfect 83 times in 100, and it was nothing special.
+- At first a new cook was perfect 83 times in 100, and it was nothing special. Then it went by a step's average, which hid a "Great!" or two.
+  **Every dish has to be possible to do perfectly**, as the last one takes all the other trophies: look at `cooking:practised`, dish by dish, after any
+  change here. The burger is the hardest (4 in 20 with everything), and was 1 in 20 until each layer got more room.
   Room for error in `steps.ts` and `FULL` in `menu.ts` are what to change.
 
 ## 4. Decisions
@@ -113,4 +116,5 @@ All Alex's, 2026-12-31.
    new food always has a meal, so there is never another tab to add.
 7. **A tap only marks a thing in the shop**; buying is a press of its own, as in Frogger's Market.
 8. **Recipes are in the shop as well as the book**: nobody would guess that they are bought in the book. No curry, and no treehouse kitchen.
-9. **Kitchens do something, and not only look nice**: they are the dearest things there are, so which to cook in should be a choice.
+9. **Three stars is not the same as perfect**: as in Cooking Mama, three are for doing very well, and perfect is for every bit of it.
+10. **Kitchens do something, and not only look nice**: they are the dearest things there are, so which to cook in should be a choice.

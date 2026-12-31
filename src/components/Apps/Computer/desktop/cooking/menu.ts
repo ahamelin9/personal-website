@@ -215,14 +215,22 @@ export const canAfford = (kept: Kept, of = '') => WARES.some(w => w.id.startsWit
   && TOOLS.every(({ id }) => !w.id.startsWith(`${id}-`) || nextOf(kept, id)?.id === w.id));
 
 // ---- Marks
-/** Full marks for a step: this much right, or better */
+/** Perfect: this much right, or better */
 const FULL = 0.9;
-export const starsFor = (score: number) => (score >= FULL ? 3 : score >= 0.65 ? 2 : score >= 0.35 ? 1 : 0);
-/** For so many stars. A dish is perfect when every step was, so it is one word all the way (Alex, 2026-12-31) */
-export const SAYS = ['Oops', 'OK', 'Great!', 'Perfect!'] as const;
-/** For a whole dish: all three only when it is perfect, so what is left to win shows */
-export const starsOf = (percent = 0) => (percent >= 100 ? 3 : percent >= 75 ? 2 : percent >= 40 ? 1 : 0);
-/** Out of a hundred, which takes three stars for every step */
+/** What to call it, in `SAYS`. Perfect is a step above three stars, and not the same thing (Alex, 2026-12-31) */
+export const gradeOf = (score: number) => (score >= FULL ? 4 : score >= 0.75 ? 3 : score >= 0.5 ? 2 : score >= 0.25 ? 1 : 0);
+export const starsFor = (score: number) => Math.min(3, gradeOf(score));
+/** For a step done in parts: how they went on the whole, but only perfect when every one of them was (Alex, 2026-12-31). It went
+ * by the average, and a "Great!" or two were lost in it */
+export const wholeOf = (parts: readonly number[]) => {
+  const mean = parts.reduce((a, b) => a + b, 0) / (parts.length || 1);
+  return parts.every(p => p >= FULL) ? mean : Math.min(mean, FULL - 0.01);
+};
+export const SAYS = ['Oops', 'OK', 'Good', 'Great!', 'Perfect!'] as const;
+export const PERFECT = 4;
+/** For a whole dish. The trophy is what only a perfect one gets */
+export const starsOf = (percent = 0) => (percent >= 85 ? 3 : percent >= 60 ? 2 : percent >= 30 ? 1 : 0);
+/** Out of a hundred, which takes every step being perfect */
 export const percentOf = (scores: readonly number[]) => (scores.length ? Math.floor((scores.reduce((sum, s) => sum + Math.min(1, Math.max(0, s) / FULL), 0) / scores.length) * 100 + 1e-6) : 0);
 /** For each dish's first trophy */
 export const TROPHY_PAYS = 20;

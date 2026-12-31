@@ -14,7 +14,7 @@ import { ARROWS, CELLS, chapterOf, CHAPTERS, CONTENTS, drawArrows, drawBook, dra
 import { drawExtras } from './extras';
 import { drawDish, FOOD, TROPHY } from './food';
 import { drawCook, drawCounter, drawWall, WALL } from './kitchen';
-import { buy, canAfford, canCook, dailyOf, dishOf, DISHES, FINEST, GUESTS, keepDish, LAST, levelOf, moneyOf, paintOf, percentOf, SAYS, starsFor, styleOf, toolFor, TROPHY_PAYS, type DishId } from './menu';
+import { buy, canAfford, canCook, dailyOf, dishOf, DISHES, FINEST, gradeOf, GUESTS, keepDish, LAST, levelOf, moneyOf, paintOf, percentOf, PERFECT, SAYS, starsFor, styleOf, toolFor, TROPHY_PAYS, type DishId } from './menu';
 import { isFavored, perkOf, todayPays } from './perks';
 import { FRESH, guestsIn, isClosed, newShift, serve, SHIFTS, stepShift, type Paid, type Shift } from './rush';
 import { createScroll, type View } from './scroll';
@@ -133,11 +133,11 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     } else if (it.phase === 'go') {
       it.step.step(dt);
       if (it.step.done()) {
-        const score = it.step.score(), stars = starsFor(score);
+        const score = it.step.score();
         it.scores.push(score);
         it.phase = 'judged';
         it.time = 0;
-        play((['nope', 'soso', 'nice', 'row'] as const)[stars]);
+        play((['nope', 'soso', 'nice', 'nice', 'row'] as const)[gradeOf(score)]);
       }
     } else if (it.phase === 'judged' && it.time > JUDGED[pace]) moveOn();
   };
@@ -431,26 +431,27 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
         inside.middle(task.says, W / 2, Math.round(74 - (1 - up) * 10), 'black', true);
         inside.middle(how, W / 2, Math.round(88 - (1 - up) * 10), 'slate');
       } else if (it.phase === 'judged') {
-        const stars = starsFor(it.scores.at(-1) ?? 0);
+        const grade = gradeOf(it.scores.at(-1) ?? 0), stars = Math.min(3, grade);
         // The cook is as pleased as it went well, and worried if it didn't
         const hop = stars > 1 ? Math.abs(Math.sin(it.time * (stars > 2 ? 14 : 9))) * (stars > 2 ? 9 : 4) : 0;
         drawCook(inside, W / 2 - 10 + (stars ? 0 : Math.round(Math.sin(it.time * 30))), Math.round(36 - hop));
         if (!stars) inside.sprite(['..s..', '.sss.', 'sssss', 'swsss', '.sss.'], W / 2 + 12, 40 + Math.round(it.time * 8), { s: 'sky', w: 'white' });
-        if (stars > 2) for (let i = 0; i < 6; i++) if ((i + Math.floor(it.time * 10)) % 3) inside.sprite(['..x..', '..x..', 'xxxxx', '..x..', '..x..'], W / 2 - 2 + Math.round(Math.cos(i * 1.05 + 0.3) * 38), 46 - Math.round(Math.abs(Math.sin(i * 1.05 + 0.3)) * 22), { x: i % 2 ? 'white' : 'yellow' });
+        if (grade === PERFECT) for (let i = 0; i < 6; i++) if ((i + Math.floor(it.time * 10)) % 3) inside.sprite(['..x..', '..x..', 'xxxxx', '..x..', '..x..'], W / 2 - 2 + Math.round(Math.cos(i * 1.05 + 0.3) * 38), 46 - Math.round(Math.abs(Math.sin(i * 1.05 + 0.3)) * 22), { x: i % 2 ? 'white' : 'yellow' });
         inside.box(W / 2 - 50, 62, 100, 48, 'white');
         inside.frame(W / 2 - 51, 61, 102, 50, 'black');
-        if (stars > 2) art.rainbow(inside, SAYS[3], W / 2, 95, it.time);
-        else inside.middle(SAYS[stars], W / 2, 95, 'black', true);
+        if (grade === PERFECT) art.rainbow(inside, SAYS[grade], W / 2, 95, it.time);
+        else inside.middle(SAYS[grade], W / 2, 95, 'black', true);
         for (let i = 0; i < 3; i++) if (i >= stars || it.time > i * 0.1) art.mark(inside, W / 2 - 41 + i * 30, 70 - (i < stars ? Math.round(Math.max(0, Math.sin(Math.min(1, (it.time - i * 0.1) * 5) * Math.PI)) * 5) : 0), i < stars, 2);
       }
     });
     drawBar(pen, task.says);
-    // The marks so far, a star for each star
+    // The marks so far. A perfect one has a star of its own
     const x = W - 38 - tasks.length * 11;
     tasks.forEach((_, i) => {
-      const stars = it.scores[i] === undefined ? undefined : starsFor(it.scores[i]);
+      const grade = it.scores[i] === undefined ? undefined : gradeOf(it.scores[i]);
       pen.rect(x + i * 11, 2, 9, 9, i === it.at ? 'purple' : 'slate');
-      pen.rect(x + i * 11 + 1, 3, 7, 7, stars === undefined ? 'white' : (['red', 'orange', 'yellow', 'lime'] as const)[stars]);
+      pen.rect(x + i * 11 + 1, 3, 7, 7, grade === undefined ? 'white' : (['red', 'orange', 'yellow', 'lime', 'purple'] as const)[grade]);
+      if (grade === PERFECT) pen.sprite(['..x..', 'xxxxx', '.xxx.', '.x.x.'], x + i * 11 + 2, 4, { x: 'yellow' });
     });
     if (shift) pen.text(clockOf(shift.left), x - 28, 3, shift.left < 20 ? 'red' : 'slate', true);
   };
@@ -479,8 +480,8 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     pen.box(20, 126, 200, 27, 'white');
     art.big(pen, `${Math.round(percent * all)}%`, 52, 133, 2, percent >= 85 ? 'green' : percent >= 50 ? 'orange' : 'red', undefined);
     scores.forEach((score, i) => {
-      const stars = starsFor(score), x = 84 + i * 27;
-      for (let s = 0; s < 3; s++) pen.sprite(SMALL, x + s * 7, 137 - (s === 1 ? 2 : 0), { x: s < stars && time > 0.2 + i * 0.15 ? 'orange' : 'silver' });
+      const stars = starsFor(score), perfect = gradeOf(score) === PERFECT, x = 84 + i * 27;
+      for (let s = 0; s < 3; s++) pen.sprite(SMALL, x + s * 7, 137 - (s === 1 ? 2 : 0), { x: s >= stars || time <= 0.2 + i * 0.15 ? 'silver' : perfect ? art.RAINBOW[(i + s + Math.floor(time * 6)) % art.RAINBOW.length] : 'orange' });
     });
     if (full) {
       drawPerfect(pen, 6, 3);

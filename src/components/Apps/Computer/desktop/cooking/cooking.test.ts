@@ -7,7 +7,7 @@ import { keepBest, packDisk, unpackDisk } from '../save';
 import { dayOf } from '../words/rules';
 import { CELLS, CONTENTS, drawBook, FACTS, PAGES, PAPER, TABS } from './book';
 import { createCooking } from './cooking';
-import { buy, canAfford, canCook, dailyOf, DISHES, EXTRAS, FINEST, GUESTS, hasPaint, hasStyle, HELPS, keepDish, LAST, levelOf, moneyOf, nextOf, percentOf, starsFor, starsOf, stillToWin, TOOLS, STYLES, TROPHY_PAYS, WARES, type DishId, type Task } from './menu';
+import { buy, canAfford, canCook, dailyOf, DISHES, EXTRAS, FINEST, gradeOf, GUESTS, hasPaint, hasStyle, HELPS, keepDish, LAST, levelOf, moneyOf, nextOf, percentOf, PERFECT, starsFor, starsOf, stillToWin, TOOLS, STYLES, TROPHY_PAYS, WARES, wholeOf, type DishId, type Task } from './menu';
 import { isFavored, PERKS, todayPays } from './perks';
 import { guestsIn, isClosed, newShift, paidFor, SEATS, serve, stepShift, WORTH } from './rush';
 import { drawSetting, settingOf, steam } from './setting';
@@ -82,7 +82,7 @@ describe('each step', () => {
       });
       expect(step.done()).toBe(true);
       expect(time).toBeLessThan(quick ? 14 : 22);
-      expect(starsFor(step.score())).toBe(3);
+      expect(gradeOf(step.score())).toBe(PERFECT);
     }
   });
   it.each(TASKS.filter(([, t]) => t.does !== 'decorate'))('%s is over by itself if nothing is done, with no stars', (_name, task) => {
@@ -121,7 +121,7 @@ describe('each step', () => {
         }
       });
       expect(`${name} ${step.done()}`).toBe(`${name} true`);
-      if (task.does !== 'cover') expect(`${name} ${starsFor(step.score())}`).toBe(`${name} 3`);
+      if (task.does !== 'cover') expect(`${name} ${gradeOf(step.score())}`).toBe(`${name} ${PERFECT}`);
       held.clear();
     }
   });
@@ -134,7 +134,7 @@ describe('each step', () => {
     expect(step.done()).toBe(false);
     const hands = createHands();
     play(step, () => hands(step, step.want()));
-    expect(starsFor(step.score())).toBe(3);
+    expect(gradeOf(step.score())).toBe(PERFECT);
   });
 });
 
@@ -176,19 +176,52 @@ describe('stacking', () => {
     expect(starsFor(hasty.score())).toBe(0);
     // And soon over: nobody waits for one to come all the way back
     expect(play(careful, () => hands(careful, careful.want()))).toBeLessThan(10);
-    expect(starsFor(careful.score())).toBe(3);
+    expect(gradeOf(careful.score())).toBe(PERFECT);
   });
 });
 
 describe('marks, trophies and money', () => {
-  it('is 100 only with three stars for every step', () => {
+  it('is perfect only when every part of it was, and three stars for less', () => {
+    expect(gradeOf(wholeOf([1, 0.9, 0.95]))).toBe(PERFECT);
+    // By the average it would be
+    const almost = wholeOf([1, 1, 1, 1, 0.89]);
+    expect([gradeOf(almost), starsFor(almost)]).toEqual([PERFECT - 1, 3]);
+    expect(percentOf([1, 1, 1, 1, 1, 1, almost])).toBe(99);
+    expect(starsFor(wholeOf([1, 0, 0]))).toBe(1);
+  });
+  it('is not perfect with a layer dropped to one side, or a slip of the knife', () => {
+    const make = (task: Task) => STEPS[task.does]({ play: () => {}, held: new Set(), level: 0, quick: false, random: dice(4) }, task);
+    for (const [task, miss] of [[{ does: 'stack', of: 'burger', says: '' }, 13], [{ does: 'chop', of: 'tomato', says: '' }, undefined]] as [Task, number | undefined][]) for (const spoil of [false, true]) {
+      const step = make(task);
+      let presses = 0, wait = 0;
+      for (let t = 0; t < 60 && !step.done(); t += 1 / 120) {
+        step.step(1 / 120);
+        const press = (step.want() as { press?: [number, number] } | undefined)?.press;
+        wait -= 1 / 120;
+        // The knife: once more where there is nothing to cut
+        if (spoil && !miss && presses === 1 && !press && wait <= 0) {
+          presses++;
+          step.down?.(...[120, 95] as const);
+        }
+        if (!press || wait > 0) continue;
+        // A layer: one of them a little late
+        if (spoil && miss && presses === 2) for (let d = 0; d < miss; d++) step.step(1 / 120);
+        step.down?.(...press);
+        presses++;
+        wait = 0.1;
+      }
+      expect([task.does, spoil, gradeOf(step.score()) === PERFECT]).toEqual([task.does, spoil, !spoil]);
+      expect(starsFor(step.score())).toBe(3);
+    }
+  });
+  it('is 100 only with every step perfect', () => {
     expect(percentOf([1, 0.95, 0.9])).toBe(100);
     expect(percentOf([1, 1, 0.89])).toBeLessThan(100);
     expect(percentOf([0, 0])).toBe(0);
     expect(percentOf([])).toBe(0);
   });
-  it('shows all three stars for a whole dish only when it is perfect', () => {
-    expect([undefined, 0, 39, 40, 74, 75, 99, 100].map(p => starsOf(p))).toEqual([0, 0, 0, 1, 1, 2, 2, 3]);
+  it('shows three stars for a whole dish that went well, and keeps the trophy for a perfect one', () => {
+    expect([undefined, 0, 29, 30, 59, 60, 84, 85, 100].map(p => starsOf(p))).toEqual([0, 0, 0, 1, 1, 2, 2, 3, 3]);
   });
   it('gives a trophy, and something for it, once for each dish', () => {
     const { cooking } = createDisk();
