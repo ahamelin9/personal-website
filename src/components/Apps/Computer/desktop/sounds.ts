@@ -48,6 +48,9 @@ export const SOUNDS = {
   bat: [beep(220, 0.05, 0.4)],
   brick: [beep(523, 0.05, 0.4), beep(784, 0.05, 0.3, 0.03)],
   miss: [beep(240, 0.3, 0.45, 0, 90)],
+  // The steel of a maze, about to go, and going
+  creak: [0, 1, 2].map(i => beep(620, 0.09, 0.3, i * 0.17, 470, 'triangle')),
+  crumble: [...[820, 690, 760, 560, 610, 450].map((p, i) => beep(p, 0.07, 0.3 - i * 0.03, i * 0.055, p * 0.6, 'triangle')), hiss(0.35, 0.3)],
   // Mines
   click: [beep(900, 0.02, 0.25)],
   boom: [beep(0, 0.7, 0.9, 0, undefined, 'noise'), beep(110, 0.5, 0.6, 0, 35, 'triangle')],

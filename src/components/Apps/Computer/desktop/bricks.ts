@@ -21,8 +21,10 @@ const LASTS = 12;
 const STUCK = 7;
 /** What a small brick is worth. A big one is worth more the higher it is */
 const SMALL = 15;
-/** In a maze each brick makes a ball this much quicker, up to so many times what it was, until it comes out again; and once this few of the bricks are left the steel gives way, as the last ones took as long as the rest */
-const WILD = { each: 1.08, most: 2.5 }, FEW = 0.2;
+/** In a maze each brick makes a ball this much quicker, up to so many times what it was, until it comes out again */
+const WILD = { each: 1.08, most: 3 };
+/** With this few bricks left the steel gives way, or the last could take for ever. It flashes for so many seconds first, and says so: gone at once, it looked like a fault (Alex) */
+const FEW = 5, FLASHES = 1.6;
 
 /** `steel`: how often it has met that since it last did anything else */
 interface Ball { x: number; y: number; vx: number; vy: number; steel?: number }
@@ -41,15 +43,16 @@ export interface BricksGame {
   mended: boolean;
   /** How often a ball has met steel */
   rang: number;
-  /** The steel has gone, as only a few bricks are left */
-  gaveWay: boolean;
+  /** Seconds until the steel goes, once only a few bricks are left; 0 when it has */
+  giving?: number;
   score: number;
   level: number;
   /** `waiting` for a new game to begin, `ready` for the ball to be let go */
   state: 'waiting' | 'ready' | 'playing' | 'over';
 }
 
-const speed = (level: number) => Math.min(285, 105 + level * 15);
+/** In a maze it is no quicker than about level 3, as the way in is hard enough (Alex), and climbs a quarter as fast */
+const speed = (level: number) => Math.min(285, 105 + (isMaze(level) ? 3 + (level - 4) / 4 : level) * 15);
 export const batWidth = (game: BricksGame) => (game.wide > 0 ? BAT.wide : BAT.w);
 
 const resting = (game: BricksGame): Ball => ({ x: game.bat + (batWidth(game) - gridOf(game.level).ball) / 2, y: BAT.y - gridOf(game.level).ball, vx: 0, vy: 0 });
@@ -63,7 +66,7 @@ const serve = (game: BricksGame) => {
 };
 
 export const newBricks = (level = 1): BricksGame => {
-  const game: BricksGame = { bat: (ROOM.w - BAT.w) / 2, balls: [], wall: freshWall(level), prizes: [], wide: 0, slow: 0, lives: LIVES, mended: false, rang: 0, gaveWay: false, score: 0, level, state: 'waiting' };
+  const game: BricksGame = { bat: (ROOM.w - BAT.w) / 2, balls: [], wall: freshWall(level), prizes: [], wide: 0, slow: 0, lives: LIVES, mended: false, rang: 0, score: 0, level, state: 'waiting' };
   game.balls = [resting(game)];
   return game;
 };
@@ -159,9 +162,7 @@ const roll = (game: BricksGame, ball: Ball, h: number, chance: () => number, mor
 };
 
 /** A silver one counts as one until it is gone, and steel not at all */
-const standing = (wall: number[]) => wall.reduce((sum, hits) => sum + Number(hits > 0 && hits < Infinity), 0);
-export const bricksLeft = (game: BricksGame) => standing(game.wall);
-const bricksIn = (level: number) => standing(freshWall(level));
+export const bricksLeft = (game: BricksGame) => game.wall.reduce((sum, hits) => sum + Number(hits > 0 && hits < Infinity), 0);
 
 /** Moves everything in steps shorter than a brick, so a ball can't pass through one */
 export const moveBalls = (game: BricksGame, dt: number, chance: () => number = Math.random) => {
@@ -169,14 +170,12 @@ export const moveBalls = (game: BricksGame, dt: number, chance: () => number = M
     const h = Math.min(0.008, left);
     const more: Ball[] = [];
     game.balls = [...game.balls.filter(ball => roll(game, ball, game.slow > 0 ? h * 0.65 : h, chance, more)), ...more];
-    if (isMaze(game.level) && !game.gaveWay && bricksLeft(game) <= bricksIn(game.level) * FEW) {
-      game.gaveWay = true;
-      game.wall = game.wall.map(hits => (hits === Infinity ? 0 : hits));
-    }
+    if (isMaze(game.level) && game.giving === undefined && bricksLeft(game) <= FEW) game.giving = FLASHES;
+    if (game.giving && (game.giving = Math.max(0, game.giving - h)) === 0) game.wall = game.wall.map(hits => (hits === Infinity ? 0 : hits));
     if (!bricksLeft(game)) {
       game.level++;
       game.wall = freshWall(game.level);
-      game.gaveWay = false;
+      game.giving = undefined;
       serve(game);
       game.mended = game.lives < LIVES;
       if (game.mended) game.lives++;
@@ -202,6 +201,8 @@ export const moveBalls = (game: BricksGame, dt: number, chance: () => number = M
 
 const LEFT = ['ArrowLeft', 'a'], RIGHT = ['ArrowRight', 'd'];
 
+/** The steel is lit, on its way out */
+const isFlash = (game: BricksGame) => !!game.giving && Math.floor(game.giving * 6) % 2 === 1;
 const drawWall = (pen: Pen, game: BricksGame) => {
   const inks = wallOf(game.level).join(''), { columns, top, w, h } = gridOf(game.level);
   game.wall.forEach((hits, i) => {
@@ -209,7 +210,7 @@ const drawWall = (pen: Pen, game: BricksGame) => {
     const x = (i % columns) * w, y = top + Math.floor(i / columns) * h, ink = BRICK_INKS[inks[i]];
     if (hits === Infinity) {
       // One piece with what is beside it, and light along its top
-      pen.rect(x, y, w, h, ink);
+      pen.rect(x, y, w, h, isFlash(game) ? 'white' : ink);
       if (game.wall[i - columns] !== Infinity) pen.rect(x, y, w, 1, 'silver');
       return;
     }
@@ -279,12 +280,14 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
       const way = Number(RIGHT.some(k => held.has(k))) - Number(LEFT.some(k => held.has(k)));
       if (!way && game.state !== 'playing') return 'rest';
       if (way) moveBat(game, game.bat + way * 230 * dt);
-      const { score, lives, level, wide, slow, balls, rang } = game, falling = balls.map(b => b.vy > 0), many = balls.length;
+      const { score, lives, level, wide, slow, balls, rang, giving } = game, falling = balls.map(b => b.vy > 0), many = balls.length;
       moveBalls(game, dt);
       if (game.level > level) {
         levels.reach(game.level, game.score);
         play('level');
       } else if (game.lives < lives) play(game.lives ? 'miss' : levels.ended(game.score));
+      else if (giving === undefined && game.giving) play('creak');
+      else if (giving && !game.giving) play('crumble');
       else if (game.wide > wide || game.slow > slow || game.balls.length > many) play('cherry');
       else if (game.score > score) play('brick');
       else if (game.rang > rang) play(tockSound(0.3));
@@ -310,6 +313,7 @@ export const createBricks = ({ disk, held, play, finger, pick }: Host): Program 
         const size = gridOf(game.level).ball, lit = (left: number) => left > 2 || (left > 0 && Math.floor(left * 6) % 2 === 1);
         room.box(Math.round(game.bat), BAT.y, batWidth(game), BAT.h, lit(game.wide) ? 'sky' : 'silver');
         for (const ball of game.balls) room.rect(Math.round(ball.x), Math.round(ball.y), size, size, lit(game.slow) ? 'lime' : 'white');
+        if (game.giving && game.state === 'playing') room.middle('The steel gives way!', ROOM.w / 2, 96, 'white', true);
         if (game.state === 'playing') return;
         const start = `${finger ? 'Tap' : 'Click or press space'} to ${game.state === 'over' ? 'play again' : 'start'}`;
         if (game.state !== 'waiting') room.middle(game.state === 'over' ? levels.overText() : `Level ${game.level}${isMaze(game.level) ? ': get inside!' : ''}`, ROOM.w / 2, 88, 'white', true);

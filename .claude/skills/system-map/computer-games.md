@@ -81,9 +81,11 @@ After the last arrangement the levels go round again.
   bricks among steel (=), which never breaks: get the ball in through a gap and it
   clears them from the inside (Alex, off TikTok, 2026-12-31). Bricks marked *
   let out another ball, each brick makes a ball quicker (`WILD`), and the steel
-  goes once a fifth are left (`FEW`): without those three a maze took a pretend
-  player two to eleven minutes, and now one to three and a half, against half
-  a minute to two for a wall. Play a new one through like that. A test looks for a way in to
+  goes for the last five (`FEW`): without those three a maze took a pretend
+  player up to eleven minutes. It flashes and says so first, as Alex took it for a
+  fault. A ball there is only about as quick as on level 3, as the way in is hard
+  enough (Alex): two to four minutes, and five or six is the most Alex wants. Play a new one
+  through like that. A test looks for a way in to
   every brick. A brick may drop a prize: W a wider bat, B another
   ball, S slower balls (`LUCK`, `LASTS`). Clearing a wall gives a life back, up
   to three.

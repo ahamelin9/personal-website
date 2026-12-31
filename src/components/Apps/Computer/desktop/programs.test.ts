@@ -162,7 +162,7 @@ describe('Bricks', () => {
     expect(wall.flatMap((hits, i) => (hits > 0 && hits < Infinity && !met.has(i) ? [i] : []))).toEqual([]);
     expect(WALLS[level - 1].join('').split('*').length - 1).toBeGreaterThanOrEqual(3);
   });
-  it('never breaks steel, which gives way once few bricks are left', () => {
+  it('never breaks steel, which flashes and then gives way once five bricks are left', () => {
     const game = newBricks(mazes[0]), at = game.wall.indexOf(Infinity), { columns, top, w, h } = gridOf(game.level);
     launch(game);
     const hit = () => {
@@ -170,11 +170,19 @@ describe('Bricks', () => {
       moveBalls(game, 0.016, never);
     };
     for (let i = 1; i <= 20; i++) hit();
-    expect(game).toMatchObject({ rang: 20, score: 0, gaveWay: false });
+    expect(game).toMatchObject({ rang: 20, score: 0 });
+    expect(game.giving).toBeUndefined();
     expect(game.wall[at]).toBe(Infinity);
-    game.wall = game.wall.map((hits, i) => (hits === Infinity || i % 9 === 0 ? hits : 0));
+    let left = 6;
+    game.wall = game.wall.map(hits => (hits === Infinity || (hits && left-- > 0) ? hits : 0));
     hit();
-    expect(game.gaveWay).toBe(true);
+    expect(game.giving).toBeUndefined();
+    game.wall[game.wall.indexOf(1)] = 0;
+    hit();
+    expect(game.giving).toBeGreaterThan(1);
+    expect(game.wall).toContain(Infinity);
+    for (let i = 0; i < 100; i++) hit();
+    expect(game.giving).toBe(0);
     expect(game.wall).not.toContain(Infinity);
   });
   it('lets out the ball that is locked in a brick, and slows a wild one as it comes out', () => {
@@ -187,7 +195,8 @@ describe('Bricks', () => {
     expect(game.balls).toHaveLength(2);
     game.balls = [{ x: 10, y: 100, vx: 0, vy: 380 }];
     moveBalls(game, 0.008, never);
-    expect(game.balls[0].vy).toBeCloseTo(165);
+    // About as quick as level 3, however far on the maze is
+    expect(game.balls[0].vy).toBeCloseTo(150);
   });
   it('is worth a fifth more on each level', () => {
     expect([1, 2, 3, 6, 11].map(level => worth(10, level))).toEqual([10, 12, 14, 20, 30]);
