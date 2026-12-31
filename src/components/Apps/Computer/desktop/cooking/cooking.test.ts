@@ -124,7 +124,8 @@ describe('each step', () => {
       if (task.does !== 'cover') expect(`${name} ${gradeOf(step.score())}`).toBe(`${name} ${PERFECT}`);
       held.clear();
     }
-  });
+  // Every step of every dish at once: seconds, with all the other tests going
+  }, 20000);
   it('goes on pouring after a press is given up, and does not mark it', () => {
     const step = STEPS.hold(kitchen(), { does: 'hold', of: 'broth', says: '', n: 1 });
     step.down?.(120, 95);

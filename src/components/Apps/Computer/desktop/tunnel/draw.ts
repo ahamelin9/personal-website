@@ -228,7 +228,7 @@ export const createView = () => {
         const beam = angleAt(theme, foe.lane), far = farAt(theme, beam);
         for (const [half, ink, mix] of [[0.15, 'red', 'orange'], [0.075, 'yellow', undefined], [0.03, 'white', undefined]] as const) {
           const corner = (side: number, z: number) => project(beam + (side * half) / far, far - 0.3, z);
-          fill([corner(-1, z), corner(1, z), corner(1, 0.62), corner(-1, 0.62)], numberOf(ink), mix && numberOf(mix));
+          fill([corner(-1, z), corner(1, z), corner(1, 0.2), corner(-1, 0.2)], numberOf(ink), mix && numberOf(mix));
         }
       } });
     }
