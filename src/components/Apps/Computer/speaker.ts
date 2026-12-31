@@ -38,6 +38,8 @@ export interface Speaker {
 const VOLUME = 0.16, MUSIC = 0.5, ECHO = 0.34, GRAND_ECHO = 0.2, KEPT = 48;
 /** Seconds: how far ahead a game's music is put on the browser's clock, so that a slow frame can't be heard, how often that is seen to, and how quickly it goes quiet */
 const AHEAD = 0.18, LOOKS = 40, HALTS = 0.03;
+/** What a plucked note falls to and how quickly, and how far one that sways goes, how often in a second, and seconds until it does */
+const PLUCK = { rests: 0.3, falls: 0.09 }, SWAY = { much: 0.006, quick: 5.5, after: 0.16 };
 /** Where a game's music is cut off, open and dull */
 const OPEN = 16000, DULL = 520;
 
@@ -73,7 +75,12 @@ export const createSpeaker = (): Speaker => {
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(note.loud, start + 0.004);
     // A long note dies away; a short one holds and stops without a click
-    if (note.long > 0.3) gain.gain.exponentialRampToValueAtTime(0.001, end);
+    if (note.long > 0.3 && !note.plucked) gain.gain.exponentialRampToValueAtTime(0.001, end);
+    else if (note.plucked) {
+      // Away quickly at first, then slowly, and let go of softly
+      gain.gain.setTargetAtTime(note.loud * PLUCK.rests, start + 0.004, PLUCK.falls);
+      gain.gain.setTargetAtTime(0, Math.max(start + 0.02, end - 0.03), 0.012);
+    }
     else {
       gain.gain.setValueAtTime(note.loud, Math.max(start + 0.004, end - 0.012));
       gain.gain.linearRampToValueAtTime(0, end);
@@ -97,12 +104,21 @@ export const createSpeaker = (): Speaker => {
       tone.type = note.wave;
       tone.frequency.setValueAtTime(note.from, start);
       if (note.to) tone.frequency.exponentialRampToValueAtTime(note.to, end);
+      if (note.sways) {
+        const sway = c.createOscillator(), much = c.createGain();
+        sway.frequency.value = SWAY.quick;
+        much.gain.setValueAtTime(0, start + SWAY.after);
+        much.gain.linearRampToValueAtTime(note.from * SWAY.much, start + SWAY.after + 0.15);
+        sway.connect(much).connect(tone.frequency);
+        sway.start(start);
+        sway.stop(end + 0.05);
+      }
       tone.connect(gain);
       source = tone;
     }
     source.onended = () => gain.disconnect();
     source.start(start);
-    source.stop(end + 0.01);
+    source.stop(end + (note.plucked ? 0.05 : 0.01));
   };
   // ---- The music under a game
   let band: Band | undefined, minding = 0, due = 0;

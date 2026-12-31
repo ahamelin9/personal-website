@@ -94,13 +94,15 @@ Alex, 2026-12-31: more intense the further you go, and in a different way when a
   and 12,000. Most runs end before 9,000, so most of it has to come early.
 - **Somebody who shoots**: the tune is gone. A roll as they come in, then a bass going round (`hunt`, another in each theme), stabs that belong to no key, and
   a siren that climbs with every shot. When they go, the tune begins again. Dazed, it is dull and far off, with a heartbeat.
+- **Played, not beeped** (Alex: the first try was "too robotic"): every note dies away like a string (`plucked`), long ones tremble, the beat is leant on, a few
+  come thousandths late, a square has a triangle with it, and another instrument has the tune every other time through. Only the hunt is meant to buzz.
 - **All of it changes on a beat**, so nothing is cut in two. Pause, 3-2-1 and the end are silent.
 - **Coins in a row climb the chord, and a hop is a note of it** (`tones`), so they never clash with the music. A new tunnel's jingle is only for when the music is off.
 - **The first screen's stops after three times through** until something is pressed, for whoever has walked away.
 - **The note beside Shop, or N, turns only the music off** (`disk.tuneless`), for playing to music of your own.
 - **How it is played**: a program's `music()` hands over a `Band`, and `speaker.ts` asks it for a sixteenth at a time, 0.18 seconds ahead, so a slow
   frame isn't heard. Another game can have music the same way. The record in the room is quiet meanwhile.
-- **Hear it** with `computer-music.mjs`, which makes an mp3 to send Alex, and with no folder says how loud each part is: on a phone, -23 to -30 dB for
+- **Hear it** with `computer-music.mjs`, which makes an mp3 to send Alex, and with no folder says how loud each part is: on a phone, -24 to -31 dB for
   music and -15 to -22 for what has to be heard over it.
 
 ## 6. Decisions

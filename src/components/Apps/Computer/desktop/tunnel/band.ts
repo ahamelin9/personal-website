@@ -48,6 +48,9 @@ const DRUMS: Readonly<Record<string, readonly Note[]>> = {
 const CRASH = beep(3500, 0.9, 0.13, 0, undefined, 'noise');
 /** The tune alone has to carry it at first, and less as more joins in */
 const TUNE = [0.23, 0.21, 0.19, 0.18, 0.18, 0.18];
+/** Seconds after the beat, a few thousandths: nobody plays like a clock */
+const late = (s: number) => [0, 0.007, 0.003, 0.009, 0.001, 0.006, 0.004, 0.008][(s * 5) % 8];
+const plucked = (note: Note): Note => ({ ...note, plucked: true });
 const louder = (by: number, notes: readonly Note[]) => notes.map(n => ({ ...n, loud: n.loud * by }));
 
 export interface TunnelBand extends Band {
@@ -66,37 +69,40 @@ export const createBand = (look: () => Mood): TunnelBand => {
 
   /** Under the tune, all the way through: what it is built on */
   const bass = (a: Air, s: number, step: number): Note[] => {
-    const note = pitch(low(noteOf(a, chord))), play = (at: number, long: number, loud: number) => beep(at, long * step * 0.92, loud);
-    if (parts < 2) return s === 0 ? [play(note, 6, 0.2)] : s === 8 ? [play(note, 4, 0.18)] : s === 14 && parts ? [play(note, 2, 0.14)] : [];
-    if (parts < 3) return s % 2 ? [] : [play(note, 1.6, s % 4 ? 0.12 : 0.16)];
+    const note = pitch(low(noteOf(a, chord))), play = (at: number, long: number, loud: number) => [beep(at, long * step * 0.95, loud * 1.25, 0, undefined, 'triangle'), beep(at, long * step * 0.95, loud * 0.4)].map(plucked);
+    if (parts < 2) return s === 0 ? play(note, 6, 0.2) : s === 8 ? play(note, 4, 0.18) : s === 14 && parts ? play(note, 2, 0.14) : [];
+    if (parts < 3) return s % 2 ? [] : play(note, 1.6, s % 4 ? 0.12 : 0.16);
     // Up and down an octave
-    return s % 2 ? [] : [play(s % 4 ? note * 2 : note, 1.5, s % 4 ? 0.11 : 0.17)];
+    return s % 2 ? [] : play(s % 4 ? note * 2 : note, 1.5, s % 4 ? 0.11 : 0.17);
   };
   const ripple = (a: Air, s: number, step: number): Note[] => {
-    if (parts < 1) return [];
     const twice = parts >= 4, sign = a.ripple[(twice ? s : s >> 1) % 8];
     if (sign === '.' || (!twice && s % 2)) return [];
-    return [beep(pitch(noteOf(a, chordOf(chord, Number(sign)) - (twice ? 0 : 7))), step * (twice ? 0.8 : 1.4), twice ? 0.05 : 0.065)];
+    // Leaning on the beat, and lightly over what is between, as a hand does
+    const loud = (twice ? 0.1 : parts ? 0.12 : 0.08) * (s % 4 === 0 ? 1.15 : s % 2 === 0 ? 0.85 : 0.5);
+    return [plucked(beep(pitch(noteOf(a, chordOf(chord, Number(sign)) - (twice ? 0 : 7))), step * (twice ? 1.6 : 2.2), loud, late(s), undefined, 'triangle'))];
   };
-  const tune = (a: Air, bar: number, s: number, step: number, loud: number): Note[] => {
+  /** `round`: every other time through, another instrument has it */
+  const tune = (a: Air, bar: number, s: number, step: number, loud: number, round = 0): Note[] => {
     if (s % 2) return [];
     const line = a.tune[bar], at = s / 2, degree = DIGITS.indexOf(line[at]);
     if (degree < 0) return [];
     let long = 1;
     while (line[at + long] === '-') long++;
-    const up = parts >= 5 ? 2 : 0, seconds = long * 2 * step * 0.9, note = pitch(noteOf(a, degree) + up);
-    // A sine has nothing in it but its own pitch, and so sounds quieter
-    const strong = loud * (a.wave === 'square' ? 0.72 : 1.5);
+    const up = parts >= 5 ? 2 : 0, seconds = long * 2 * step * 0.95, note = pitch(noteOf(a, degree) + up), when = s ? late(s) : 0;
+    const strong = loud * (s % 8 === 0 ? 1.1 : s % 4 === 0 ? 1 : 0.84), held = seconds > 0.3, wave = round % 2 ? (a.wave === 'triangle' ? 'sine' : 'triangle') : a.wave;
+    const play = (on: number, long: number, loud: number, at: number, wave: Note['wave']): Note => ({ ...beep(on, long, loud, at, undefined, wave), plucked: true, ...(held && long > 0.3 ? { sways: true } : {}) });
     return [
-      beep(note, seconds, strong, 0, undefined, a.wave),
-      // Again, further off, and later on another under it
-      ...(parts >= 1 ? [beep(note, Math.min(seconds, step * 2), strong * 0.28, step * 3, undefined, a.wave)] : []),
-      ...(parts >= 3 ? [beep(pitch(noteOf(a, degree - 2) + up), seconds, strong * 0.45, 0, undefined, a.wave)] : [])
+      // A square alone buzzes, so there is a rounder one with it
+      ...(wave === 'square' ? [play(note, seconds, strong * 0.55, when, 'square'), play(note, seconds, strong * 1.25, when, 'triangle')] : [play(note, seconds, strong * 1.5, when, wave)]),
+      // Again, further off, and later on another under what is held
+      ...(parts >= 1 ? [play(note, Math.min(seconds, step * 2), strong * 0.4, when + step * 3, 'triangle')] : []),
+      ...(parts >= 3 && long > 1 ? [play(pitch(noteOf(a, degree - 2) + up), seconds, strong * 0.55, when, 'triangle')] : [])
     ];
   };
   const drums = (a: Air, bar: number, s: number): Note[] => {
     const notes = [...(DRUMS[(parts >= 2 ? a.beat : a.light)[s]] ?? [])];
-    if (parts >= 4 && s % 2) notes.push(...louder(0.7, DRUMS.h));
+    if (parts >= 4 && s % 2) notes.push(...louder(0.45, DRUMS.h));
     if (parts >= 5 && s % 4 === 2) notes.push(...louder(1.3, DRUMS.o));
     // Into the next four bars
     if (parts >= 2 && bar % 4 === 3 && s >= 12) notes.push(...louder(0.6 + (s - 12) * 0.12, DRUMS[s % 2 ? 't' : 's']));
@@ -161,7 +167,7 @@ export const createBand = (look: () => Mood): TunnelBand => {
       else if (dazed) {
         // Your head is ringing: a heartbeat, and the rest a long way off
         notes.push(...bass(a, s, step), ...ripple(a, s, step), ...(s % 8 === 0 || s % 8 === 3 ? DRUMS.k : []));
-      } else notes.push(...tune(a, bar, s, step, TUNE[parts]), ...bass(a, s, step), ...ripple(a, s, step), ...drums(a, bar, s));
+      } else notes.push(...tune(a, bar, s, step, TUNE[parts], Math.floor(n / ROUND)), ...bass(a, s, step), ...ripple(a, s, step), ...drums(a, bar, s));
       if (n === 0 && fresh && !calm) notes.push(foe !== undefined && foe < 1 ? { ...CRASH, long: 0.5 } : CRASH);
       const { swing = 0 } = a, off = calm ? 0 : swing;
       n++;

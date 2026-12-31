@@ -2,7 +2,7 @@
 // made of them, and speaker.ts plays them. Pure.
 
 /** One note: when it starts and how long it lasts, in seconds, and its pitch, sliding to `to` if there is one. Noise has no pitch: with one, only what is above it is heard, as a cymbal is, and with 0 only what is low */
-export interface Note { at: number; long: number; from: number; to?: number; wave: 'square' | 'triangle' | 'sine' | 'noise'; loud: number }
+export interface Note { at: number; long: number; from: number; to?: number; wave: 'square' | 'triangle' | 'sine' | 'noise'; loud: number; /** Dies away like a string, however short: one that holds and stops is a beep */ plucked?: true; /** Trembles a little once it has been held, as a singer's does */ sways?: true }
 
 export const beep = (from: number, long: number, loud = 0.5, at = 0, to?: number, wave: Note['wave'] = 'square'): Note => ({ at, long, from, to, wave, loud });
 /** Notes one after another, each so long */

@@ -41,15 +41,15 @@ const mix = ({ notes, long }) => {
   const out = new Float32Array(Math.ceil((long + 1) * RATE));
   let seed = 9;
   const random = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
-  for (const { at, long, from, to = from, wave, loud, dull } of notes) {
-    const start = Math.round(at * RATE), many = Math.round(long * RATE);
+  for (const { at, long, from, to = from, wave, loud, dull, plucked, sways } of notes) {
+    const start = Math.round(at * RATE), many = Math.round((long + (plucked ? 0.03 : 0)) * RATE);
     // One pole each: a browser's are steeper
     const cut = 1 - Math.exp((-2 * Math.PI * (wave === 'noise' ? from || 700 : 520)) / RATE), wall = 1 - Math.exp((-2 * Math.PI * 520) / RATE);
     let phase = 0, slow = 0, far = 0;
     for (let i = 0; i < many; i++) {
       const t = i / RATE, left = long - t, up = Math.min(1, t / 0.004);
-      const shape = loud * up * (long > 0.3 ? (0.001 / loud) ** (t / long) : Math.min(1, left / 0.012));
-      phase += (from * (to / from || 1) ** (t / long)) / RATE;
+      const shape = loud * up * (plucked ? (0.3 + 0.7 * Math.exp(-t / 0.09)) * (left < 0.03 ? Math.exp((left - 0.03) / 0.012) : 1) : long > 0.3 ? (0.001 / loud) ** (t / long) : Math.min(1, left / 0.012));
+      phase += (from * (to / from || 1) ** (t / long) * (sways && t > 0.16 ? 1 + 0.006 * Math.min(1, (t - 0.16) / 0.15) * Math.sin(34.6 * t) : 1)) / RATE;
       const p = phase % 1;
       let v = wave === 'square' ? (p < 0.5 ? 1 : -1) : wave === 'triangle' ? 1 - 4 * Math.abs(p - 0.5) : Math.sin(2 * Math.PI * p);
       if (wave === 'noise') {
@@ -93,7 +93,7 @@ const hunt = (id, at) => [[1.5, theme(id, at, { foe: 0 }), [[`comes-${THEMES.fin
 const scripts = {
   run: [
     [10, { air: HOME }],
-    [18, part => theme('candy', part * 95), [['rush', 0]]], ...hunt('candy', 120), [9, theme('candy', 135), [['relief', 0]]],
+    [22, part => theme('candy', part * 110), [['rush', 0]]], ...hunt('candy', 120), [12, theme('candy', 135), [['relief', 0]]],
     [16, part => theme('neon', 250 + part * 110), [['rush', 0]]], ...hunt('neon', 380), [3.5, theme('neon', 400, { dazed: true }), [['miss', 0]]], [10, theme('neon', 430), [['awake', 0]]],
     [16, part => theme('volcano', 600 + part * 130), [['rush', 0]]], ...hunt('volcano', 740)
   ],
