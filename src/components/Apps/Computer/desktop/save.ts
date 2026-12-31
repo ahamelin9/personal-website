@@ -57,7 +57,7 @@ const readTunnel = (v: unknown): Disk['tunnel'] => {
   return tunnel;
 };
 
-const readDaily = (v: unknown): Disk['daily'] => Object.fromEntries((['cooking', 'mines'] as const).flatMap(game => {
+const readDaily = (v: unknown): Disk['daily'] => Object.fromEntries((['cooking', 'mines', 'tunnel'] as const).flatMap(game => {
   const { day, best } = record(record(v)[game]);
   return whole(day) ? [[game, { day: whole(day)!, ...(whole(best) !== undefined && { best: whole(best) }) }]] : [];
 }));
@@ -186,6 +186,9 @@ export const keepBest = (disk: Disk, other: Disk) => {
     const [a, b] = [disk.daily[game], other.daily[game]];
     if (b && (!a || b.day > a.day || (b.day === a.day && (b.best ?? Infinity) < (a.best ?? Infinity)))) disk.daily[game] = b;
   }
+  // Feet, so here the most is the best
+  const [a, b] = [disk.daily.tunnel, other.daily.tunnel];
+  if (b && (!a || b.day > a.day || (b.day === a.day && (b.best ?? 0) > (a.best ?? 0)))) disk.daily.tunnel = b;
   disk.wins = Math.max(disk.wins, other.wins);
   for (const game of TIMED) {
     const times = [disk.best[game], other.best[game]].filter(t => t !== undefined);

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../crossings';
+import type { Pen } from '../pen';
 import type { Host } from '../program';
 import { createDisk } from '../program';
 import { keepBest, packDisk, unpackDisk } from '../save';
+import { DAILIES } from '../daily';
+import { dayOf } from '../words/rules';
 import { buy, canAfford, coinsOf, figureOf, OUTFITS, PEOPLE, personOf, WARES, type Gift } from './people';
-import { comesRoundTo, DAZED, feetOf, halfOf, heightOf, landingOf, newTunnel, stepTunnel, themeOf, tileAt, type Heard, type TunnelGame } from './play';
+import { comesRoundTo, DAY, DAZED, feetOf, halfOf, heightOf, landingOf, newTunnel, stepTunnel, themeOf, tileAt, tunnelOf, type Heard, type TunnelGame } from './play';
 import { createShop } from './shop';
 import { CLEAR } from './art';
 import { across, angleAt, around, farAt, roundTo, THEMES } from './themes';
@@ -184,7 +187,8 @@ describe('hopping', () => {
     expect(new Set(THEMES.map(t => t.foe.shots.length)).size).toBeGreaterThan(3);
   });
   it('comes into the next tunnel at the same side', () => {
-    const game = playing(3);
+    // The clock tower turns by itself
+    const game = playing(3, THEMES.filter(t => !t.twist?.turns));
     flat(game, 300);
     game.at = LONG - 2;
     game.u = around(themeOf(game)) * 0.75;
@@ -376,5 +380,111 @@ describe('the shop', () => {
     expect(disk.tunnel.who).toBe('penguin');
     press(120, 69);
     expect(game.playing!()).toBe(true);
+  });
+});
+
+describe('the tunnel of the day', () => {
+  const NOON = new Date(2027, 2, 4, 12), TODAY = dayOf(NOON);
+  const rowsOf = (day: number, looks: (track: TunnelGame['track'], n: number) => void = () => {}) => {
+    const { track } = tunnelOf(day);
+    return Array.from({ length: 900 }, (_, n) => {
+      looks(track, n);
+      const { cells, posts, coins, foe } = track.rowAt(n);
+      return `${track.tunnelAt(n).theme.id} ${cells.join('')} ${posts} ${coins} ${foe}`;
+    });
+  };
+  it('is the same however far ahead anyone looks, and another the next day', () => {
+    const plain = rowsOf(TODAY);
+    expect(rowsOf(TODAY, (track, n) => { if (n % 7 === 0) track.tunnelAt(n + 40 + (n % 90)); if (n % 11 === 0) track.rowAt(n + 25); })).toEqual(plain);
+    expect(rowsOf(TODAY + 1)).not.toEqual(plain);
+    expect(new Set(Array.from({ length: 60 }, (_, i) => rowsOf(TODAY + i).slice(16, 80).join())).size).toBe(60);
+    // All ten themes get to be the first, one after another
+    expect(new Set(Array.from({ length: 10 }, (_, i) => themeOf(tunnelOf(TODAY + i)).id)).size).toBe(10);
+  });
+  const open = () => {
+    let now = NOON, picked = 0;
+    const disk = createDisk(), heard: string[] = [];
+    const game = createTunnel({ disk, held: new Set(), finger: true, play: s => { heard.push(s); }, pick: () => { picked++; } }, () => now);
+    const press = (x: number, y: number) => { game.pointer!('down', x, y, false); game.pointer!('up', x, y, false); };
+    const said = () => {
+      const all: string[] = [], pen = { rect: () => {}, frame: () => {}, box: () => {}, text: (t: string) => all.push(t), middle: (t: string) => all.push(t), button: (t: string) => all.push(t), sprite: () => {}, picture: () => {}, within: (_x: number, _y: number, _w: number, _h: number, draw: (p: Pen) => void) => draw(pen) } as unknown as Pen;
+      game.draw(pen);
+      return all.join('|');
+    };
+    /** Until it is over, and its last screen is there */
+    const end = () => { for (let i = 0; i < 60 * 200 && game.step!(STEP) !== 'rest'; i++); };
+    return { disk, heard, game, press, said, end, picked: () => picked, on: (days: number) => { now = new Date(2027, 2, 4 + days, 12); } };
+  };
+  it('keeps a best of its own, new each day, and leaves the furthest alone', () => {
+    const { disk, game, press, said, end, on, picked } = open();
+    expect(said()).toContain('How far can you get?');
+    press(170, 34);
+    expect(game.playing!()).toBe(false);
+    expect(said()).toContain('Reach 5,000 ft');
+    press(120, 69);
+    expect(game.playing!()).toBe(true);
+    end();
+    const far = disk.daily.tunnel!.best!;
+    expect(disk.daily.tunnel!.day).toBe(TODAY);
+    expect(far).toBeGreaterThan(100);
+    expect(disk.tunnel.far).toBe(0);
+    // The shop is on the right now, and the other way to play on the left
+    press(170, 154);
+    expect(picked()).toBe(1);
+    press(60, 154);
+    expect(said()).toContain('How far can you get?');
+    press(170, 34);
+    expect(said()).toContain(`Today ${far}`);
+    // Left open overnight, it is tomorrow's that is begun
+    on(1);
+    press(120, 69);
+    end();
+    expect(disk.daily.tunnel!.day).toBe(TODAY + 1);
+  });
+  it('gives its star and its coins for getting far enough, once', () => {
+    const { disk, game, heard, press, said, end } = open();
+    /** The same tunnel beside it, to see the way by: whatever is done in one is done in the other */
+    const goFar = () => {
+      const way = Object.assign(tunnelOf(TODAY), { state: 'playing' as const });
+      for (let i = 0; i < 60 * 90 && way.state === 'playing' && feetOf(way) < DAY.far + 100; i++) {
+        const theme = themeOf(way), by = across(theme, way.u, way.track.rowAt(Math.floor(landingOf(way))).path + 0.5) - way.drag;
+        way.drag += by;
+        game.pointer!('down', 100, 100, false);
+        game.pointer!('move', 100 + by * 15, 100, false);
+        game.pointer!('up', 100 + by * 15, 100, false);
+        stepTunnel(way, STEP, 0);
+        game.step!(STEP);
+      }
+      return way;
+    };
+    press(170, 34);
+    press(120, 69);
+    const way = goFar();
+    expect(way.state).toBe('playing');
+    expect(disk.daily.tunnel).toEqual({ day: TODAY, best: feetOf(way) });
+    expect(disk.tunnel.earned).toBe(way.coins + DAY.coins);
+    expect(heard.filter(h => h === 'best')).toHaveLength(1);
+    expect(DAILIES.tunnel!(disk, TODAY)).toBe('got');
+    expect(DAILIES.tunnel!(disk, TODAY + 1)).toBeUndefined();
+    end();
+    // As far again brings only what is found on the way
+    const had = disk.tunnel.earned;
+    for (let i = 0; i < 90; i++) game.step!(STEP);
+    press(120, 80);
+    const again = goFar();
+    expect(disk.tunnel.earned).toBe(had + again.coins);
+    game.fresh!();
+    expect(said()).toContain("Done! Today's best");
+  });
+  it('is kept, and the furthest of the later day wins between two tabs', () => {
+    const disk = createDisk(), other = createDisk();
+    disk.daily.tunnel = { day: TODAY, best: 700 };
+    expect(unpackDisk(packDisk(disk)).daily.tunnel).toEqual(disk.daily.tunnel);
+    other.daily.tunnel = { day: TODAY, best: 5400 };
+    keepBest(disk, other);
+    expect(disk.daily.tunnel.best).toBe(5400);
+    other.daily.tunnel = { day: TODAY - 1, best: 9000 };
+    keepBest(disk, other);
+    expect(disk.daily.tunnel).toEqual({ day: TODAY, best: 5400 });
   });
 });

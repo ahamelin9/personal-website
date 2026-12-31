@@ -178,8 +178,8 @@ export interface Disk {
   /** And of those on a board */
   boards: Partial<Record<BoardGame, KeptBoard>>;
   words: WordsKept;
-  /** The last day (rules.ts, dayOf) that the day's own was done in these, and the fewest seconds it took. Words has it in `words` */
-  daily: Partial<Record<'cooking' | 'mines', { day: number; best?: number }>>;
+  /** The last day (rules.ts, dayOf) that the day's own was done in these, and the fewest seconds it took, or in Tunnel Hopper the most feet. Words has it in `words` */
+  daily: Partial<Record<'cooking' | 'mines' | 'tunnel', { day: number; best?: number }>>;
   /** The games last played, the latest first */
   recent: GameId[];
   muted: boolean;

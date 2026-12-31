@@ -3,6 +3,7 @@
 // with one on every game it would be a chore. Pure, with tests (daily.test.ts).
 import type { Pen } from './pen';
 import type { Disk, GameId } from './program';
+import { DAY } from './tunnel/play';
 import { TRIES } from './words/rules';
 
 /** How today's went: got, or over without it. Nothing if it is still to do */
@@ -13,7 +14,9 @@ export const DAILIES: Partial<Record<GameId, (disk: Disk, day: number) => Went>>
   // Told without the words themselves, which only come down when it is opened
   words: ({ words: { today, streakDay } }, day) => (streakDay === day ? 'got' : today?.day === day && today.guesses.length >= TRIES ? 'missed' : undefined),
   cooking: doneOn('cooking'),
-  mines: doneOn('mines')
+  mines: doneOn('mines'),
+  // Not for a try, but for getting far enough
+  tunnel: ({ daily: { tunnel } }, day) => (tunnel?.day === day && (tunnel.best ?? 0) >= DAY.far ? 'got' : undefined)
 };
 
 const STAR = ['.....k.....', '....kyk....', '....kyk....', 'kkkkyyykkkk', 'kyyyyyyyyyk', '.kyyyyyyyk.', '..kyyyyyk..', '..kyyyyyk..', '.kyyykyyyk.', '.kykk.kkyk.', '.kk.....kk.'];

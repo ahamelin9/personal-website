@@ -1,6 +1,6 @@
 ---
 name: computer-tunnel
-description: "Tunnel Hopper, the endless game on Computer's small desktop: how it plays, its files in desktop/tunnel/, how a tunnel is drawn and laid, adding a theme, a character or an outfit, its shop and prices, how hard it is, decisions, and ideas not done yet."
+description: "Tunnel Hopper, the endless game on Computer's small desktop: how it plays, its files in desktop/tunnel/, how a tunnel is drawn and laid, adding a theme, a character or an outfit, its shop and prices, how hard it is, the tunnel of the day, and decisions."
 ---
 
 # Tunnel Hopper
@@ -22,6 +22,9 @@ What every game shares is in [`computer-games.md`](computer-games.md).
   or more. Not in the first 2,000 feet or so. **No two do it the same way** (Alex, 2026-12-31, when all ten had two lasers); a test compares them.
 - **The score is feet.** Another of the ten themes every 5,000, about 45 seconds at first, shuffled, and none again until all have been
   seen. Most have a twist, said as you come in: ice slides, the sea floats, the castle is dark, the clock tower turns by itself. No levels: it is the one game that is only endless.
+- **Daily** is one tunnel for the whole day, the same for everyone, however often it is tried (Alex, 2026-12-31). 5,000 feet in it, one theme, gets its star in Games and
+  25 coins, once a day. Its best is kept apart from the furthest (`disk.daily.tunnel`), as a tunnel can be learned. It is a tab on the first screen, and a button after a game.
+  It is worked out from the date (`tunnelOf`), so there is nothing to look after, and begins with the next theme each day, so all ten get their turn.
 - **Coins** are for its own shop, apart from Frogger's: eight characters who each hop a little differently, and ten outfits, which are only for looks
   and fit anyone. The shop's button is on the first screen and after a game, yellow when there is something you can buy. The arrows on the first screen change who hops.
 
@@ -43,6 +46,8 @@ What every game shares is in [`computer-games.md`](computer-games.md).
   `roundTo` turn that into an angle and back, which is how you come into the next tunnel at the same side.
 - **One lane always holds** (`path`), and moves over one tile at most from a row to the next, with both there as it does. All
   else is laid round it, so the rest can be as wild as it likes. A test walks 4,000 rows of six tracks.
+- **The same dice lay the same tunnel**, whoever looks how far ahead: only laying rows throws them, and the order of the themes has dice of its own. Daily depends
+  on it, and a test compares. Changing how rows are laid changes that day's tunnel once, which is no harm.
 - **The picture is worked out dot by dot**: for each angle from the eye, how far the wall is (`look`, once a frame), then each dot
   is only a sum and a few lookups. It costs the same whatever is in sight: 3 to 4 ms a frame here. The eye is a
   little over the middle (`OVER`): from the middle, you hid your own shadow.
@@ -84,7 +89,3 @@ ended runs two or three times as often as the rest, so its slide was made shorte
 3. **5,000 feet to a theme, not 10,000**: most runs are over in a minute or two, and would never see a second.
 4. **A tile that breaks gives half a hop**: one that only fell away after would change nothing, as nobody lands twice.
 5. **Our own name and characters**, like everything on the small desktop.
-
-## 6. Ideas not done yet
-
-- A tunnel of the day, the same for the whole day, with its own best and the Daily ribbon.

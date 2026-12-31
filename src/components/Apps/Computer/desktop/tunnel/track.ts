@@ -2,7 +2,7 @@
 // the whole way and always holds, so there is always a way through however
 // wild the rest is; everything else is laid round it. Another theme every
 // LONG rows, and none again until all have been seen (Alex). Pure.
-import type { Chance } from '../crossings';
+import { seeded, type Chance } from '../crossings';
 import { around, THEMES, type Theme } from './themes';
 
 /** What a tile is: nothing at all, one that holds, one that throws you high, and one that breaks under you */
@@ -34,7 +34,9 @@ const FIRST = { posts: 45, foe: 110 };
 
 type Kind = 'holes' | 'lanes' | 'islands' | 'posts' | 'springs' | 'foe';
 
-export const createTrack = (chance: Chance, themes: readonly Theme[] = THEMES) => {
+/** The same dice always lay the same way, whoever looks how far ahead: the order of the themes has dice of its own. `first`: the theme it begins with */
+export const createTrack = (chance: Chance, themes: readonly Theme[] = THEMES, first?: Theme) => {
+  const order = seeded(Math.floor(chance() * 2 ** 31));
   const rows: Row[] = [], tunnels: Tunnel[] = [];
   let bag: Theme[] = [], path = 0, turn = 1, last: Kind | undefined, foeAt = 0, coinsIn = 14;
   const any = (n: number) => Math.floor(chance() * n);
@@ -42,10 +44,9 @@ export const createTrack = (chance: Chance, themes: readonly Theme[] = THEMES) =
     const before = tunnels.at(-1);
     if (!bag.length) bag = [...themes];
     // Never the same twice running, as a new bag is begun
-    const open = bag.filter(t => t !== before?.theme || bag.length === 1), theme = open[any(open.length)], from = before?.to ?? 0;
+    const open = bag.filter(t => t !== before?.theme || bag.length === 1), theme = (!before && first) || open[Math.floor(order() * open.length)], from = before?.to ?? 0;
     bag = bag.filter(t => t !== theme);
     tunnels.push({ theme, from, to: from + LONG });
-    path = before ? Math.floor((path / around(before.theme)) * around(theme)) : Math.floor(theme.per / 2);
   };
   const tunnelAt = (n: number) => {
     while (!tunnels.length || n >= tunnels[tunnels.length - 1].to) addTunnel();
@@ -55,6 +56,8 @@ export const createTrack = (chance: Chance, themes: readonly Theme[] = THEMES) =
 
   const lay = () => {
     const from = rows.length, tunnel = tunnelAt(from), { springs = 1, cracks = 1 } = tunnel.theme.twist ?? {}, all = around(tunnel.theme), hard = hardAt(from), left = tunnel.to - CALM - from;
+    // On from the same side as in the last
+    if (from === tunnel.from) path = from ? Math.floor((path / around(tunnelAt(from - 1).theme)) * all) : Math.floor(tunnel.theme.per / 2);
     const wrap = (u: number) => ((u % all) + all) % all;
     const calm = from < START ? START - from : from - tunnel.from < CALM ? CALM - (from - tunnel.from) : left <= 0 ? tunnel.to - from : 0;
     const stay = Math.ceil(STAYS * paceAt(from)) + 10;

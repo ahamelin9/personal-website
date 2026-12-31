@@ -1,19 +1,22 @@
 // Tunnel Hopper: an endless run through one tunnel after another (Alex,
 // 2026-12-31). You hop by yourself and only steer, round the floor, up the
 // walls and over the ceiling, with the tunnel turning under you. How far you
-// get is the score, in feet. track.ts lays the way, play.ts has the rules,
+// get is the score, in feet. Endless is another way each time, and Daily the
+// same one all day, with a best of its own. track.ts lays the way, play.ts has the rules,
 // draw.ts the picture, themes.ts how each tunnel looks, people.ts who hops
 // and in what, and shop.ts where the coins go.
 import { BAR, drawBar, drawWords, how, isHeld, KEYS } from '../arcade';
 import { textWidth } from '../font';
+import { drawStar } from '../daily';
 import { coinsWide, drawCoins } from '../market';
 import type { Pen } from '../pen';
 import { isGivenUp, type Host, type Program } from '../program';
 import { createView, VIEW } from './draw';
 import { canAfford, coinsOf, drawPortrait, figureOf, isTheirs, PEOPLE, personOf } from './people';
-import { feetOf, introduce, newTunnel, stepTunnel, themeOf, type Heard } from './play';
+import { DAY, feetOf, introduce, newTunnel, stepTunnel, themeOf, tunnelOf, type Heard } from './play';
 import { createShop } from './shop';
 import type { SoundName } from '../sounds';
+import { dayOf } from '../words/rules';
 
 /** Dots a finger goes for one tile round */
 const DOTS = 15;
@@ -25,27 +28,43 @@ const SOUNDS: Partial<Record<Heard, SoundName>> = { hop: 'bounce', spring: 'boin
 
 /** The first screen: its plate, who hops between two arrows, and the shop's button, which is there after a game too */
 const W = VIEW.w, PLATE = { x: 20, y: 5, w: W - 40, h: 121 }, WHO = { y: 34, h: 42, before: 30, after: W - 58, w: 28 }, SHOP = { x: PLATE.x, y: 131, w: PLATE.w, h: 18 };
+const TABS = { y: PLATE.y + 3, h: 14, w: (PLATE.w - 8) / 2, x: [PLATE.x + 3, PLATE.x + 5 + (PLATE.w - 8) / 2] }, HALF = (SHOP.w - 4) / 2;
 const BEFORE = ['...x', '..xx', '.xxx', 'xxxx', '.xxx', '..xx', '...x'], AFTER = BEFORE.map(row => [...row].reverse().join(''));
 
 const feet = (n: number) => `${n.toLocaleString('en-US')} ft`;
 
-export const createTunnel = ({ disk, held, play, finger, pick }: Host): Program => {
+export const createTunnel = ({ disk, held, play, finger, pick }: Host, now: () => Date = () => new Date()): Program => {
   const kept = disk.tunnel, view = createView();
   /** Who is shown on the first screen, theirs yet or not */
   let shown = PEOPLE.findIndex(p => p.id === kept.who);
+  const today = () => dayOf(now());
+  /** Whose tunnel it is, or none in Endless */
+  let day: number | undefined;
+  /** Today's is done, and it hasn't been said yet: whatever is said now comes first */
+  let done = false;
+  const best = () => (day === undefined ? kept.far : disk.daily.tunnel?.day === day ? disk.daily.tunnel.best ?? 0 : 0);
   let game = newTunnel(), toBeat = kept.far, from: number | undefined, mouse: number | undefined;
   const fresh = () => {
-    game = newTunnel();
-    toBeat = kept.far;
+    // It may be tomorrow by now
+    if (day !== undefined) day = today();
+    game = day === undefined ? newTunnel() : tunnelOf(day);
+    toBeat = best();
+    done = false;
     from = mouse = undefined;
   };
   const go = () => {
     if (game.state === 'playing' || (game.lost && game.lost.time < PAUSE)) return;
-    if (game.state === 'over') fresh();
+    if (game.state === 'over' || (day !== undefined && day !== today())) fresh();
     shown = PEOPLE.findIndex(p => p.id === kept.who);
     Object.assign(game, { state: 'playing', gift: personOf(kept.who).gift });
     introduce(game);
     play(themeOf(game).tune);
+  };
+  const change = (daily: boolean) => {
+    if (daily === (day !== undefined) && game.state === 'waiting') return;
+    day = daily ? today() : undefined;
+    fresh();
+    play('click');
   };
   const turnTo = (by: number) => {
     shown = (shown + by + PEOPLE.length) % PEOPLE.length;
@@ -57,24 +76,32 @@ export const createTunnel = ({ disk, held, play, finger, pick }: Host): Program 
   const over = () => !!game.lost && game.lost.time >= PAUSE;
   /** A press for something on the first screen, or the last */
   const pressed = (x: number, y: number) => {
-    const dy = y - BAR;
-    if ((game.state === 'waiting' || over()) && dy >= SHOP.y - 3 && dy < SHOP.y + SHOP.h + 4 && x >= SHOP.x - 2 && x < SHOP.x + SHOP.w + 2) pick();
+    const dy = y - BAR, onRow = dy >= SHOP.y - 3 && dy < SHOP.y + SHOP.h + 4;
+    if (game.state === 'waiting' && dy >= 0 && dy < TABS.y + TABS.h + 3 && x >= PLATE.x && x < PLATE.x + PLATE.w) change(x >= W / 2);
+    else if (over() && onRow && x >= SHOP.x - 2 && x < SHOP.x + HALF + 2) change(day === undefined);
+    else if ((game.state === 'waiting' || over()) && onRow && x >= SHOP.x - 2 && x < SHOP.x + SHOP.w + 2) pick();
     else if (game.state === 'waiting' && dy >= WHO.y - 5 && dy < WHO.y + WHO.h + 4 && x >= PLATE.x && x < PLATE.x + PLATE.w && Math.abs(x - W / 2) > 30) turnTo(Math.sign(x - W / 2));
     else return false;
     return true;
   };
-  const drawShop = (pen: Pen) => {
+  /** `x`: from there to the end of the row */
+  const drawShop = (pen: Pen, x: number = SHOP.x) => {
     // Yellow when there is something in it to buy
-    const mine = coinsOf(kept), left = Math.floor(W / 2 - (textWidth('Shop', true) + 8 + coinsWide(mine)) / 2);
-    pen.box(SHOP.x, SHOP.y, SHOP.w, SHOP.h, canAfford(kept) ? 'yellow' : 'mist');
+    const mine = coinsOf(kept), wide = SHOP.x + SHOP.w - x, left = Math.floor(x + wide / 2 - (textWidth('Shop', true) + 8 + coinsWide(mine)) / 2);
+    pen.box(x, SHOP.y, wide, SHOP.h, canAfford(kept) ? 'yellow' : 'mist');
     pen.text('Shop', left, SHOP.y + 5, 'black', true);
     drawCoins(pen, mine, left + textWidth('Shop', true) + 8, SHOP.y + 5);
   };
   const drawFirst = (pen: Pen) => {
     const person = PEOPLE[shown], theirs = isTheirs(kept, person);
     pen.box(PLATE.x, PLATE.y, PLATE.w, PLATE.h, 'mist');
-    pen.middle('Tunnel Hopper', W / 2, PLATE.y + 6, 'black', true);
-    pen.middle(kept.far ? `Furthest ${feet(kept.far)}` : 'How far can you get?', W / 2, PLATE.y + 17, 'purple');
+    ['Endless', 'Daily'].forEach((name, i) => {
+      const on = (day !== undefined) === (i === 1);
+      pen.box(TABS.x[i], TABS.y, TABS.w, TABS.h, on ? 'purple' : 'silver', on);
+      pen.middle(name, TABS.x[i] + TABS.w / 2, TABS.y + 4, on ? 'white' : 'black', on);
+      if (i && isDone()) drawStar(pen, TABS.x[i] + TABS.w - 14, TABS.y + 1);
+    });
+    pen.middle(day === undefined ? (kept.far ? `Furthest ${feet(kept.far)}` : 'How far can you get?') : best() >= DAY.far ? `Done! Today's best ${feet(best())}` : `Reach ${feet(DAY.far)} for ${DAY.coins} coins`, W / 2, PLATE.y + 19, 'purple');
     for (const [x, art] of [[WHO.before, BEFORE], [WHO.after, AFTER]] as const) {
       pen.box(x, WHO.y, WHO.w, WHO.h, 'mist');
       pen.sprite(art, x + 12, WHO.y + 17, { x: 'black' });
@@ -88,6 +115,7 @@ export const createTunnel = ({ disk, held, play, finger, pick }: Host): Program 
     pen.middle(theirs ? how(finger, false) : `${finger ? 'Tap' : 'Space or click'} to go as the ${personOf(kept.who).name}`, W / 2, WHO.y + WHO.h + 39, 'black');
     drawShop(pen);
   };
+  const isDone = () => disk.daily.tunnel?.day === today() && (disk.daily.tunnel.best ?? 0) >= DAY.far;
   const isBest = () => toBeat > 0 && feetOf(game) > toBeat;
   return {
     width: VIEW.w,
@@ -108,6 +136,10 @@ export const createTunnel = ({ disk, held, play, finger, pick }: Host): Program 
       const plain = key.toLowerCase();
       if (plain === 'b' && (game.state === 'waiting' || over())) {
         pick();
+        return;
+      }
+      if (plain === 't' && (game.state === 'waiting' || over())) {
+        change(day === undefined);
         return;
       }
       if (plain === 'c' && game.state === 'waiting') {
@@ -144,7 +176,21 @@ export const createTunnel = ({ disk, held, play, finger, pick }: Host): Program 
       const heard = stepTunnel(game, dt, way || Math.sign(off) * Math.min(1, Math.max(0, (Math.abs(off) - MOUSE.still) / (MOUSE.full - MOUSE.still))));
       const coins = heard.filter(h => h === 'coin').length;
       kept.earned += coins;
-      kept.far = Math.max(kept.far, feetOf(game));
+      const far = feetOf(game);
+      if (day === undefined) kept.far = Math.max(kept.far, far);
+      else if (far > best()) {
+        // Its star, and coins that are only given once: whoever is past it already has them
+        if (best() < DAY.far && far >= DAY.far) {
+          done = true;
+          kept.earned += DAY.coins;
+          play('best');
+        }
+        disk.daily.tunnel = { day, best: far };
+      }
+      if (done && !game.note && !game.lost) {
+        done = false;
+        game.note = { text: 'Daily done!', says: `${DAY.coins} coins for you`, left: 2 };
+      }
       for (const what of new Set(heard)) {
         const sound = what === 'theme' ? themeOf(game).tune : what === 'lost' ? (isBest() ? 'best' : 'over') : what === 'fire' || what === 'throw' ? themeOf(game).foe.sound : SOUNDS[what];
         if (sound) play(sound);
@@ -152,7 +198,7 @@ export const createTunnel = ({ disk, held, play, finger, pick }: Host): Program 
       return 'changed';
     },
     draw: pen => {
-      drawBar(pen, VIEW.w, { score: feet(feetOf(game)), said: '', unit: 'Best', level: kept.far });
+      drawBar(pen, VIEW.w, { score: feet(feetOf(game)), said: '', unit: day === undefined ? 'Best' : 'Today', level: best() });
       pen.within(0, BAR, VIEW.w, VIEW.h, pen => {
         view(pen, game, pose => figureOf(kept.who, kept.wears, pose));
         const { state, note, lost } = game, middle = VIEW.w / 2, mine = coinsOf(kept);
@@ -164,8 +210,9 @@ export const createTunnel = ({ disk, held, play, finger, pick }: Host): Program 
         if (note && !lost) drawWords(pen, middle, 14, note.text, ...(note.says ? [note.says] : []));
         if (state === 'waiting') drawFirst(pen);
         else if (lost && over()) {
-          drawWords(pen, middle, 56, isBest() ? 'New best!' : 'Game over', feet(feetOf(game)), `Coins: ${game.coins}`, how(finger, true));
-          drawShop(pen);
+          drawWords(pen, middle, 56, isBest() ? (day === undefined ? 'New best!' : 'Best today!') : 'Game over', feet(feetOf(game)), `Coins: ${game.coins}`, how(finger, true));
+          pen.button(day === undefined ? 'Daily' : 'Endless', SHOP.x, SHOP.y, HALF, SHOP.h);
+          drawShop(pen, SHOP.x + HALF + 4);
         }
       });
     }

@@ -1,10 +1,11 @@
 // The rules of Tunnel Hopper. Whoever is in it hops by themselves, on and on
 // (Alex: "like a 3D Doodle Jump"), so all there is to do is to go round the
 // tunnel, any way and at any moment, and to come down on something. Pure.
-import type { Chance } from '../crossings';
+import { seeded, type Chance } from '../crossings';
+import { scramble } from '../words/rules';
 import type { Shooter } from './foes';
 import type { Gift } from './people';
-import { across, angleAt, around, roundTo, type Theme } from './themes';
+import { across, angleAt, around, roundTo, THEMES, type Theme } from './themes';
 import { createTrack, CRACKED, FEET, hardAt, HOLE, paceAt, SPRING, type Track } from './track';
 
 /** Seconds and height of a hop: off a tile, off a spring, and off a tile that breaks */
@@ -54,14 +55,18 @@ export interface TunnelGame {
 }
 export type Heard = 'hop' | 'spring' | 'crack' | 'coin' | 'foe' | 'aim' | 'fire' | 'throw' | 'hit' | 'lost' | 'again' | 'theme';
 
-export const newTunnel = (chance: Chance = Math.random, themes?: readonly Theme[], gift: Gift = {}): TunnelGame => {
-  const track = createTrack(chance, themes), { theme } = track.tunnelAt(0);
+export const newTunnel = (chance: Chance = Math.random, themes?: readonly Theme[], gift: Gift = {}, first?: Theme): TunnelGame => {
+  const track = createTrack(chance, themes, first), { theme } = track.tunnelAt(0);
   return { track, gift, at: 2.5, u: theme.per / 2, v: 0, drag: 0, hop: { t: 0, ...hopOf('tile', gift, theme) }, roll: 0, coins: 0, dazed: 0, safe: 0, time: 0, state: 'waiting' };
 };
 export const themeOf = (game: TunnelGame) => game.track.tunnelAt(Math.floor(game.at)).theme;
 /** Rows a second, for whoever it is and where */
 export const speedOf = (game: TunnelGame) => paceAt(game.at) * (game.gift.pace ?? 1) * (themeOf(game).twist?.quick ?? 1);
 /** Where you are and what is different there */
+/** Feet to go in a day's tunnel for its star, a whole theme, and the coins that go with it, once a day */
+export const DAY = { far: 5000, coins: 25 };
+/** One tunnel for the whole day, the same for everyone. It begins with another theme each day, so that all of them get their turn */
+export const tunnelOf = (day: number) => newTunnel(seeded(scramble(`tunnel ${day}`)), undefined, {}, THEMES[day % THEMES.length]);
 export const introduce = (game: TunnelGame) => {
   const { name, twist } = themeOf(game);
   game.note = { text: name, says: twist?.says, left: 2.4 };
