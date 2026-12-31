@@ -1,4 +1,4 @@
-// Cooking Alex (Alex, 2026-12-31): twenty-six dishes, each made by hand in a few
+// Cooking Alex (Alex, 2026-12-31): thirty-one dishes, each made by hand in a few
 // steps and marked out of a hundred. Cook is for practice and for trophies;
 // Dinner Rush, against the clock, is for the money that buys recipes, better
 // tools and a nicer kitchen. menu.ts has what there is and what it costs,

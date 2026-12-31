@@ -89,3 +89,5 @@ ended runs two or three times as often as the rest, so its slide was made shorte
 3. **5,000 feet to a theme, not 10,000**: most runs are over in a minute or two, and would never see a second.
 4. **A tile that breaks gives half a hop**: one that only fell away after would change nothing, as nobody lands twice.
 5. **Our own name and characters**, like everything on the small desktop.
+
+**An idea not built**: a count of days in a row on the Daily tab, with an outfit that only seven of them win.

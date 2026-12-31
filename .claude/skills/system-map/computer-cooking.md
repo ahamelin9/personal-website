@@ -63,7 +63,8 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 - **A new dish** is a row in `DISHES`, a picture in `food.ts`, a place in its meal (`MEALS`), a fact in `FACTS` (looked up,
   and worded as a claim if it is only that; a test keeps it on the paper), and somebody
   who likes it in `LIKES` (a test counts them). Its steps are the ones above with a new `of`, which
-  `art.ts` has to know how to draw.
+  `art.ts` has to know how to draw: look with `computer-cooking-steps.mjs`, as food the colour of the board or the tray is lost on it.
+  If its meal gets another row in the contents, everything after it moves down, and `computer-check.mjs` taps the pizza there.
 - **Never change an `id` or raise a price**: money is all that was ever earned less what
   was bought, as Frogger's coins, so that two tabs can be put together. (Prices went up once, on 2026-12-31, before Alex, the only player, had bought anything.)
 - **A new kitchen** is a row in `STYLES`, a perk in `perks.ts`, a drawing in `kitchen.ts` and the grain of its counter in `setting.ts`. It is also seen close up, behind every step, so look at both.
@@ -126,3 +127,5 @@ All Alex's, 2026-12-31.
 11. **A new food brings a new thing to do** (croissants, cheesecake, corn dogs, pretzels and fried rice came with `beat`, `trace`, `toss` and `crush`), and
     then older dishes get it where it is what a cook would do: pizza dough is tossed, donuts kneaded, avocado mashed, syrup and fudge drizzled.
     A trophy won before a dish changed is kept.
+
+**An idea not built**: a step to remember. A customer says an order once, and it is put together without looking. For Dinner Rush, if more variety is wanted.
