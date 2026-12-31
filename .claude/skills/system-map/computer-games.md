@@ -28,7 +28,7 @@ it, are in [`computer-desktop.md`](computer-desktop.md).
   scrolling, a press beside them is too often a slip (Alex, 2026-12-31). It scrolls
   by itself, with a bar, from the sixteenth game on.
 - **A game can have the whole screen**, by the button in its title (or a pinch or the
-  wheel while nothing is being played). It starts that way on a phone; the choice is kept.
+  wheel while nothing is being played). It never starts that way (Alex, 2026-12-31); the choice is kept.
 - The **level select** is a grid with a small picture of each level. Those not
   reached yet are in grey with a padlock, and don't start. It opens from the
   four-tile button in the game's title or the toolbar, the Level button on the

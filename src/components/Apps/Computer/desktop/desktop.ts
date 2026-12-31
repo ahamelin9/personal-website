@@ -335,7 +335,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   const front = () => windows.at(-1);
   /** Typed in on the page's own letters, it always is on a phone; for any other game it is the player's choice */
   const isTyped = (w: OpenWindow) => finger && !!w.program.keys;
-  const isLarger = () => disk.larger ?? finger;
+  const isLarger = () => !!disk.larger;
   const isCloser = (w: OpenWindow | undefined) => !!w && isTyped(w) && !w.select;
   const canFill = (w: OpenWindow) => isGame(w.id) && !isTyped(w);
   /** It has the whole screen: only it is drawn, in the middle, and the glass shows that part alone (`full`) */

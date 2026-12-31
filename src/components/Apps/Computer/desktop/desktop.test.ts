@@ -110,7 +110,7 @@ describe('the small desktop', () => {
     expect(desktop.showing()).toBe('Frogger');
   });
 
-  it('gives a game the whole screen on a phone, and elsewhere by the button in its title, and remembers', () => {
+  it('gives a game the whole screen by the button in its title and not before, and remembers', () => {
     const disk = createDisk();
     const begin = (finger: boolean) => {
       const desktop = createDesktop(disk, () => {}, finger);
@@ -129,13 +129,18 @@ describe('the small desktop', () => {
       press(98, 60);
       return { desktop, press, button };
     };
-    const phone = begin(true).desktop;
+    const { desktop: phone, button: onPhone } = begin(true);
+    expect(phone.about().larger).toBe(false);
+    expect(phone.full()).toBe(1);
+    onPhone();
     expect(phone.about().larger).toBe(true);
     expect(phone.full()).toBeGreaterThan(1.2);
     // In the middle, as that is the part shown
     const box = phone.frontBox()!;
     expect(Math.abs(box.x * 2 + box.w - SCREEN.w)).toBeLessThan(2);
     expect(Math.abs(box.y * 2 + box.h - SCREEN.h)).toBeLessThan(2);
+
+    onPhone();
 
     const { desktop, press, button } = begin(false), before = desktop.frontBox()!;
     expect(desktop.full()).toBe(1);

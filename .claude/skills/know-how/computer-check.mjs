@@ -1217,8 +1217,6 @@ const phone = async () => {
   try {
     // ---- Its code doesn't arrive, then does
     await spy(t);
-    // The whole screen, as what is beside a game is tapped too: `swipes` has the larger view
-    await t.ev(`localStorage.setItem('computer-disk-v1', '{"larger":false}')`);
     await t.s('Network.enable');
     await t.s('Network.setBlockedURLs', { urls: ['*Computer/scene.ts*'] });
     await t.openApp('Computer');
@@ -1429,8 +1427,6 @@ const swipes = async () => {
     await t.s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
     await spy(t);
     await seeScreen(t);
-    // On a phone a game has the whole screen. What is tapped here is beside it too, so not until Pong
-    await t.ev(`localStorage.setItem('computer-disk-v1', '{"larger":false}')`);
     await t.openApp('Computer');
     await h.ready();
     await t.ev(`document.querySelector('.window-maximize').click()`);

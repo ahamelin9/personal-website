@@ -170,7 +170,7 @@ export interface Disk {
   /** The games last played, the latest first */
   recent: GameId[];
   muted: boolean;
-  /** Whether games fill the view, if that was ever chosen: on a phone they do, unless told not to */
+  /** Whether games have the whole screen, by the button in their title: not until asked (Alex) */
   larger?: boolean;
 }
 
