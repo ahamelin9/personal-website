@@ -843,7 +843,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     scroll: by => {
       if (all) all.scroll(by);
       else if (front()?.select?.drag) front()!.select!.drag!(-by);
-      else return false;
+      else return !front()?.select && !front()?.paused && !!front()?.program.scroll?.(by);
       return true;
     },
     levels: () => { if (!all) pickLevel(front()); },

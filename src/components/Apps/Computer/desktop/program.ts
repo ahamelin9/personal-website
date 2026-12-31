@@ -77,6 +77,8 @@ export interface Program {
   draw: (pen: Pen) => void;
   /** `second` is the other mouse button, or the other player's finger while it is `shared`. A press that began inside is followed wherever it goes */
   pointer?: (kind: PointerKind, x: number, y: number, second: boolean) => void;
+  /** The wheel, in dots, for one with a list of its own: false if there is none showing */
+  scroll?: (by: number) => boolean;
   /** A KeyboardEvent.key: a character, or a name such as Enter. Only once for each press, unless it `repeats` */
   key?: (key: string) => void;
   repeats?: boolean;

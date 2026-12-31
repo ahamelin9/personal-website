@@ -5,11 +5,12 @@ import type { Pen } from '../pen';
 import { createDisk, GONE } from '../program';
 import { keepBest, packDisk, unpackDisk } from '../save';
 import { dayOf } from '../words/rules';
-import { drawBook, FACTS, PAGES, PAPER, TABS } from './book';
+import { CELLS, CONTENTS, drawBook, FACTS, PAGES, PAPER, TABS } from './book';
 import { createCooking } from './cooking';
-import { buy, canCook, dailyOf, DISHES, FINEST, GUESTS, hasPaint, hasStyle, keepDish, LAST, levelOf, moneyOf, percentOf, starsFor, starsOf, stillToWin, TOOLS, STYLES, TROPHY_PAYS, WARES, type Task } from './menu';
-import { DAILY, guestsIn, isClosed, newShift, paidFor, SEATS, serve, stepShift } from './rush';
+import { buy, canAfford, canCook, dailyOf, DISHES, EXTRAS, FINEST, GUESTS, hasPaint, hasStyle, HELPS, keepDish, LAST, levelOf, moneyOf, nextOf, percentOf, starsFor, starsOf, stillToWin, TOOLS, STYLES, TROPHY_PAYS, WARES, type DishId, type Task } from './menu';
+import { DAILY, guestsIn, isClosed, newShift, paidFor, SEATS, serve, stepShift, WORTH } from './rush';
 import { drawSetting, settingOf, steam } from './setting';
+import { cellsOf, drawShelf, offerOf, TABS as SHELVES, viewOf } from './shop';
 import { HOW, STEPS, type Step } from './steps';
 
 const dice = (n: number) => {
@@ -51,6 +52,13 @@ const createHands = () => {
   };
 };
 const kitchen = (n = 1, more: { level?: number; quick?: boolean; held?: Set<string> } = {}) => ({ play: () => {}, held: new Set<string>(), level: 0, quick: false, random: dice(n), ...more });
+/** Finds a dish in the contents, however far down, and taps it */
+const tapDish = (game: ReturnType<typeof createCooking>, id: DishId) => {
+  const cell = CELLS.find(c => c.id === `dish-${id}`)!, down = Math.min(cell.y, CONTENTS.all - CONTENTS.h);
+  game.scroll!(-999);
+  game.scroll!(down);
+  for (const kind of ['down', 'up'] as const) game.pointer!(kind, cell.x + 20, CONTENTS.y + cell.y - down + 12, false);
+};
 const play = (step: Step, each: () => void, most = 60) => {
   let time = 0;
   for (; !step.done() && time < most; time += 1 / 60) {
@@ -200,9 +208,28 @@ describe('marks, trophies and money', () => {
     expect([moneyOf(cooking), levelOf(cooking, 'knife'), levelOf(cooking, 'pan')]).toEqual([5, 1, 0]);
     expect(new Set(WARES.map(w => w.id)).size).toBe(WARES.length);
   });
-  it('has every character of the other games as a customer, who likes a dish of their own', () => {
+  it('has every character of the other games as a customer, and every dish is somebody\'s favorite', () => {
     expect(GUESTS.length).toBe(Object.values(CASTS).flat().length);
-    expect(new Set(GUESTS.map(g => g.likes)).size).toBe(DISHES.length);
+    expect(new Set(GUESTS.flatMap(g => g.likes)).size).toBe(DISHES.length);
+  });
+  it('sells each tool a step at a time, each step a bigger help than the last', () => {
+    const { cooking } = createDisk();
+    cooking.earned = 9999;
+    for (const { id } of TOOLS) {
+      expect(canAfford({ ...cooking, bought: [], earned: 100 }, id)).toBe(true);
+      for (let level = 1; level <= FINEST; level++) {
+        expect(nextOf(cooking, id)!.id).toBe(`${id}-${level}`);
+        buy(cooking, `${id}-${level}`);
+        expect(levelOf(cooking, id)).toBe(level);
+        expect(HELPS[level]).toBeGreaterThan(HELPS[level - 1]);
+      }
+      expect(nextOf(cooking, id)).toBeUndefined();
+      expect(canAfford(cooking, id)).toBe(false);
+    }
+  });
+  it('asks for twenty-five trophies before the wedding cake', () => {
+    expect(DISHES.length).toBe(26);
+    expect(stillToWin(createDisk().cooking)).toBe(25);
   });
 });
 
@@ -260,8 +287,26 @@ describe('Dinner Rush', () => {
     expect(all(tip({ waits: 55 }, 90))).toBeGreaterThan(all(tip({ waits: 5 }, 90)));
     expect(tip({}, 100).tip).toBeGreaterThan(tip({}, 99).tip * 1.8);
     expect(tip({}, 20).tip).toBe(0);
-    const liked = GUESTS.findIndex(g => g.likes === 'pie');
+    const liked = GUESTS.findIndex(g => g.likes.includes('pie'));
     expect(paidFor({ ...guest, who: liked }, 90).tip).toBeGreaterThan(tip({}, 90).tip);
+  });
+  it('is a little better for each thing on the counter', () => {
+    const plain = createDisk().cooking, having = (id: (typeof EXTRAS)[number]['id']) => ({ ...plain, bought: [`extra-${id}`] });
+    const guest = { who: GUESTS.findIndex(g => g.likes.includes('pie')), dish: 'pie', waits: 40, most: 60, here: 0 } as const, tip = (id: Parameters<typeof having>[0], percent = 90) => paidFor(guest, percent, undefined, having(id)).tip;
+    const usual = paidFor(guest, 90, undefined, plain).tip;
+    expect(tip('jar')).toBeGreaterThan(usual * 1.3);
+    expect(tip('photos')).toBeGreaterThan(usual * 1.3);
+    expect(tip('cat')).toBe(usual);
+    expect(tip('cat', 100)).toBe(paidFor(guest, 100, undefined, plain).tip + WORTH.cat);
+    expect(newShift(0, undefined, having('clock')).left).toBe(newShift(0).left + WORTH.clock);
+    const firstOf = (kept: typeof plain, seed: number) => {
+      const shift = newShift(0, 'pizza', kept), random = dice(seed);
+      while (!guestsIn(shift).length) stepShift(shift, kept, 0.1, random);
+      return guestsIn(shift)[0];
+    };
+    expect(firstOf(having('radio'), 4).most).toBeGreaterThan(firstOf(plain, 4).most * 1.2);
+    const asked = (kept: typeof plain) => Array.from({ length: 200 }, (_, n) => firstOf(kept, n + 1)).filter(g => g.dish === 'pizza').length;
+    expect(asked(having('board'))).toBeGreaterThan(asked(plain) + 10);
   });
 });
 
@@ -291,8 +336,8 @@ describe('the game', () => {
     const { disk, heard, game, tap, wait, cook, pen } = open();
     tap(40, 146);
     expect(game.now().scene).toBe('menu');
-    // The first in the contents, and then its page
-    tap(26, 34);
+    // Down the contents, to its page
+    tapDish(game, 'pizza');
     tap(175, 165);
     cook();
     expect([game.now().scene, game.now().percent]).toEqual(['made', 100]);
@@ -306,14 +351,13 @@ describe('the game', () => {
   it('only turns to a dish at a tap, and buys it at a press of its own', () => {
     const { disk, tap, game } = open(kept => { kept.earned = 40; });
     tap(40, 146);
-    tap(15, 8);
-    tap(170, 35);
+    tapDish(game, 'fries');
     expect(disk.cooking.bought).toEqual([]);
     tap(175, 165);
     expect(disk.cooking.bought).toEqual(['dish-fries']);
     // The last can't be bought
     tap(15, 8);
-    tap(215, 135);
+    tapDish(game, LAST);
     tap(175, 165);
     expect([game.now().scene, disk.cooking.bought.length]).toEqual(['menu', 1]);
   });
@@ -354,30 +398,34 @@ describe('the game', () => {
     const { game } = open();
     game.key!('Enter');
     expect(game.now().scene).toBe('menu');
-    // Pizza's page, and the one before it in the book
+    // The first page, and the one after it in the book
     game.key!('Enter');
     game.key!('ArrowRight');
     game.key!('ArrowLeft');
     game.key!('Enter');
-    expect(game.now()).toMatchObject({ scene: 'cook', dish: 'pizza' });
+    expect(game.now()).toMatchObject({ scene: 'cook', dish: 'pancakes' });
     game.key!('Backspace');
     expect(game.now().scene).toBe('menu');
-    // Up from the first chapter is the contents: along from pancakes to the burger, which nobody has to learn
-    for (let i = 0; i < 3; i++) game.key!('ArrowUp');
-    game.key!('ArrowRight');
-    game.key!('Enter');
-    game.key!('Enter');
-    expect(game.now()).toMatchObject({ scene: 'cook', dish: 'burger' });
+    // Up from the first chapter is the contents: down from the pancakes to the burger, and on past what fits, to the pizza
+    for (const [downs, dish] of [[1, 'burger'], [2, 'pizza']] as const) {
+      game.key!('Backspace');
+      while (game.now().scene === 'title') game.key!('Enter');
+      for (let i = 0; i < downs; i++) game.key!('ArrowDown');
+      game.key!('Enter');
+      game.key!('Enter');
+      expect(game.now()).toMatchObject({ scene: 'cook', dish });
+      game.key!('Backspace');
+    }
   });
   it('upgrades a tool, changes kitchen and paints it, and only counts as going on while something moves', () => {
-    const { disk, game, tap, wait, pen } = open(kept => { kept.earned = 1000; });
+    const { disk, game, tap, wait, pen } = open(kept => { kept.earned = 3000; });
     expect(game.playing!()).toBe(false);
     tap(200, 146);
+    tap(60, 8);
     tap(30, 60);
-    tap(175, 165);
-    tap(175, 165);
+    for (let i = 0; i < FINEST; i++) tap(175, 165);
     expect(levelOf(disk.cooking, 'knife')).toBe(FINEST);
-    tap(90, 8);
+    tap(100, 8);
     tap(120, 60);
     tap(175, 165);
     tap(150, 8);
@@ -391,17 +439,85 @@ describe('the game', () => {
     expect(game.step!(1 / 60)).toBe('rest');
   });
   it('draws every screen in every kitchen', () => {
-    for (const style of ['flat', 'cottage', 'diner', 'seaside', 'rooftop', 'palace']) {
-      const { game, tap, wait, pen } = open(kept => { kept.look.style = style; kept.earned = 500; });
+    for (const { id } of STYLES) {
+      const { game, tap, wait, pen } = open(kept => { kept.look.style = id; kept.earned = 500; kept.bought = EXTRAS.map(e => `extra-${e.id}`); });
       wait(0.5);
       game.draw(pen);
-      for (const x of [30, 90, 150]) {
+      tap(120, 146);
+      tap(60, 90);
+      wait(5);
+      game.draw(pen);
+      for (let i = 0; i < 2; i++) game.key!('Backspace');
+      for (const x of SHELVES.map(s => s.x + 9)) {
         tap(200, 146);
         tap(x, 8);
         game.draw(pen);
         tap(25, 165);
       }
     }
+  });
+  it('sells recipes in the shop as well, and an extra to put on the counter', () => {
+    const { disk, game, tap } = open(kept => { kept.earned = 400; });
+    tap(200, 146);
+    // The cheapest is marked to begin with
+    tap(175, 165);
+    expect(disk.cooking.bought).toEqual(['dish-fries']);
+    expect(canCook(disk.cooking, 'fries')).toBe(true);
+    tap(185, 8);
+    tap(120, 60);
+    tap(175, 165);
+    expect(disk.cooking.bought).toEqual(['dish-fries', 'extra-radio']);
+    // Once is enough
+    tap(175, 165);
+    expect(moneyOf(disk.cooking)).toBe(400 - WARES.filter(w => disk.cooking.bought.includes(w.id)).reduce((sum, w) => sum + w.price, 0));
+    game.key!('Backspace');
+    expect(game.now().scene).toBe('title');
+  });
+  it('scrolls a long list by a finger, the wheel or its bar, without opening what is under it', () => {
+    const { game, tap } = open(), cook = () => {
+      game.key!('Enter');
+      const { scene, dish } = game.now();
+      return scene === 'cook' && dish;
+    };
+    const drag = (x: number, from: number, to: number) => {
+      game.pointer!('down', x, from, false);
+      for (let i = 1; i <= 6; i++) game.pointer!('move', x, from + ((to - from) * i) / 6, false);
+      game.pointer!('up', x, to, false);
+    };
+    const pizza = CELLS.find(c => c.id === 'dish-pizza')!, where = CONTENTS.y + pizza.y + 12;
+    // Nothing to scroll on the title
+    expect(game.scroll!(10)).toBe(false);
+    for (const scroll of [() => drag(26, 120, 60), () => { expect(game.scroll!(60)).toBe(true); }]) {
+      tap(40, 146);
+      game.scroll!(-999);
+      scroll();
+      expect(game.now().scene).toBe('menu');
+      tap(26, where - 60);
+      expect(cook()).toBe('pizza');
+      for (let i = 0; i < 3; i++) game.key!('Backspace');
+      expect(game.now().scene).toBe('title');
+    }
+    // By its bar, to the foot, where the birthday cake is
+    tap(40, 146);
+    drag(CONTENTS.bar + 1, CONTENTS.y + 4, CONTENTS.y + CONTENTS.h);
+    tap(26, CONTENTS.y + CONTENTS.h - 10);
+    expect(cook()).toBe(false);
+    expect(game.now().scene).toBe('menu');
+  });
+  it('has room in the shop for all it says', () => {
+    const { cooking } = createDisk(), over: string[] = [], pen: Pen = { ...minding(), middle: (t, x, _y, _i, bold) => { if (x > 236 || textWidth(t, bold) > 77) over.push(t); } };
+    for (let level = 0; level <= FINEST; level++) {
+      SHELVES.forEach((_, tab) => cellsOf({ tab, at: 0, of: 'wall' }).forEach((cell, at) => {
+        const { says } = offerOf(cooking, { tab, at, of: 'counter' });
+        if (textWidth(says) > 230) over.push(says);
+        expect(cell.x + cell.w).toBeLessThanOrEqual(viewOf({ tab, at, of: 'wall' }).bar + 4);
+        drawShelf(pen, cooking, { tab, at, of: 'wall' });
+      }));
+      for (const { id } of TOOLS) cooking.bought.push(`${id}-${level + 1}`);
+    }
+    expect(over).toEqual([]);
+    for (const { name, w } of SHELVES) expect(textWidth(name, true), name).toBeLessThanOrEqual(w - 4);
+    expect(SHELVES.at(-1)!.x + SHELVES.at(-1)!.w).toBeLessThan(236 - textWidth('$9999', true));
   });
 });
 
@@ -497,8 +613,7 @@ describe('the book', () => {
     const disk = createDisk(), heard: string[] = [], pen = minding(), game = createCooking({ disk, held: new Set(), play: name => heard.push(name), finger: true, pick: () => {} });
     game.key!('Enter');
     // Pancakes, the first in the book
-    game.pointer!('down', 73, 34, false);
-    game.pointer!('up', 73, 34, false);
+    tapDish(game, 'pancakes');
     heard.length = 0;
     const swipe = (from: number, to: number) => {
       game.pointer!('down', from, 80, false);
@@ -533,13 +648,14 @@ describe('the book', () => {
     tap(40, 146);
     // Nothing is marked to be cooked in the contents
     expect(cooks()).toBe(false);
-    tap(73, 34);
+    tapDish(game, 'pancakes');
     // No page before the first
     tap(8, 86);
     expect(cooks()).toBe('pancakes');
-    for (let i = 0; i < 2; i++) tap(232, 86);
+    const burger = PAGES.indexOf('burger');
+    for (let i = 0; i < burger; i++) tap(232, 86);
     expect(cooks()).toBe('burger');
-    for (let i = 0; i < 2; i++) tap(8, 86);
+    for (let i = 0; i < burger; i++) tap(8, 86);
     expect(cooks()).toBe('pancakes');
     // Back is to the contents, and then out
     tap(28, 165);
@@ -553,10 +669,10 @@ describe('the book', () => {
 describe('what is kept', () => {
   it('comes back as it was, and nothing that was never bought', () => {
     const disk = createDisk();
-    Object.assign(disk.cooking, { earned: 700, bought: ['dish-tacos', 'style-diner', 'paint-pink', 'knife-1'], trophies: ['pizza'], marks: { pizza: 100, tacos: 71 }, best: [120, 300], look: { style: 'diner', wall: 'pink', counter: 'mist' } });
+    Object.assign(disk.cooking, { earned: 700, bought: ['dish-tacos', 'style-diner', 'paint-pink', 'knife-1', 'knife-2', 'knife-3', 'extra-cat'], trophies: ['pizza'], marks: { pizza: 100, tacos: 71 }, best: [120, 300], look: { style: 'diner', wall: 'pink', counter: 'mist' } });
     const again = unpackDisk(packDisk(disk)).cooking;
     expect(again).toMatchObject({ earned: 700, trophies: ['pizza'], marks: { pizza: 100, tacos: 71 }, best: [120, 300], look: { style: 'diner', wall: 'pink', counter: 'mist' } });
-    expect([...again.bought].sort()).toEqual(['dish-tacos', 'knife-1', 'paint-pink', 'style-diner']);
+    expect([...again.bought].sort()).toEqual(['dish-tacos', 'extra-cat', 'knife-1', 'knife-2', 'knife-3', 'paint-pink', 'style-diner']);
     const odd = unpackDisk(JSON.stringify({ cooking: { earned: 'lots', bought: ['dish-tacos', 'a yacht'], trophies: 'all', marks: { pizza: 900, soup: 3 }, best: [null], look: { style: 'palace', wall: 'red', counter: 4 } } })).cooking;
     expect(odd).toEqual({ earned: 0, bought: ['dish-tacos'], trophies: [], marks: { pizza: 100 }, best: [0, 0], look: { style: 'flat', wall: 'mist', counter: 'brown' } });
     expect(hasStyle(odd, 'palace') || hasPaint(odd, 'red')).toBe(false);

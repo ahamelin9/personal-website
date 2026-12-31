@@ -7,6 +7,7 @@ import type { Ink, Pen } from '../pen';
 import { faded, mark, scaled } from './art';
 import { BIG_TROPHY, drawDish, FOOD, TROPHY } from './food';
 import { canCook, dishOf, DISHES, GUESTS, LAST, moneyOf, starsOf, stillToWin, type DishId, type Kept } from './menu';
+import type { Cell, View } from './scroll';
 import { DAILY } from './rush';
 
 export const HEART = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'];
@@ -15,10 +16,10 @@ export const SMALL = ['...x...', '..xxx..', 'xxxxxxx', '.xxxxx.', '.xx.xx.'];
 
 /** By the meal (Alex, 2026-12-31): everybody knows which is which, and any food added has one already */
 export const CHAPTERS: readonly { name: string; ink: Ink; behind: Ink; dishes: readonly DishId[] }[] = [
-  { name: 'Breakfast', ink: 'sky', behind: 'purple', dishes: ['pancakes', 'donuts'] },
+  { name: 'Breakfast', ink: 'sky', behind: 'purple', dishes: ['pancakes', 'waffles', 'omelette', 'donuts', 'burrito'] },
   { name: 'Lunch', ink: 'orange', behind: 'sky', dishes: ['burger', 'fries', 'cheese', 'tacos', 'nuggets', 'panini', 'musubi'] },
-  { name: 'Dinner', ink: 'lime', behind: 'teal', dishes: ['pizza', 'spaghetti', 'ramen', 'sushi', 'steak'] },
-  { name: 'Dessert', ink: 'pink', behind: 'lime', dishes: ['cookies', 'cupcakes', 'sundae', 'pie', 'birthday', 'wedding'] }
+  { name: 'Dinner', ink: 'lime', behind: 'teal', dishes: ['pizza', 'spaghetti', 'mac', 'ramen', 'sushi', 'ribs', 'steak'] },
+  { name: 'Dessert', ink: 'pink', behind: 'lime', dishes: ['cookies', 'cupcakes', 'smores', 'sundae', 'pie', 'birthday', 'wedding'] }
 ];
 /** In the order of their pages */
 export const PAGES: readonly DishId[] = CHAPTERS.flatMap(c => c.dishes);
@@ -37,6 +38,12 @@ export const FACTS: Record<DishId, string> = {
   tacos: 'Tacos al pastor are Mexican, but began with Lebanese families and their shawarma.',
   nuggets: 'A New York professor shared a recipe for them in 1963, and never patented it.',
   panini: 'Panini is Italian for more than one. If you have just one, it is a panino!',
+  waffles: 'A founder of Nike ruined his family\'s waffle iron in the 1970s, making a shoe sole.',
+  omelette: 'Every Easter, a town in France makes a giant one with about 15,000 eggs.',
+  burrito: 'A diner in Santa Fe, New Mexico says it was first to put it on a menu, in 1975.',
+  mac: 'James Hemings, an enslaved chef who trained in France, helped make it popular in America.',
+  smores: 'It is short for "some more". Girl Scouts were making them in the 1920s.',
+  ribs: 'The word barbecue comes from the Taino people, of the Caribbean.',
   spaghetti: 'This one isn\'t from Italy! Italian families in New York came up with it.',
   musubi: 'It is from Hawaii: a Japanese rice ball, but with American Spam on top.',
   ramen: 'Japan made it famous, but it grew out of noodle soups from China.',
@@ -97,7 +104,7 @@ const drawLeft = (pen: Pen, kept: Kept, id: DishId, daily: DishId, short?: strin
     pen.middle(`Today x${DAILY.times}`, middle - 23, y + 59, 'white', true);
   }
   // Who likes it best
-  const fan = GUESTS.find(g => g.likes === id);
+  const fan = GUESTS.find(g => g.likes.includes(id));
   if (fan) {
     pen.rect(middle + 26, y + 51, 26, 20, 'black');
     pen.rect(middle + 27, y + 52, 24, 18, 'white');
@@ -163,28 +170,40 @@ export const drawArrows = (pen: Pen, shown: readonly { id: string }[], down?: st
   pen.sprite(i ? CHEVRON : CHEVRON.map(row => [...row].reverse().join('')), x + (i ? 4 : 3), middle - 5, { x: 'black' });
 });
 
-/** The contents: every dish at once. `cells` as they are pressed */
-export const drawContents = (pen: Pen, kept: Kept, marked: DishId, cells: readonly { id: string; x: number; y: number; w: number; h: number }[]) => {
-  const money = moneyOf(kept), left = stillToWin(kept);
+/** One dish in a list of them, with what it has won, or what it costs to learn */
+export const DISH_CELL = { w: 46, h: 34 };
+export const drawDishCell = (pen: Pen, kept: Kept, id: DishId, x: number, y: number, marked: boolean) => {
+  const { w } = DISH_CELL, h = DISH_CELL.h - 1, dish = dishOf(id), can = canCook(kept, id), middle = x + w / 2, money = moneyOf(kept);
+  pen.box(x, y, w, h, can ? 'white' : 'mist', marked);
+  pen.within(can ? x + 1 : x + Math.floor((w - FOOD.w) / 2), y + 2, FOOD.w, FOOD.h, inside => drawDish(can ? inside : faded(inside), id));
+  if (can) {
+    // A place beside it for what it has won
+    const won = kept.trophies.includes(id), stars = starsOf(kept.marks[id]);
+    pen.rect(x + 29, y + 1, 16, 22, won ? 'purple' : 'mist');
+    if (won) pen.sprite(BIG_TROPHY, x + 30, y + 3, TROPHY.key);
+    else for (let s = 0; s < 3; s++) pen.sprite(SMALL, x + 33, y + 16 - s * 7, { x: s < stars ? 'orange' : 'silver' });
+    pen.middle(dish.short ?? dish.name, middle, y + 24, 'black');
+  } else if (id === LAST) {
+    pen.sprite(TROPHY.rows, x + 6, y + 21, TROPHY.key);
+    pen.text(`${DISHES.length - 1 - stillToWin(kept)}/${DISHES.length - 1}`, x + 19, y + 24, 'black');
+  } else pen.middle(`$${dish.price}`, middle, y + 24, dish.price > money ? 'slate' : 'green', dish.price <= money);
+  if (marked) for (const d of [0, 1]) pen.frame(x + d, y + d, w - d * 2, h - d * 2, 'purple');
+};
+
+const HEAD = 12, ACROSS = 5;
+/** Where each chapter begins in the contents, under its name */
+const HEADS = CHAPTERS.map((_, i) => CHAPTERS.slice(0, i).reduce((sum, c) => sum + HEAD + Math.ceil(c.dishes.length / ACROSS) * DISH_CELL.h, 0));
+export const CELLS: readonly Cell[] = CHAPTERS.flatMap(({ dishes }, c) => dishes.map((id, i) => ({ id: `dish-${id}`, x: 3 + (i % ACROSS) * DISH_CELL.w, y: HEADS[c] + HEAD + Math.floor(i / ACROSS) * DISH_CELL.h, ...DISH_CELL })));
+export const CONTENTS: View = { y: TOP + 2, h: TALL, bar: 234, all: CELLS.at(-1)!.y + DISH_CELL.h };
+/** The contents: every dish at once, by the meal, scrolled so far `down` */
+export const drawContents = (pen: Pen, kept: Kept, marked: DishId, down: number) => {
   pen.rect(1, TOP, 238, TALL + 4, 'black');
   pen.rect(2, TOP + 1, 236, TALL + 2, 'white');
-  for (const { id: cell, x, y, w, h } of cells) {
-    const is = DISHES.find(d => `dish-${d.id}` === cell);
-    if (!is) continue;
-    const dish = dishOf(is.id), can = canCook(kept, dish.id), middle = x + w / 2;
-    pen.box(x, y, w - 1, h, can ? 'white' : 'mist', dish.id === marked);
-    pen.within(can ? x + 1 : x + Math.floor((w - 1 - FOOD.w) / 2), y + 2, FOOD.w, FOOD.h, inside => drawDish(can ? inside : faded(inside), dish.id));
-    if (can) {
-      // A place beside it for what it has won
-      const won = kept.trophies.includes(dish.id), stars = starsOf(kept.marks[dish.id]);
-      pen.rect(x + 29, y + 1, 16, 22, won ? 'purple' : 'mist');
-      if (won) pen.sprite(BIG_TROPHY, x + 30, y + 3, TROPHY.key);
-      else for (let s = 0; s < 3; s++) pen.sprite(SMALL, x + 33, y + 16 - s * 7, { x: s < stars ? 'orange' : 'silver' });
-      pen.middle(dish.short ?? dish.name, middle, y + 24, 'black');
-    } else if (dish.id === LAST) {
-      pen.sprite(TROPHY.rows, x + 6, y + 21, TROPHY.key);
-      pen.text(`${DISHES.length - 1 - left}/${DISHES.length - 1}`, x + 19, y + 24, 'black');
-    } else pen.middle(`$${dish.price}`, middle, y + 24, dish.price > money ? 'slate' : 'green', dish.price <= money);
-    if (dish.id === marked) for (const d of [0, 1]) pen.frame(x + d, y + d, w - 1 - d * 2, h - d * 2, 'purple');
-  }
+  pen.within(0, CONTENTS.y, 234, CONTENTS.h, inside => {
+    CHAPTERS.forEach(({ name, ink }, i) => {
+      inside.rect(3, HEADS[i] - down, 230, HEAD - 1, ink);
+      inside.text(name, 7, HEADS[i] - down + 2, 'black', true);
+    });
+    for (const { id, x, y } of CELLS) if (y - down < CONTENTS.h && y - down > -DISH_CELL.h) drawDishCell(inside, kept, id.slice(5) as DishId, x, y - down, id === `dish-${marked}`);
+  });
 };

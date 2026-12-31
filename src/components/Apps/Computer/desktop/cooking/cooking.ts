@@ -1,4 +1,4 @@
-// Cooking Alex (Alex, 2026-12-31): twenty dishes, each made by hand in a few
+// Cooking Alex (Alex, 2026-12-31): twenty-six dishes, each made by hand in a few
 // steps and marked out of a hundred. Cook is for practice and for trophies;
 // Dinner Rush, against the clock, is for the money that buys recipes, better
 // tools and a nicer kitchen. menu.ts has what there is and what it costs,
@@ -10,13 +10,15 @@ import { isGivenUp, type Host, type Program } from '../program';
 import type { VOICES } from '../voices';
 import { dayOf } from '../words/rules';
 import * as art from './art';
-import { ARROWS, chapterOf, CHAPTERS, drawArrows, drawBook, drawContents, drawTabs, HEART, PAGES, SMALL, TABS as CHAPTER_TABS } from './book';
+import { ARROWS, CELLS, chapterOf, CHAPTERS, CONTENTS, drawArrows, drawBook, drawContents, drawTabs, HEART, PAGES, SMALL, TABS as CHAPTER_TABS } from './book';
+import { drawExtras } from './extras';
 import { drawDish, FOOD, TROPHY } from './food';
 import { drawCook, drawCounter, drawWall, WALL } from './kitchen';
-import { buy, canAfford, canCook, dailyOf, dishOf, DISHES, GUESTS, keepDish, LAST, levelOf, moneyOf, paintOf, percentOf, SAYS, starsFor, styleOf, toolFor, TROPHY_PAYS, type DishId } from './menu';
+import { buy, canAfford, canCook, dailyOf, dishOf, DISHES, FINEST, GUESTS, keepDish, LAST, levelOf, moneyOf, paintOf, percentOf, SAYS, starsFor, styleOf, toolFor, TROPHY_PAYS, type DishId } from './menu';
 import { DAILY, guestsIn, isClosed, newShift, serve, SHIFTS, stepShift, type Paid, type Shift } from './rush';
-import { drawSetting, moved, settingOf, steam } from './setting';
-import { cellsOf, drawKitchen, drawShelf, offerOf, TABS, type Shelf } from './shop';
+import { createScroll, type View } from './scroll';
+import { drawSetting, moved, settingOf, steam, twinkle } from './setting';
+import { cellsOf, drawKitchen, drawShelf, firstOf, offerOf, TABS, viewOf, type Shelf } from './shop';
 import { AREA, HOW, STEPS, type Step, type Treat, type Want } from './steps';
 
 const W = 240, BAR = 14, H = BAR + AREA.h;
@@ -41,9 +43,13 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
   const kept = disk.cooking;
   let scene: Scene = 'title', time = 0, idle = 0, pressed: string | undefined, over = false, focus: string | undefined;
   // The book, which is opened at its contents: what it is open at, whether that is its contents, and the page it is being turned from
-  let marked: DishId = DISHES[0].id, contents = true, turning: { from: DishId; age: number } | undefined, from: { x: number; y: number } | undefined;
+  let marked: DishId = PAGES[0], contents = true, turning: { from: DishId; age: number } | undefined, from: { x: number; y: number } | undefined;
   let cooking: Cooking | undefined, percent = 0, trophy = false, shift: Shift | undefined, leaving: Leaving[] = [], record = false, short = 0;
   const shelf: Shelf = { tab: 0, at: 0, of: 'wall' };
+  /** How far down each long list is, and a finger on the one that is showing: where it began, whether it is scrolling, or on the bar */
+  const lists = { menu: createScroll(), shop: createScroll() };
+  let drag: { y: number; from: number; on: 'list' | 'moving' | 'bar' } | undefined;
+  const listed = () => (scene === 'menu' && contents ? { list: lists.menu, view: CONTENTS, cells: CELLS } : scene === 'shop' ? { list: lists.shop, view: viewOf(shelf), cells: cellsOf(shelf) } : undefined);
 
   const daily = () => dailyOf(kept, dayOf(now()));
   let openedOn = 0;
@@ -53,6 +59,11 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     time = 0;
     pressed = focus = undefined;
     short = 0;
+  };
+  /** Into sight, wherever it is in the list */
+  const showMarked = () => {
+    const it = listed(), cell = it?.cells.find(c => c.id === (scene === 'menu' ? `dish-${marked}` : `cell-${shelf.at}`));
+    if (it && cell) it.list.show(it.view, cell);
   };
   const turnTo = (id: DishId | undefined) => {
     if (!id || (id === marked && !contents)) return;
@@ -72,6 +83,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     if (contents) return;
     contents = true;
     turning = undefined;
+    showMarked();
     play('page');
   };
   // ---- Cooking
@@ -91,11 +103,11 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
       go('made');
       return;
     }
-    const seat = cooking.seat!, { who, dish } = shift.seats[seat]!, paid = serve(shift, seat, percent);
+    const seat = cooking.seat!, { who, dish } = shift.seats[seat]!, paid = serve(shift, seat, percent, kept);
     kept.earned += (paid?.pay ?? 0) + (paid?.tip ?? 0);
     // For its star in Games
     if (dish === shift.daily) disk.daily.cooking = { day: openedOn };
-    leaving.push({ who, seat, age: 0, paid, percent, loved: GUESTS[who].likes === dish });
+    leaving.push({ who, seat, age: 0, paid, percent, loved: GUESTS[who].likes.includes(dish) });
     play(percent === 100 ? 'perfect' : 'cash');
     cooking = undefined;
     go('counter');
@@ -132,7 +144,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
   // ---- Dinner Rush
   const open = (is: number) => {
     openedOn = dayOf(now());
-    shift = newShift(is, daily());
+    shift = newShift(is, daily(), kept);
     leaving = [];
     cooking = undefined;
     play('goCooking');
@@ -159,24 +171,34 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
 
   // ---- What can be pressed
   const foot = (label: string, face: Ink = 'yellow', off = false): Button[] => [{ id: 'back', x: 3, y: 156, w: 50, h: 18, label: 'Back' }, { id: 'do', x: 114, y: 156, w: 123, h: 18, label, face, off }];
-  const buttons = (): Button[] => {
+  /** `whole`: as if nothing had to be scrolled, for the keys to find their way about */
+  const cells = (whole: boolean): Button[] => {
+    const { list, view, cells: all } = listed()!;
+    return all.flatMap(c => {
+      const at = whole ? { y: view.y + c.y, h: c.h } : list.seen(view, c);
+      return at ? [{ ...c, ...at, own: true }] : [];
+    });
+  };
+  /** What is under a list is under all of it */
+  const under = (whole: boolean, view: View, those: Button[]) => (whole ? those.map(b => (!/^(dish|cell)-/.test(b.id) && b.y > view.y + view.h - 4 ? { ...b, y: b.y + Math.max(0, view.all - view.h) } : b)) : those);
+  const buttons = (whole = false): Button[] => {
     const money = moneyOf(kept);
     switch (scene) {
       case 'title': return [...[['menu', 'Cook'], ['shifts', 'Dinner Rush'], ['shop', 'Shop']].map(([id, label], i) => ({ id, label, x: 5 + i * 77, y: 136, w: 76, h: 20, face: (['white', 'yellow', 'white'] as const)[i] })), { id: 'daily', ...BOARD, own: true }];
       case 'menu': {
         const { id, price } = dishOf(marked), can = canCook(kept, id), at = PAGES.indexOf(id);
         const tabs = CHAPTER_TABS.map(({ x, w }, i) => ({ id: `chapter-${i}`, x, y: 0, w, h: 16, own: true }));
-        if (contents) return [...tabs, ...DISHES.map((d, i) => ({ id: `dish-${d.id}`, x: 3 + (i % 5) * 47, y: 18 + Math.floor(i / 5) * 34, w: 47, h: 33, own: true })), foot('')[0]];
+        if (contents) return under(whole, CONTENTS, [...tabs, ...cells(whole), foot('')[0]]);
         return [...tabs, ...ARROWS.filter(a => (a.id === 'before' ? at > 0 : at < PAGES.length - 1)).map(a => ({ ...a, own: true })),
           ...foot(can ? 'Cook it' : id === LAST ? 'Not yet' : `Learn it for $${price}`, 'yellow', !can && (id === LAST || price > money))];
       }
       case 'shifts': return [...SHIFTS.map((s, i) => ({ id: `shift-${i}`, x: 20 + i * 104, y: 50, w: 96, h: 74, own: true })), { id: 'back', x: 95, y: 139, w: 50, h: 18, label: 'Back' }];
       case 'shop': {
         const offer = offerOf(kept, shelf);
-        return [...TABS.map((label, i) => ({ id: `tab-${i}`, x: 2 + i * 62, y: 1, w: 61, h: 17, label, own: true })),
-          ...cellsOf(shelf).map((c, i) => ({ id: `cell-${i}`, ...c, own: true })),
-          ...(shelf.tab === 2 ? (['wall', 'counter'] as const).map((of, i) => ({ id: of, x: 140 + i * 48, y: 36, w: 47, h: 18, label: of === 'wall' ? 'Walls' : 'Counter', face: (shelf.of === of ? 'yellow' : 'mist') as Ink })) : []),
-          ...foot(offer.id ? `Buy for $${offer.price}` : offer.on ? (shelf.tab ? 'In use' : 'The finest') : 'Use it', 'yellow', offer.id ? offer.price! > money : offer.on)];
+        return under(whole, viewOf(shelf), [...TABS.map(({ name: label, x, w }, i) => ({ id: `tab-${i}`, x, y: 1, w, h: 17, label, own: true })),
+          ...cells(whole),
+          ...(TABS[shelf.tab].name === 'Paint' ? (['wall', 'counter'] as const).map((of, i) => ({ id: of, x: 140 + i * 48, y: 36, w: 47, h: 18, label: of === 'wall' ? 'Walls' : 'Counter', face: (shelf.of === of ? 'yellow' : 'mist') as Ink })) : []),
+          ...foot(offer.id ? `Buy for $${offer.price}` : offer.on ? offer.done! : 'Use it', 'yellow', offer.id ? offer.price! > money : offer.on)]);
       }
       case 'cook': return [{ id: 'stop', x: W - 33, y: 1, w: 32, h: 12, label: 'Stop' }];
       case 'made': return time < COUNTED ? [] : [{ id: 'menu', x: 20, y: 156, w: 92, h: 18, label: 'Menu' }, { id: 'again', x: 128, y: 156, w: 92, h: 18, label: 'Again', face: 'yellow' }];
@@ -205,6 +227,12 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
       short = 2;
     }
   };
+  const openShelf = (tab: number) => {
+    shelf.tab = tab;
+    shelf.at = firstOf(kept, shelf);
+    lists.shop.to(viewOf(shelf), 0);
+    showMarked();
+  };
   const act = (id: string) => {
     const [kind, which] = id.split('-');
     if (id === 'back') back();
@@ -228,7 +256,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
         cook(guest.dish, Number(which));
       }
     } else if (kind === 'tab') {
-      Object.assign(shelf, { tab: Number(which), at: 0 });
+      openShelf(Number(which));
       play('tick');
     } else if (kind === 'cell') {
       shelf.at = Number(which);
@@ -259,12 +287,15 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
       if (id !== 'cook') shift = undefined;
       if (id === 'menu' && scene === 'title') [contents, turning] = [true, undefined];
       go(id as Scene);
+      // At whatever tab it was left
+      if (id === 'shop') openShelf(shelf.tab);
+      if (id === 'menu') showMarked();
     }
   };
   const at = (x: number, y: number) => buttons().find(b => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h)?.id;
   /** The next button that way */
   const look = (dx: number, dy: number) => {
-    const all = buttons(), from = all.find(b => b.id === (focus ?? (scene === 'menu' ? `dish-${marked}` : scene === 'shop' ? `cell-${shelf.at}` : FIRST[scene]))) ?? all[0];
+    const all = buttons(true), from = all.find(b => b.id === (focus ?? (scene === 'menu' ? `dish-${marked}` : scene === 'shop' ? `cell-${shelf.at}` : FIRST[scene]))) ?? all[0];
     if (!from) return;
     const middle = (b: Button) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 }), here = middle(from);
     const far = (b: Button) => {
@@ -276,6 +307,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     // Going over them marks them
     if (focus.startsWith('dish-')) marked = focus.slice(5) as DishId;
     if (focus.startsWith('cell-')) act(focus);
+    if (/^(dish|cell)-/.test(focus)) showMarked();
   };
 
   // ---- Drawing
@@ -324,7 +356,8 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     drawTabs(pen, contents ? 0 : chapterOf(marked) + 1);
     drawMoney(pen, W - 4, 5);
     if (contents) {
-      drawContents(pen, kept, marked, buttons());
+      drawContents(pen, kept, marked, lists.menu.down());
+      lists.menu.draw(pen, CONTENTS, drag?.on === 'bar');
       pen.middle(`${finger ? 'Tap' : 'Click'} one to cook it, or to learn it`, 146, 162, 'slate');
       return;
     }
@@ -358,7 +391,9 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     }
     drawMoney(pen, W - 4, 5);
     pen.text(short > 0 && offer.price ? `$${offer.price - moneyOf(kept)} more to go` : offer.says, 5, 22, short > 0 ? 'red' : 'black', short > 0);
-    drawShelf(pen, kept, shelf);
+    const view = viewOf(shelf);
+    pen.within(0, view.y, W, view.h, inside => drawShelf(inside, kept, shelf, lists.shop.down()));
+    lists.shop.draw(pen, view, drag?.on === 'bar');
   };
   /** The strip along the top of a dish being made */
   const drawBar = (pen: Pen, says: string) => {
@@ -373,6 +408,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
       // It is slid in along the counter
       const slide = it.phase === 'ready' ? Math.round(Math.max(0, 1 - it.time * 4) ** 2 * W) : 0;
       it.step.draw(slide ? moved(inside, slide, 0) : inside);
+      if (levelOf(kept, toolFor(task.does)) === FINEST) twinkle(inside, time);
       // Whoever else is waiting, and how long they will
       shift?.seats.forEach((g, i) => {
         if (!g || i === it.seat) return;
@@ -450,7 +486,10 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
   };
   const drawCounterScene = (pen: Pen) => {
     const it = shift!, style = styleOf(kept);
-    pen.within(0, BAR, W, WALL.h, wall => drawWall(wall, style, paintOf(kept, 'wall'), time));
+    pen.within(0, BAR, W, WALL.h, wall => {
+      drawWall(wall, style, paintOf(kept, 'wall'), time);
+      drawExtras(wall, kept, time);
+    });
     for (const { who, seat, age, paid, percent: got, loved } of leaving) {
       const x = SEAT(seat).middle, happy = !!paid, y = BAR + WALL.h - 28 - (happy ? Math.abs(Math.sin(age * 9)) * 7 : 0) + Math.max(0, age - 1.2) * 70;
       pen.within(0, BAR, W, WALL.h, wall => drawFace(wall, who, x - 16, y - BAR, 2));
@@ -466,7 +505,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     }
     it.seats.forEach((g, i) => {
       if (!g || leaving.some(l => l.seat === i)) return;
-      const { x, middle } = SEAT(i), part = g.waits / g.most, come = Math.min(1, g.here * 3), fav = GUESTS[g.who].likes === g.dish;
+      const { x, middle } = SEAT(i), part = g.waits / g.most, come = Math.min(1, g.here * 3), fav = GUESTS[g.who].likes.includes(g.dish);
       // They get restless
       const shake = part < 0.25 ? Math.round(Math.sin(time * 22)) : 0;
       pen.within(0, BAR, W, WALL.h, wall => drawFace(wall, g.who, middle - 16 + shake, WALL.h - 28 * come, 2));
@@ -528,7 +567,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
       }
       // Something in there that could be theirs now
       if (scene === 'title') (['dish-', ''] as const).forEach((of, i) => {
-        if (i ? TABS.some((_, tab) => canAfford(kept, ['knife', 'style-', 'paint-'][tab])) : canAfford(kept, of)) {
+        if (canAfford(kept, of)) {
           pen.rect(72 + i * 154, 131, 9, 11, 'black');
           pen.rect(73 + i * 154, 132, 7, 9, 'lime');
           pen.text('!', 76 + i * 154, 133, 'black');
@@ -538,6 +577,19 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     pointer: (kind, x, y, second) => {
       if (second) return;
       idle = 0;
+      const it = listed();
+      if (kind === 'down') drag = it && y >= it.view.y && y < it.view.y + it.view.h && it.view.all > it.view.h ? { y, from: it.list.down(), on: x >= it.view.bar - 1 ? 'bar' : 'list' } : undefined;
+      if (drag && it && kind !== 'up') {
+        // So far, and it is no longer a tap
+        if (drag.on === 'list' && Math.abs(y - drag.y) > 5) drag.on = 'moving';
+        if (drag.on === 'bar') it.list.slide(it.view, y);
+        if (drag.on === 'moving') {
+          it.list.to(it.view, drag.from + drag.y - y);
+          pressed = undefined;
+        }
+        if (drag.on !== 'list') return;
+      }
+      if (kind === 'up') drag = undefined;
       const id = at(x, y);
       if (kind === 'down') {
         focus = undefined;
@@ -563,6 +615,11 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
       const was = pressed;
       pressed = undefined;
       if (was && id === was) act(was);
+    },
+    scroll: by => {
+      const it = listed();
+      if (it) it.list.to(it.view, it.list.down() + by);
+      return !!it;
     },
     key: key => {
       idle = 0;

@@ -11,7 +11,7 @@ import type { Does, Paint, StyleId } from './menu';
 const W = 240, H = 162, STRIP = 24;
 /** `edge`: where the wall ends and the counter, the cooker or the floor begins */
 export type Setting = { is: 'top' | 'hob' } | { is: 'counter' | 'cooker' | 'floor'; edge: number };
-const IN_PAN = new Set(['sauce', 'mince', 'herbs']);
+const IN_PAN = new Set(['sauce', 'mince', 'herbs', 'eggs', 'melt']);
 export const settingOf = (does: Does, of: string): Setting => {
   if (does === 'cook' || (does === 'stir' && IN_PAN.has(of)) || (does === 'hold' && of === 'batter')) return { is: 'hob' };
   if (does === 'hold') return { is: 'counter', edge: of === 'broth' ? 128 : 110 };
@@ -55,6 +55,19 @@ const GRAIN: Record<StyleId, (pen: Pen, shade: Ink) => void> = {
       pen.rect(0, 27 + r * 30, W, 1, shade);
       for (let x = r % 2 ? 24 : 54; x < W; x += 60) pen.rect(x, 27 + r * 30, 1, 30, shade);
     }
+  },
+  truck: (pen, shade) => {
+    // Brushed steel, and its rivets
+    for (let i = 0; i < 24; i++) pen.rect((i * 61) % 200, 32 + ((i * 43) % 126), 26, 1, shade);
+    for (let x = 8; x < W; x += 28) for (const y of [30, 157]) pen.rect(x, y, 2, 2, shade);
+  },
+  camp: (pen, shade) => {
+    for (let y = 44; y < H; y += 19) { pen.rect(0, y, W, 2, shade); for (let i = 0; i < 4; i++) oval(pen, (i * 71 + y * 3) % W, y - 9, 5, 2, shade); }
+  },
+  mountain: (pen, shade) => { for (let i = 0; i < 40; i++) { const x = (i * 71) % 234, y = 32 + ((i * 47) % 124); pen.rect(x, y, 5 - (i % 3), 1, shade); if (i % 5 === 0) line(pen, x, y, x + 12, y + 7, shade); } },
+  space: (pen, shade) => {
+    for (let y = 50; y < H; y += 36) pen.rect(0, y, W, 1, shade);
+    for (let x = 30; x < W; x += 60) { pen.rect(x, 27, 1, H, shade); for (let y = 50; y < H; y += 36) pen.rect(x - 1, y - 1, 3, 3, 'sky'); }
   },
   palace: (pen, shade) => { for (let i = 0; i < 7; i++) { const x = -10 + i * 38, y = 36 + ((i * 53) % 70); line(pen, x, y, x + 26, y + 14, shade); line(pen, x + 26, y + 14, x + 34, y + 34, shade); } }
 };
@@ -105,14 +118,14 @@ export const drawSetting = (pen: Pen, at: Setting, look: { style: StyleId; wall:
       const a = (i / 30) * Math.PI * 2, high = 4 + ((i * 7 + Math.floor(time * 14)) % 4);
       flame(pen, 120 + Math.cos(a) * 88, 95 + Math.sin(a) * 58, high);
     }
-    for (const x of [18, 218]) { disc(pen, x, 148, 7, 'black'); disc(pen, x, 148, 5.5, level === 2 ? trim : 'mist'); pen.rect(x - 1, 143, 2, 5, 'red'); }
+    for (const x of [18, 218]) { disc(pen, x, 148, 7, 'black'); disc(pen, x, 148, 5.5, level > 1 ? trim : 'mist'); pen.rect(x - 1, 143, 2, 5, 'red'); }
     return;
   }
   const { edge } = at;
   // Nearer than from across the room, so bigger
   pen.within(0, 0, W, edge, inside => {
     const by = 1.38, down = edge - 138, near: Pen = { ...scaled(inside, -46, down, by), middle: (text, x, y, ink, bold) => inside.middle(text, Math.round(x * by) - 46, Math.round((y + 3) * by) + down - 3, ink, bold) };
-    drawWall(style === 'rooftop' ? near : soft(near), style, wall, time);
+    drawWall(style === 'rooftop' || style === 'space' ? near : soft(near), style, wall, time);
   });
   if (at.is === 'counter') {
     drawTop(pen, 'cottage', counter, edge, W, H - edge);
@@ -126,7 +139,16 @@ export const drawSetting = (pen: Pen, at: Setting, look: { style: StyleId; wall:
     pen.rect(0, edge, W, H - edge, face);
     pen.rect(0, edge, W, 1, 'black');
     pen.rect(0, edge + 1, W, 2, light);
-    for (const x of [16, 36, 204, 224]) { disc(pen, x, edge + 12, 6, 'black'); disc(pen, x, edge + 12, 4.5, level === 2 ? trim : 'mist'); pen.rect(x - 1, edge + 8, 2, 4, 'red'); }
+    for (const x of [16, 36, 204, 224]) { disc(pen, x, edge + 12, 6, 'black'); disc(pen, x, edge + 12, 4.5, level > 1 ? trim : 'mist'); pen.rect(x - 1, edge + 8, 2, 4, 'red'); }
+  }
+};
+
+/** All about the finest tools (menu.ts, FINEST), out of the way of what is being done */
+export const twinkle = (pen: Pen, time: number) => {
+  for (let i = 0; i < 9; i++) {
+    const beat = time * 1.4 + i * 0.41, at = Math.floor(beat), part = beat % 1, side = i % 2 ? 1 : -1;
+    const x = 120 + side * (64 + ((at * 37 + i * 23) % 48)), y = 34 + ((at * 53 + i * 31) % 112);
+    if (part < 0.6) pen.sprite(part < 0.15 || part > 0.45 ? ['x'] : ['..x..', '..x..', 'xxxxx', '..x..', '..x..'], x, y, { x: (['white', 'pink', 'yellow'] as const)[i % 3] });
   }
 };
 

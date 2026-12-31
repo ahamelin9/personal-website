@@ -6,7 +6,7 @@ import type { Pen } from '../pen';
 import { isGivenUp } from '../program';
 import type { SoundName } from '../sounds';
 import * as art from './art';
-import { SAYS, starsFor, type Does, type Task } from './menu';
+import { HELPS, SAYS, starsFor, type Does, type Task } from './menu';
 import { createBursts, settingOf, spit, steam } from './setting';
 
 /** Where it is done: the counter, under a strip of wall */
@@ -16,7 +16,7 @@ const MID = { x: 120, y: 95 };
 export interface Kitchen {
   play: (sound: SoundName) => void;
   held: ReadonlySet<string>;
-  /** How good the tool is, from 0 */
+  /** How good the tool is, from 0: how it looks, and by HELPS how much easier it is */
   level: number;
   /** In Dinner Rush: fewer of everything */
   quick: boolean;
@@ -105,7 +105,7 @@ const chop: Make = (kitchen, { of, n = 5 }) => {
       play('nope');
       return;
     }
-    const score = near(off, 2.5 + level, 12);
+    const score = near(off, 2.5 + HELPS[level], 12);
     got.push({ score, x });
     play('chop');
     bits.add(x + 2, 118, art.fleshOf(of), 20);
@@ -141,7 +141,7 @@ const chop: Make = (kitchen, { of, n = 5 }) => {
 /** A needle swings: a press in the middle of it is a clean crack */
 const crack: Make = (kitchen, { n = 3 }) => {
   const { play, quick, level } = kitchen, words = createWords(kitchen), eggs = quick ? 2 : n, scores: number[] = [];
-  const zone = 0.1 + level * 0.03;
+  const zone = 0.1 + HELPS[level] * 0.03;
   let time = 0, wait = 0;
   const at = () => Math.sin(time * (2.5 + scores.length * 0.35));
   const press = () => {
@@ -184,7 +184,7 @@ const LIMIT = { stir: 14, roll: 13, cover: 14 };
 /** Round and round. Too fast and it splashes */
 const stir: Make = (kitchen, { of, n = 1 }) => {
   const { play, quick, level } = kitchen, things = quick && n > 1 ? n - 1 : n;
-  const turns = (n > 1 ? 1.8 * things : quick ? 3.5 : 6) * (1 - level * 0.13), WHOLE = Math.PI * 2;
+  const turns = (n > 1 ? 1.8 * things : quick ? 3.5 : 6) * (1 - HELPS[level] * 0.13), WHOLE = Math.PI * 2;
   let last: number | undefined, turned = 0, angle = 0, time = 0, recent = 0, splashes = 0, calm = 0, key: Way | undefined, heard = 0;
   const ROUND: Way[] = ['Up', 'Right', 'Down', 'Left'];
   const turn = (by: number) => {
@@ -248,7 +248,7 @@ const stir: Make = (kitchen, { of, n = 1 }) => {
 const hold: Make = (kitchen, { of, n = 1 }) => {
   const { play, quick, level, random } = kitchen, words = createWords(kitchen), grip = createGrip(kitchen);
   const many = quick ? Math.min(2, n) : n, goals = Array.from({ length: many }, () => (of === 'broth' ? 0.74 : 0.62 + random() * 0.16));
-  const right = 0.034 + level * 0.014, full = Array<number>(many).fill(0), scores: number[] = [];
+  const right = 0.034 + HELPS[level] * 0.014, full = Array<number>(many).fill(0), scores: number[] = [];
   // How far down each basket or lid is, from 0 to 1
   const dips = Array<number>(many).fill(0);
   let going = false, after = 0, heard = 0, time = 0;
@@ -302,7 +302,7 @@ const hold: Make = (kitchen, { of, n = 1 }) => {
 /** In the pan: each is turned when it is golden, and taken off when the other side is */
 const cook: Make = (kitchen, { of, n = 1 }) => {
   const { play, level, quick, random } = kitchen, words = createWords(kitchen), many = quick ? Math.min(2, n) : n, bursts = createBursts();
-  const GOLD = { from: 0.6, to: 0.72 + level * 0.045 };
+  const GOLD = { from: 0.6, to: 0.72 + HELPS[level] * 0.045 };
   const things = Array.from({ length: many }, (_, i) => ({ done: -0.06 * i, pace: (quick ? 0.32 : 0.26) * (0.85 + random() * 0.4), side: 0, scores: [] as number[], up: 1, first: 0, /** Dropped in, one after another */ into: -0.35 * i }));
   const spot = (i: number): [number, number] => art.PANNED[many][i];
   let heard = 0, time = 0;
@@ -374,7 +374,7 @@ const cook: Make = (kitchen, { of, n = 1 }) => {
 /** One look at the clock, and one chance */
 const bake: Make = (kitchen, { of }) => {
   const { play, level, quick, random } = kitchen, words = createWords(kitchen);
-  const from = 0.6 + random() * 0.18, wide = 0.06 + level * 0.022;
+  const from = 0.6 + random() * 0.18, wide = 0.06 + HELPS[level] * 0.022;
   let at = 0, score: number | undefined, after = 0, tick = 0, into = 0, time = 0;
   /** Once it is in and the door is shut */
   const take = () => {
@@ -421,7 +421,7 @@ const bake: Make = (kitchen, { of }) => {
 /** Held to turn the flame up: the needle has to be kept in the green */
 const simmer: Make = (kitchen, { of }) => {
   const { play, level, quick } = kitchen, grip = createGrip(kitchen), need = quick ? 3 : 4.5, limit = need + 9;
-  const half = 0.1 + level * 0.03, green = { from: 0.6 - half, to: 0.6 + half };
+  const half = 0.1 + HELPS[level] * 0.03, green = { from: 0.6 - half, to: 0.6 + half };
   let heat = 0.12, speed = 0, good = 0, out = 0, time = 0, reached = false, heard = 0;
   return {
     step: dt => {
@@ -455,7 +455,7 @@ const simmer: Make = (kitchen, { of }) => {
 
 /** The pin goes up and down, and then from side to side */
 const roll: Make = (kitchen) => {
-  const { play, quick, level } = kitchen, each = (quick ? 3 : 5) - Math.min(1, level), flour = createBursts();
+  const { play, quick, level } = kitchen, each = Math.max(2, (quick ? 3 : 5) - [0, 1, 1, 2][level]), flour = createBursts();
   let from: { x: number; y: number } | undefined, strokes = 0, way = 0, time = 0, pin = 0;
   const across = () => strokes >= each, part = () => strokes / (each * 2);
   /** One the other way from the last */
@@ -508,7 +508,7 @@ const roll: Make = (kitchen) => {
 const CELL = 4;
 /** Every bit of it is gone over: sauce on, or peel off */
 const cover: Make = (kitchen, { of }) => {
-  const { play, quick, level, random } = kitchen, on = art.COVERED[of], brush = 10 + level * 2, enough = quick ? 0.86 : 0.94;
+  const { play, quick, level, random } = kitchen, on = art.COVERED[of], brush = 10 + HELPS[level] * 2, enough = quick ? 0.86 : 0.94;
   const cells: { x: number; y: number; on: boolean; mixed: number }[] = [];
   for (let y = -60; y < 60; y += CELL) for (let x = -90; x < 90; x += CELL) if (on.inside(x + CELL / 2, y + CELL / 2)) cells.push({ x: MID.x + x, y: MID.y + y, on: false, mixed: random() });
   let last: { x: number; y: number } | undefined, time = 0, count = 0, heard = 0, rubbed = 0, hand = { x: MID.x, y: MID.y };
@@ -568,7 +568,7 @@ const cover: Make = (kitchen, { of }) => {
 /** One at a time, where each is to go */
 const place: Make = (kitchen, { of, n = 6 }) => {
   const { play, quick, level, random } = kitchen, words = createWords(kitchen), many = quick ? Math.min(n, 4) : n, spots = art.spotsFor(of, many, random);
-  const lasts = (quick ? 1.7 : 2.2) + level * 0.2, put: ({ x: number; y: number } | undefined)[] = [], scores: number[] = [];
+  const lasts = (quick ? 1.7 : 2.2) + HELPS[level] * 0.2, put: ({ x: number; y: number } | undefined)[] = [], scores: number[] = [];
   let left = lasts, after = 0, fell = 1;
   const settle = (score: number, at?: { x: number; y: number }) => {
     const spot = spots[scores.length];
@@ -586,7 +586,7 @@ const place: Make = (kitchen, { of, n = 6 }) => {
     if (off > 40) return;
     play('plop');
     const pull = off < 9 ? 0.5 : 1;
-    settle(near(off, 6 + level * 1.5, 28), { x: spot.x + (x - MID.x - spot.x) * pull, y: spot.y + (y - MID.y - spot.y) * pull });
+    settle(near(off, 6 + HELPS[level] * 1.5, 28), { x: spot.x + (x - MID.x - spot.x) * pull, y: spot.y + (y - MID.y - spot.y) * pull });
   };
   return {
     step: dt => {
@@ -646,7 +646,7 @@ const stack: Make = (kitchen, { of }) => {
       falling.y += falling.speed * dt;
       const layer = layers[scores.length], floor = top() - layer.h;
       if (falling.y < floor) return;
-      const off = Math.abs(falling.x - MID.x), fell = off > 32, score = near(off, 3.5 + level * 1.5, 26);
+      const off = Math.abs(falling.x - MID.x), fell = off > 32, score = near(off, 3.5 + HELPS[level] * 1.5, 26);
       put.push({ x: falling.x, y: fell ? FLOOR - layer.h : floor, off: fell });
       scores.push(score);
       words.say(falling.x, floor - 10, score);
@@ -676,7 +676,7 @@ const stack: Make = (kitchen, { of }) => {
 
 /** The way the arrow says */
 const fold: Make = (kitchen, { of, n = 6 }) => {
-  const { play, quick, level, random } = kitchen, words = createWords(kitchen), many = quick ? Math.min(4, n) : n, lasts = (quick ? 1.8 : 2.3) + level * 0.25;
+  const { play, quick, level, random } = kitchen, words = createWords(kitchen), many = quick ? Math.min(4, n) : n, lasts = (quick ? 1.8 : 2.3) + HELPS[level] * 0.25;
   const ALL: Way[] = ['Left', 'Right', 'Up', 'Down'], ways: Way[] = [];
   // Never the same twice running, or it isn't clear that there is a new one
   while (ways.length < many) ways.push(ALL.filter(w => w !== ways.at(-1))[Math.floor(random() * (ways.length ? 3 : 4))]);

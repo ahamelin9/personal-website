@@ -197,6 +197,80 @@ const PICTURES: Record<DishId, Draws> = {
     for (const y of [7, 10, 13]) pen.rect(5, y, 18, 1, 'yellow');
     pen.rect(5, 18, 18, 2, 'silver');
   },
+  waffles: pen => {
+    plate(pen);
+    oval(pen, 14, 11, 12, 8, 'brown');
+    oval(pen, 14, 10, 11, 7, 'orange');
+    for (const x of [6, 10, 14, 18, 22]) pen.rect(x, 5, 1, 10, 'brown');
+    for (const y of [6, 9, 12]) pen.rect(5, y, 19, 1, 'brown');
+    pen.rect(12, 5, 5, 4, 'yellow');
+    pen.rect(12, 5, 5, 1, 'white');
+    for (const [x, y, ink] of [[8, 11, 'red'], [19, 12, 'blue'], [20, 7, 'red'], [14, 13, 'blue']] as const) disc(pen, x, y, 1.8, ink);
+  },
+  omelette: pen => {
+    plate(pen);
+    for (let i = 0; i < 11; i++) {
+      const w = Math.round(12 * Math.sqrt(1 - ((10 - i) / 11) ** 2));
+      pen.rect(14 - w, 4 + i, w * 2, 1, 'orange');
+      if (i && w > 2) pen.rect(15 - w, 4 + i, w * 2 - 2, 1, 'yellow');
+    }
+    for (const [x, ink] of [[4, 'pink'], [8, 'green'], [12, 'red'], [16, 'pink'], [20, 'green']] as const) pen.rect(x, 14, 4, 2, ink);
+    pen.rect(3, 16, 22, 2, 'orange');
+    pen.rect(8, 9, 4, 1, 'orange');
+    pen.rect(15, 7, 5, 1, 'orange');
+    pen.sprite(['.g.', 'ggg', '.g.'], 13, 5, { g: 'green' });
+  },
+  burrito: pen => {
+    plate(pen);
+    pen.rect(5, 6, 21, 11, 'brown');
+    pen.rect(5, 7, 20, 9, 'white');
+    pen.rect(5, 13, 20, 3, 'mist');
+    for (const [x, y] of [[13, 8], [18, 10], [21, 8], [16, 13]]) pen.rect(x, y, 3, 1, 'orange');
+    // Cut through, to see inside
+    oval(pen, 6, 11.5, 5, 6, 'brown');
+    oval(pen, 6, 11.5, 4, 5, 'white');
+    oval(pen, 6, 11.5, 3, 4, 'yellow');
+    pen.rect(4, 9, 2, 2, 'red');
+    pen.rect(6, 12, 2, 2, 'green');
+    pen.rect(4, 13, 2, 1, 'brown');
+  },
+  mac: pen => {
+    oval(pen, 14, 9, 13, 5, 'blue');
+    oval(pen, 14, 9, 12, 4, 'orange');
+    for (const [x, y] of [[5, 7], [10, 5], [16, 5], [21, 7], [7, 9], [13, 8], [18, 9], [11, 11], [16, 11]]) { pen.rect(x, y, 4, 2, 'yellow'); pen.rect(x + 3, y + 1, 1, 2, 'yellow'); pen.rect(x, y, 1, 1, 'white'); }
+    for (let i = 0; i < 9; i++) {
+      const w = Math.round(13 * Math.sqrt(1 - (i / 10) ** 2));
+      pen.rect(14 - w, 11 + i, w * 2, 1, i === 2 ? 'white' : 'blue');
+    }
+    pen.rect(9, 20, 10, 1, 'blue');
+  },
+  ribs: pen => {
+    plate(pen);
+    for (let i = 0; i < 6; i++) {
+      const x = 2 + i * 4;
+      pen.rect(x, 1 + (i % 2), 3, 5, 'white');
+      pen.rect(x, 1 + (i % 2), 3, 1, 'mist');
+      pen.rect(x - 1, 5, 5, 12, 'black');
+      pen.rect(x, 5, 3, 11, 'red');
+      pen.rect(x, 6, 1, 7, 'orange');
+      pen.rect(x, 14, 3, 2, 'brown');
+    }
+  },
+  smores: pen => {
+    plate(pen);
+    pen.rect(4, 14, 20, 4, 'brown');
+    pen.rect(5, 14, 18, 3, 'orange');
+    pen.rect(5, 11, 18, 3, 'brown');
+    pen.rect(7, 14, 3, 2, 'brown');
+    pen.rect(3, 7, 22, 4, 'white');
+    pen.rect(4, 6, 20, 6, 'white');
+    pen.rect(18, 11, 4, 4, 'white');
+    pen.rect(6, 10, 4, 1, 'orange');
+    pen.rect(14, 10, 3, 1, 'mist');
+    pen.rect(4, 2, 20, 5, 'brown');
+    pen.rect(5, 2, 18, 4, 'orange');
+    for (const x of [8, 13, 18]) pen.rect(x, 4, 1, 1, 'brown');
+  },
   birthday: pen => {
     plate(pen);
     for (const [x, ink] of [[9, 'sky'], [14, 'yellow'], [19, 'lime']] as const) {

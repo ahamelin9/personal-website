@@ -1,4 +1,4 @@
-// Cooking Alex's kitchens: six of them, each with walls and a counter in any
+// Cooking Alex's kitchens: ten of them, some of them outdoors, each with walls (or a tent) and a counter in any
 // colour, and the tools on the counter as good as they have become. The first
 // has seen better days (Alex: it is all to look cleaner and nicer as it is
 // upgraded). Pure but for the pen.
@@ -117,6 +117,124 @@ const STYLES: Record<StyleId, (pen: Pen, wall: Ink, time: number) => void> = {
       disc(pen, x + 4, y + 1, 2, (['red', 'yellow', 'lime', 'sky', 'pink'] as const)[(i + Math.floor(time * 2)) % 5]);
     }
   },
+  truck: (pen, wall, time) => {
+    pen.rect(0, 0, 240, 100, wall);
+    // Out of the hatch, the street
+    pane(pen, 50, 18, 140, 48, 'sky', 'silver');
+    oval(pen, 78, 27, 10, 3, 'white');
+    oval(pen, 160, 24, 12, 3, 'white');
+    [[52, 34, 22], [76, 28, 18], [96, 38, 24], [122, 30, 20], [144, 36, 20], [166, 27, 23]].forEach(([x, top, w], b) => {
+      pen.rect(x, top, w, 58 - top, (['orange', 'teal', 'pink', 'mist', 'red', 'blue'] as const)[b]);
+      for (let i = 0; i < 6; i++) pen.rect(x + 4 + (i % 2) * 8, top + 4 + (i >> 1) * 8, 4, 4, 'white');
+    });
+    pen.rect(50, 56, 140, 10, 'slate');
+    for (let i = 0; i < 6; i++) pen.rect(54 + i * 24, 61, 12, 1, 'white');
+    pen.within(50, 18, 140, 48, street => {
+      const x = Math.round((time * 26) % 220) - 40;
+      street.rect(x, 34, 28, 8, 'red');
+      street.rect(x + 6, 29, 15, 6, 'red');
+      street.rect(x + 8, 30, 5, 4, 'white');
+      street.rect(x + 15, 30, 4, 4, 'white');
+      for (const d of [6, 21]) disc(street, x + d, 42, 3, 'black');
+    });
+    for (let i = 0; i < 10; i++) { pen.rect(46 + i * 15, 9, 15, 12, i % 2 ? 'white' : 'red'); pen.rect(48 + i * 15, 21, 11, 2, i % 2 ? 'white' : 'red'); }
+    pen.rect(44, 68, 152, 4, 'silver');
+    pen.rect(44, 71, 152, 1, 'black');
+    // The specials, and a fridge covered in magnets
+    pen.rect(6, 16, 34, 46, 'brown');
+    pen.rect(8, 18, 30, 42, 'black');
+    pen.middle('Menu', 23, 21, 'yellow');
+    for (let i = 0; i < 5; i++) { pen.rect(11, 33 + i * 5, 14 - (i % 3) * 2, 1, 'white'); pen.rect(31, 33 + i * 5, 4, 1, 'lime'); }
+    pen.rect(200, 12, 34, 88, 'black');
+    pen.rect(201, 13, 32, 87, 'white');
+    pen.rect(201, 40, 32, 1, 'slate');
+    for (const y of [28, 46]) pen.rect(204, y, 2, 9, 'slate');
+    for (const [x, y, ink] of [[212, 18, 'red'], [222, 22, 'sky'], [214, 30, 'yellow'], [225, 48, 'pink'], [213, 54, 'lime'], [220, 64, 'orange']] as const) pen.rect(x, y, 5, 4, ink);
+    for (let x = 4; x < 196; x += 16) pen.rect(x, 78, 2, 2, 'silver');
+  },
+  camp: (pen, wall, time) => {
+    pen.rect(0, 0, 240, 62, 'sky');
+    disc(pen, 206, 16, 9, 'yellow');
+    for (const [x, y, w] of [[46, 14, 14], [56, 11, 9], [140, 20, 12]]) oval(pen, x, y, w, 4, 'white');
+    for (const [x, r] of [[30, 60], [120, 74], [214, 62]]) oval(pen, x, 78, r, 34, 'teal');
+    pen.rect(0, 62, 240, 38, 'lime');
+    for (let i = 0; i < 30; i++) pen.rect((i * 47) % 236, 68 + ((i * 13) % 30), 3, 1, 'green');
+    // Pines
+    for (const [x, foot, by] of [[12, 70, 1.2], [34, 66, 0.9], [214, 70, 1.3], [190, 65, 0.9], [232, 64, 0.9], [158, 63, 0.7]]) {
+      pen.rect(x - 2, foot - 6, 4, 7, 'brown');
+      for (let i = 0; i < 36 * by; i++) { const w = Math.round((((i % (12 * by)) + 3) * 0.8 + i * 0.16) * by); pen.rect(x - w, Math.round(foot - 42 * by + i), w * 2, 1, 'green'); }
+    }
+    // The tent, in whatever colour the walls would be
+    for (let i = 0; i < 44; i++) { const w = Math.round(i * 0.95); pen.rect(88 - w - 1, 34 + i, w * 2 + 2, 1, 'black'); pen.rect(88 - w, 34 + i, w * 2, 1, i % 12 === 11 ? 'silver' : wall); }
+    for (let i = 0; i < 28; i++) pen.rect(88 - Math.round(i * 0.42), 50 + i, Math.round(i * 0.84) + 1, 1, 'black');
+    pen.rect(87, 30, 2, 5, 'brown');
+    // A fire, with a log to sit on
+    pen.rect(126, 78, 26, 5, 'brown');
+    pen.rect(130, 75, 18, 4, 'brown');
+    for (let i = 0; i < 6; i++) { const h = 8 + ((i * 5 + Math.floor(time * 11)) % 8); pen.rect(129 + i * 3, 77 - h, 4, h, 'orange'); pen.rect(130 + i * 3, 77 - (h >> 1), 2, h >> 1, 'yellow'); }
+    for (let i = 0; i < 3; i++) { const up = (time * 9 + i * 14) % 42; disc(pen, 139 + Math.sin(up * 0.2 + i) * 4, 62 - up, 2 + up * 0.06, 'white'); }
+    pen.rect(162, 74, 30, 7, 'brown');
+    oval(pen, 192, 77.5, 3, 3.5, 'orange');
+    pen.sprite(['b...b', '.b.b.', '..b..'], 112 + Math.round(Math.sin(time * 0.6) * 12), 12, { b: 'slate' });
+    pen.sprite(['b...b', '.b.b.', '..b..'], 128 + Math.round(Math.sin(time * 0.6) * 12), 17, { b: 'slate' });
+  },
+  mountain: (pen, wall, time) => {
+    pen.rect(0, 0, 240, 100, 'sky');
+    disc(pen, 38, 18, 8, 'yellow');
+    // Range behind range, with snow on top
+    for (const [x, top, by, ink] of [[60, 30, 1.1, 'teal'], [180, 24, 1.1, 'teal'], [120, 36, 1.3, 'blue'], [20, 44, 1.2, 'slate'], [212, 40, 1.1, 'slate']] as const) for (let i = 0; i < 92 - top; i++) {
+      const w = Math.round(i * by), snow = 13 + ((i * 7) % 5);
+      pen.rect(x - w, top + i, w * 2, 1, ink);
+      if (i < snow) pen.rect(x - w, top + i, w * 2, 1, 'white');
+      else if (i < snow + 5) { pen.rect(x - w, top + i, Math.round(w * 0.6), 1, 'white'); pen.rect(x + 2, top + i, Math.round(w * 0.4), 1, 'white'); }
+    }
+    // Above the clouds
+    for (let i = 0; i < 12; i++) { const x = ((i * 41 + time * (2 + (i % 3))) % 290) - 25; oval(pen, x, 78 + (i % 3) * 5, 24, 7, i % 3 ? 'white' : 'mist'); }
+    pen.rect(0, 90, 240, 10, 'white');
+    for (let i = 0; i < 14; i++) oval(pen, i * 19, 91, 12, 4 + (i % 3), 'white');
+    for (const [x, w] of [[24, 12], [104, 8], [226, 10]]) { oval(pen, x, 91, w, 5, 'slate'); oval(pen, x - 1, 88, w - 3, 2, 'white'); }
+    // A hut, and a flag that somebody carried all the way up
+    pen.rect(56, 66, 34, 26, 'black');
+    pen.rect(57, 67, 32, 25, wall);
+    for (const y of [73, 79, 85]) pen.rect(57, y, 32, 1, 'silver');
+    for (let i = 0; i < 13; i++) pen.rect(72 - i * 2 + 1, 54 + i, i * 4 + 1, 1, i < 9 ? 'white' : 'red');
+    pen.rect(68, 78, 9, 14, 'brown');
+    pen.rect(60, 73, 6, 6, 'yellow');
+    pen.rect(80, 73, 6, 6, 'yellow');
+    pen.rect(160, 52, 2, 42, 'brown');
+    for (let i = 0; i < 22; i++) pen.rect(162 + i, 53 + Math.round(Math.sin(time * 5 - i * 0.4) * (i / 9)), 1, 12, i % 11 < 6 ? wall === 'white' ? 'red' : wall : 'orange');
+    // Somebody lives here already
+    pen.sprite(['s.....s...', '.s...s....', '..www.....', '.wkwww....', 'wwwwwwwwww', '.ww.wwwwww', '..w.wwwwww', '....w.ww.w', '....k.k..k'], 190, 82, { w: 'mist', s: 'brown', k: 'black' });
+  },
+  space: (pen, wall, time) => {
+    pen.rect(0, 0, 240, 100, 'black');
+    for (let i = 0; i < 46; i++) if (Math.floor(time * 2 + i * 1.7) % 8) pen.rect((i * 53) % 238, (i * 29) % 72, i % 9 ? 1 : 2, i % 9 ? 1 : 2, i % 4 ? 'white' : 'yellow');
+    // Home, a long way down
+    disc(pen, 158, 58, 31, 'sky');
+    disc(pen, 158, 58, 29, 'blue');
+    for (const [x, y, rx, ry] of [[146, 44, 12, 7], [142, 52, 7, 6], [166, 60, 11, 8], [172, 68, 7, 7], [178, 46, 6, 4]]) oval(pen, x, y, rx, ry, 'green');
+    for (const [x, y, rx] of [[150, 38, 10], [170, 54, 9], [144, 64, 9]]) oval(pen, x + Math.sin(time * 0.3) * 3, y, rx, 2, 'white');
+    // The moon, a ringed planet, and something going by
+    disc(pen, 60, 24, 7, 'mist');
+    for (const [x, y] of [[57, 22], [63, 26], [60, 28]]) pen.rect(x, y, 2, 2, 'silver');
+    disc(pen, 96, 50, 6, 'orange');
+    pen.rect(86, 50, 20, 1, 'yellow');
+    pen.rect(88, 51, 16, 1, 'brown');
+    const by = Math.round((time * 14) % 300) - 30;
+    pen.sprite(['.....rr.....', '..wwwwwww...', 'owwwwswwwwr.', 'owwwwswwwwrr', '..wwwwwww...', '.....rr.....'], by, 12, { r: 'red', w: 'white', s: 'sky', o: 'orange' });
+    // The hull round the window
+    for (const [x, y, w, h] of [[0, 0, 30, 100], [210, 0, 30, 100], [30, 0, 180, 7], [30, 72, 180, 28]]) pen.rect(x, y, w, h, wall);
+    for (const [x, y] of [[30, 7], [198, 7], [30, 60], [198, 60]]) for (let i = 0; i < 12; i++) { const w = 12 - i; pen.rect(x + (x > 100 ? 12 - w : 0), y > 30 ? y + 11 - i : y + i, w, 1, wall); }
+    pen.rect(30, 71, 180, 2, 'silver');
+    pen.rect(42, 6, 156, 1, 'silver');
+    for (let i = 0; i < 9; i++) pen.rect(40 + i * 11, 78, 6, 4, (Math.floor(time * 2) + i * 3) % 5 ? (['lime', 'red', 'sky', 'yellow', 'orange'] as const)[i % 5] : 'slate');
+    pen.rect(150, 77, 50, 16, 'black');
+    for (let i = 0; i < 46; i++) pen.rect(152 + i, 85 + Math.round(Math.sin(i * 0.4 - time * 4) * 5), 1, 1, 'lime');
+    for (const x of [6, 216]) { pen.rect(x, 20, 18, 34, 'slate'); pen.rect(x + 1, 21, 16, 32, 'silver'); for (let i = 0; i < 4; i++) pen.rect(x + 4, 25 + i * 7, 10, 3, 'slate'); }
+    // Lunch, floating off
+    oval(pen, 126 + Math.sin(time * 0.7) * 6, 24 + Math.cos(time * 0.9) * 4, 5, 4, 'red');
+    pen.rect(Math.round(125 + Math.sin(time * 0.7) * 6), Math.round(19 + Math.cos(time * 0.9) * 4), 3, 2, 'green');
+  },
   palace: (pen, wall, time) => {
     pen.rect(0, 0, 240, 100, wall);
     for (let i = 0; i < 40; i++) pen.sprite(['.y.', 'yyy', '.y.'], (i % 10) * 25 + (Math.floor(i / 10) % 2) * 12, 14 + Math.floor(i / 10) * 22, { y: 'yellow' });
@@ -182,7 +300,7 @@ export const drawTool = (pen: Pen, id: ToolId, level: number, x: number, y: numb
     pen.rect(x + 18, y + 9, 12, 4, 'black');
     pen.rect(x + 19, y + 10, 11, 2, grip);
     oval(pen, x + 11, y + 12, 11, 8, 'black');
-    oval(pen, x + 11, y + 11, 10, 7, level === 2 ? trim : face);
+    oval(pen, x + 11, y + 11, 10, 7, level > 1 ? trim : face);
     oval(pen, x + 11, y + 11, 8, 5.5, 'black');
     if (level) line(pen, x + 6, y + 11, x + 11, y + 8, light);
     worn([4, 8], [15, 14]);
@@ -192,14 +310,14 @@ export const drawTool = (pen: Pen, id: ToolId, level: number, x: number, y: numb
     pen.rect(x + 5, y + 8, 20, 12, face);
     pen.rect(x + 7, y + 9, 2, 10, light);
     pen.rect(x + 4, y + 5, 22, 3, 'black');
-    pen.rect(x + 5, y + 5, 20, 2, level === 2 ? trim : light);
+    pen.rect(x + 5, y + 5, 20, 2, level > 1 ? trim : light);
     pen.rect(x + 13, y + 2, 4, 3, grip);
     worn([12, 14], [20, 11]);
   } else if (id === 'oven') {
     pen.rect(x + 3, y, 24, 23, 'black');
     pen.rect(x + 4, y + 1, 22, 21, level ? 'white' : 'silver');
     pen.rect(x + 4, y + 1, 22, 5, face);
-    for (const d of [7, 13, 19]) pen.rect(x + d, y + 2, 3, 3, level === 2 ? trim : 'black');
+    for (const d of [7, 13, 19]) pen.rect(x + d, y + 2, 3, 3, level > 1 ? trim : 'black');
     pen.rect(x + 7, y + 8, 16, 1, grip);
     pen.rect(x + 7, y + 11, 16, 9, 'black');
     pen.rect(x + 9, y + 14, 12, 4, 'orange');
@@ -210,20 +328,29 @@ export const drawTool = (pen: Pen, id: ToolId, level: number, x: number, y: numb
     for (let i = 0; i < 12; i++) {
       const w = Math.round(13 * Math.sqrt(1 - (i / 13) ** 2));
       pen.rect(x + 14 - w - 1, y + 10 + i, w * 2 + 2, 1, 'black');
-      pen.rect(x + 14 - w, y + 10 + i, w * 2, 1, i < 2 ? (level === 2 ? trim : light) : face);
+      pen.rect(x + 14 - w, y + 10 + i, w * 2, 1, i < 2 ? (level > 1 ? trim : light) : face);
     }
     worn([8, 15], [18, 17]);
   } else {
     pen.rect(x + 1, y + 6, 13, 11, 'black');
     pen.rect(x + 2, y + 7, 11, 9, face);
     for (const d of [3, 6, 9]) pen.rect(x + 3, y + 5 + d, 8, 1, level ? 'slate' : 'black');
-    pen.rect(x + 13, y + 10, 6, 3, level === 2 ? trim : 'slate');
+    pen.rect(x + 13, y + 10, 6, 3, level > 1 ? trim : 'slate');
     pen.rect(x + 18, y + 9, 12, 5, 'black');
     pen.rect(x + 18, y + 10, 11, 3, grip);
     worn([4, 14]);
   }
-  // The finest of them gleams
-  if (level === 2) pen.sprite(['..w..', '..w..', 'wwwww', '..w..', '..w..'], x + 22, y + 1, { w: 'white' });
+  // The best there is, each with something of its own
+  if (level > 2) {
+    if (id === 'knife') for (const [dx, dy] of [[3, 3], [9, 0], [15, 3]]) pen.rect(x + dx, y + dy, 2, 2, 'pink');
+    else if (id === 'pan') [2, 7, 12, 17].forEach((dx, i) => { pen.rect(x + dx, y + 18 - (i % 2) * 2, 4, 6, 'red'); pen.rect(x + dx + 1, y + 20, 2, 3, 'yellow'); });
+    else if (id === 'pot') for (const [dx, dy, r] of [[8, 3, 2.5], [22, 2, 3], [15, 0, 2]]) disc(pen, x + dx, y + dy, r, 'lime');
+    else if (id === 'oven') { for (const dx of [0, 25]) { pen.rect(x + dx, y + 13, 5, 9, 'red'); pen.rect(x + dx + 1, y + 21, 3, 3, 'orange'); } }
+    else if (id === 'bowl') { disc(pen, x + 8, y + 15, 2.5, 'yellow'); disc(pen, x + 9.5, y + 14, 2, face); pen.rect(x + 17, y + 15, 2, 2, 'white'); }
+    else pen.sprite(['....y....', '...yyy...', 'yyyyyyyyy', '.yyyyyyy.', '..yyyyy..', '.yyy.yyy.', '.y.....y.'], x + 2, y + 7, { y: 'yellow' });
+  }
+  // The finer ones gleam
+  if (level > 1) pen.sprite(['..w..', '..w..', 'wwwww', '..w..', '..w..'], x + 22, y + 1, { w: 'white' });
 };
 /** The cook: Alex, in a tall hat, 20 by 27 */
 export const drawCook = (pen: Pen, x: number, y: number) => pen.sprite([

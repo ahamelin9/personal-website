@@ -1,11 +1,11 @@
 ---
 name: computer-cooking
-description: "Cooking Alex, Computer's cooking game: its dishes and steps, marks and trophies, Dinner Rush, money and the shop (tools, kitchens, paint), adding a dish or a step, and changing prices or how hard it is."
+description: "Cooking Alex, Computer's cooking game: its dishes and steps, marks and trophies, Dinner Rush, money and the shop (recipes, tools, kitchens, paint, extras), adding a dish or a step, and changing prices or how hard it is."
 ---
 
 # Cooking Alex
 
-Computer's sixteenth game (Alex, 2026-12-31): twenty of Alex's favourite
+Computer's sixteenth game (Alex, 2026-12-31): twenty-six of Alex's favourite
 meals, each made by hand in a few steps, and a restaurant that pays for the rest.
 How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.md).
 
@@ -17,7 +17,7 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 - **The cookbook** is where a dish is picked: two pages each, with its picture, stars, trophy and who
   likes it best (♥) on the left, and what there is to do and a fun fact on the right. Tabs turn to a
   chapter, one for each meal (Breakfast, Lunch, Dinner, Dessert), and a swipe, the arrows on the pages' outer edges or the arrow keys to the next page. It opens at the first tab, All,
-  the contents: every dish at once, each with its stars or trophy beside it, or what it costs to learn. A tap there turns to its page, and Back there from it.
+  the contents: every dish at once, by the meal, each with its stars or trophy beside it, or what it costs to learn. It scrolls. A tap there turns to its page, and Back there from it.
 - **Dinner Rush**: 3 minutes, or 7 as a long shift. Up to three customers wait at the
   counter, each with a dish they want and less and less patience. Steps are shorter than in Cook.
   Better and sooner pays more, perfect doubles the tip, and a dish somebody likes most (♥)
@@ -27,11 +27,12 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
   for it. It is on the title screen's chalkboard (a tap opens its page), and tagged x2 on an order. `dailyOf` in `menu.ts`
   draws it from the date, out of what they can make, never the same two days running, so there is nothing to look after. Serving it once gives the game its star in Games (`daily.ts`).
 - **The customers are the other games' characters** (`cast.ts`), and say hello in
-  their own voices. Each likes one dish best, all different.
-- **The shop**: two upgrades for each of six tools, six kitchens, and paint for
-  the walls and the counter. A better tool gives more room for error, and looks
-  better: dented and stained, then steel, then trimmed with gold.
-- **The wedding cake is the last dish**: never sold, won with the other nineteen trophies.
+  their own voices. Every dish is somebody's favourite; there are more dishes than characters, so some have two.
+- **The shop**: recipes (sold in the book too), three upgrades for each of six tools, ten kitchens (some
+  outdoors), paint for the walls and the counter, and six extras, which stand between the customers in the
+  rush and each make it pay a little more (`WORTH` in `rush.ts`). A better tool gives more room for error (`HELPS`), and looks
+  better: dented and stained, then steel, then trimmed with gold, then crystal, with a name of its own (Dragon Pan).
+- **The wedding cake is the last dish**: never sold, won with the other twenty-five trophies.
 
 ## 2. Files, in `desktop/cooking/`
 
@@ -44,6 +45,8 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 | `book.ts` | The cookbook: `CHAPTERS`, the fun `FACTS`, its pages and its contents |
 | `setting.ts` | Where each step is done (`settingOf`): on the counter from above, on the hob, or in front of the wall close up, in their own kitchen and paint. And steam, spitting fat and what flies up (`createBursts`) |
 | `shop.ts` | What the shop shows, and what can be done with what is marked |
+| `scroll.ts` | A list longer than its page (the contents, the recipes, the kitchens): by a finger, the wheel (`Program.scroll`), its bar, or the keys, which keep the marked one in sight |
+| `extras.ts` | How the extras look, and where they stand in the rush |
 | `cooking.ts` | The game: its screens, buttons, keys, and what is drawn |
 
 - **`want()`** on a step is what a perfect cook would do at that moment. The tests
@@ -54,23 +57,26 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
   who likes it in `LIKES` (a test counts them). Its steps are the ones above with a new `of`, which
   `art.ts` has to know how to draw.
 - **Never change an `id` or raise a price**: money is all that was ever earned less what
-  was bought, as Frogger's coins, so that two tabs can be put together.
+  was bought, as Frogger's coins, so that two tabs can be put together. (Prices went up once, on 2026-12-31, before Alex, the only player, had bought anything.)
+- **A new kitchen** is a row in `STYLES`, a drawing in `kitchen.ts` and the grain of its counter in `setting.ts`. It is also seen close up, behind every step, so look at both.
 
 ## 3. How hard it is, and what things cost
 
-`node .claude/skills/know-how/computer-bots.mjs cooking`, or `cooking:new` and
-`cooking:practised` for every dish. On 2026-12-31:
+`node .claude/skills/know-how/computer-bots.mjs cooking`, `cooking:new` and
+`cooking:practised` for every dish, and `cooking:spend` for how long it takes to buy everything. On 2026-12-31:
 
 | | Perfect | A short shift | A long one |
 |---|---|---|---|
-| A new cook, nothing bought | 32 in 100 | $122 | $267 |
-| A new cook, everything bought | 62 in 100 | $229 | $520 |
-| A practised cook, nothing bought | 74 in 100 | $140 | $281 |
+| A new cook, nothing bought | 35 in 100 | $121 | $264 |
+| A new cook, everything bought | 68 in 100 | $531 | $1,091 |
+| A practised cook, nothing bought | 72 in 100 | $128 | $290 |
+| A practised cook, everything bought | 92 in 100 | $596 | $1,335 |
 
 - They know what to do and only do it a little wrong, so somebody's
-  first evening is harder than this. Everything in the shop is about $4,200.
-- Spending as they go, a cook owns all of it after 14 to 18 short shifts, and every recipe after 7 or 8 if those come first. Alex
-  took $152 on a first shift and felt it would go quickly. More to buy is the answer, never a higher price.
+  first evening is harder than this. Everything in the shop is about $14,500, and $6,250 of that is kitchens.
+- Spending as they go, a cook owns all of it after 33 to 38 short shifts, and every recipe after 10 if those come first, or about 20 if
+  the cheapest thing does. It was 14 to 18: Alex took $152 on a first shift and felt it would go quickly. If it does again, add more to buy, never a higher price.
+- The third upgrade costs far more than the second ($450, $180) and is a bigger step up than either of the others, so that it is worth saving for.
 - The dish of the day adds about a quarter to a shift with nothing bought, and under a tenth with everything. It pays double
   because at 1.5 it added nothing in the end: a cheap dish took the place of a dear one.
 - At first a new cook was perfect 83 times in 100, and it was nothing special.
@@ -97,3 +103,4 @@ All Alex's, 2026-12-31.
    by the button at first, where nobody looked. Its chapters are the meals: "Quick" and "Dinner" looked alike to Alex, and a
    new food always has a meal, so there is never another tab to add.
 7. **A tap only marks a thing in the shop**; buying is a press of its own, as in Frogger's Market.
+8. **Recipes are in the shop as well as the book**: nobody would guess that they are bought in the book. No curry, and no treehouse kitchen.

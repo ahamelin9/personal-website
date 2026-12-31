@@ -1,6 +1,6 @@
 // How Cooking Alex's steps look: the food at each moment, and the tools, which
 // get cleaner and finer as they are upgraded (Alex): as they were found, then
-// steel, then trimmed with gold. steps.ts says what is happening. Pure but for the pen.
+// steel, then trimmed with gold, then crystal. steps.ts says what is happening. Pure but for the pen.
 import { glyph } from '../font';
 import type { Ink, Pen } from '../pen';
 import { disc, line } from '../shapes';
@@ -9,7 +9,8 @@ import { disc, line } from '../shapes';
 export const METAL: readonly { face: Ink; light: Ink; trim: Ink; grip: Ink }[] = [
   { face: 'slate', light: 'silver', trim: 'brown', grip: 'brown' },
   { face: 'silver', light: 'white', trim: 'black', grip: 'black' },
-  { face: 'mist', light: 'white', trim: 'yellow', grip: 'red' }
+  { face: 'mist', light: 'white', trim: 'yellow', grip: 'red' },
+  { face: 'sky', light: 'white', trim: 'pink', grip: 'purple' }
 ];
 
 export const oval = (pen: Pen, x: number, y: number, rx: number, ry: number, ink: Ink) => {
@@ -83,7 +84,7 @@ export const board = (pen: Pen) => {
   pen.frame(24, 58, 192, 88, 'black');
   for (const y of [70, 88, 117, 134]) pen.rect(30, y, 180, 1, 'brown');
 };
-interface Cut { half: (u: number) => number; skin: Ink; flesh: Ink; light?: Ink; edge?: Ink; more?: (pen: Pen) => void; columns?: (u: number) => Ink }
+interface Cut { half: (u: number) => number; skin: Ink; flesh: Ink; light?: Ink; edge?: Ink; more?: (pen: Pen) => void; /** By how many cuts there are to be */ columns?: (u: number, cuts: number) => Ink }
 const round = (most: number, sharp = 2) => (u: number) => most * (1 - Math.abs(u * 2 - 1) ** sharp) ** (1 / sharp);
 const CUTS: Record<string, Cut> = {
   tomato: { half: round(35, 2.6), skin: 'red', flesh: 'pink', light: 'white', more: pen => pen.sprite(['g..g..g', '.ggggg.', 'ggggggg', '.g.g.g.'], 37, 99, { g: 'green' }) },
@@ -95,7 +96,10 @@ const CUTS: Record<string, Cut> = {
   scallion: { half: u => (u < 0.1 ? 11 : 8), skin: 'green', flesh: 'lime', light: 'lime', columns: u => (u < 0.22 ? 'white' : u < 0.4 ? 'lime' : 'green') },
   sushi: { half: () => 22, skin: 'black', flesh: 'white', light: 'slate' },
   steak: { half: u => 24 + 6 * Math.sin(u * 5), skin: 'brown', flesh: 'pink', light: 'orange' },
-  apple: { half: round(35, 2.4), skin: 'white', flesh: 'yellow', light: 'yellow' }
+  apple: { half: round(35, 2.4), skin: 'white', flesh: 'yellow', light: 'yellow' },
+  chocolate: { half: () => 29, skin: 'brown', flesh: 'black', light: 'orange' },
+  // A bone in the middle of each
+  ribs: { half: u => 27 + 3 * Math.sin(u * 4), skin: 'red', flesh: 'pink', light: 'orange', columns: (u, cuts) => { const at = (u * (cuts + 1)) % 1; return at > 0.4 && at < 0.6 ? 'white' : at > 0.32 && at < 0.68 ? 'brown' : 'red'; } }
 };
 const FOOD_Y = 102;
 export const fleshOf = (of: string) => CUTS[of].flesh;
@@ -109,7 +113,7 @@ export const chopped = (pen: Pen, of: string, marks: readonly number[], got: rea
     if (!h || (near !== undefined && x < near + 2)) continue;
     pen.rect(x, FOOD_Y - h - 1, 1, h * 2 + 2, edge);
     if (x === from || x === to - 1) continue;
-    pen.rect(x, FOOD_Y - h, 1, h * 2, near !== undefined ? flesh : columns?.((x - from) / (to - from)) ?? skin);
+    pen.rect(x, FOOD_Y - h, 1, h * 2, near !== undefined ? flesh : columns?.((x - from) / (to - from), marks.length) ?? skin);
     if (light && near === undefined && h > 9) pen.rect(x, FOOD_Y - Math.round(h * 0.6), 1, 2, light);
   }
   marks.slice(got.length).forEach((x, i) => {
@@ -132,7 +136,7 @@ export const knife = (pen: Pen, x: number, y: number, level: number) => {
   pen.rect(X - 2, top + 48, 10, 3, trim === 'brown' ? 'slate' : trim);
   pen.rect(X - 1, top + 51, 8, 24, 'black');
   pen.rect(X, top + 51, 6, 23, grip);
-  for (const dy of [56, 66]) pen.rect(X + 2, top + dy, 2, 2, level === 2 ? 'yellow' : 'silver');
+  for (const dy of [56, 66]) pen.rect(X + 2, top + dy, 2, 2, level > 1 ? 'yellow' : 'silver');
 };
 
 // ---- Bowls, eggs and stirring
@@ -140,7 +144,7 @@ export const bowl = (pen: Pen, x: number, y: number, r: number, level: number, i
   const { face, light, trim } = METAL[level];
   edged(pen, x, y, r + 7, r * 0.82 + 7, face);
   oval(pen, x, y, r + 5, r * 0.82 + 5, light);
-  oval(pen, x, y, r + 3, r * 0.82 + 3, level === 2 ? trim : face);
+  oval(pen, x, y, r + 3, r * 0.82 + 3, level > 1 ? trim : face);
   edged(pen, x, y, r + 1, r * 0.82 + 1, inside, 'slate');
   // A chip out of the rim, and a crack
   if (!level) {
@@ -175,7 +179,9 @@ const MIXED: Record<string, { in: 'bowl' | 'pan'; from: Ink; to: Ink; bits: read
   dough: { in: 'bowl', from: 'mist', to: 'orange', bits: ['orange', 'brown', 'white'] },
   sauce: { in: 'pan', from: 'orange', to: 'red', bits: ['red', 'green', 'orange'] },
   mince: { in: 'pan', from: 'pink', to: 'brown', bits: ['brown', 'pink', 'white'] },
-  herbs: { in: 'pan', from: 'orange', to: 'yellow', bits: ['green', 'yellow', 'white'] }
+  herbs: { in: 'pan', from: 'orange', to: 'yellow', bits: ['green', 'yellow', 'white'] },
+  eggs: { in: 'pan', from: 'orange', to: 'yellow', bits: ['white', 'yellow', 'orange'] },
+  melt: { in: 'pan', from: 'white', to: 'orange', bits: ['yellow', 'orange', 'white'] }
 };
 export const stirred = (pen: Pen, of: string, x: number, y: number, angle: number, part: number, level: number, things: number) => {
   if (of === 'meatball') {
@@ -220,14 +226,14 @@ export const pan = (pen: Pen, x: number, y: number, level: number) => {
   // Its handle, off to the right
   pen.rect(x + 76, y - 7, 44, 14, 'black');
   pen.rect(x + 78, y - 5, 42, 10, grip);
-  if (level) pen.rect(x + 80, y - 4, 38, 2, level === 2 ? 'orange' : 'slate');
+  if (level) pen.rect(x + 80, y - 4, 38, 2, level > 1 ? 'orange' : 'slate');
   edged(pen, x, y, 84, 56, face);
-  oval(pen, x, y, 81, 53, level === 2 ? trim : light);
+  oval(pen, x, y, 81, 53, level > 1 ? trim : light);
   oval(pen, x, y, 79, 51, 'slate');
   oval(pen, x, y, 76, 48, 'black');
   // Scratched, then clean, then shining
   if (!level) for (const [dx, dy] of [[-40, -20], [30, 22], [-10, 32], [44, -16], [-52, 14]]) line(pen, x + dx, y + dy, x + dx + 12, y + dy + 5, 'slate');
-  else for (let i = 0; i < 12 * level; i++) pen.rect(x - 58 + i * 2, y - 24 - Math.round(i * 0.7), 2, 2, 'slate');
+  else for (let i = 0; i < 12 * Math.min(2, level); i++) pen.rect(x - 58 + i * 2, y - 24 - Math.round(i * 0.7), 2, 2, 'slate');
 };
 /** Where each is, by how many there are */
 export const PANNED: Record<number, [number, number][]> = { 1: [[120, 90]], 2: [[84, 90], [152, 90]], 3: [[78, 80], [162, 80], [120, 110]] };
@@ -243,6 +249,14 @@ export const panned = (pen: Pen, of: string, x: number, y: number, done: number,
     oval(pen, X + 8, y - 1, 20, 11 * thin, done < 0.3 ? 'pink' : 'brown');
     if (done >= 0.3) for (const d of [-22, -10, 2, 14]) line(pen, X + d, y + 9 * thin, X + d + 9, y - 9 * thin, 'black');
     else pen.rect(X - 14, Math.round(y - 2), 18, 2, 'white');
+  } else if (of === 'bacon') {
+    // It shrinks and curls as it goes
+    for (let i = 0; i < 44; i++) {
+      const wave = Math.round(Math.sin(i / 4 + X) * (1 + Math.min(1, done) * 3)), h = Math.max(4, Math.round(15 * thin));
+      pen.rect(X - 22 + i, Math.round(y) - (h >> 1) + wave - 1, 1, h + 2, 'brown');
+      pen.rect(X - 22 + i, Math.round(y) - (h >> 1) + wave, 1, h, done < 0.3 ? 'pink' : done < 0.86 ? 'red' : 'black');
+      pen.rect(X - 22 + i, Math.round(y) + wave - 1, 1, Math.max(1, Math.round(4 * thin)), done < 0.52 ? 'white' : 'orange');
+    }
   } else if (of === 'spam') {
     slab(pen, X, y - 12 * thin, 38, Math.max(4, Math.round(24 * thin)), done < 0.3 ? 'pink' : toast(done, 'pink'));
     pen.rect(X - 14, Math.round(y - 7 * thin), 24, 2, done < 0.3 ? 'white' : 'pink');
@@ -270,7 +284,7 @@ export const held = (pen: Pen, of: string, full: readonly number[], goals: reado
     pen.box(14, 52, 212, 92, face);
     pen.frame(14, 52, 212, 92, 'black');
     pen.box(20, 58, 200, 80, 'black', true);
-    if (level) pen.rect(20, 56, 200, 2, level === 2 ? trim : light);
+    if (level) pen.rect(20, 56, 200, 2, level > 1 ? trim : light);
     else for (const x of [40, 98, 170]) line(pen, x, 128, x + 14, 134, 'slate');
     full.forEach((f, i) => {
       if (f > 0) edged(pen, X(i), 98, 6 + 30 * f, 6 + 28 * f, 'yellow', 'orange');
@@ -307,17 +321,38 @@ export const held = (pen: Pen, of: string, full: readonly number[], goals: reado
     pen.rect(184, 34, 24, 6, grip);
     return;
   }
-  if (of === 'panini') {
+  if (of === 'marshmallow') {
+    // Over a little fire, on a stick
+    slab(pen, 120, 112, 170, 14, 'slate');
+    pen.rect(40, 114, 160, 4, 'black');
+    for (let i = 0; i < 19; i++) {
+      const h = 10 + ((i * 7 + Math.floor(time * 13)) % 9);
+      pen.rect(44 + i * 8, 116 - h, 5, h, 'orange');
+      pen.rect(45 + i * 8, 116 - Math.round(h * 0.6), 3, Math.round(h * 0.6), 'yellow');
+    }
+    full.forEach((f, i) => {
+      const x = X(i), y = (i < at ? 44 : 56) + Math.round(dips[i] * (i < at ? 34 : 24));
+      for (const d of [0, 1, 2]) line(pen, x + d, y + 6, x + 46 + d, y - 26, d === 1 ? grip : 'black');
+      slab(pen, x, y - 6, 28, 24, f < 0.35 ? 'white' : f < 0.55 ? 'yellow' : f < 0.92 ? 'orange' : 'black', 'brown');
+      pen.rect(x - 10, y - 3, 4, 14, f < 0.92 ? 'white' : 'slate');
+      if (i >= at) gauge(pen, x - 26, 136, 52, f, goals[i] - right, goals[i] + right);
+    });
+    return;
+  }
+  if (of === 'panini' || of === 'waffle') {
     full.forEach((f, i) => {
       const x = X(i), down = going && i === at, lid = (i < at ? 50 : 56) + Math.round(dips[i] * (i < at ? 24 : 18));
       slab(pen, x, 106, 60, 16, face);
       pen.rect(x - 28, 107, 56, 2, light);
       slab(pen, x, 88, 46, 18, toast(f, 'white'), 'brown');
-      pen.rect(x - 22, 96, 44, 2, 'lime');
-      pen.rect(x - 22, 98, 44, 2, 'red');
+      if (of === 'waffle') for (const d of [-16, -8, 0, 8, 16]) pen.rect(x + d - 1, 90, 2, 14, f < 0.52 ? 'orange' : 'brown');
+      else {
+        pen.rect(x - 22, 96, 44, 2, 'lime');
+        pen.rect(x - 22, 98, 44, 2, 'red');
+      }
       if (f > 0.4) for (const d of [-14, -4, 6, 16]) pen.rect(x + d, 89, 2, 6, 'brown');
       slab(pen, x, lid, 60, 14, face);
-      pen.rect(x - 28, lid + 1, 56, 2, level === 2 ? trim : light);
+      pen.rect(x - 28, lid + 1, 56, 2, level > 1 ? trim : light);
       pen.rect(x - 8, lid - 6, 16, 6, 'black');
       pen.rect(x - 7, lid - 5, 14, 4, grip);
       if (down) for (const d of [-26, 26]) for (let j = 0; j < 4; j++) pen.rect(Math.round(x + d + Math.sin(time * 6 + j * 2) * 3), Math.round(74 - ((time * 26 + j * 6) % 24)), 2, 2, 'white');
@@ -327,7 +362,7 @@ export const held = (pen: Pen, of: string, full: readonly number[], goals: reado
   }
   // A basket in hot oil
   slab(pen, 120, 74, 196, 48, face);
-  pen.rect(24, 76, 192, 3, level === 2 ? trim : light);
+  pen.rect(24, 76, 192, 3, level > 1 ? trim : light);
   pen.rect(28, 82, 184, 36, 'orange');
   for (let i = 0; i < 18; i++) pen.rect(32 + ((i * 47) % 176), 84 + ((i * 13 + Math.round(time * 5)) % 30), 3, 2, 'yellow');
   full.forEach((f, i) => {
@@ -376,6 +411,20 @@ const BAKED: Record<string, (pen: Pen, x: number, y: number, done: number) => vo
     pen.rect(x - 28, y - up, 56, 4 + up, toast(d, 'yellow'));
     pen.rect(x - 30, y + 3, 60, 9, 'slate');
   },
+  mac: (pen, x, y, d) => {
+    pen.rect(x - 32, y - 2, 64, 13, 'blue');
+    pen.rect(x - 32, y - 2, 64, 2, 'white');
+    oval(pen, x, y - 2 - d * 2, 30, 5 + d * 2, toast(d, 'yellow'));
+    for (let i = 0; i < 12; i++) pen.rect(x - 26 + ((i * 17) % 50), Math.round(y - 5 - d * 2 + ((i * 5) % 7)), 4, 2, i % 3 ? 'yellow' : 'white');
+  },
+  ribs: (pen, x, y, d) => {
+    for (let i = 0; i < 7; i++) {
+      pen.rect(x - 33 + i * 9, y - 9, 3, 6, 'white');
+      pen.rect(x - 36 + i * 9, y - 5, 9, 13, 'black');
+      pen.rect(x - 35 + i * 9, y - 5, 8, 12, d < 0.4 ? 'pink' : d < 0.6 ? 'red' : d < 1.05 ? 'brown' : 'black');
+      pen.rect(x - 34 + i * 9, y - 3, 1, 7, d < 0.6 ? 'white' : 'orange');
+    }
+  },
   pie: (pen, x, y, d) => {
     oval(pen, x, y - d * 3, 32, 9 + d * 2, toast(d, 'white'));
     for (const dx of [-18, -6, 6, 18]) line(pen, x + dx - 4, y - 8, x + dx + 4, y + 4, 'red');
@@ -390,7 +439,7 @@ export const oven = (pen: Pen, of: string, at: number, from: number, wide: numbe
   slab(pen, 82, 32, 132, 120, level === 1 ? 'mist' : level ? 'white' : 'silver');
   pen.rect(18, 34, 128, 14, face);
   for (const x of [28, 44, 60]) edged(pen, x, 41, 5, 5, light);
-  if (level === 2) pen.rect(18, 48, 128, 2, trim);
+  if (level > 1) pen.rect(18, 48, 128, 2, trim);
   if (!level) for (const [x, y, w] of [[22, 138, 9], [126, 58, 12], [30, 54, 7]]) pen.rect(x, y, w, 3, 'brown');
   pen.box(30, 70, 104, 62, 'black', true);
   pen.rect(34, 74, 96, 54, at > 0.02 ? 'brown' : 'black');
@@ -424,7 +473,7 @@ export const oven = (pen: Pen, of: string, at: number, from: number, wide: numbe
   }
   // Its clock: the green is when it is done
   const x = 194, y = 92, spoke = (turn: number, r: number): [number, number] => [x + Math.sin(turn * Math.PI * 2) * r, y - Math.cos(turn * Math.PI * 2) * r];
-  edged(pen, x, y, 38, 38, level === 2 ? 'yellow' : face);
+  edged(pen, x, y, 38, 38, level > 1 ? 'yellow' : face);
   oval(pen, x, y, 33, 33, 'white');
   for (let t = from; t <= from + wide; t += 0.004) for (let r = 12; r < 32; r += 1.5) pen.rect(Math.round(spoke(t, r)[0]), Math.round(spoke(t, r)[1]), 2, 2, 'lime');
   for (let i = 0; i < 12; i++) pen.rect(Math.round(spoke(i / 12, 30)[0]), Math.round(spoke(i / 12, 30)[1]), 2, 2, 'slate');
@@ -448,10 +497,10 @@ export const pot = (pen: Pen, of: string, x: number, y: number, heat: number, mo
   slab(pen, x, y - 26, 96, 58, face);
   pen.rect(x - 46, y - 18, 3, 46, light);
   pen.rect(x + 34, y - 18, 8, 46, level ? light : face);
-  if (level === 2) pen.rect(x - 47, y - 8, 94, 3, trim);
+  if (level > 1) pen.rect(x - 47, y - 8, 94, 3, trim);
   if (!level) for (const [dx, dy, w] of [[-30, 14, 10], [16, 2, 8], [-8, 24, 14]]) pen.rect(x + dx, y + dy, w, 2, 'brown');
   edged(pen, x, y - 27, 50, 9, 'sky');
-  for (let i = 0; i < 14; i++) line(pen, x - 40 + i * 6, y - 27 + Math.sin(time * 3 + i) * (1 + heat * 3), x - 34 + i * 6, y - 25 + Math.cos(time * 4 + i) * (1 + heat * 3), of === 'pasta' ? 'yellow' : 'white');
+  for (let i = 0; i < 14; i++) line(pen, x - 40 + i * 6, y - 27 + Math.sin(time * 3 + i) * (1 + heat * 3), x - 34 + i * 6, y - 25 + Math.cos(time * 4 + i) * (1 + heat * 3), of === 'pasta' || of === 'macaroni' ? 'yellow' : 'white');
   for (let i = 0; i < Math.round(heat * 14); i++) disc(pen, x - 40 + ((i * 29) % 80), y - 28 - ((time * (14 + i) + i * 5) % (4 + heat * 10)), 1.5 + (i % 3) * 0.8, 'white');
   if (heat > most) for (const d of [-44, 44]) oval(pen, x + d, y - 14 + ((time * 20) % 10), 5, 9, 'white');
 };
@@ -465,7 +514,7 @@ export const dough = (pen: Pen, x: number, y: number, tall: number, wide: number
   oval(pen, x - 6, y - 6, 16 + wide * 26, 12 + tall * 14, 'mist');
 };
 export const pin = (pen: Pen, x: number, y: number, upright: boolean, level: number) => {
-  const { trim, grip } = METAL[level], body: Ink = (['brown', 'orange', 'white'] as const)[level];
+  const { trim, grip } = METAL[level], body: Ink = (['brown', 'orange', 'white', 'sky'] as const)[level];
   const part = (from: number, long: number, thick: number, ink: Ink) => (upright
     ? pen.rect(Math.round(x - thick / 2), Math.round(y + from), thick, long, ink) : pen.rect(Math.round(x + from), Math.round(y - thick / 2), long, thick, ink));
   part(-74, 148, 8, 'black');
@@ -519,6 +568,13 @@ const tray = (pen: Pen, x: number, y: number) => {
   slab(pen, x, y - 54, 172, 104, 'silver');
   pen.frame(x - 82, y - 50, 164, 96, 'slate');
 };
+/** A rack of ribs from above, 140 by 72 */
+const rack = (pen: Pen, x: number, y: number, ink: Ink, edge: Ink) => {
+  board(pen);
+  for (let i = 0; i < 7; i++) pen.rect(x - 62 + i * 19, y - 42, 6, 84, 'white');
+  slab(pen, x, y - 34, 140, 68, ink, edge);
+  for (let i = 0; i < 7; i++) pen.rect(x - 60 + i * 19, y - 30, 2, 60, edge);
+};
 const TIERS = [{ w: 52, from: 15, to: 45 }, { w: 37, from: -11, to: 15 }, { w: 23, from: -35, to: -11 }];
 export const COVERED: Record<string, Covered> = {
   pizza: { inside: inOval(46, 44), under: (pen, x, y) => { edged(pen, x, y, 54, 51, 'orange', 'brown'); oval(pen, x, y, 48, 45, 'white'); }, dot: flat('red', 'orange'), tool: 'ladle' },
@@ -532,6 +588,9 @@ export const COVERED: Record<string, Covered> = {
   frosting: { inside: (x, y) => y < 6 && y > -46 && Math.abs(x) < 44 * Math.sqrt(1 - ((y - 6) / 54) ** 2), under: (pen, x, y) => { for (let i = 0; i < 44; i++) { const w = 40 - Math.round(i * 0.28); pen.rect(x - w, y + 6 + i, w * 2, 1, 'purple'); } for (let i = -4; i <= 4; i++) line(pen, x + i * 9, y + 6, x + i * 6.6, y + 49, 'pink'); oval(pen, x, y - 4, 44, 26, 'orange'); }, dot: (pen, x, y, size, mixed) => pen.rect(x, y, size, size, (y >> 3) % 3 === 0 ? 'white' : mixed < 0.05 ? 'red' : 'pink'), over: (pen, x, y, part) => { if (part < 0.8) return; oval(pen, x, y - 50, 6, 6, 'red'); pen.rect(x - 2, y - 53, 2, 2, 'white'); }, tool: 'spreader' },
   rice: { inside: inBox(66, 34), under: (pen, x, y) => { pen.box(x - 82, y - 50, 164, 100, 'lime'); for (let i = 0; i < 20; i++) pen.rect(x - 81, y - 47 + i * 5, 162, 1, 'green'); pen.rect(x - 70, y - 40, 140, 80, 'black'); }, dot: flat('white', 'mist', 0.3), tool: 'spreader' },
   syrup: { inside: inAny(SCOOPS, 23), under: (pen, x, y) => { oval(pen, x, y + 42, 46, 12, 'slate'); pen.rect(x - 46, y + 19, 92, 23, 'slate'); pen.rect(x - 44, y + 20, 88, 22, 'sky'); oval(pen, x, y + 42, 44, 10, 'sky'); pen.rect(x - 44, y + 20, 88, 3, 'white'); SCOOPS.forEach(([dx, dy], i) => edged(pen, x + dx, y + dy, 26, 25, (['pink', 'white', 'lime'] as const)[i], 'slate')); }, dot: flat('brown', 'orange', 0.08), tool: 'ladle' },
+  cheddar: { inside: inBox(64, 34), under: (pen, x, y) => { slab(pen, x, y - 46, 156, 92, 'blue', 'black'); slab(pen, x, y - 40, 144, 80, 'orange', 'white'); for (let i = 0; i < 60; i++) { const mx = x - 66 + ((i * 47) % 124), my = y - 36 + ((i * 29) % 68); pen.rect(mx, my, 7, 3, 'yellow'); pen.rect(mx + 5, my + 1, 2, 4, 'yellow'); } }, dot: pinch(['orange', 'white', 'brown'], 3, 0.5), scatter: true, tool: 'shaker' },
+  rub: { inside: inBox(66, 32), under: (pen, x, y) => rack(pen, x, y, 'pink', 'red'), dot: pinch(['brown', 'red', 'orange'], 3, 0.6), scatter: true, tool: 'shaker' },
+  bbq: { inside: inBox(66, 32), under: (pen, x, y) => rack(pen, x, y, 'brown', 'black'), dot: flat('red', 'orange', 0.12), tool: 'spreader' },
   pepper: { inside: inOval(64, 36), under: (pen, x, y) => { board(pen); edged(pen, x, y, 68, 40, 'white', 'black'); oval(pen, x + 2, y + 1, 62, 35, 'red'); oval(pen, x - 8, y - 6, 34, 14, 'pink'); }, dot: pinch(['black', 'white', 'black'], 2, 0.4), scatter: true, tool: 'shaker' },
   cake: { inside: inBox(52, 34), under: (pen, x, y) => { oval(pen, x, y + 38, 68, 9, 'mist'); slab(pen, x, y - 36, 108, 72, 'orange', 'brown'); pen.rect(x - 52, y - 3, 104, 5, 'pink'); for (let i = 0; i < 24; i++) pen.rect(x - 48 + ((i * 41) % 96), y - 32 + ((i * 17) % 62), 3, 2, 'yellow'); }, dot: flat('pink', 'white', 0.07), tool: 'spreader' },
   tiers: { inside: (x, y) => TIERS.some(t => y >= t.from && y < t.to && Math.abs(x) < t.w - 1), under: (pen, x, y) => { oval(pen, x, y + 46, 68, 8, 'mist'); for (const t of TIERS) slab(pen, x, y + t.from, t.w * 2, t.to - t.from, 'orange', 'brown'); }, dot: flat('white', 'mist', 0.12), over: (pen, x, y, part) => { for (const t of TIERS) if (part > 0.8) for (let i = -t.w + 3; i < t.w - 2; i += 6) disc(pen, x + i, y + t.to - 1, 2, 'pink'); }, tool: 'spreader' }
@@ -540,7 +599,7 @@ export const spreader = (pen: Pen, tool: Covered['tool'], x: number, y: number, 
   const { face, light, grip, trim } = METAL[level], X = Math.round(x), Y = Math.round(y);
   if (tool === 'shaker') {
     slab(pen, X + 6, Y - 30, 18, 24, level ? light : 'mist');
-    pen.rect(X - 2, Y - 8, 16, 5, level === 2 ? trim : face);
+    pen.rect(X - 2, Y - 8, 16, 5, level > 1 ? trim : face);
     for (const d of [0, 5, 10]) pen.rect(X + d, Y - 2, 1, 2, 'white');
     return;
   }
@@ -564,7 +623,8 @@ const spiral = (n: number, rx: number, ry: number, random: () => number): Spot[]
 };
 export const spotsFor = (of: string, n: number, random: () => number): Spot[] => {
   if (of === 'pizza') return spiral(n, 40, 38, random);
-  if (of === 'ramen') return spiral(n, 40, 30, random);
+  if (of === 'ramen' || of === 'waffles' || of === 'omelette') return spiral(n, 40, 30, random);
+  if (of === 'burrito') return spiral(n, 44, 18, random);
   if (of === 'cookies') return TRAY.slice(0, n).map(([x, y]) => ({ x, y }));
   if (of === 'donuts') return ([[-46, -18], [40, -22], [-4, 4], [-44, 26], [44, 24]] as const).slice(0, n).map(([x, y]) => ({ x, y }));
   if (of === 'tacos') return [[-58, 0], [0, 0], [58, 0], [-54, -4], [4, -4], [62, -4]].slice(0, n).map(([x, y]) => ({ x: x + Math.round((random() - 0.5) * 16), y }));
@@ -585,10 +645,23 @@ const thing = (pen: Pen, of: string, i: number, x: number, y: number) => {
     if (kind === 0) { edged(pen, X, Y, 10, 8, 'white', 'silver'); oval(pen, X, Y, 5, 4, 'orange'); }
     else if (kind === 1) { pen.rect(X - 8, Y - 7, 15, 13, 'black'); pen.rect(X - 6, Y - 5, 5, 2, 'green'); }
     else { edged(pen, X, Y, 11, 8, 'pink', 'brown'); oval(pen, X, Y, 6, 3, 'white'); }
+  } else if (of === 'waffles') {
+    if (kind === 0) { edged(pen, X, Y, 8, 8, 'red', 'brown'); pen.rect(X - 4, Y - 9, 8, 3, 'green'); for (const [dx, dy] of [[-3, -2], [2, 0], [-1, 3]]) pen.rect(X + dx, Y + dy, 1, 2, 'yellow'); }
+    else if (kind === 1) { for (const [dx, dy] of [[-5, 1], [5, 0], [0, -4]]) { edged(pen, X + dx, Y + dy, 5, 5, 'blue', 'black'); pen.rect(X + dx - 1, Y + dy - 2, 2, 1, 'sky'); } }
+    else { slab(pen, X, Y - 7, 15, 13, 'yellow', 'orange'); pen.rect(X - 5, Y - 5, 8, 2, 'white'); }
+  } else if (of === 'omelette' || of === 'burrito') {
+    if (kind === 0) { for (const [dx, dy] of [[-6, -3], [3, 1], [-3, 5]]) slab(pen, X + dx, Y + dy - 3, 9, 7, of === 'burrito' ? 'yellow' : 'pink', of === 'burrito' ? 'orange' : 'red'); }
+    else if (kind === 1) for (const [dx, dy] of [[-7, 2], [0, -4], [6, 3], [-1, 5]]) pen.rect(X + dx, Y + dy, 5, 3, dx % 2 ? 'lime' : 'green');
+    else for (const [dx, dy] of [[-8, -4], [0, 0], [-6, 4]]) { pen.rect(X + dx, Y + dy, 10, 3, of === 'burrito' ? 'red' : 'orange'); pen.rect(X + dx + 1, Y + dy, 6, 1, of === 'burrito' ? 'white' : 'yellow'); }
   } else if (of === 'sushi') { slab(pen, X, Y - 6, 24, 12, (['orange', 'green', 'pink'] as const)[kind], 'black'); pen.rect(X - 9, Y - 3, 18, 2, (['yellow', 'lime', 'white'] as const)[kind]); }
   else if (i === 0) { oval(pen, X, Y, 7, 7, 'red'); pen.rect(X - 3, Y - 3, 2, 2, 'white'); line(pen, X, Y - 6, X + 4, Y - 13, 'green'); }
   else if (kind === 1) { slab(pen, X, Y - 14, 8, 24, 'orange', 'brown'); pen.rect(X - 2, Y - 10, 4, 1, 'brown'); pen.rect(X - 2, Y - 4, 4, 1, 'brown'); }
   else for (let j = 0; j < 9; j++) pen.rect(X - 10 + (j % 3) * 7 + ((j * 3) % 4), Y - 7 + Math.floor(j / 3) * 6 + (j % 2) * 2, j % 2 ? 4 : 2, j % 2 ? 2 : 4, (['yellow', 'red', 'sky', 'white', 'purple', 'orange'] as const)[j % 6]);
+};
+const tortilla = (pen: Pen, x: number, y: number, rx: number, ry: number) => {
+  board(pen);
+  edged(pen, x, y, rx, ry, 'white', 'brown');
+  for (let i = 0; i < 16; i++) oval(pen, x + Math.cos(i * 2.4) * i * (rx / 18), y + Math.sin(i * 2.4) * i * (ry / 18), 3, 2, i % 3 ? 'mist' : 'orange');
 };
 export const placed = (pen: Pen, of: string, x: number, y: number, put: readonly (Spot | undefined)[]) => {
   if (of === 'pizza') { edged(pen, x, y, 58, 55, 'orange', 'brown'); oval(pen, x, y, 51, 48, 'red'); oval(pen, x, y, 47, 44, 'yellow'); for (let i = 0; i < 12; i++) oval(pen, x + Math.cos(i * 2.4) * i * 3.4, y + Math.sin(i * 2.4) * i * 3.2, 5, 3, 'white'); }
@@ -596,6 +669,9 @@ export const placed = (pen: Pen, of: string, x: number, y: number, put: readonly
   else if (of === 'cookies') tray(pen, x, y);
   else if (of === 'donuts') dough(pen, x, y, 1, 1);
   else if (of === 'ramen') { edged(pen, x, y, 64, 50, 'red'); oval(pen, x, y, 60, 46, 'white'); oval(pen, x, y, 56, 42, 'orange'); for (let i = 0; i < 16; i++) line(pen, x - 44 + i * 5, y + 8 + Math.sin(i) * 14, x - 30 + i * 4, y + 16 + Math.cos(i * 1.3) * 12, 'yellow'); }
+  else if (of === 'waffles') { edged(pen, x, y, 66, 52, 'white', 'silver'); edged(pen, x, y, 56, 44, 'orange', 'brown'); for (let i = -3; i <= 3; i++) { const h = Math.round(42 * Math.sqrt(1 - ((i * 14) / 56) ** 2)), w = Math.round(54 * Math.sqrt(1 - ((i * 12) / 45) ** 2)); pen.rect(x + i * 14 - 1, y - h, 3, h * 2, 'brown'); pen.rect(x - w, y + i * 12 - 1, w * 2, 3, 'brown'); } }
+  else if (of === 'omelette') { edged(pen, x, y, 66, 52, 'white', 'silver'); edged(pen, x, y, 56, 43, 'yellow', 'orange'); for (let i = 0; i < 14; i++) oval(pen, x + Math.cos(i * 2.4) * i * 3.2, y + Math.sin(i * 2.4) * i * 2.4, 4, 2, i % 2 ? 'orange' : 'white'); }
+  else if (of === 'burrito') tortilla(pen, x, y, 60, 50);
   else if (of === 'sushi') { COVERED.rice.under(pen, x, y); pen.rect(x - 68, y - 36, 136, 64, 'white'); for (let i = 0; i < 40; i++) pen.rect(x - 66 + ((i * 47) % 130), y - 34 + ((i * 19) % 60), 3, 1, 'mist'); }
   else { COVERED.syrup.under(pen, x, y); for (const [dx, dy] of SCOOPS) { oval(pen, x + dx, y + dy - 12, 20, 10, 'brown'); for (const e of [-14, -2, 11]) pen.rect(x + dx + e, y + dy - 8, 5, 12, 'brown'); } }
   put.forEach((at, i) => { if (at) thing(pen, of, i, x + at.x, y + at.y); });
@@ -639,6 +715,7 @@ export const STACKED: Record<string, readonly Layer[]> = {
   cheese: [layer(76, 11, 'white', 'mist', 'brown'), CHEESE, CHEESE, layer(76, 11, 'white', 'mist', 'brown')],
   panini: [layer(80, 11, 'orange', 'yellow', 'brown'), layer(74, 5, 'pink', 'white', 'red'), CHEESE, SLICED, LEAF, layer(80, 13, 'orange', 'yellow', 'brown')],
   musubi: [{ h: 24, draw: (pen, x, y) => { slab(pen, x, y, 66, 24, 'white', 'silver'); for (let i = 0; i < 24; i++) pen.rect(Math.round(x) - 30 + ((i * 23) % 58), Math.round(y) + 3 + ((i * 7) % 18), 3, 1, 'mist'); } }, layer(64, 7, 'yellow', 'white', 'orange'), layer(66, 11, 'pink', 'white', 'brown')],
+  smores: [layer(74, 9, 'orange', 'yellow', 'brown'), layer(64, 7, 'brown', 'orange', 'black'), { h: 15, draw: (pen, x, y) => { slab(pen, x, y, 62, 15, 'white', 'brown'); for (const dx of [-22, 14]) oval(pen, x + dx, y + 4, 8, 3, 'orange'); oval(pen, x + 8, y + 15, 6, 4, 'white'); } }, layer(74, 9, 'orange', 'yellow', 'brown')],
   sundae: [scoop('pink', 'white'), scoop('white', 'mist'), scoop('brown', 'orange')],
   wedding: [tier(104, 30), tier(74, 26), tier(46, 24), { h: 13, draw: couple }]
 };
@@ -664,6 +741,38 @@ export const folded = (pen: Pen, of: string, x: number, y: number, part: number)
     oval(pen, x, y + 2, r, r * 0.72, 'yellow');
     for (let i = 4; i < r; i += 5) for (let a = 0; a < 40; a++) pen.rect(Math.round(x + Math.cos(a / 6.4) * i), Math.round(y + 2 + Math.sin(a / 6.4) * i * 0.72), 2, 1, 'orange');
     if (part >= 1) { oval(pen, x, y - 4, 26, 14, 'red'); for (const dx of [-14, 2, 15]) edged(pen, x + dx, y - 8 + Math.abs(dx) / 3, 9, 8, 'brown'); }
+  } else if (of === 'omelette') {
+    edged(pen, x, y + 4, 74, 52, 'white', 'silver');
+    // The far side comes over the near one
+    const top = Math.round(-42 + part * 40);
+    for (let i = top; i < 42; i++) {
+      const w = Math.round(58 * Math.sqrt(1 - (i / 43) ** 2));
+      pen.rect(x - w - 1, y + i, w * 2 + 2, 1, 'orange');
+      pen.rect(x - w, y + i, w * 2, 1, 'yellow');
+    }
+    if (part < 0.95) for (let i = 0; i < 14; i++) { const dy = -20 + ((i * 17) % 48); if (dy > top + 4) pen.rect(x - 38 + ((i * 29) % 74), y + dy, 7, 4, (['pink', 'green', 'orange'] as const)[i % 3]); }
+    if (part > 0) {
+      const over = Math.round(part * 38);
+      for (let i = 0; i < over; i++) {
+        const w = Math.round(58 * Math.sqrt(1 - ((top + i * 0.9) / 43) ** 2) || 20);
+        pen.rect(x - w, y + top + i, w * 2, 1, i < 2 || i > over - 3 ? 'orange' : 'yellow');
+      }
+      for (const [dx, dy] of [[-24, 8], [6, 14], [22, 6]]) if (dy < over - 4) oval(pen, x + dx, y + top + dy, 7, 2, 'orange');
+    }
+  } else if (of === 'burrito') {
+    // Its sides in first, and then rolled up from the near one
+    const sides = Math.min(1, part / 0.4), rolled = Math.max(0, (part - 0.4) / 0.6), wide = Math.round(60 - sides * 16);
+    if (rolled < 1) {
+      tortilla(pen, x, y, 60, Math.round(50 - rolled * 26));
+      for (let i = 0; i < 16; i++) pen.rect(x - 34 + ((i * 23) % 64), y - 12 + ((i * 7) % 24), 7, 4, (['yellow', 'red', 'green', 'yellow'] as const)[i % 4]);
+      if (sides > 0) for (const s of [-1, 1]) for (let i = -30; i < 30; i++) { const w = Math.round(sides * 26 * Math.sqrt(1 - (i / 32) ** 2)); pen.rect(s < 0 ? x - wide : x + wide - w, y + i, w, 1, 'mist'); pen.rect(s < 0 ? x - wide + w : x + wide - w, y + i, 1, 1, 'brown'); }
+    } else board(pen);
+    if (rolled > 0) {
+      const high = Math.round(16 + rolled * 24), top = Math.round(34 - rolled * 54);
+      slab(pen, x, y + top, wide * 2 + 4, high, 'white', 'brown');
+      pen.rect(x - wide + 2, y + top + high - 7, wide * 2 - 4, 5, 'mist');
+      for (const [dx, dy] of [[-28, 6], [-6, 12], [18, 5], [30, 14]]) if (dy < high - 8) oval(pen, x + dx, y + top + dy, 6, 2, 'orange');
+    }
   } else if (of === 'nori') {
     slab(pen, x, y - 30, 124, 30, 'pink', 'brown');
     pen.rect(x - 54, y - 26, 84, 2, 'white');

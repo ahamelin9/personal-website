@@ -420,10 +420,10 @@ const board = (name, games) => async only => {
   }
 };
 
-/** Knows what to do (each step's `want`), but is a little late or early, and never quite on the spot. How hard each dish is to do perfectly, and what a shift pays, with nothing bought and with everything: for the shop's prices. `cooking:new` or `cooking:practised` is only that one, dish by dish */
+/** Knows what to do (each step's `want`), but is a little late or early, and never quite on the spot. How hard each dish is to do perfectly, and what a shift pays, with nothing bought and with everything: for the shop's prices. `cooking:new` or `cooking:practised` is only that one, dish by dish, and `cooking:spend` is how many short shifts it takes to buy it all */
 const COOKS = { new: { late: 0.075, off: 7, slip: 0.05, thinks: 0.45, speed: 230 }, practised: { late: 0.045, off: 4, slip: 0.015, thinks: 0.3, speed: 330 } };
 const cooking = async only => {
-  const { createCooking } = await load('cooking/cooking'), { createDisk } = await load('program'), { DISHES, WARES } = await load('cooking/menu'), BAR = 14;
+  const { createCooking } = await load('cooking/cooking'), { createDisk } = await load('program'), { buy, canCook, DISHES, FINEST, has, nextOf, TOOLS, WARES } = await load('cooking/menu'), { CELLS, CONTENTS } = await load('cooking/book'), BAR = 14;
   /** `day`: for the dish of the day */
   const open = (change, chance, day = 0) => {
     const disk = createDisk();
@@ -478,18 +478,50 @@ const cooking = async only => {
     }
     return time;
   };
-  const kitchens = [['nothing bought', []], ['half of it', WARES.filter(w => w.price <= 120 && !/^(style|paint)/.test(w.id)).map(w => w.id)], ['everything', WARES.map(w => w.id)]];
+  /** Whoever has waited longest first, to the end of the shift */
+  const work = (game, who, chance) => {
+    while (game.now().scene !== 'closed') {
+      const { scene, shift } = game.now(), [first] = shift.seats.map((g, i) => ({ g, i })).filter(({ g }) => g && g.here > 0.5).sort((a, b) => a.g.waits - b.g.waits);
+      if (scene === 'counter' && first) {
+        tap(game, 41 + first.i * 79, 60);
+        cook(game, who, chance);
+      } else game.step(TICK);
+    }
+  };
+  if (only === 'spend') {
+    // One shift after another, spending as it comes, on the cheapest there is or on what earns more first
+    const price = (a, b) => a.price - b.price, kind = w => (w.id.startsWith('dish') ? 0 : /^(style|paint)/.test(w.id) ? 2 : 1), PLANS = { 'the cheapest first': price, 'recipes, then tools, then looks': (a, b) => kind(a) - kind(b) || price(a, b) };
+    for (const [name, who] of Object.entries(COOKS)) for (const [plan, order] of Object.entries(PLANS)) {
+      const chance = dice(7), disk = createDisk(), kept = disk.cooking, takes = [], after = {}, left = () => WARES.filter(w => !has(kept, w.id)).sort(order);
+      while (left().length && takes.length < 80) {
+        kept.best = [0, 0];
+        const game = createCooking({ disk, held: new Set(), play: () => {}, finger: true }, chance, () => new Date(2027, 0, 1 + takes.length));
+        tap(game, 120, 146);
+        tap(game, 60, 90);
+        work(game, who, chance);
+        takes.push(kept.best[0]);
+        while (left().length && buy(kept, left().find(w => !TOOLS.some(({ id }) => w.id.startsWith(`${id}-`)) || TOOLS.some(({ id }) => nextOf(kept, id)?.id === w.id)).id));
+        if (DISHES.every(d => !d.price || canCook(kept, d.id))) after.recipes ??= takes.length;
+        if (TOOLS.every(({ id }) => has(kept, `${id}-${FINEST}`))) after.tools ??= takes.length;
+      }
+      console.log(`Cooking, a ${name} cook, ${plan}: every recipe after ${after.recipes} short shifts, the finest tools after ${after.tools}, everything after ${takes.length}. $${takes[0]} at first, and $${takes.at(-1)} by the end`);
+    }
+    return;
+  }
+  const kitchens = [['nothing bought', []], ['half of it', WARES.filter(w => w.price <= 180 && !/^(style|paint)/.test(w.id)).map(w => w.id)], ['everything', WARES.map(w => w.id)]];
   for (const [name, who] of Object.entries(COOKS).filter(([name]) => !only || name === only)) for (const [what, bought] of kitchens) {
     const all = [];
     DISHES.forEach((dish, i) => {
-      if (!only && i % 4) return;
       const marks = [], seconds = [];
-      for (let n = 1; n <= 20; n++) {
+      // Every dish, as they are not all as hard, but not as often
+      for (let n = 1; n <= (only ? 20 : 5); n++) {
         const chance = dice(n * 31 + i), { game } = open(kept => Object.assign(kept, { earned: 9999, bought: [...new Set([...bought, `dish-${dish.id}`])], trophies: DISHES.map(d => d.id) }), chance);
         tap(game, 40, 146);
         // Through the contents of the book, to its page
-        tap(game, 15, 8);
-        tap(game, 25 + (i % 5) * 47, 34 + Math.floor(i / 5) * 34);
+        const cell = CELLS.find(c => c.id === `dish-${dish.id}`), down = Math.min(cell.y, CONTENTS.all - CONTENTS.h);
+        game.scroll(-999);
+        game.scroll(down);
+        tap(game, cell.x + 20, CONTENTS.y + cell.y - down + 12);
         tap(game, 143, 166);
         seconds.push(cook(game, who, chance));
         marks.push(game.now().percent);
@@ -501,13 +533,7 @@ const cooking = async only => {
       const chance = dice(n * 17 + 3), { game, disk } = open(kept => Object.assign(kept, { earned: 9999, bought }), chance, n);
       tap(game, 120, 146);
       tap(game, 60 + is * 104, 90);
-      while (game.now().scene !== 'closed') {
-        const { scene, shift } = game.now(), [first] = shift.seats.map((g, i) => ({ g, i })).filter(({ g }) => g && g.here > 0.5).sort((a, b) => a.g.waits - b.g.waits);
-        if (scene === 'counter' && first) {
-          tap(game, 41 + first.i * 79, 60);
-          cook(game, who, chance);
-        } else game.step(TICK);
-      }
+      work(game, who, chance);
       return disk.cooking.best[is];
     })));
     console.log(`Cooking, a ${name} cook, ${what}: ${(all.reduce((a, b) => a + b, 0) / all.length).toFixed(0)}% on average, perfect ${Math.round((all.filter(m => m === 100).length / all.length) * 100)} in 100, $${takings[0]} for a short shift and $${takings[1]} for a long one`);

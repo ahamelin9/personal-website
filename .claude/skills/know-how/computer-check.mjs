@@ -1539,8 +1539,10 @@ const swipes = async () => {
     await sleep(700);
     await tap(...(await h.dot(51, 186)));
     await sleep(300);
-    // The book is opened at its contents, and the first in it is the pizza
-    await tap(...(await h.dot(69, 73)));
+    // The book is opened at its contents, which a finger scrolls, and the pizza is part of the way down
+    await swipe(await h.dot(37, 160), await h.dot(37, 100));
+    await sleep(200);
+    await tap(...(await h.dot(37, 148)));
     await sleep(700);
     const page = () => t.ev(`window.__screen.getImageData(20, 62, 100, 100).data.join()`), pizza = await page();
     await swipe(await h.dot(180, 120), await h.dot(110, 120));
