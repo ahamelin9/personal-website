@@ -13,7 +13,7 @@ export const VIEW = { w: 238, h: 184 };
 /** How strongly it is all drawn towards the middle, how far ahead whoever hops is, and the length of a row */
 const LENS = 104, NEAR = 1.45, ROW = 0.62;
 /** How far over the middle of the tunnel the eye is: from the middle, whoever hops would hide where they will land */
-const OVER = 0.3;
+const OVER = 0.36;
 /** Where it is too dark to see, and how thick a tile is */
 const FAR = 15, THICK = 0.1;
 const MIDDLE = { x: VIEW.w / 2, y: 80 };
@@ -124,8 +124,8 @@ export const createView = () => {
     }
     const down = !lost && state !== 'waiting' ? landingOf(game) : undefined;
     // On to the next tunnel it may come down in, it is only a moment until it is there
-    const shown = down !== undefined && down < tunnel.to ? { at: down, holds: !!tileAt(track, down, game.u) } : undefined;
-    const ring = numberOf(shown?.holds ? 'yellow' : 'red'), shade = numberOf('black'), wide = (Math.PI * 2 * theme.wide) / all;
+    const shown = down !== undefined && down < tunnel.to ? { at: down, holds: !!tileAt(track, down, game.u), size: 0.018 + 0.032 * (game.hop.t / game.hop.long) ** 1.5 } : undefined;
+    const shade = numberOf(shown?.holds ? 'black' : 'red'), wide = (Math.PI * 2 * theme.wide) / all;
     const aims = foe?.does === 'aims' ? foe.since / FOE.aims : foe?.does === 'fires' ? 2 : 0, warn = numberOf('red'), hot = numberOf('yellow');
     const lane = foe?.lane ?? 0, reach = foe ? at + foe.ahead : 0, blink = Math.floor((foe?.since ?? 0) * (aims > 0.55 ? 14 : 8)) % 2;
     const spring = [numberOf('green'), numberOf('lime'), numberOf('yellow')], dark = numberOf('black'), doorway = numberOf('white'), rim = numberOf('silver');
@@ -186,12 +186,8 @@ export const createView = () => {
           if (Math.abs(by) > FOE.half - 0.12 || aims > 1) ink = aims > 1 ? hot : warn;
           else if ((px + py + blink) % (aims > 0.55 ? 2 : 3) === 0) ink = warn;
         }
-        if (!lost && Math.abs(r - at) < 0.6 && (px + py) & 1 && ((r - at) * ROW) ** 2 + (across(theme, game.u, u) * wide) ** 2 < 0.032 && kind !== HOLE) ink = shade;
-        if (shown && Math.abs(r - shown.at) < 0.8) {
-          const off = ((r - shown.at) * ROW) ** 2 + (across(theme, game.u, u) * wide) ** 2;
-          if (off > 0.022 && off < 0.062) ink = ring;
-          else if (off >= 0.062 && off < 0.084) ink = dark;
-        }
+        // Its shadow, where it is about to land, and larger the nearer it is (Alex): every other dot, so that the tiles show through
+        if (shown && (px + py) & 1 && Math.abs(r - shown.at) < 0.8 && ((r - shown.at) * ROW) ** 2 + (across(theme, game.u, u) * wide) ** 2 < shown.size) ink = shade;
       }
       dots[i] = ink;
     }

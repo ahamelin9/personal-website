@@ -13,8 +13,8 @@ What every game shares is in [`computer-games.md`](computer-games.md).
 - **You hop by yourself, on and on, and only steer**: round the floor, up a wall and over the
   ceiling, and the tunnel turns so that wherever you are is the floor. A finger pulls you along with it, from
   anywhere on the screen; keys turn at one pace, and a mouse more the further it is from the middle.
-- **A ring shows where you will come down**: yellow on something, red on nothing. It is what makes hopping
-  fair, as nothing else says how far a hop goes. A landing just beside a tile still holds (`KIND`).
+- **Your shadow is where you will come down**, not under you, and grows as you do: grey on something, red on nothing. It is what makes hopping
+  fair, as nothing else says how far a hop goes. A yellow ring was too distracting (Alex, 2026-12-31). A landing just beside a tile still holds (`KIND`).
 - **Tiles**: most hold, arrows throw you high, a cracked one gives half a hop and is gone.
 - **Falling ends it. A post or a laser only dazes** (stars round your head, four seconds); another while dazed ends it.
 - **Whoever shoots** comes in now and then for six seconds, aims down the lane you are in, shows it in red for
@@ -39,7 +39,7 @@ What every game shares is in [`computer-games.md`](computer-games.md).
   else is laid round it, so the rest can be as wild as it likes. A test walks 4,000 rows of six tracks.
 - **The picture is worked out dot by dot**: for each angle from the eye, how far the wall is (`look`, once a frame), then each dot
   is only a sum and a few lookups. It costs the same whatever is in sight: 3 to 4 ms a frame here. The eye is a
-  little over the middle (`OVER`): from the middle, you hid your own ring.
+  little over the middle (`OVER`): from the middle, you hid your own shadow.
 
 ## 3. Adding a theme
 
@@ -47,7 +47,7 @@ An entry in `THEMES`: its sides and tiles (24 round at most), inks from far to n
 `sky.paint` for what is seen through the holes. What to look at in a picture of it:
 
 - a hole must look like nothing at a glance: the sky far from the tiles in brightness;
-- the yellow ring and the red lane have to show on both sorts of tile.
+- the grey shadow and the red lane have to show on both sorts of tile.
 
 ## 4. How hard it is
 
