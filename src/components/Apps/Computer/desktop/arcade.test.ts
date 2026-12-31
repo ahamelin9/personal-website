@@ -73,7 +73,7 @@ describe('Space Invaders', () => {
     expect(game.bugs).toMatchObject([{ hits: 1 }]);
     game.lives = 1;
     fire();
-    expect(game).toMatchObject({ level: 5, state: 'ready', lives: 2, score: 40 });
+    expect(game).toMatchObject({ level: 5, state: 'ready', lives: 2, score: 64 });
   });
   it('is over when they land', () => {
     const game = newInvaders(1, () => 0.99);
@@ -109,7 +109,7 @@ describe('Skiing', () => {
     game.state = 'playing';
     game.things = [{ kind: 'gate', x: game.x, y: 20 }, { kind: 'gate', x: game.x, y: 60 }, { kind: 'gate', x: game.x + 60, y: 100 }];
     for (let i = 0; i < 100; i++) stepSkiing(game, STEP, 0);
-    expect([game.extra, game.row]).toEqual([30, 0]);
+    expect([game.extra, game.row]).toEqual([36, 0]);
   });
   it('goes on to the next slope at the finish, with what was earned', () => {
     const game = newSkiing(1, seeded(2));

@@ -2,7 +2,7 @@
 // after a big dot. The rules are plain functions, apart from the drawing. The
 // mazes are our own, sized for this screen: a level has its own, its own
 // colour and its own fruit.
-import { createLevels, toGo } from './levels';
+import { createLevels, pays, toGo, worth } from './levels';
 import { INKS, type Ink, type Pen } from './pen';
 import type { Host, Program } from './program';
 import { createSwipes } from './swipe';
@@ -278,7 +278,7 @@ const eat = (game: PacGame) => {
   if (!dot) return;
   game.dots[i] = 0;
   game.eaten++;
-  win(game, dot === 2 ? 50 : 10);
+  win(game, worth(dot === 2 ? 50 : 10, game.level));
   if (game.eaten === 50 || game.eaten === 110) game.fruit = 9;
   if (dot === 2) {
     game.scare = Math.max(2, 7.5 - game.level * 0.75);
@@ -338,7 +338,7 @@ export const stepPacMan = (game: PacGame, dt: number, chance: Chance = Math.rand
       return;
     }
     ghost.mood = 'eyes';
-    const points = 200 * 2 ** game.streak++;
+    const points = worth(200 * 2 ** game.streak++, game.level);
     win(game, points);
     game.prize = { ...b, text: String(points), left: 0.8 };
   });
@@ -441,6 +441,7 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
         levels.startAt(level);
         fresh();
       },
+      pays,
       goal: () => 'eat every dot',
       picture: { ...SIZE, draw: drawSmall }
     },

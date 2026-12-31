@@ -54,6 +54,8 @@ export interface Levels {
   start: (level: number) => void;
   /** What ends a level, in a few words: "eat 8 apples" */
   goal: (level: number) => string;
+  /** How many times the points of level 1 are earned there, if it isn't the same */
+  pays?: (level: number) => number;
   /** How many there are, for a game whose levels don't go round again */
   last?: number;
   /** What the small number under each is, if not points */

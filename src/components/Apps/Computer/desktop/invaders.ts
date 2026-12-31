@@ -1,7 +1,7 @@
 // Space Invaders: they march across and down, quicker as there are fewer.
 // Every wave stands in its own shape. The ship follows the mouse or a finger.
 import { BAR, drawBar, drawWords, how, isHeld, KEYS, LIVES, type State } from './arcade';
-import { createLevels, toGo } from './levels';
+import { createLevels, pays, toGo, worth } from './levels';
 import type { Ink, Pen } from './pen';
 import { isGivenUp, type Host, type Program } from './program';
 
@@ -129,7 +129,7 @@ export const stepInvaders = (game: InvadersGame, dt: number, chance: () => numbe
     if (game.saucer.x < -18 || game.saucer.x > SPACE.w + 2) game.saucer = undefined;
   } else if ((game.untilSaucer -= dt) <= 0) {
     const way = chance() < 0.5 ? 1 : -1;
-    game.saucer = { x: way > 0 ? -16 : SPACE.w, way, points: [50, 100, 150, 200][Math.floor(chance() * 4)] };
+    game.saucer = { x: way > 0 ? -16 : SPACE.w, way, points: worth([50, 100, 150, 200][Math.floor(chance() * 4)], game.level) };
     game.untilSaucer = 14 + chance() * 10;
   }
 
@@ -158,7 +158,7 @@ export const stepInvaders = (game: InvadersGame, dt: number, chance: () => numbe
       if (!--hit.hits) {
         const at = placeOf(game, hit);
         game.bugs = game.bugs.filter(b => b !== hit);
-        game.score += POINTS[hit.kind];
+        game.score += worth(POINTS[hit.kind], game.level);
         game.puffs.push({ x: at.x + BUG.w / 2, y: at.y + BUG.h / 2, left: 0.18 });
       }
       return false;
@@ -227,6 +227,7 @@ export const createInvaders = ({ disk, held, play, finger, pick }: Host): Progra
         levels.startAt(level);
         fresh();
       },
+      pays,
       goal: () => 'shoot them all',
       picture: { w: 28, h: 20, draw: drawSmall }
     },

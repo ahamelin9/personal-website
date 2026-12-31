@@ -2,7 +2,7 @@
 // always a way through. The skier heads for the mouse or the finger; from the
 // fifth slope on, something comes out of the trees behind.
 import { BAR, drawBar, drawWords, how, isHeld, KEYS, LIVES, type State } from './arcade';
-import { createLevels } from './levels';
+import { createLevels, pays, worth } from './levels';
 import type { Ink, Pen } from './pen';
 import { isGivenUp, type Host, type Program } from './program';
 
@@ -91,7 +91,7 @@ export interface SkiGame {
 const enter = (level: number, chance: Chance) => ({ x: SLOPE.w / 2, y: 0, lean: 0, things: laySlope(level, chance).things, air: 0, fallen: 0, safe: 0, row: 0, yeti: undefined, extra: 0, level });
 export const newSkiing = (level = 1, chance: Chance = Math.random): SkiGame => ({ ...enter(level, chance), before: 0, lives: LIVES, state: 'waiting' });
 export const metres = (game: SkiGame) => Math.floor(game.y / METRE);
-export const scoreOf = (game: SkiGame) => game.before + metres(game) + game.extra;
+export const scoreOf = (game: SkiGame) => game.before + worth(metres(game), game.level) + game.extra;
 
 const fall = (game: SkiGame) => {
   game.lives--;
@@ -139,7 +139,7 @@ export const stepSkiing = (game: SkiGame, dt: number, to: number, chance: Chance
       if (thing.y > game.y) continue;
       thing.done = true;
       if (off < WIDE.gate) {
-        const points = Math.min(50, 10 * ++game.row);
+        const points = worth(Math.min(50, 10 * ++game.row), game.level);
         game.extra += points;
         say(game, `+${points}`);
       } else game.row = 0;
@@ -148,8 +148,9 @@ export const stepSkiing = (game: SkiGame, dt: number, to: number, chance: Chance
       thing.done = true;
       if (thing.kind === 'jump') {
         game.air = 0.95;
-        game.extra += 20;
-        say(game, '+20');
+        const points = worth(20, game.level);
+        game.extra += points;
+        say(game, `+${points}`);
       } else if (!game.safe) {
         fall(game);
         return;
@@ -174,7 +175,7 @@ export const stepSkiing = (game: SkiGame, dt: number, to: number, chance: Chance
   }
   if (game.y < run.long * METRE) return;
   game.y = run.long * METRE;
-  Object.assign(game, { before: scoreOf(game) + 50, ...enter(game.level + 1, chance), state: 'ready', lives: Math.min(LIVES, game.lives + 1) });
+  Object.assign(game, { before: scoreOf(game) + worth(50, game.level), ...enter(game.level + 1, chance), state: 'ready', lives: Math.min(LIVES, game.lives + 1) });
 };
 
 const TREE = ['......k......', '.....kgk.....', '.....kgk.....', '....kgggk....', '...kgglggk...', '....kgggk....', '...kgggggk...', '..kgglggggk..', '.kgggggglggk.', '...kgggggk...', '..kggggglgk..', '.kgglggggggk.', 'kgggggggggggk', '.kkkkkbkkkkk.', '.....kbk.....', '.....kkk.....'];
@@ -240,6 +241,7 @@ export const createSkiing = ({ disk, held, play, finger, pick }: Host): Program 
         levels.startAt(level);
         fresh();
       },
+      pays,
       goal: level => `ski ${runOf(level).long} metres`,
       picture: { w: 26, h: 28, draw: drawSmall }
     },

@@ -39,7 +39,7 @@ true of it (Alex, 2026-12-28).
 | `pen.ts` | Drawing: boxes, buttons, small pictures, text |
 | `wallpaper.ts` | The marble behind the icons, worked out once |
 | `font.ts` | The pixel letters, drawn for it, and breaking lines |
-| `notepad.ts`, `paint.ts`, `snake.ts`, `bricks.ts`, `mines.ts`, `pacman.ts`, `tetris.ts`, `solitaire.ts`, `invaders.ts`, `wordprocessor.ts`, `dictionary.ts`, `frogger.ts`, `skiing.ts`, `golf.ts`, `pong.ts` | The programs (and `checkers.ts`, `chess.ts`, `connect.ts`, the rules alone). Each keeps its rules in plain functions, apart from its drawing |
+| `notepad.ts`, `paint.ts`, `snake.ts`, `bricks.ts` (and its `walls.ts`), `mines.ts`, `pacman.ts`, `tetris.ts`, `solitaire.ts`, `invaders.ts`, `wordprocessor.ts`, `dictionary.ts`, `frogger.ts`, `skiing.ts`, `golf.ts`, `pong.ts` | The programs (and `checkers.ts`, `chess.ts`, `connect.ts`, the rules alone). Each keeps its rules in plain functions, apart from its drawing |
 
 - **The `Disk` is saved** by `scene.ts` a second after a change, and as the
   window closes or hides. Two tabs keep the better of their scores and the further of their levels; the note and

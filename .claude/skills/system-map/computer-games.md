@@ -41,6 +41,12 @@ it, are in [`computer-desktop.md`](computer-desktop.md).
   is passed, and the best whole game is at the foot. It was the best game *begun*
   there until 2026-12-30, so everything showed under level 1 (Alex). A game says
   its score as it passes a level: `reach(level, score)`.
+- **Each level is worth a fifth more than the one before** (`worth` in
+  `levels.ts`; Alex, 2026-12-31, as later ones are harder), said at the top of the level
+  select (`pays`): Bricks, Snake, Space Invaders, Skiing, Pac-Man, and Frogger by the
+  crossing within its world. Not by the whole level, or one good late level would
+  swamp all before it. Left alone: Tetris's lines and Pac-Man's fruit, which go by the whole
+  level already, golf, which goes by par, and Frogger's endless, whose score is rows.
 - **A game opens at level 1**, however far anyone has got. One picked in the
   level select is where it starts, after a game over too, until its window is
   closed. The score starts at 0.
@@ -70,8 +76,15 @@ it, are in [`computer-desktop.md`](computer-desktop.md).
 
 After the last arrangement the levels go round again.
 
-- **Bricks**: a wall from `WALLS`, drawn in letters, seven rows at most; # is
-  silver and takes two hits. A brick may drop a prize: W a wider bat, B another
+- **Bricks**: a wall from `WALLS` (`walls.ts`), drawn in letters; # is
+  silver and takes two hits. From level 4 every other one is a **maze** of small
+  bricks among steel (=), which never breaks: get the ball in through a gap and it
+  clears them from the inside (Alex, off TikTok, 2026-12-31). Bricks marked *
+  let out another ball, each brick makes a ball quicker (`WILD`), and the steel
+  goes once a fifth are left (`FEW`): without those three a maze took a pretend
+  player two to eleven minutes, and now one to three and a half, against half
+  a minute to two for a wall. Play a new one through like that. A test looks for a way in to
+  every brick. A brick may drop a prize: W a wider bat, B another
   ball, S slower balls (`LUCK`, `LASTS`). Clearing a wall gives a life back, up
   to three.
 - **Pac-Man**: a maze from `HALVES`, its colour and its fruit. A swipe up to `LATE` past
@@ -81,7 +94,7 @@ After the last arrangement the levels go round again.
   four, or a dot out of reach. One more life comes at 5,000 points (`EXTRA`).
 - **Snake**: walls from `WALLS`, and a short snake again at each level. Eight
   apples, and two more each level up to twenty (`applesAt`). The row it starts
-  along stays clear; the tests refuse dead ends. An apple is worth ten points
+  along stays clear; the tests refuse dead ends. On level 1 an apple is worth ten points
   for going straight there, down to one for a long way round (`pointsFor`),
   counted in squares round the walls, so neither the pace nor a wall costs
   points. `paceOf` stops at twelve squares a second.

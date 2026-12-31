@@ -9,7 +9,7 @@ import { artOf, COIN_KEY, coinsOn, GEM, inSight, strewCoins, worthOf, xOf, type 
 import { createEndless, crossingOf, dived, DIVE, EACH, gateLeft, isLit, isSolid, numberOf, paceOf, POND, rowsOf, seeded, signalOf, thingsIn, worldAt, WORLDS, type Chance, type Row } from './crossings';
 import { CELL, creatureOf, drawCreature, drawHopper, drawRow, drawSmall, HOPPERS, lostIn, sceneOf, type Way } from './hoppers';
 import { textWidth } from './font';
-import { createLevels, short } from './levels';
+import { createLevels, pays, short, worth } from './levels';
 import { canAfford, coinsOf, coinsWide, createMarket, drawCoins, type Ware } from './market';
 import type { Pen } from './pen';
 import type { Disk, Host, Program } from './program';
@@ -20,7 +20,7 @@ import { createWorldList, SMALL } from './worldlist';
 const MIDDLE = 8;
 /** The worlds that are there from the start */
 const FREE = WORLDS.flatMap(({ sold }, world) => (sold ? [] : [world]));
-/** Points: each new row, the far side, and more for being quick, which runs out after so many seconds a row */
+/** Points on a world's first crossing: each new row, the far side, and more for being quick, which runs out after so many seconds a row */
 const POINTS = { row: 10, home: 100, bonus: 100, lasts: 1.6 };
 /** Seconds: a fall is shown, getting home is enjoyed, and ice carries on */
 const SHOWN = { lost: 0.9, home: 1.3, slide: 0.13, coin: 0.7 };
@@ -135,7 +135,7 @@ export const hop = (game: FroggerGame, way: Way, slid = false): Hopped => {
   Object.assign(game, { x, n, hopped: 0 }, carried);
   if (game.n > game.best) {
     // A ring is worth one row, however far it goes
-    game.score += game.endless ? game.n - game.best : POINTS.row;
+    game.score += game.endless ? game.n - game.best : worth(POINTS.row, numberOf(game.level));
     game.best = game.n;
   }
   if (row.kind === 'safe' && !row.den) game.safe = Math.max(game.safe, game.n);
@@ -147,7 +147,7 @@ export const hop = (game: FroggerGame, way: Way, slid = false): Hopped => {
     lose(game, 'wet');
     return 'lost';
   }
-  game.bonus = POINTS.home + Math.ceil(POINTS.bonus * Math.max(0, 1 - game.since / (game.rows.length * POINTS.lasts)));
+  game.bonus = worth(POINTS.home + Math.ceil(POINTS.bonus * Math.max(0, 1 - game.since / (game.rows.length * POINTS.lasts))), numberOf(game.level));
   game.score += game.bonus;
   game.state = 'home';
   return 'home';
@@ -431,7 +431,7 @@ export const createFrogger = ({ disk, play, finger, pick }: Host): Program => {
     }
     if (state === 'waiting') drawFirst(pen);
     else if (state === 'home') drawWords(pen, W / 2, 76, 'Made it!', `+${game.bonus} points`, `Coins: ${game.got} of ${game.worth}`);
-    else if (state === 'ready') drawWords(pen, W / 2, 70, `${WORLDS[worldAt(game.level)].name} ${numberOf(game.level)}`, crossingOf(game.level).name);
+    else if (state === 'ready') drawWords(pen, W / 2, 70, `${WORLDS[worldAt(game.level)].name} ${numberOf(game.level)}`, crossingOf(game.level).name, ...(numberOf(game.level) > 1 ? [`Points ×${pays(numberOf(game.level))}`] : []));
     else if (state === 'won') {
       const world = WORLDS[worldAt(game.level)].name, on = finger ? 'Tap to go on' : 'Space or a click to go on';
       if (prize === undefined) drawWords(pen, W / 2, 62, `${world} finished!`, `${game.score} points`, on);

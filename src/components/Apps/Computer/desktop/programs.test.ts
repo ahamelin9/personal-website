@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { batWidth, createBricks, launch, moveBalls, moveBat, newBricks, ROOM, WALL, WALLS } from './bricks';
+import { batWidth, createBricks, launch, moveBalls, moveBat, newBricks, ROOM } from './bricks';
+import { BRICK_INKS, freshWall, gridOf, isMaze, WALL, WALLS } from './walls';
 import { CARD, isRed, rankOf, suitOf, widestName } from './cards';
 import { textWidth } from './font';
 import { createInvaders } from './invaders';
-import { choose, chooseByKey, createLevels, goalLine, openSelect, PAGE, short, targetAt, toGo } from './levels';
+import { choose, chooseByKey, createLevels, goalLine, openSelect, PAGE, short, targetAt, toGo, worth } from './levels';
 import { isFair } from './fair';
 import { BOARD, flagSquare, newMines, openSquare } from './mines';
 import { typeKey } from './notepad';
@@ -129,10 +130,76 @@ describe('Bricks', () => {
     expect(game.state).toBe('over');
   });
   it('has walls that fit, above the writing', () => {
-    for (const wall of WALLS) {
-      expect(wall.length).toBeLessThanOrEqual(7);
-      for (const row of wall) expect(row).toMatch(new RegExp(`^[royslpv#.]{${WALL.columns}}$`));
+    WALLS.forEach((wall, i) => {
+      const { columns, top, w, h } = gridOf(i + 1);
+      expect(top + wall.length * h).toBeLessThanOrEqual(86);
+      expect(columns * w).toBe(ROOM.w);
+      for (const row of wall) {
+        expect(row).toHaveLength(columns);
+        for (const c of row) expect(c === '.' || c in BRICK_INKS, c).toBe(true);
+      }
+    });
+  });
+  const mazes = WALLS.map((_, i) => i + 1).filter(isMaze);
+  it.each(mazes)('level %i has a way in to every brick past its steel, wider than the ball, and balls to let out', level => {
+    const { columns, top, w, h, ball } = gridOf(level), wall = freshWall(level), wide = ROOM.w - ball + 1, high = 120;
+    const steel = (x: number, y: number) => {
+      for (const px of [x, x + ball - 1]) for (const py of [y, y + ball - 1]) if (wall[Math.floor((py - top) / h) * columns + Math.floor(px / w)] === Infinity && py >= top) return true;
+      return false;
+    };
+    // Everywhere a ball can get to from over the bat, if only steel is in its way
+    const seen = new Set([110 * wide + 100]), next = [...seen], met = new Set<number>();
+    while (next.length) {
+      const at = next.pop()!, x = at % wide, y = Math.floor(at / wide);
+      for (const px of [x, x + ball - 1]) for (const py of [y, y + ball - 1]) if (py >= top) met.add(Math.floor((py - top) / h) * columns + Math.floor(px / w));
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        const to = ny * wide + nx;
+        if (nx < 0 || ny < 0 || nx >= wide || ny >= high || seen.has(to) || steel(nx, ny)) continue;
+        seen.add(to);
+        next.push(to);
+      }
     }
+    expect(wall.flatMap((hits, i) => (hits > 0 && hits < Infinity && !met.has(i) ? [i] : []))).toEqual([]);
+    expect(WALLS[level - 1].join('').split('*').length - 1).toBeGreaterThanOrEqual(3);
+  });
+  it('never breaks steel, which gives way once few bricks are left', () => {
+    const game = newBricks(mazes[0]), at = game.wall.indexOf(Infinity), { columns, top, w, h } = gridOf(game.level);
+    launch(game);
+    const hit = () => {
+      game.balls = [{ x: (at % columns) * w + 2, y: top + (Math.floor(at / columns) + 1) * h + 1, vx: 0, vy: -200 }];
+      moveBalls(game, 0.016, never);
+    };
+    for (let i = 1; i <= 20; i++) hit();
+    expect(game).toMatchObject({ rang: 20, score: 0, gaveWay: false });
+    expect(game.wall[at]).toBe(Infinity);
+    game.wall = game.wall.map((hits, i) => (hits === Infinity || i % 9 === 0 ? hits : 0));
+    hit();
+    expect(game.gaveWay).toBe(true);
+    expect(game.wall).not.toContain(Infinity);
+  });
+  it('lets out the ball that is locked in a brick, and slows a wild one as it comes out', () => {
+    const game = newBricks(mazes[0]), at = WALLS[mazes[0] - 1].join('').indexOf('*'), { columns, top, w, h } = gridOf(game.level);
+    launch(game);
+    game.wall = game.wall.map((hits, i) => (i === at + columns ? 0 : hits));
+    game.balls = [{ x: (at % columns) * w + 2, y: top + (Math.floor(at / columns) + 1) * h + 1, vx: 10, vy: -300 }];
+    moveBalls(game, 0.016, never);
+    expect(game.wall[at]).toBe(0);
+    expect(game.balls).toHaveLength(2);
+    game.balls = [{ x: 10, y: 100, vx: 0, vy: 380 }];
+    moveBalls(game, 0.008, never);
+    expect(game.balls[0].vy).toBeCloseTo(165);
+  });
+  it('is worth a fifth more on each level', () => {
+    expect([1, 2, 3, 6, 11].map(level => worth(10, level))).toEqual([10, 12, 14, 20, 30]);
+    const first = (level: number) => {
+      const game = newBricks(level);
+      launch(game);
+      game.wall = game.wall.map((_, i) => (i === 40 || i === 0 ? 1 : 0));
+      game.balls = [{ x: 8, y: WALL.top + 5 * WALL.h + 1, vx: 0, vy: -200 }];
+      moveBalls(game, 0.016, never);
+      return game.score / (game.wall.length / WALL.columns - 4);
+    };
+    expect([first(1), first(5)]).toEqual([10, 18]);
   });
   it.each(WALLS.map((_, i) => i + 1))('level %i can be cleared by a bat that follows the ball, which stays in the room', level => {
     const game = newBricks(level), chance = seeded(7);
@@ -143,13 +210,13 @@ describe('Bricks', () => {
       moveBalls(game, 1 / 60, chance);
       for (const ball of game.balls) {
         expect(ball.x).toBeGreaterThanOrEqual(0);
-        expect(ball.x).toBeLessThanOrEqual(ROOM.w - 5);
+        expect(ball.x).toBeLessThanOrEqual(ROOM.w - gridOf(game.level).ball);
       }
     }
     expect(game).toMatchObject({ level: level + 1, state: 'ready', prizes: [] });
   });
   it('takes two hits to break silver', () => {
-    const game = newBricks(4), at = 6 * WALL.columns;
+    const game = newBricks(5), at = 6 * WALL.columns;
     expect(game.wall[at]).toBe(2);
     launch(game);
     for (const left of [1, 0]) {

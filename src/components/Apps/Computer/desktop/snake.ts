@@ -1,7 +1,7 @@
 // Snake: eat, grow, and don't bite yourself or a wall. Enough apples and it is
 // on to the next level, with other walls and a short snake again.
 import { textWidth } from './font';
-import { createLevels, toGo } from './levels';
+import { createLevels, pays, toGo, worth } from './levels';
 import type { Pen } from './pen';
 import type { Host, Program } from './program';
 import { createSwipes } from './swipe';
@@ -119,7 +119,7 @@ export const moveSnake = (game: SnakeGame, chance: Chance = Math.random) => {
   game.steps++;
   if (game.prize && !--game.prize.left) game.prize = undefined;
   if (!eats) return;
-  const points = pointsFor(game.steps, game.far);
+  const points = worth(pointsFor(game.steps, game.far), game.level);
   game.score += points;
   game.prize = { ...head, points, left: 6 };
   if (++game.eaten < applesAt(game.level)) Object.assign(game, nextFood(game.level, game.body, chance));
@@ -162,6 +162,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
         levels.startAt(level);
         fresh();
       },
+      pays,
       goal: level => `eat ${applesAt(level)} apples`,
       picture: { ...FIELD, draw: drawSmall }
     },

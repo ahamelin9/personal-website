@@ -88,6 +88,10 @@ export const createLevels = (disk: Disk, game: LevelGame, middle: number, top: n
   };
 };
 
+/** How much more anything is worth on a level than on the first: a fifth for each, as they get harder (Alex, 2026-12-31). Tetris multiplies its lines by the whole level, as it always did */
+export const pays = (level: number) => (level + 4) / 5;
+export const worth = (points: number, level: number) => Math.round(points * pays(level));
+
 /** What is left of a level, shown while it is played in place of the best score (Alex) */
 export const toGo = (left: number, thing?: string) => `${left} ${thing ? `${thing}${left === 1 ? '' : 's'} ` : ''}to go`;
 
@@ -185,7 +189,8 @@ export const drawTile = (pen: Pen, { x, y, w, h }: { x: number; y: number; w: nu
 
 export const drawSelect = (pen: Pen, levels: Levels, select: Select, width: number, height: number, pressed?: Target) => {
   pen.rect(0, 0, width, height, 'mist');
-  pen.middle(select.refused ? 'Not reached yet' : 'Pick a level', width / 2, 5, select.refused ? 'red' : 'black', true);
+  const more = levels.pays?.(select.marked) ?? 1;
+  pen.middle(select.refused ? 'Not reached yet' : more > 1 ? `Level ${select.marked}: points ×${more}` : 'Pick a level', width / 2, 5, select.refused ? 'red' : 'black', true);
   pen.middle(goalLine(levels, select.marked), width / 2, 16, 'slate');
   for (const { target, x, y, w, h } of boxes(levels, select, width, height)) {
     if (target === 'back') {
