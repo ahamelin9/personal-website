@@ -167,9 +167,11 @@ export const canAfford = (kept: Kept, of = '') => WARES.some(w => w.id.startsWit
 /** Full marks for a step: this much right, or better */
 const FULL = 0.9;
 export const starsFor = (score: number) => (score >= FULL ? 3 : score >= 0.65 ? 2 : score >= 0.35 ? 1 : 0);
-/** Out of a hundred, which takes three stars for every step */
+/** For so many stars. A dish is perfect when every step was, so it is one word all the way (Alex, 2026-12-31) */
+export const SAYS = ['Oops', 'OK', 'Great!', 'Perfect!'] as const;
 /** For a whole dish: all three only when it is perfect, so what is left to win shows */
 export const starsOf = (percent = 0) => (percent >= 100 ? 3 : percent >= 75 ? 2 : percent >= 40 ? 1 : 0);
+/** Out of a hundred, which takes three stars for every step */
 export const percentOf = (scores: readonly number[]) => (scores.length ? Math.floor((scores.reduce((sum, s) => sum + Math.min(1, Math.max(0, s) / FULL), 0) / scores.length) * 100 + 1e-6) : 0);
 /** For each dish's first trophy */
 export const TROPHY_PAYS = 20;

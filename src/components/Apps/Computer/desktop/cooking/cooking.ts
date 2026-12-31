@@ -10,10 +10,10 @@ import { isGivenUp, type Host, type Program } from '../program';
 import type { VOICES } from '../voices';
 import { dayOf } from '../words/rules';
 import * as art from './art';
-import { chapterOf, CHAPTERS, drawBook, drawContents, drawTabs, HEART, PAGES, SMALL, TABS as CHAPTER_TABS } from './book';
+import { ARROWS, chapterOf, CHAPTERS, drawArrows, drawBook, drawContents, drawTabs, HEART, PAGES, SMALL, TABS as CHAPTER_TABS } from './book';
 import { drawDish, FOOD, TROPHY } from './food';
 import { drawCook, drawCounter, drawWall, WALL } from './kitchen';
-import { buy, canAfford, canCook, dailyOf, dishOf, DISHES, GUESTS, keepDish, LAST, levelOf, moneyOf, paintOf, percentOf, starsFor, styleOf, toolFor, TROPHY_PAYS, type DishId } from './menu';
+import { buy, canAfford, canCook, dailyOf, dishOf, DISHES, GUESTS, keepDish, LAST, levelOf, moneyOf, paintOf, percentOf, SAYS, starsFor, styleOf, toolFor, TROPHY_PAYS, type DishId } from './menu';
 import { DAILY, guestsIn, isClosed, newShift, serve, SHIFTS, stepShift, type Paid, type Shift } from './rush';
 import { drawSetting, moved, settingOf, steam } from './setting';
 import { cellsOf, drawKitchen, drawShelf, offerOf, TABS, type Shelf } from './shop';
@@ -40,8 +40,8 @@ const COLD: readonly DishId[] = ['sundae', 'donuts', 'cupcakes', 'sushi', 'musub
 export const createCooking = ({ disk, held, play, finger }: Host, random: () => number = Math.random, now = () => new Date()): Program & { /** For the tests and computer-bots.mjs */ now: () => { scene: Scene; want: Want; phase?: string; percent?: number; dish?: DishId; shift?: Shift } } => {
   const kept = disk.cooking;
   let scene: Scene = 'title', time = 0, idle = 0, pressed: string | undefined, over = false, focus: string | undefined;
-  // The book: what it is open at, whether that is its contents, and the page it is being turned from
-  let marked: DishId = PAGES[0], contents = false, turning: { from: DishId; age: number } | undefined, from: { x: number; y: number } | undefined;
+  // The book, which is opened at its contents: what it is open at, whether that is its contents, and the page it is being turned from
+  let marked: DishId = DISHES[0].id, contents = true, turning: { from: DishId; age: number } | undefined, from: { x: number; y: number } | undefined;
   let cooking: Cooking | undefined, percent = 0, trophy = false, shift: Shift | undefined, leaving: Leaving[] = [], record = false, short = 0;
   const shelf: Shelf = { tab: 0, at: 0, of: 'wall' };
 
@@ -167,8 +167,8 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
         const { id, price } = dishOf(marked), can = canCook(kept, id), at = PAGES.indexOf(id);
         const tabs = CHAPTER_TABS.map(({ x, w }, i) => ({ id: `chapter-${i}`, x, y: 0, w, h: 16, own: true }));
         if (contents) return [...tabs, ...DISHES.map((d, i) => ({ id: `dish-${d.id}`, x: 3 + (i % 5) * 47, y: 18 + Math.floor(i / 5) * 34, w: 47, h: 33, own: true })), foot('')[0]];
-        return [...tabs, { id: 'back', x: 3, y: 157, w: 42, h: 18, label: 'Back' }, { id: 'before', x: 49, y: 157, w: 24, h: 18, label: '<', off: !at }, { id: 'after', x: 213, y: 157, w: 24, h: 18, label: '>', off: at === PAGES.length - 1 },
-          { id: 'do', x: 77, y: 157, w: 132, h: 18, label: can ? 'Cook it' : id === LAST ? 'Not yet' : `Learn it for $${price}`, face: 'yellow', off: !can && (id === LAST || price > money) }];
+        return [...tabs, ...ARROWS.filter(a => (a.id === 'before' ? at > 0 : at < PAGES.length - 1)).map(a => ({ ...a, own: true })),
+          ...foot(can ? 'Cook it' : id === LAST ? 'Not yet' : `Learn it for $${price}`, 'yellow', !can && (id === LAST || price > money))];
       }
       case 'shifts': return [...SHIFTS.map((s, i) => ({ id: `shift-${i}`, x: 20 + i * 104, y: 50, w: 96, h: 74, own: true })), { id: 'back', x: 95, y: 139, w: 50, h: 18, label: 'Back' }];
       case 'shop': {
@@ -190,6 +190,8 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     play('tick');
     if (scene === 'cook') stop();
     else if (scene === 'counter') close();
+    // From a page to the contents, and from there out
+    else if (scene === 'menu' && !contents) chapter(0);
     else go(scene === 'made' ? 'menu' : 'title');
   };
   const stop = () => {
@@ -255,6 +257,7 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     } else {
       play('tick');
       if (id !== 'cook') shift = undefined;
+      if (id === 'menu' && scene === 'title') [contents, turning] = [true, undefined];
       go(id as Scene);
     }
   };
@@ -322,11 +325,12 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
     drawMoney(pen, W - 4, 5);
     if (contents) {
       drawContents(pen, kept, marked, buttons());
-      pen.middle(`${finger ? 'Tap' : 'Click'} a dish to turn to its page`, 146, 162, 'slate');
+      pen.middle(`${finger ? 'Tap' : 'Click'} one to cook it, or to learn it`, 146, 162, 'slate');
       return;
     }
     const stuck = short > 0 && !canCook(kept, marked) ? (marked === LAST ? 'Win the others first' : `$${dishOf(marked).price - moneyOf(kept)} more to go`) : undefined;
     drawBook(pen, kept, marked, daily(), stuck, turning && { from: turning.from, part: turning.age / TURNS });
+    drawArrows(pen, buttons(), over ? pressed : undefined);
   };
   const drawShifts = (pen: Pen) => {
     drawTitle(pen);
@@ -391,9 +395,11 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
         drawCook(inside, W / 2 - 10 + (stars ? 0 : Math.round(Math.sin(it.time * 30))), Math.round(36 - hop));
         if (!stars) inside.sprite(['..s..', '.sss.', 'sssss', 'swsss', '.sss.'], W / 2 + 12, 40 + Math.round(it.time * 8), { s: 'sky', w: 'white' });
         if (stars > 2) for (let i = 0; i < 6; i++) if ((i + Math.floor(it.time * 10)) % 3) inside.sprite(['..x..', '..x..', 'xxxxx', '..x..', '..x..'], W / 2 - 2 + Math.round(Math.cos(i * 1.05 + 0.3) * 38), 46 - Math.round(Math.abs(Math.sin(i * 1.05 + 0.3)) * 22), { x: i % 2 ? 'white' : 'yellow' });
-        inside.box(W / 2 - 50, 62, 100, 42, 'white');
-        inside.frame(W / 2 - 51, 61, 102, 44, 'black');
-        for (let i = 0; i < 3; i++) if (i >= stars || it.time > i * 0.1) art.mark(inside, W / 2 - 41 + i * 30, 74 - (i < stars ? Math.round(Math.max(0, Math.sin(Math.min(1, (it.time - i * 0.1) * 5) * Math.PI)) * 5) : 0), i < stars, 2);
+        inside.box(W / 2 - 50, 62, 100, 48, 'white');
+        inside.frame(W / 2 - 51, 61, 102, 50, 'black');
+        if (stars > 2) art.rainbow(inside, SAYS[3], W / 2, 95, it.time);
+        else inside.middle(SAYS[stars], W / 2, 95, 'black', true);
+        for (let i = 0; i < 3; i++) if (i >= stars || it.time > i * 0.1) art.mark(inside, W / 2 - 41 + i * 30, 70 - (i < stars ? Math.round(Math.max(0, Math.sin(Math.min(1, (it.time - i * 0.1) * 5) * Math.PI)) * 5) : 0), i < stars, 2);
       }
     });
     drawBar(pen, task.says);
@@ -545,10 +551,11 @@ export const createCooking = ({ disk, held, play, finger }: Host, random: () => 
         if (phase === 'go' && !pressed) step[kind]?.(x, y - BAR);
       }
       if (scene === 'menu' && !contents) {
-        if (kind === 'down') from = pressed ? undefined : { x, y };
+        // A swipe may well begin on an arrow
+        if (kind === 'down') from = pressed && !ARROWS.some(a => a.id === pressed) ? undefined : { x, y };
         else if (from && !isGivenUp(x, y) && Math.abs(x - from.x) > 24 && Math.abs(x - from.x) > Math.abs(y - from.y) * 1.3) {
           turnTo(PAGES[PAGES.indexOf(marked) + (x < from.x ? 1 : -1)]);
-          from = undefined;
+          from = pressed = undefined;
         }
       }
       if (kind !== 'up') return;

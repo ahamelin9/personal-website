@@ -6,7 +6,7 @@ import type { Pen } from '../pen';
 import { isGivenUp } from '../program';
 import type { SoundName } from '../sounds';
 import * as art from './art';
-import { starsFor, type Does, type Task } from './menu';
+import { SAYS, starsFor, type Does, type Task } from './menu';
 import { createBursts, settingOf, spit, steam } from './setting';
 
 /** Where it is done: the counter, under a strip of wall */
@@ -52,14 +52,17 @@ const createWords = ({ play }: Kitchen) => {
       const stars = starsFor(score);
       // In place of one still there
       list = list.filter(w => Math.abs(w.x - x) > 30 || Math.abs(w.y - w.age * 16 - y) > 14);
-      list.push({ x: clamp(x, 26, AREA.w - 26), y, stars, age: 0 });
+      list.push({ x: clamp(x, 30, AREA.w - 30), y, stars, age: 0 });
       play(stars === 3 ? 'spotOn' : stars === 2 ? 'nice' : stars ? 'soso' : 'nope');
     },
     step: (dt: number) => {
       list.forEach(w => { w.age += dt; });
       list = list.filter(w => w.age < 0.8);
     },
-    draw: (pen: Pen) => list.forEach(({ x, y, stars, age }) => art.word(pen, ['Oops', 'OK', 'Good', 'Great!'][stars], x, y - age * 16, (['red', 'white', 'lime', 'yellow'] as const)[stars]))
+    draw: (pen: Pen) => list.forEach(({ x, y, stars, age }) => {
+      if (stars === 3) art.rainbow(pen, SAYS[3], x, y - age * 16, age);
+      else art.word(pen, SAYS[stars], x, y - age * 16, (['red', 'white', 'lime'] as const)[stars]);
+    })
   };
 };
 /** Held down, by the pointer or the space bar. A space bar still down from the step before doesn't count */

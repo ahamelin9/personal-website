@@ -730,6 +730,8 @@ export const finished = (pen: Pen, is: 'birthday' | 'wedding', x: number, y: num
 };
 /** The colours of a rainbow, for "Perfect!" */
 export const RAINBOW: readonly Ink[] = ['red', 'orange', 'yellow', 'lime', 'sky', 'purple'];
+/** A word in every colour, going along it, by its middle */
+export const rainbow = (pen: Pen, text: string, x: number, y: number, time: number) => big(pen, text, x, y, 1, i => RAINBOW[(i + Math.floor(time * 8)) % RAINBOW.length]);
 /** Lettering so many times as big, its middle at x. `ink` may be by the letter */
 export const big = (pen: Pen, text: string, x: number, y: number, by: number, ink: Ink | ((i: number) => Ink), edge: Ink | undefined = 'black', lift: (i: number) => number = () => 0) => {
   const letters = [...text].map(letter => glyph(letter, true)), wide = letters.reduce((sum, g) => sum + g.width + 2, -2);

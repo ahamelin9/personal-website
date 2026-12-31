@@ -13,11 +13,12 @@ export const HEART = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '..
 /** Three to a dish: small ones, for a mark */
 export const SMALL = ['...x...', '..xxx..', 'xxxxxxx', '.xxxxx.', '.xx.xx.'];
 
+/** By the meal (Alex, 2026-12-31): everybody knows which is which, and any food added has one already */
 export const CHAPTERS: readonly { name: string; ink: Ink; behind: Ink; dishes: readonly DishId[] }[] = [
-  { name: 'Quick', ink: 'orange', behind: 'sky', dishes: ['pizza', 'burger', 'fries', 'cheese', 'tacos', 'nuggets', 'panini'] },
-  { name: 'Dinner', ink: 'lime', behind: 'teal', dishes: ['spaghetti', 'musubi', 'ramen', 'sushi', 'steak'] },
-  { name: 'Sweet', ink: 'pink', behind: 'lime', dishes: ['pancakes', 'cookies', 'donuts', 'cupcakes', 'sundae', 'pie'] },
-  { name: 'Cakes', ink: 'sky', behind: 'purple', dishes: ['birthday', 'wedding'] }
+  { name: 'Breakfast', ink: 'sky', behind: 'purple', dishes: ['pancakes', 'donuts'] },
+  { name: 'Lunch', ink: 'orange', behind: 'sky', dishes: ['burger', 'fries', 'cheese', 'tacos', 'nuggets', 'panini', 'musubi'] },
+  { name: 'Dinner', ink: 'lime', behind: 'teal', dishes: ['pizza', 'spaghetti', 'ramen', 'sushi', 'steak'] },
+  { name: 'Dessert', ink: 'pink', behind: 'lime', dishes: ['cookies', 'cupcakes', 'sundae', 'pie', 'birthday', 'wedding'] }
 ];
 /** In the order of their pages */
 export const PAGES: readonly DishId[] = CHAPTERS.flatMap(c => c.dishes);
@@ -53,7 +54,7 @@ export const FACTS: Record<DishId, string> = {
 
 const TOP = 16, LEFT = { x: 4, w: 115 }, RIGHT = { x: 121, w: 115 }, TALL = 135, SPINE = 120;
 /** Tabs for the contents and each chapter */
-export const TABS = [{ name: 'All', x: 3, w: 27 }, { name: 'Quick', x: 31, w: 37 }, { name: 'Dinner', x: 69, w: 41 }, { name: 'Sweet', x: 111, w: 39 }, { name: 'Cakes', x: 151, w: 40 }];
+export const TABS = [{ name: 'All', x: 2, w: 21 }, { name: 'Breakfast', x: 24, w: 56 }, { name: 'Lunch', x: 81, w: 36 }, { name: 'Dinner', x: 118, w: 39 }, { name: 'Dessert', x: 158, w: 46 }];
 export const drawTabs = (pen: Pen, on: number) => TABS.forEach(({ name, x, w }, i) => {
   const up = i === on, ink: Ink = i ? CHAPTERS[i - 1].ink : 'white';
   pen.rect(x, up ? 1 : 3, w, up ? 16 : 13, 'black');
@@ -110,7 +111,7 @@ const drawLeft = (pen: Pen, kept: Kept, id: DishId, daily: DishId, short?: strin
   pen.middle(short ?? (can ? (most === undefined ? 'Not made yet' : `Best ${most}%`) : id === LAST ? `${left} trophies to go` : `Earns $${dish.pays} a plate`), middle, TOP + 124, short ? 'red' : 'slate', !!short);
 };
 const drawRight = (pen: Pen, id: DishId) => {
-  const { tasks } = dishOf(id), x = 128, wide = 104, { ink } = CHAPTERS[chapterOf(id)];
+  const { tasks } = dishOf(id), x = 126, wide = 99, { ink } = CHAPTERS[chapterOf(id)];
   let y = TOP + 6;
   pen.text('What you\'ll do', x, y, 'black', true);
   y += 12;
@@ -130,8 +131,8 @@ const drawRight = (pen: Pen, id: DishId) => {
   pen.text('Did you know?', x, from, 'purple', true);
   for (const { text } of lines) pen.text(text.trimEnd(), x, from += 10, 'slate');
 };
-/** Where the last line of the right page ends: a test keeps every dish's inside it */
-export const PAPER = { x: RIGHT.x, right: RIGHT.x + RIGHT.w - 3, foot: TOP + 2 + TALL };
+/** The right page, as far as its arrow: a test keeps every dish's words inside it */
+export const PAPER = { x: RIGHT.x, right: 226, foot: TOP + 2 + TALL };
 /** `daily`: the dish of the day. `from`: the dish it is turned from, and how far over the page is, from 0 to 1 */
 export const drawBook = (pen: Pen, kept: Kept, id: DishId, daily: DishId, short?: string, turn?: { from: DishId; part: number }) => {
   drawCover(pen);
@@ -151,6 +152,16 @@ export const drawBook = (pen: Pen, kept: Kept, id: DishId, daily: DishId, short?
   pen.rect(x, TOP + 1, far, TALL + 2, 'white');
   if (far > 5) pen.rect(right ? x + far - 4 : x + 1, TOP + 1, 3, TALL + 2, 'mist');
 };
+
+/** On the outer edges, half way down, where a page is taken hold of (Alex, 2026-12-31). They can be pressed well inside it too */
+export const ARROWS = [{ id: 'before', x: 0, y: 52, w: 24, h: 68 }, { id: 'after', x: 216, y: 52, w: 24, h: 68 }] as const;
+const CHEVRON = ['x....', 'xx...', '.xx..', '..xx.', '...xx', '..xx.', '.xx..', 'xx...', 'x....'];
+export const drawArrows = (pen: Pen, shown: readonly { id: string }[], down?: string) => ARROWS.forEach(({ id, y, h }, i) => {
+  if (!shown.some(b => b.id === id)) return;
+  const x = i ? 227 : 1, middle = y + h / 2, on = id === down;
+  pen.box(x, middle - 14, 12, 28, on ? 'silver' : 'yellow', on);
+  pen.sprite(i ? CHEVRON : CHEVRON.map(row => [...row].reverse().join('')), x + (i ? 4 : 3), middle - 5, { x: 'black' });
+});
 
 /** The contents: every dish at once. `cells` as they are pressed */
 export const drawContents = (pen: Pen, kept: Kept, marked: DishId, cells: readonly { id: string; x: number; y: number; w: number; h: number }[]) => {

@@ -12,12 +12,12 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 ## 1. How it plays
 
 - **Cook**: any dish that is theirs, as often as they like, with nothing to hurry
-  for but the step itself. Every step gets up to three stars. Three for all of them is
+  for but the step itself. Every step gets up to three stars, and says Oops, OK, Great! or, for three, Perfect! (`SAYS`). Three for all of them is
   100%: a rainbow "PERFECT!", a trophy on that dish for good, and $20 the first time.
 - **The cookbook** is where a dish is picked: two pages each, with its picture, stars, trophy and who
   likes it best (♥) on the left, and what there is to do and a fun fact on the right. Tabs turn to a
-  chapter, and a swipe, the arrows or the arrow keys to the next page. The first tab, All, is
-  the contents: every dish at once, each with its stars or trophy beside it. A tap there turns to its page.
+  chapter, one for each meal (Breakfast, Lunch, Dinner, Dessert), and a swipe, the arrows on the pages' outer edges or the arrow keys to the next page. It opens at the first tab, All,
+  the contents: every dish at once, each with its stars or trophy beside it, or what it costs to learn. A tap there turns to its page, and Back there from it.
 - **Dinner Rush**: 3 minutes, or 7 as a long shift. Up to three customers wait at the
   counter, each with a dish they want and less and less patience. Steps are shorter than in Cook.
   Better and sooner pays more, perfect doubles the tip, and a dish somebody likes most (♥)
@@ -69,6 +69,8 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 
 - They know what to do and only do it a little wrong, so somebody's
   first evening is harder than this. Everything in the shop is about $4,200.
+- Spending as they go, a cook owns all of it after 14 to 18 short shifts, and every recipe after 7 or 8 if those come first. Alex
+  took $152 on a first shift and felt it would go quickly. More to buy is the answer, never a higher price.
 - The dish of the day adds about a quarter to a shift with nothing bought, and under a tenth with everything. It pays double
   because at 1.5 it added nothing in the end: a cheap dish took the place of a dear one.
 - At first a new cook was perfect 83 times in 100, and it was nothing special.
@@ -91,5 +93,7 @@ All Alex's, 2026-12-31.
    bigger and has no black in it, so what is in front, edged in black, stands out.
    Food the colour of the first counter, brown, goes on a board.
 6. **The menu is a book, and the grid its contents** (Alex, thinking of the gun shop's catalogue in Red Dead
-   Redemption 2). The grid was the menu at first; Alex loved seeing everything at a glance, so it stayed, one tab away.
+   Redemption 2). It opens at the grid: once Alex had played it, seeing all the food first was better. The arrows were
+   by the button at first, where nobody looked. Its chapters are the meals: "Quick" and "Dinner" looked alike to Alex, and a
+   new food always has a meal, so there is never another tab to add.
 7. **A tap only marks a thing in the shop**; buying is a press of its own, as in Frogger's Market.

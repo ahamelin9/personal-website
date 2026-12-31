@@ -5,7 +5,7 @@ import type { Pen } from '../pen';
 import { createDisk, GONE } from '../program';
 import { keepBest, packDisk, unpackDisk } from '../save';
 import { dayOf } from '../words/rules';
-import { drawBook, FACTS, PAGES, PAPER } from './book';
+import { drawBook, FACTS, PAGES, PAPER, TABS } from './book';
 import { createCooking } from './cooking';
 import { buy, canCook, dailyOf, DISHES, FINEST, GUESTS, hasPaint, hasStyle, keepDish, LAST, levelOf, moneyOf, percentOf, starsFor, starsOf, stillToWin, TOOLS, STYLES, TROPHY_PAYS, WARES, type Task } from './menu';
 import { DAILY, guestsIn, isClosed, newShift, paidFor, SEATS, serve, stepShift } from './rush';
@@ -291,6 +291,8 @@ describe('the game', () => {
     const { disk, heard, game, tap, wait, cook, pen } = open();
     tap(40, 146);
     expect(game.now().scene).toBe('menu');
+    // The first in the contents, and then its page
+    tap(26, 34);
     tap(175, 165);
     cook();
     expect([game.now().scene, game.now().percent]).toEqual(['made', 100]);
@@ -352,17 +354,20 @@ describe('the game', () => {
     const { game } = open();
     game.key!('Enter');
     expect(game.now().scene).toBe('menu');
-    game.key!('ArrowRight');
+    // Pizza's page, and the one before it in the book
     game.key!('Enter');
-    expect(game.now().scene).toBe('cook');
-    game.key!('Backspace');
-    expect(game.now().scene).toBe('menu');
-    // Up from the first chapter is the contents: along to pancakes, which nobody has to learn
-    game.key!('ArrowUp');
+    game.key!('ArrowRight');
     game.key!('ArrowLeft');
     game.key!('Enter');
+    expect(game.now()).toMatchObject({ scene: 'cook', dish: 'pizza' });
+    game.key!('Backspace');
+    expect(game.now().scene).toBe('menu');
+    // Up from the first chapter is the contents: along from pancakes to the burger, which nobody has to learn
+    for (let i = 0; i < 3; i++) game.key!('ArrowUp');
+    game.key!('ArrowRight');
     game.key!('Enter');
-    expect(game.now().scene).toBe('cook');
+    game.key!('Enter');
+    expect(game.now()).toMatchObject({ scene: 'cook', dish: 'burger' });
   });
   it('upgrades a tool, changes kitchen and paints it, and only counts as going on while something moves', () => {
     const { disk, game, tap, wait, pen } = open(kept => { kept.earned = 1000; });
@@ -447,8 +452,8 @@ describe('the dish of the day', () => {
     game.draw(pen);
     tap(143, 166);
     expect(game.now()).toMatchObject({ scene: 'cook', dish: today });
-    game.key!('Backspace');
-    game.key!('Backspace');
+    // To its page, the contents, and the title
+    for (let i = 0; i < 3; i++) game.key!('Backspace');
     tap(120, 146);
     game.draw(pen);
     tap(60, 90);
@@ -472,6 +477,9 @@ describe('the book', () => {
     expect([...PAGES].sort()).toEqual(DISHES.map(d => d.id).sort());
     for (const { id } of DISHES) expect(FACTS[id].length).toBeGreaterThan(20);
     expect(PAGES.at(-1)).toBe(LAST);
+    // Every tab has room for its name, and the money has room beside them
+    for (const { name, w } of TABS) expect(textWidth(name, true), name).toBeLessThanOrEqual(w - 4);
+    expect(TABS.at(-1)!.x + TABS.at(-1)!.w).toBeLessThan(236 - textWidth('$9999', true));
   });
   it('keeps all of it on the paper, however it stands', () => {
     const { cooking } = createDisk();
@@ -488,6 +496,9 @@ describe('the book', () => {
   it('turns by a swipe, and a page on its way over can be drawn', () => {
     const disk = createDisk(), heard: string[] = [], pen = minding(), game = createCooking({ disk, held: new Set(), play: name => heard.push(name), finger: true, pick: () => {} });
     game.key!('Enter');
+    // Pancakes, the first in the book
+    game.pointer!('down', 73, 34, false);
+    game.pointer!('up', 73, 34, false);
     heard.length = 0;
     const swipe = (from: number, to: number) => {
       game.pointer!('down', from, 80, false);
@@ -504,6 +515,38 @@ describe('the book', () => {
     swipe(160, 80);
     swipe(80, 160);
     expect(heard).toEqual(['page', 'page']);
+    // One that begins on an arrow turns one page, not two
+    swipe(232, 150);
+    expect(heard).toHaveLength(3);
+    swipe(8, 90);
+    expect(heard).toHaveLength(4);
+  });
+  it('is opened at its contents, and turned by the arrows on its edges', () => {
+    const disk = createDisk(), heard: string[] = [], game = createCooking({ disk, held: new Set(), play: name => heard.push(name), finger: true, pick: () => {} });
+    const tap = (x: number, y: number) => { for (const kind of ['down', 'up'] as const) game.pointer!(kind, x, y, false); };
+    const cooks = () => {
+      tap(175, 165);
+      const { scene, dish } = game.now();
+      tap(225, 7);
+      return scene === 'cook' && dish;
+    };
+    tap(40, 146);
+    // Nothing is marked to be cooked in the contents
+    expect(cooks()).toBe(false);
+    tap(73, 34);
+    // No page before the first
+    tap(8, 86);
+    expect(cooks()).toBe('pancakes');
+    for (let i = 0; i < 2; i++) tap(232, 86);
+    expect(cooks()).toBe('burger');
+    for (let i = 0; i < 2; i++) tap(8, 86);
+    expect(cooks()).toBe('pancakes');
+    // Back is to the contents, and then out
+    tap(28, 165);
+    expect(game.now().scene).toBe('menu');
+    expect(cooks()).toBe(false);
+    tap(28, 165);
+    expect(game.now().scene).toBe('title');
   });
 });
 
