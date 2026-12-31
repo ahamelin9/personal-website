@@ -1,6 +1,6 @@
 ---
 name: computer-tunnel
-description: "Tunnel Hopper, the endless game on Computer's small desktop: how it plays, its files in desktop/tunnel/, how a tunnel is drawn and laid, adding a theme, a character or an outfit, its shop and prices, how hard it is, the tunnel of the day, and decisions."
+description: "Tunnel Hopper, the endless game on Computer's small desktop: how it plays, its files in desktop/tunnel/, how a tunnel is drawn and laid, adding a theme, a character or an outfit, its shop and prices, how hard it is, the tunnel of the day, its music and sounds, and decisions."
 ---
 
 # Tunnel Hopper
@@ -40,6 +40,8 @@ What every game shares is in [`computer-games.md`](computer-games.md).
 | `foes.ts` | Who shoots, what, how many times and how it comes: all data (`Shooter`) |
 | `art.ts` | Small pictures as ink numbers |
 | `people.ts` | Who hops, what they wear, their prices and what they do (`Gift`), and how a figure is put together |
+| `airs.ts` | A tune for each theme and one for the first screen: all data |
+| `band.ts` | Plays them, and follows the game |
 | `shop.ts` | The shop, opened by the host's `pick()` through `Program.shop` (so no button calls it Levels) |
 
 - **Round a tunnel is counted in tiles** (`u`), from the left of the floor, whatever its shape. `angleAt` and
@@ -64,7 +66,9 @@ An entry in `THEMES`: its sides and tiles (24 round at most), inks from far to n
 A `twist` is numbers for `play.ts`, `track.ts` and `draw.ts` to read, and the words to say. If it moves you, `comesRoundTo` has to
 know, or the shadow is wrong: a test lands everyone in every theme and compares.
 
-**Whoever shoots** is an entry in `foes.ts`: `shots` (the lanes of each, counted from yours), how long it aims, and `beam` or `throws`, which can
+It needs a tune too, under the same `id` in `airs.ts`: a test says so, and that each bar begins on a note of its chord.
+
+**Whoever shoots** is an entry in `foes.ts`: a sound of its own as it comes in (`comes`), `shots` (the lanes of each, counted from yours), how long it aims, and `beam` or `throws`, which can
 curve in, sway, or hunt you. A test stands still for each, to be hit, and dodges each with a third of a second to see it, not to be.
 
 **A character** is a head, the colours of the body they share, and a `Gift`. **An outfit** is a hat, set on `brow` rows up each head, or
@@ -82,7 +86,24 @@ nearest tile hardly ever falls, so a fall is a slip, not bad luck. They can't sa
 so the penguin takes about two and the phoenix eight. The cat, at first 45, got further than anyone but the phoenix. Ice
 ended runs two or three times as often as the rest, so its slide was made shorter.
 
-## 5. Decisions
+## 5. Its music
+
+Alex, 2026-12-31: more intense the further you go, and in a different way when an enemy appears.
+
+- **Further**: quicker all the time (`tempoAt`, about 108 beats a minute to 150), and one more part at each of `MORE`: 1,000 feet, 2,500, 5,000, 8,000
+  and 12,000. Most runs end before 9,000, so most of it has to come early.
+- **Somebody who shoots**: the tune is gone. A roll as they come in, then a bass going round (`hunt`, another in each theme), stabs that belong to no key, and
+  a siren that climbs with every shot. When they go, the tune begins again. Dazed, it is dull and far off, with a heartbeat.
+- **All of it changes on a beat**, so nothing is cut in two. Pause, 3-2-1 and the end are silent.
+- **Coins in a row climb the chord, and a hop is a note of it** (`tones`), so they never clash with the music. A new tunnel's jingle is only for when the music is off.
+- **The first screen's stops after three times through** until something is pressed, for whoever has walked away.
+- **The note beside Shop, or N, turns only the music off** (`disk.tuneless`), for playing to music of your own.
+- **How it is played**: a program's `music()` hands over a `Band`, and `speaker.ts` asks it for a sixteenth at a time, 0.18 seconds ahead, so a slow
+  frame isn't heard. Another game can have music the same way. The record in the room is quiet meanwhile.
+- **Hear it** with `computer-music.mjs`, which makes an mp3 to send Alex, and with no folder says how loud each part is: on a phone, -23 to -30 dB for
+  music and -15 to -22 for what has to be heard over it.
+
+## 6. Decisions
 
 1. **Only endless** (Alex): it sets it apart, as every other game has levels.
 2. **Always hopping, steering at any moment** (Alex), and not lanes to swipe between, which would be the usual kind of runner.

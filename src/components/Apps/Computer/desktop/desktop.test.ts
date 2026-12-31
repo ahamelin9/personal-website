@@ -585,4 +585,38 @@ describe('what is written about it', () => {
   it.each(Object.entries(places))('%s names every game', (_place, text) => {
     expect(games.filter(game => !text?.includes(game))).toEqual([]);
   });
+
+  it('plays music only for the window in front, and not while it is paused, counting in or muted', () => {
+    const { desktop, game } = make();
+    expect(desktop.music()).toBeUndefined();
+    game('tunnel');
+    expect(desktop.music()).toBeDefined();
+    desktop.key(' ');
+    expect(desktop.music()).toBeDefined();
+    desktop.key('p');
+    expect(desktop.music()).toBeUndefined();
+    desktop.key('p');
+    expect(desktop.music()).toBeUndefined();
+    for (let i = 0; i < 60 * 3 + 5; i++) desktop.step(1 / 60);
+    expect(desktop.music()).toBeDefined();
+    desktop.mute();
+    expect(desktop.music()).toBeUndefined();
+    expect(unpackDisk(packDisk({ ...createDisk(), tuneless: true })).tuneless).toBe(true);
+  });
+
+  it('passes on what a game makes up as it goes, unless it is muted', () => {
+    const disk = createDisk(), sung: number[] = [], desktop = createDesktop(disk, () => {}, false, notes => { sung.push(notes.length); });
+    for (const [x, y] of [[SCREEN.w - 26, 32], [36 + (GAMES.indexOf('tunnel') % 5) * 62, 60 + Math.floor(GAMES.indexOf('tunnel') / 5) * 59]]) {
+      desktop.pointer('down', x, y);
+      desktop.pointer('up', x, y);
+    }
+    desktop.key(' ');
+    const hop = () => { for (let i = 0; i < 50; i++) desktop.step(1 / 60); };
+    hop();
+    const before = sung.length;
+    expect(before).toBeGreaterThan(0);
+    disk.muted = true;
+    hop();
+    expect(sung).toHaveLength(before);
+  });
 });

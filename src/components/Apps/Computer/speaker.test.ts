@@ -109,4 +109,38 @@ describe('the sound', () => {
     expect(FakeContext.made[1].strings).toBeGreaterThan(0);
     speaker.dispose();
   });
+  it('asks a band for what comes next only while there is one, just ahead, and again in a new sound', async () => {
+    finger = true;
+    const speaker = await started(), [old] = FakeContext.made;
+    let asked = 0;
+    const band = { next: () => { asked++; return { long: 0.1, notes: [{ at: 0, long: 0.1, from: 440, wave: 'square' as const, loud: 0.1 }] }; } };
+    speaker.band(band);
+    speaker.band(band);
+    expect(asked).toBe(2);
+    expect(old.tones).toBe(2);
+    vi.advanceTimersByTime(400);
+    expect(asked).toBe(2);
+    old.currentTime = 0.1;
+    vi.advanceTimersByTime(400);
+    expect(asked).toBe(3);
+    // A long stop isn't made up for
+    old.currentTime = 60;
+    vi.advanceTimersByTime(400);
+    expect(asked).toBe(5);
+    speaker.rest(true);
+    old.currentTime = 70;
+    vi.advanceTimersByTime(400);
+    speaker.rest(false);
+    vi.advanceTimersByTime(400);
+    expect(asked).toBe(5);
+    speaker.wake();
+    await settle();
+    vi.advanceTimersByTime(400);
+    expect(FakeContext.made[1].tones).toBe(2);
+    speaker.band(undefined);
+    FakeContext.made[1].currentTime = 5;
+    vi.advanceTimersByTime(400);
+    expect(asked).toBe(7);
+    speaker.dispose();
+  });
 });

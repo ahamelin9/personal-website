@@ -3,6 +3,7 @@
 // needed (music.ts), and the piano is too until those have come. A browser lets
 // a page make a sound only once the visitor has pressed something, so nothing
 // is set up until `wake`, which the scene calls after every press.
+import type { Band } from './desktop/notes';
 import { SOUNDS, type Note, type SoundName } from './desktop/sounds';
 import { createGrand } from './grand';
 import { RATE, RECORD, TEMPO, room, strike } from './music';
@@ -20,6 +21,8 @@ export interface Speaker {
   grand: (on: boolean, notes: number[]) => void;
   /** The record, round and round until it is stopped */
   record: (on: boolean) => void;
+  /** The music under a game, or none. The record is quiet meanwhile */
+  band: (band: Band | undefined) => void;
   /** At the piano, or not. An iPhone's silent switch mutes the beeps, but music someone has sat down to play is meant to be heard */
   atPiano: (on: boolean) => void;
   /** The record, silent or not. Never the piano: nobody goes over to one to hear nothing (Alex) */
@@ -33,6 +36,10 @@ export interface Speaker {
 
 /** `KEPT`: how many worked-out strings to hold on to, at up to 0.9 MB each */
 const VOLUME = 0.16, MUSIC = 0.5, ECHO = 0.34, GRAND_ECHO = 0.2, KEPT = 48;
+/** Seconds: how far ahead a game's music is put on the browser's clock, so that a slow frame can't be heard, how often that is seen to, and how quickly it goes quiet */
+const AHEAD = 0.18, LOOKS = 40, HALTS = 0.03;
+/** Where a game's music is cut off, open and dull */
+const OPEN = 16000, DULL = 520;
 
 /** Safari's say in how a page's sound is treated: `auto` obeys the silent switch, `playback` is music, and stops anyone else's */
 const session = () => (navigator as Navigator & { audioSession?: { type: 'auto' | 'playback' } }).audioSession;
@@ -60,8 +67,8 @@ export const createSpeaker = (): Speaker => {
   /** Asked for by the very press that wakes it */
   let waiting: { name: SoundName | readonly Note[]; asked: number } | undefined;
 
-  const sound = (c: AudioContext, to: GainNode, note: Note) => {
-    const start = c.currentTime + 0.005 + note.at, end = start + note.long;
+  const sound = (c: AudioContext, to: AudioNode, note: Note, from = c.currentTime + 0.005) => {
+    const start = from + note.at, end = start + note.long;
     const gain = c.createGain();
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(note.loud, start + 0.004);
@@ -79,11 +86,11 @@ export const createSpeaker = (): Speaker => {
         const data = hiss.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       }
-      const noise = c.createBufferSource(), low = c.createBiquadFilter();
+      const noise = c.createBufferSource(), part = c.createBiquadFilter();
       noise.buffer = hiss;
-      low.type = 'lowpass';
-      low.frequency.value = 700;
-      noise.connect(low).connect(gain);
+      part.type = note.from ? 'highpass' : 'lowpass';
+      part.frequency.value = note.from || 700;
+      noise.connect(part).connect(gain);
       source = noise;
     } else {
       const tone = c.createOscillator();
@@ -97,6 +104,41 @@ export const createSpeaker = (): Speaker => {
     source.start(start);
     source.stop(end + 0.01);
   };
+  // ---- The music under a game
+  let band: Band | undefined, minding = 0, due = 0;
+  /** What it is heard through: a new one each time it begins, so what was still to come goes with the old */
+  let stand: { c: AudioContext; gain: GainNode; wall: BiquadFilterNode } | undefined;
+  const halt = () => {
+    if (!stand) return;
+    const { c, gain, wall } = stand;
+    stand = undefined;
+    if (c.state === 'closed') return;
+    gain.gain.setTargetAtTime(0, c.currentTime, HALTS);
+    window.setTimeout(() => wall.disconnect(), HALTS * 8000);
+  };
+  const mind = () => {
+    if (!band || !context || !out || stale || resting || context.state !== 'running') return;
+    const c = context, now = c.currentTime;
+    if (stand?.c !== c) {
+      const gain = c.createGain(), wall = c.createBiquadFilter();
+      wall.type = 'lowpass';
+      wall.frequency.value = OPEN;
+      gain.connect(wall).connect(out);
+      stand = { c, gain, wall };
+      due = now + 0.05;
+    }
+    // Left behind by a stop of any kind, it goes on from now and doesn't hurry to catch up
+    if (due < now) due = now + 0.02;
+    while (due < now + AHEAD) {
+      const { long, notes, dull } = band.next();
+      stand.wall.frequency.setTargetAtTime(dull ? DULL : OPEN, due, 0.05);
+      for (const note of notes) sound(c, stand.gain, note, due);
+      due += long;
+    }
+  };
+  const discLevel = () => (hushed || band ? 0 : 1);
+  const setDisc = () => { if (context && disc) disc.gain.setTargetAtTime(discLevel(), context.currentTime, 0.02); };
+
   // ---- The piano and the record
   const strings = new Map<number, AudioBuffer>();
   const stringFor = (note: number) => {
@@ -190,7 +232,7 @@ export const createSpeaker = (): Speaker => {
     music.gain.value = MUSIC;
     music.connect(end);
     disc = c.createGain();
-    disc.gain.value = hushed ? 0 : 1;
+    disc.gain.value = discLevel();
     disc.connect(music);
     const echo = c.createConvolver(), sides = room();
     wet = c.createGain();
@@ -254,13 +296,23 @@ export const createSpeaker = (): Speaker => {
       else stopRecord();
       claim();
     },
+    band: next => {
+      if (next === band || closed) return;
+      band = next;
+      halt();
+      setDisc();
+      window.clearInterval(minding);
+      if (!band) return;
+      minding = window.setInterval(mind, LOOKS);
+      mind();
+    },
     atPiano: on => {
       seated = on;
       claim();
     },
     hush: on => {
       hushed = on;
-      if (context && disc) disc.gain.setTargetAtTime(on ? 0 : 1, context.currentTime, 0.02);
+      setDisc();
     },
     wake: () => {
       if (closed || resting) return;
@@ -306,6 +358,7 @@ export const createSpeaker = (): Speaker => {
       void (on ? context.suspend() : context.resume()).catch(() => {});
     },
     dispose: () => {
+      window.clearInterval(minding);
       stopRecord();
       closed = true;
       claim();

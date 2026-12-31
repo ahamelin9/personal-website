@@ -1,4 +1,5 @@
 import type { Picker } from './levels';
+import type { Band, Note } from './notes';
 import type { Pen } from './pen';
 import type { KeptGame } from './solitaire';
 import type { SoundName } from './sounds';
@@ -27,6 +28,8 @@ export interface Host {
   held: ReadonlySet<string>;
   /** Silent while the sound is off */
   play: (sound: SoundName) => void;
+  /** The same for notes made up as it goes, such as what is in tune with its music */
+  tones?: (notes: readonly Note[]) => void;
   /** Played with a finger, not a mouse: games take swipes, and say "tap" */
   finger: boolean;
   /** Opens the level select over it, for a game with `levels` */
@@ -100,6 +103,8 @@ export interface Program {
   counts?: () => boolean;
   /** It makes sounds, so its window has a button to turn them off */
   loud?: boolean;
+  /** The music to go on under it now, if any. Only while its window is in front and it isn't paused */
+  music?: () => Band | undefined;
   /** Being played by moving the mouse, with nothing pressed: it is followed outside the window too */
   follows?: () => boolean;
   /** Two players have a finger on it at once, so two fingers are no pinch */
@@ -183,6 +188,8 @@ export interface Disk {
   /** The games last played, the latest first */
   recent: GameId[];
   muted: boolean;
+  /** No music under the games, only their sounds */
+  tuneless?: boolean;
   /** Whether games have the whole screen, by the button in their title: not until asked (Alex) */
   larger?: boolean;
 }

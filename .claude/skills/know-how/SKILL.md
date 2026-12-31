@@ -114,6 +114,7 @@ so only the others are listed here. Run one by hand with
 | `fixtures/` | The canned API replies, one gzipped file per check (`npm run check -- --record <check>` remakes one) |
 | `computer-speed.mjs` | How fast Computer draws: turning the room, and Pac-Man flat out and at 60 a second, with what each picture costs. Run nothing else meanwhile (`computer-checks.md`) |
 | `computer-pictures.mjs` | One picture of any of Computer's games, at any level, after any keys, without the 3D (`system-map` skill, `computer-games.md`) |
+| `computer-music.mjs` | Tunnel Hopper's music as an mp3, and how loud each part is beside the game's sounds, with no browser (`computer-tunnel.md`) |
 | `computer-cooking-steps.mjs` | One picture of any of Cooking Alex's steps, at any moments and with any tools, and of the finished dishes (`computer-cooking.md`) |
 | `computer-bots.mjs` | Players that make mistakes, at most of Computer's games: how far they get, how long it takes, how fast it goes. For before and after a change to how hard a game is |
 | `frogger-crossings.mjs` | Whole crossings of Frogger side by side, coins, creatures and characters included, to see that nothing is lost against its ground |

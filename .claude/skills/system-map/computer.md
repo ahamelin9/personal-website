@@ -82,7 +82,7 @@ In `src/components/Apps/Computer/`:
 | `layout.ts` | Which keys there are, where each sits, and what a clicked one types. Pure, with tests |
 | `motion.ts` | A key's spring and the view's easing. Pure, with tests |
 | `input.ts` | Mouse, touch and the real keyboard. Its rules are tested |
-| `speaker.ts` | Plays the small desktop's sounds with the browser's own synthesiser, and the piano and record from `music.ts` |
+| `speaker.ts` | Plays the small desktop's sounds and a game's music (`band`) with the browser's own synthesiser, and the piano and record from `music.ts` |
 | `palette.ts` | The case colours, and the screen's sixteen. The toolbar's swatches in `Computer.css` mirror the first; on a phone they are one menu, to save a row (Alex) |
 | `desktop/` | The small desktop ([`computer-desktop.md`](computer-desktop.md)) |
 

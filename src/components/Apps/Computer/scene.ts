@@ -243,7 +243,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   const scene = new Scene();
   const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 1, 1500), deskCamera = new PerspectiveCamera(DESK.field, 1, 1, 300);
   const speaker = createSpeaker();
-  const picture = createPicture(), desktop = createDesktop(disk, speaker.play, matchMedia('(pointer: coarse)').matches);
+  const picture = createPicture(), desktop = createDesktop(disk, speaker.play, matchMedia('(pointer: coarse)').matches, speaker.play);
   const machine = buildMachine(picture.texture);
   machine.object.position.z = MACHINE_Z;
   scene.add(machine.object);
@@ -337,6 +337,10 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     const now: Now = { ...desktop.about(), seated: seated(), playing: playing(), drawer: looking(), pedal, grand, labels: letters.matches ? labels : undefined, upright: height > width * 1.1, nearer: canZoom(0.99), further: canZoom(1.01), sideways: turnedOver(), bare: seated() && !desktop.about().closer && split().screen < height ? bare : undefined };
     speaker.hush(now.muted);
     speaker.atPiano(now.playing);
+    // Nobody is played to who isn't sitting at it
+    const band = seated() ? desktop.music() : undefined;
+    speaker.band(band);
+    stage.toggleAttribute('data-music', !!band);
     if (!told || (Object.keys(now) as (keyof Now)[]).some(k => now[k] !== told![k])) onChange((told = now));
     saving ||= window.setTimeout(() => {
       saving = 0;

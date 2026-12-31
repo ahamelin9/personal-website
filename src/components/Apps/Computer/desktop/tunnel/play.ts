@@ -22,6 +22,8 @@ export const POST = { half: 0.36, body: 0.2, high: 0.62 };
 export const DAZED = 4;
 const SAFE = 1.2;
 /** Whoever shoots: rows ahead of you, seconds until its first shot, seconds a beam is there and half of a lane. A thrown thing goes on past you for a little */
+/** Tiles beside you, past what would have hit: what goes by there, or under you as you go over it, is heard */
+const CLOSE = 0.5;
 export const FOE = { ahead: 9, comes: 1.5, fires: 0.32, half: 0.62, past: 0.3 };
 /** What follows you stops doing so this long before it is there, or nobody could get away */
 const LOCKS = 0.6;
@@ -53,7 +55,7 @@ export interface TunnelGame {
   time: number;
   state: 'waiting' | 'playing' | 'over';
 }
-export type Heard = 'hop' | 'spring' | 'crack' | 'coin' | 'foe' | 'aim' | 'fire' | 'throw' | 'hit' | 'lost' | 'again' | 'theme';
+export type Heard = 'hop' | 'spring' | 'crack' | 'coin' | 'foe' | 'aim' | 'fire' | 'throw' | 'hit' | 'lost' | 'again' | 'theme' | 'near' | 'awake' | 'gone';
 
 export const newTunnel = (chance: Chance = Math.random, themes?: readonly Theme[], gift: Gift = {}, first?: Theme): TunnelGame => {
   const track = createTrack(chance, themes, first), { theme } = track.tunnelAt(0);
@@ -139,6 +141,7 @@ export const stepTunnel = (game: TunnelGame, dt: number, way: number): Heard[] =
     game.note = { text: how === 'zapped' ? theme.foe.hits : 'Ouch!', left: 1 };
     heard.push('hit');
   };
+  if (game.dazed > 0 && game.dazed <= dt) heard.push('awake');
   game.dazed = Math.max(0, game.dazed - dt);
   game.safe = Math.max(0, game.safe - dt);
 
@@ -177,7 +180,9 @@ export const stepTunnel = (game: TunnelGame, dt: number, way: number): Heard[] =
   for (let n = Math.floor(before + 0.5); n < Math.floor(game.at + 0.5); n++) {
     // The middle of row n is passed
     const row = track.rowAt(n);
-    if (high < POST.high && row.posts.some(u => Math.abs(across(theme, game.u, u + 0.5)) < POST.half + POST.body)) hit('bumped');
+    const post = Math.min(...row.posts.map(u => Math.abs(across(theme, game.u, u + 0.5))));
+    if (high < POST.high && post < POST.half + POST.body) hit('bumped');
+    else if (post < POST.half + POST.body + CLOSE) heard.push('near');
     const had = row.coins.length;
     row.coins = row.coins.filter(u => Math.abs(across(theme, game.u, u + 0.5)) > (gift.reach ?? 0.75));
     if (row.coins.length < had) {
@@ -205,7 +210,10 @@ export const stepTunnel = (game: TunnelGame, dt: number, way: number): Heard[] =
         foe.taken++;
         foe.since = 0;
         heard.push('aim');
-      } else if (foe.taken === who.shots.length && !foe.shots.length) Object.assign(foe, { does: 'goes', since: 0 });
+      } else if (foe.taken === who.shots.length && !foe.shots.length) {
+        Object.assign(foe, { does: 'goes', since: 0 });
+        heard.push('gone');
+      }
     } else if ((foe.ahead += dt * 26) > FOE.ahead + 22) game.foe = undefined;
     for (const shot of foe.shots) {
       const was = shot.time, comes = shot.aims + (who.flies ?? 0);
@@ -219,7 +227,7 @@ export const stepTunnel = (game: TunnelGame, dt: number, way: number): Heard[] =
       if (!shot.done && shot.time >= comes && (who.beam || was < comes) && Math.abs(across(theme, game.u, shot.lane)) < halfOf(who)) {
         shot.done = true;
         hit('zapped');
-      }
+      } else if (!shot.done && !who.beam && was < comes && shot.time >= comes && Math.abs(across(theme, game.u, shot.lane)) < halfOf(who) + CLOSE * 2) heard.push('near');
       if (game.lost) return heard;
     }
     foe.shots = foe.shots.filter(s => s.time < s.aims + (who.beam ? FOE.fires : (who.flies ?? 0) + FOE.past));

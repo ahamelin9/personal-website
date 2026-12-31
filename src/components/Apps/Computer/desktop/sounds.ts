@@ -213,6 +213,25 @@ export const SOUNDS = {
   cash: [hiss(0.03, 0.4), beep(1319, 0.07, 0.3, 0.03, undefined, 'triangle'), beep(1760, 0.22, 0.3, 0.1, undefined, 'triangle')],
   huff: [beep(620, 0.12, 0.34, 0, 520, 'triangle'), beep(500, 0.24, 0.34, 0.15, 340, 'triangle')],
   // Tunnel Hopper: each hop, which never stops, so softly; and a tile that gives way
+  // Tunnel Hopper: whoever shoots, coming in…
+  'comes-saucer': [0, 0.14, 0.28, 0.42].map((at, i) => beep(i % 2 ? 1180 : 760, 0.15, 0.32, at, i % 2 ? 760 : 1180, 'triangle')),
+  'comes-yeti': [beep(300, 0.5, 0.42, 0, 130, 'triangle'), beep(820, 0.29, 0.26, 0.02, 520), beep(620, 0.29, 0.24, 0.3, 330), hiss(0.4, 0.3, 0.05)],
+  'comes-gummy': [[330, 494], [294, 440], [392, 587]].map(([from, to], i) => beep(from, 0.15, 0.42, i * 0.17, to, 'triangle')),
+  'comes-monkey': [0, 0.09, 0.18, 0.27, 0.38].map((at, i) => beep(620 + i * 90, 0.07, 0.24, at, 980 + i * 90)),
+  'comes-angler': [beep(420, 0.55, 0.4, 0, 230, 'triangle'), ...[0.1, 0.24, 0.4].map((at, i) => beep(700 + i * 160, 0.07, 0.26, at, 1200 + i * 160, 'sine'))],
+  'comes-spook': [beep(440, 0.32, 0.4, 0, 740, 'sine'), beep(740, 0.4, 0.4, 0.3, 392, 'sine')],
+  'comes-drone': [beep(988, 0.09, 0.26), beep(988, 0.09, 0.26, 0.13), beep(1480, 0.2, 0.26, 0.26)],
+  'comes-imp': [hiss(0.3, 0.34), ...[0.05, 0.15, 0.25, 0.35].map((at, i) => beep([740, 622, 740, 880][i], 0.08, 0.26, at))],
+  'comes-cuckoo': [beep(1047, 0.16, 0.42, 0, undefined, 'triangle'), beep(831, 0.24, 0.42, 0.2, undefined, 'triangle')],
+  'comes-bug': [1300, 420, 1700, 560, 990, 330].map((from, i) => beep(from, 0.05, 0.24, i * 0.07)),
+  // …and gone again; what only just missed, a head that has cleared, a fall, a hard knock, the next tunnel and further than ever
+  relief: [...tune([659, 784, 988], 0.07, 0.3, 'triangle'), beep(1319, 0.3, 0.3, 0.21, undefined, 'triangle')],
+  near: [beep(1400, 0.13, 0.2, 0, undefined, 'noise'), beep(900, 0.12, 0.08, 0, 480, 'sine')],
+  awake: [beep(523, 0.09, 0.3, 0, 784, 'triangle'), beep(1047, 0.18, 0.28, 0.1, undefined, 'triangle')],
+  tumble: [beep(1150, 0.6, 0.32, 0, 190, 'triangle')],
+  wham: [hiss(0.18, 0.5), beep(420, 0.2, 0.42, 0, 110), beep(1500, 0.12, 0.2, 0, undefined, 'noise')],
+  rush: [beep(900, 0.7, 0.2, 0, undefined, 'noise'), beep(330, 0.5, 0.2, 0, 1320, 'sine')],
+  further: [...tune([784, 988, 1175, 1568], 0.08, 0.3), beep(1976, 0.3, 0.18, 0.32, undefined, 'triangle')],
   bounce: [beep(540, 0.05, 0.13, 0, 760, 'sine')],
   snap: [hiss(0.03, 0.4), beep(700, 0.05, 0.3, 0.01, 380, 'triangle'), hiss(0.05, 0.25, 0.05)],
   // ---- And what single games were missing

@@ -1144,9 +1144,20 @@ const games = async () => {
     await h.ready();
     await h.sit();
     t.check('nothing is heard on opening it', (await notes()) === 0);
+    // Music goes on by itself: more notes with nothing pressed
+    const goesOn = async () => { const before = await notes(); await sleep(900); return (await notes()) - before; }, hasMusic = () => t.ev(`!!document.querySelector('${APP} [data-music]')`);
+    await h.game('tunnel');
+    const atFirst = await goesOn();
+    t.check('Tunnel Hopper has music on its first screen', atFirst > 3 && (await hasMusic()), `${atFirst} notes`);
+    await h.tapKey('Space', ' ');
+    const going = await goesOn();
+    await h.tapKey('KeyP', 'p');
+    const paused = await goesOn();
+    t.check('…and as it goes, but not while it is paused', going > 1 && paused === 0 && !(await hasMusic()), `${going}, then ${paused}`);
     await h.program('Note Pad');
     await h.tapKey('KeyM', 'm');
     await h.game('tetris');
+    t.check('no music with another game in front', !(await hasMusic()));
     t.check('before a game starts there is no Pause', !(await has('Pause')) && (await has('Sound off')));
     await h.tapKey('ArrowLeft', 'ArrowLeft');
     await sleep(100);

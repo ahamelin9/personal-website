@@ -28,6 +28,7 @@ import { createSkiing } from './skiing';
 import { createTunnel } from './tunnel/tunnel';
 import { createSnake } from './snake';
 import { createSolitaire } from './solitaire';
+import type { Band, Note } from './notes';
 import type { SoundName } from './sounds';
 import { createTetris } from './tetris';
 import { wallpaper } from './wallpaper';
@@ -327,6 +328,8 @@ export interface Desktop {
   /** Opens the level select of the game in front, or closes it */
   levels: () => void;
   step: (dt: number) => Stepped;
+  /** The music under the game in front, if there is any now */
+  music: () => Band | undefined;
   draw: (pen: Pen, now?: Date) => void;
   /** On, or off at once */
   setPower: (on: boolean) => void;
@@ -341,9 +344,14 @@ export interface Desktop {
 const inside = (x: number, y: number, box: { x: number; y: number; w: number; h: number }) => x >= box.x && y >= box.y && x < box.x + box.w && y < box.y + box.h;
 const sizeOf = (w: OpenWindow) => ({ w: w.program.width + EDGE * 2, h: w.program.height + TITLE + EDGE * 2 });
 
-export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () => {}, finger = false): Desktop => {
+export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () => {}, finger = false, tones: (notes: readonly Note[]) => void = () => {}): Desktop => {
   const held = new Set<string>();
   const play = (name: SoundName) => { if (!disk.muted) sound(name); };
+  /** What is in front is handed to whoever plays it, and nothing else is heard */
+  const music = () => {
+    const w = all || power !== 'on' ? undefined : front();
+    return !w || disk.muted || disk.tuneless || w.paused || w.counting ? undefined : w.program.music?.();
+  };
   const mute = () => {
     disk.muted = !disk.muted;
     play('hello');
@@ -449,7 +457,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     }
     const { create, at } = PROGRAMS[id];
     pause(front(), true);
-    const w: OpenWindow = { id, program: create({ disk, held, play, finger, pick: () => pickLevel(w), open: (other, part) => {
+    const w: OpenWindow = { id, program: create({ disk, held, play, tones: notes => { if (!disk.muted) tones(notes); }, finger, pick: () => pickLevel(w), open: (other, part) => {
       start(other);
       if (part) front()?.program.turnTo?.(part);
     } }), x: at[0], y: at[1] };
@@ -875,6 +883,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     draw,
     setPower,
     isOn: () => power !== 'off',
+    music,
     showing: () => {
       const w = front();
       return power !== 'on' ? power : all ? 'Games' : w ? PROGRAMS[w.id].title : 'Desktop';
