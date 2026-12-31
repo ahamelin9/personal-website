@@ -3,7 +3,6 @@
 import { RepeatWrapping } from 'three';
 import { dice } from './plants';
 import { ROOM_COLOURS as C, SCENE_COLOURS } from './palette';
-import type { Season } from './season';
 import { drawn } from './shapes';
 
 type Pen = CanvasRenderingContext2D;
@@ -273,63 +272,6 @@ const PRINTS: ((c: Pen) => void)[] = [
   }
 ];
 export const print = (n: number) => drawn(384, 540, PRINTS[n]);
-
-/** A page to hang by the window: which season it is out there, and its sign */
-export const seasonPage = (season: Season) => drawn(256, 336, c => {
-  const ink = { winter: C.teal, spring: C.olive, summer: C.mustard, autumn: C.rust }[season];
-  c.fillStyle = C.paper;
-  c.fillRect(0, 0, 256, 336);
-  c.fillStyle = ink;
-  c.fillRect(0, 0, 256, 74);
-  c.fillStyle = C.paper;
-  c.font = 'bold 34px "Helvetica Neue", Arial, sans-serif';
-  c.textAlign = 'center';
-  c.fillText(season.toUpperCase(), 128, 50);
-  c.translate(128, 200);
-  c.strokeStyle = c.fillStyle = ink;
-  c.lineWidth = 9;
-  c.lineCap = 'round';
-  const line = (...points: number[]) => {
-    c.beginPath();
-    for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1]);
-    c.stroke();
-  };
-  const round = (count: number, draw: () => void) => {
-    for (let i = 0; i < count; i++) {
-      c.rotate((Math.PI * 2) / count);
-      draw();
-    }
-  };
-  if (season === 'winter') round(6, () => {
-    line(0, 0, 0, -84);
-    line(-20, -72, 0, -50, 20, -72);
-  });
-  if (season === 'spring') {
-    round(5, () => {
-      c.beginPath();
-      c.ellipse(0, -48, 25, 36, 0, 0, Math.PI * 2);
-      c.fill();
-    });
-    disc(c, 0, 0, 22, C.mustard);
-  }
-  if (season === 'summer') {
-    disc(c, 0, 0, 42, ink);
-    round(8, () => line(0, -62, 0, -84));
-  }
-  if (season === 'autumn') {
-    c.rotate(0.5);
-    c.beginPath();
-    c.moveTo(0, 74);
-    c.bezierCurveTo(-82, 30, -56, -50, 0, -84);
-    c.bezierCurveTo(56, -50, 82, 30, 0, 74);
-    c.fill();
-    line(0, 70, 0, 100);
-    c.strokeStyle = C.paper;
-    c.lineWidth = 5;
-    line(0, 66, 0, -50);
-    for (const y of [40, 8, -22]) line(-26, y - 24, 0, y, 26, y - 24);
-  }
-});
 
 /** Inside a lampshade: brightest round the bulb, less so at its rim */
 export const shadeInside = () => drawn(4, 64, c => {

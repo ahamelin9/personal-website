@@ -25,6 +25,8 @@ import { buildMachine } from './machine';
 import { createSharpness, ease, nearestTurn, stepKey, type KeyMotion } from './motion';
 import { CASE_COLOURS, SCENE_COLOURS, type CaseColourId } from './palette';
 import { LAMP, buildRoom, type Thing } from './room';
+import { hourAfter, isSkyAt, packWorn, skyAt, skyTowards, unpackWorn, type Hour } from './hours';
+import { DIALS } from './watches';
 import { createSpeaker } from './speaker';
 import { lightScene } from './studio';
 import { readStored, writeStored } from '../../../contexts/storage';
@@ -33,6 +35,8 @@ import { readStored, writeStored } from '../../../contexts/storage';
 export interface Now extends Front {
   seated: boolean;
   playing: boolean;
+  /** Leaning over the open drawer */
+  drawer: boolean;
   pedal: boolean;
   /** Taller than it is wide, so the piano is better sideways; and whether it is */
   /** The piano's sound is the recorded one */
@@ -93,13 +97,13 @@ export interface ComputerScene {
   setRunning: (running: boolean) => void;
   /** Reduced motion: the view and the keys never glide or bounce */
   setCalm: (calm: boolean) => void;
-  /** Night in the room, or day */
+  /** Night in the room, or day, until the wall clock says otherwise */
   setNight: (night: boolean) => void;
   dispose: () => void;
 }
 
 /** The view it opens on and goes back to: from the front, a little to one side and above */
-const HOME = { round: -0.5, over: 0.23, zoom: 1.08, sit: 0, play: 0 };
+const HOME = { round: -0.5, over: 0.23, zoom: 1.08, sit: 0, play: 0, drawer: 0 };
 /** At the piano: how wide a white key is, in pixels, and how many show; how steeply they are looked down on */
 const KEYS = { wide: 46, least: 7.6, most: 22, over: 0.98, tall: 8.5 };
 /** How far that can be zoomed: never under an octave, so the octave buttons reach every key, nor keys narrower than so many pixels; and all there are */
@@ -112,8 +116,10 @@ const GLOWING = 10;
 const DESK = { min: 84, most: 0.45, edge: 10, field: 24, over: 1.08 };
 /** What shows there, in the world's units: the keyboard and the mouse, or just the letters while writing */
 const WHOLE = { x: 1.2, z: -0.3, wide: 11.9, deep: 4.4 }, LETTERS = { x: -2.3, z: 0.1, wide: 7.9, deep: 3.3 };
-/** Level with the desk to nearly straight down, short of where the picture would flip */
-const OVER = { min: 0, max: 1.5 };
+/** From nearly straight down, short of where the picture would flip, to level with the desk; and on from there (under 0) looking up, to where the clock hangs */
+const OVER = { min: -0.42, max: 1.5 };
+/** How steeply the open drawer is looked down on, and how long a watch that is picked is seen there before the view goes to the wall, in milliseconds */
+const INTO = 1.27, PICKED = 750;
 const ZOOM = { min: 0.42, max: 1.7 };
 const TURN_PER_PIXEL = 0.009;
 const FIELD_OF_VIEW = 32;
@@ -123,8 +129,8 @@ const LEAN = 8;
 const BRISK = 11, GLIDE = 4.5, SITTING = 7;
 /** How long the picture takes to come up, and to collapse to a dot, in seconds */
 const WARMING = 0.7, FADING = 0.45;
-/** How long the sun takes to go down, or come up, in seconds */
-const SUNSET = 0.9;
+/** How long the sun takes to go down, or come up, in seconds; and with the clock's hands, which are slower */
+const SUNSET = 0.9, BY_CLOCK = 1.7;
 /** A hand that turned it this lately, in milliseconds, is still turning it */
 const TURNING = 150;
 
@@ -145,6 +151,8 @@ const PIANO_KEY = 'computer-piano-v1';
 /** Whether the piano's keys show the letters that play them */
 const LABELS_KEY = 'computer-key-letters-v1';
 const BARE_KEY = 'computer-desk-v1';
+/** Which watch is the wall clock */
+const WATCH_KEY = 'computer-watch-v1';
 /** What was written, painted and scored, from last time too */
 const disk = unpackDisk(readStored(DISK_KEY));
 let saved = packDisk(disk);
@@ -221,7 +229,8 @@ const arrowPointer = (dot: number) => {
  * screen, `data-seated` is there while it fills the window, and `data-over`
  * says what the mouse is over, and `data-arrow` where the small desktop's
  * arrow is, and `data-desk` how many pixels of the desk show under it. At
- * the piano `data-playing` is there, and `data-notes` has the notes that are down.
+ * the piano `data-playing` is there, and `data-notes` has the notes that are down. `data-hour` is the time of day
+ * outside (hours.ts), and `data-drawer` is there while the drawer is open.
  */
 export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, context: WebGL2RenderingContext, onChange: (now: Now) => void, onOpen: (app: AppId) => void): ComputerScene => {
   const renderer = new WebGLRenderer({ canvas, context, antialias: true, alpha: true });
@@ -252,7 +261,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
 
   const house = new Group();
   scene.add(house);
-  const room = buildRoom(house, MIDDLE, machine.inlet.clone().add(machine.object.position)), { piano } = room;
+  const room = buildRoom(house, MIDDLE, machine.inlet.clone().add(machine.object.position), unpackWorn(readStored(WATCH_KEY), DIALS)), { piano } = room;
   scene.updateMatrixWorld(true);
   const lights = lightScene(scene, renderer, LAMP, new Vector3(0, PICTURE.y - 1, MACHINE_Z + 5), piano.home.localToWorld(new Vector3(-6, 60, 14)));
 
@@ -280,11 +289,11 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   /** When a hand last turned it */
   let turned = -Infinity;
   let calm = false, running = false, listening = false, gone = false;
-  /** How dark it is outside, on its way to what it should be */
-  let dusk = 0, night = false;
+  /** How it looks outside, on its way to what it should be, and how long that takes */
+  let hour: Hour = 'day', sky = skyAt(hour), setting = SUNSET;
   /** How brightly the desk lamp is lit, on its way to what it should be */
   let lamp = 0;
-  const lampOn = () => +(night !== room.isFlipped());
+  const lampOn = () => +((hour !== 'day') !== room.isFlipped());
   const moving = new Map<string, KeyMotion>();
   const showKeysDown = () => {
     stage.dataset.keysDown = [...moving].filter(([, k]) => k.held).map(([code]) => code).join(' ');
@@ -319,13 +328,13 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   };
   /** Its picture is out of date */
   let stale = true;
-  const seated = () => goal.sit === 1, playing = () => goal.play === 1;
+  const seated = () => goal.sit === 1, playing = () => goal.play === 1, looking = () => goal.drawer === 1;
   const { tube } = machine;
   let told: Now | undefined, saving = 0;
   /** Says what is showing, if that is new, and saves what there is to save in a moment */
   const tell = () => {
     if (stage.dataset.showing !== desktop.showing()) stage.dataset.showing = desktop.showing();
-    const now: Now = { ...desktop.about(), seated: seated(), playing: playing(), pedal, grand, labels: letters.matches ? labels : undefined, upright: height > width * 1.1, nearer: canZoom(0.99), further: canZoom(1.01), sideways: turnedOver(), bare: seated() && !desktop.about().closer && split().screen < height ? bare : undefined };
+    const now: Now = { ...desktop.about(), seated: seated(), playing: playing(), drawer: looking(), pedal, grand, labels: letters.matches ? labels : undefined, upright: height > width * 1.1, nearer: canZoom(0.99), further: canZoom(1.01), sideways: turnedOver(), bare: seated() && !desktop.about().closer && split().screen < height ? bare : undefined };
     speaker.hush(now.muted);
     speaker.atPiano(now.playing);
     if (!told || (Object.keys(now) as (keyof Now)[]).some(k => now[k] !== told![k])) onChange((told = now));
@@ -544,15 +553,20 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   const placeCamera = () => {
     const { tall, wide } = slopes();
     // Far enough for the whole width to show in a narrow window, or the whole height in a wide one
-    const distance = (Math.max(ROOM.wide / wide, ROOM.tall / tall) + 6) * view.zoom;
+    const distance = (Math.max(ROOM.wide / wide, ROOM.tall / tall) + 6) * view.zoom, over = Math.max(0, view.over);
     from.set(
-      Math.sin(view.round) * Math.cos(view.over) * distance,
-      Math.sin(view.over) * distance,
-      Math.cos(view.round) * Math.cos(view.over) * distance
+      Math.sin(view.round) * Math.cos(over) * distance,
+      Math.sin(over) * distance,
+      Math.cos(view.round) * Math.cos(over) * distance
     ).add(MIDDLE);
     towards.copy(glass.middle).addScaledVector(glass.facing, near().distance);
     camera.position.lerpVectors(from, towards, view.sit);
-    towards.lerpVectors(MIDDLE, glass.middle, view.sit);
+    towards.copy(MIDDLE).setY(MIDDLE.y + Math.tan(Math.max(0, -view.over)) * distance).lerp(glass.middle, view.sit);
+    if (view.drawer) {
+      const { middle, wide: half, deep } = room.drawer, back = Math.max((half + 1.6) / wide, (deep * Math.sin(INTO) + 2) / tall);
+      camera.position.lerp(from.copy(middle).add(new Vector3(0, Math.sin(INTO) * back, Math.cos(INTO) * back)), view.drawer);
+      towards.lerp(middle, view.drawer);
+    }
     if (view.play) {
       // Over the keys, as whoever sits there sees them
       const back = between(reachOfKeys(false) / 2 / wide, reachOfKeys(true) / 2 / tall, side);
@@ -577,7 +591,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     if (!floating) return;
     const [x, y, z] = OVER_MUSIC, spot = piano.home.localToWorld(from.set(x, y, z)).project(camera);
     const left = (spot.x / 2 + 0.5) * width, top = (0.5 - spot.y / 2) * height, half = floating.offsetWidth / 2 + 8;
-    const shows = !view.sit && !view.play && spot.z < 1 && left > half && left < width - half && top > floating.offsetHeight + 8 && top < height;
+    const shows = !view.sit && !view.play && !view.drawer && spot.z < 1 && left > half && left < width - half && top > floating.offsetHeight + 8 && top < height;
     if (shows && room.targets().some(t => t.name === 'piano')) {
       floating.style.translate = `calc(${left.toFixed(1)}px - 50%) calc(${top.toFixed(1)}px - 100%)`;
       floating.dataset.near = '';
@@ -587,7 +601,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   /** Moves everything on by dt; true while anything still has to move */
   const step = (dt: number) => {
     let more = false;
-    for (const part of ['round', 'over', 'zoom', 'sit', 'play'] as const) {
+    for (const part of ['round', 'over', 'zoom', 'sit', 'play', 'drawer'] as const) {
       if (view[part] === goal[part]) continue;
       view[part] = ease(view[part], goal[part], rate, dt);
       more = fresh = true;
@@ -634,15 +648,17 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       tube.power.value = clamp(tube.power.value + by, { min: 0, max: 1 });
       more = fresh = true;
     }
-    if (dusk !== +night || lamp !== lampOn()) {
+    const there = isSkyAt(sky, hour);
+    if (!there || lamp !== lampOn()) {
       const towardsIt = (now: number, to: number, long: number) => (calm ? to : clamp(now + (to > now ? dt : -dt) / long, { min: Math.min(now, to), max: Math.max(now, to) }));
       // A switch is quicker than the sun
-      lamp = towardsIt(lamp, lampOn(), dusk === +night ? 0.12 : SUNSET);
-      dusk = towardsIt(dusk, +night, SUNSET);
-      room.setDusk(dusk, lamp);
+      lamp = towardsIt(lamp, lampOn(), there ? 0.12 : setting);
+      sky = skyTowards(sky, hour, calm ? 1 : dt / setting);
+      room.setSky(sky, lamp);
       more = fresh = renderer.shadowMap.needsUpdate = true;
     }
     if (room.melt(dt, calm)) more = fresh = true;
+    if (room.drawer.isMoving()) renderer.shadowMap.needsUpdate = true;
     // A game waits while you type somewhere else
     const did = listening || desktop.showing() === 'starting' ? desktop.step(dt) : 'rest';
     if (did === 'changed') {
@@ -716,8 +732,8 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     layShort(desk > 0);
     if (mouseBehind && (view.sit < 1 || desk)) moveMouse();
     tube.seated.value = view.sit;
-    tube.glare.value = (1 - view.sit * 0.8) * (1 - dusk * 0.6);
-    lights.set(dusk, tube.power.value, lamp, view.play);
+    tube.glare.value = (1 - view.sit * 0.8) * (1 - Math.max(sky.dusk, sky.gold * 0.5) * 0.6);
+    lights.set(sky, tube.power.value, lamp, view.play);
     placeCamera();
     placeFloat();
     renderer.setViewport(0, 0, width, height);
@@ -774,11 +790,13 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     idle = false;
   };
 
-  // The clock in the menu bar: looked at as each second starts, so it changes
+  // The clock in the small desktop's menu bar: looked at as each second starts, so it changes
   // on the minute, even after the visitor's computer has been asleep
   let minute = new Date().getMinutes(), clock = 0;
   const lookAtClock = () => {
     clock = window.setTimeout(lookAtClock, 1010 - (Date.now() % 1000));
+    // The one on the wall has a seconds hand
+    if (running && room.clockShows()) wake();
     if (!running || minute === new Date().getMinutes()) return;
     minute = new Date().getMinutes();
     changed();
@@ -812,9 +830,15 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   // ---- What the visitor does
   const moveTo = (to: Partial<typeof HOME>, how = BRISK) => {
     rate = how;
-    const was = seated(), played = playing();
+    const was = seated(), played = playing(), looked = looking();
     Object.assign(goal, to);
     if (calm) Object.assign(view, goal);
+    if (looking() !== looked) {
+      room.drawer.slide(looking());
+      sound(looking() ? 'drawer' : 'shutDrawer');
+      stage.toggleAttribute('data-drawer', looking());
+      tell();
+    }
     if (playing() !== played) {
       if (played) {
         liftAll();
@@ -849,6 +873,12 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
   const facing = () => ({ ...HOME, round: nearestTurn(HOME.round, view.round) });
   const sit = (down: boolean) => moveTo(down ? { ...facing(), sit: 1 } : facing(), SITTING);
   const play = (on: boolean) => moveTo(on ? { ...facing(), play: 1 } : facing(), SITTING);
+  const lookIn = (on: boolean) => moveTo(on ? { ...facing(), drawer: 1 } : facing(), SITTING);
+  /** Up at the wall clock, from nearly in front of it */
+  const lookUp = () => {
+    const { tall, wide } = slopes(), distance = (Math.max(ROOM.wide / wide, ROOM.tall / tall) + 6) * HOME.zoom + MIDDLE.z - room.clockAt.z;
+    moveTo({ ...facing(), round: nearestTurn(-0.2, view.round), over: clamp(0.13 - Math.atan((room.clockAt.y - MIDDLE.y) / distance), { min: OVER.min, max: 0 }) }, SITTING);
+  };
 
   const raycaster = new Raycaster(), pointer = new Vector2();
   /** Points the ray through a place on the page, as the screen's own picture has it */
@@ -912,6 +942,8 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
 
   /** When the view was last zoomed in or out, sitting down */
   let zoomedAt = -Infinity;
+  /** After a watch is picked */
+  let picked = 0;
   const controls: Controls = {
     spotAt: (clientX, clientY): Spot => {
       const below = aim(clientX, clientY);
@@ -920,7 +952,9 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
         const { x, y } = onGlass();
         if (Math.abs(x) < PICTURE.w / 2 && Math.abs(y) < PICTURE.h / 2) return { kind: 'screen' };
       }
-      const about = below || view.sit || view.play ? [] : room.targets();
+      // Over the drawer there are only the watches, and anywhere else shuts it
+      if (looking()) return { kind: 'thing', name: raycaster.intersectObjects(room.drawer.targets(), false)[0]?.object.name ?? 'drawer' };
+      const about = below || view.sit || view.play || view.drawer ? [] : room.targets();
       const hit = raycaster.intersectObjects(below ? here.onDesk : [...machine.targets, ...here.onDesk, ...about], false)[0];
       if (!hit) return undefined;
       const { object } = hit;
@@ -994,6 +1028,34 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       }
     },
     tap: name => {
+      if (name === 'drawer') {
+        lookIn(!looking());
+        return;
+      }
+      if (name === 'clock') {
+        hour = hourAfter(hour);
+        setting = BY_CLOCK;
+        room.unflip();
+        if (!calm) room.whirl();
+        stage.dataset.hour = hour;
+        sound('wind');
+        wake();
+        return;
+      }
+      const watch = room.wear(name);
+      if (watch) {
+        writeStored(WATCH_KEY, packWorn(watch.worn));
+        sound('clasp');
+        wake();
+        window.clearTimeout(picked);
+        // Another dial for the one that is up is seen in the drawer, where there may be more to try
+        if (!watch.same) picked = window.setTimeout(() => {
+          if (!looking()) return;
+          lookUp();
+          if (!calm) room.whirl();
+        }, PICKED);
+        return;
+      }
       const made = room.tap(name as Thing, camera, calm);
       if (made) sound(made);
       speaker.record(room.isSpinning());
@@ -1042,7 +1104,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     },
     drag: (dx, dy) => {
       // On a phone a finger slips too easily for that to be standing up
-      if (goal.play || (goal.sit && split().screen < height)) return;
+      if (goal.play || goal.drawer || (goal.sit && split().screen < height)) return;
       if (goal.sit) moveTo({ sit: 0 }, SITTING);
       goal.round = view.round -= dx * TURN_PER_PIXEL;
       goal.over = view.over = clamp(view.over + dy * TURN_PER_PIXEL, OVER);
@@ -1050,7 +1112,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       wake();
     },
     fling: (vx, vy) => {
-      if (calm || goal.sit || goal.play) return;
+      if (calm || goal.sit || goal.play || goal.drawer) return;
       // Eased at GLIDE, this far ahead, it starts off exactly as fast as the hand was going
       const ahead = TURN_PER_PIXEL / GLIDE;
       const spin = clamp(vx * ahead, { min: -4, max: 4 });
@@ -1078,13 +1140,17 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
         zoomKeys(factor);
         return;
       }
+      if (looking()) {
+        if (factor > 1) lookIn(false);
+        return;
+      }
       goal.zoom = clamp(goal.zoom * factor, ZOOM);
       if (calm) view.zoom = goal.zoom;
       wake();
     },
     touched: () => {
       // Catches a glide or an eased turn under the finger, but not on the way to or from the chair
-      if (view.sit !== goal.sit || view.play !== goal.play) return;
+      if (view.sit !== goal.sit || view.play !== goal.play || view.drawer !== goal.drawer) return;
       goal.round = view.round;
       goal.over = view.over;
     },
@@ -1121,7 +1187,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       wake();
     },
     zoom: factor => {
-      if (seated() || playing()) controls.zoomBy(factor);
+      if (seated() || playing() || looking()) controls.zoomBy(factor);
       else moveTo({ zoom: clamp(goal.zoom * factor, ZOOM) });
     },
     sit,
@@ -1212,7 +1278,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       speaker.wake();
     },
     warm: async () => {
-      lights.set(dusk, tube.power.value, lamp, view.play);
+      lights.set(sky, tube.power.value, lamp, view.play);
       placeCamera();
       // The graphics card's programs, made beside the page where the browser can. Not for ever: the first picture makes any that are left
       await Promise.race([renderer.compileAsync(scene, camera), new Promise(done => { setTimeout(done, 4000); })]);
@@ -1258,8 +1324,11 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
     },
     setNight: on => {
       // The lamp goes on at dusk and off in the morning, whatever was done to it
-      if (night !== on) room.unflip();
-      night = on;
+      const now = on ? 'night' : 'day';
+      if (hour !== now) room.unflip();
+      hour = now;
+      setting = SUNSET;
+      stage.dataset.hour = hour;
       wake();
     },
     dispose: () => {
@@ -1268,6 +1337,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       rest();
       window.clearTimeout(clock);
       window.clearTimeout(saving);
+      window.clearTimeout(picked);
       window.clearTimeout(tuning);
       save();
       window.removeEventListener('pagehide', save);
@@ -1277,7 +1347,7 @@ export const createScene = (stage: HTMLElement, canvas: HTMLCanvasElement, conte
       speaker.dispose();
       watcher.disconnect();
       stopListening();
-      for (const name of ['keysDown', 'showing', 'seated', 'over', 'arrow', 'desk', 'full', 'playing', 'notes', 'sideways']) delete stage.dataset[name];
+      for (const name of ['keysDown', 'showing', 'seated', 'over', 'arrow', 'desk', 'full', 'playing', 'notes', 'sideways', 'drawer', 'hour']) delete stage.dataset[name];
       for (const part of [machine, ...both().flatMap(one => [one.keyboard, one.desk])]) part.dispose();
       picture.texture.dispose();
       shadowShape.dispose();

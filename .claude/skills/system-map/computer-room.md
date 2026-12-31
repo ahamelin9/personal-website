@@ -1,13 +1,13 @@
 ---
 name: computer-room
-description: "The room round Computer: desk, plants, windows and seasons, day and night, the piano (its sounds, sheet music, song search), what is hidden, and adding something to it."
+description: "The room round Computer: desk, plants, windows and seasons, the time of day and the wall clock that changes it, the drawer of watches, the piano (its sounds, sheet music, song search), what is hidden, and adding something to it, a watch included."
 ---
 
 # Computer's room
 
 The boho study the 3D computer stands in: a maple desk, a lot of plants, a
 white piano you can play, and windows on a countryside in the season it really
-is, by day or by night. Built 2026-12-28. The computer itself is in [`computer.md`](computer.md).
+is, at sunrise, by day, at sunset or by night. Built 2026-12-28. The computer itself is in [`computer.md`](computer.md).
 
 ## Contents
 
@@ -25,10 +25,10 @@ is, by day or by night. Built 2026-12-28. The computer itself is in [`computer.m
 As seen sitting at the desk:
 
 - **On the desk:** a snake plant, CDs and floppies on the left; a brass lamp,
-  a spider plant and a mug on the right.
+  a spider plant and a mug on the right. The watches are in its top drawer.
 - **Back wall:** the window with plants on its sill and one hanging by it, a
-  shelf of books and trailing plants, macramé, and a page that shows the
-  season. A monstera in the right corner.
+  shelf of books and trailing plants, macramé, a print of the season, and
+  high over that the wall clock, which is a watch's face. A monstera in the right corner.
 - **Right wall:** the piano, a Roland FP-30X like Alex's own, with its bench.
   Prints of an airliner (Planes) and a toucan (Field Guide) over it.
 - **Left wall:** a second window, a print of Saturn (NASA News), a linen sofa
@@ -44,11 +44,17 @@ In `src/components/Apps/Computer/`, all loaded with `scene.ts`:
 |---|---|
 | `house.ts` | Where the walls and windows are |
 | `furniture.ts` | How furniture is made: boards, cushions, books, soft shadows; the door, the bookcase and the sofa |
-| `room.ts` | The desk, walls, windows, lamp and what is on them; what melts out of the way; dusk; what a click on a hidden thing does (`tap`) |
+| `room.ts` | The desk, walls, windows, lamp and what is on them; what melts out of the way; the wall clock; dusk; what a click on a hidden thing does (`tap`) |
 | `outside.ts` | The countryside: hills, castle, mill, treehouse, woods, sky, and each season's weather and things |
 | `clay.ts` | How that is modelled and painted: `createClay` joins shapes into one mesh, `clayMaterial` lights them |
 | `passers.ts` | What crosses outside when it is sent for |
 | `season.ts` | Which season a date is in. Pure, with tests |
+| `hours.ts` | The time of day and how the sky gets from one to the next, where hands point, the Morse, which watch is worn, and where boxes go in the drawer. Pure, with tests |
+| `watches.ts` | The watches: `WATCHES`, a row to each, saying which parts it has |
+| `watchParts.ts` | The parts: hands, dials, cases, bands, any of which goes with any other |
+| `watchmaker.ts` | Puts one together, on its band for its box or bare for the wall |
+| `drawer.ts` | The desk's top drawer: how it slides, and the boxes in it |
+| `seasonArt.ts` | The four season prints |
 | `music.ts` | Notes, how a string sounds, the letters that play them, the record's tune, and hearing a tune played. Pure, with tests |
 | `pieces.ts` | The sheet music, written out as text, and following along as it is played. Pure, with tests |
 | `score.ts` | Draws it: clefs, notes, beams, ties, on any canvas. Used by the stand's pages and the strip |
@@ -59,9 +65,9 @@ In `src/components/Apps/Computer/`, all loaded with `scene.ts`:
 | `SheetMusic.tsx` | The strip of music over the keys, and the visitor's own picture. Loaded on going over to the piano |
 | `plants.ts` | Every plant: `leaf` is one bent sheet, and each function puts a whole plant in a batch |
 | `piano.ts` | The piano, its keys that go down, stand, pedals and sheet music |
-| `roomArt.ts` | Drawn pictures: wood, cloth, basketwork, the backs of books, the prints, the season page, rug, macramé, record, floppies |
-| `studio.ts` | The lights, by day and by night (`DAY`, `NIGHT`), and what shiny plastic reflects |
-| `palette.ts` | `ROOM_COLOURS`, `OUTSIDE`, `SEASON_COLOURS` |
+| `roomArt.ts` | Drawn pictures: wood, cloth, basketwork, the backs of books, the framed prints, rug, macramé, record, floppies |
+| `studio.ts` | The lights, by day, by night and with the sun low (`DAY`, `NIGHT`, `LOW`), and what shiny plastic reflects |
+| `palette.ts` | `ROOM_COLOURS`, `OUTSIDE`, `SEASON_COLOURS`, `GOLDEN` (sunset and sunrise), `WATCH_COLOURS` |
 
 ## 3. How it works
 
@@ -75,12 +81,19 @@ In `src/components/Apps/Computer/`, all loaded with `scene.ts`:
   last step: what is in the way is only known once a picture is drawn, and with
   reduced motion that one step is all of it (plants once stayed gone that way). It fades dot by dot (`melting`), which
   needs no see-through sorting. Its shadow stays.
-- **Night is dark mode.** `Computer.tsx` reads the page's `color-scheme`, which
-  `tokens.css` sets however dark was turned on, and calls `setNight`. `dusk`
-  runs from 0 to 1. The lamp, its glow and the screen's light are switched off
-  altogether by day, so they cost nothing then. The inside of the lamp's shade
-  is not lit by anything, so `setDusk` gives it its colour: lit, off by day, and
-  off in the dark, when it has to be near black or it looks lit.
+- **It opens on the site's own light**: `Computer.tsx` reads the page's
+  `color-scheme`, which `tokens.css` sets however dark was turned on, and calls
+  `setNight`. The wall clock then changes the room only, never the site, until
+  the app is opened again or dark mode is switched (Alex, 2026-12-31).
+- **A time of day is three numbers** (`Sky` in `hours.ts`): `dusk`, how dark;
+  `gold`, how low the sun is; `rise`, whether that is it coming up. Sunset and
+  sunrise have colours of their own (`GOLDEN`), as halfway between day and night
+  is only grey. `lampsAt` is what is lit whenever it isn't day: windows, bulbs in
+  the trees, fireflies, the desk lamp.
+- **By day the lamp, its glow and the screen's light are switched off
+  altogether**, so they cost nothing then. The inside of the lamp's shade is not
+  lit by anything, so `setSky` gives it its colour: lit, off by day, and off in
+  the dark, when it has to be near black or it looks lit.
 - **The lamp's light is a pool, on purpose**: its shade aims it at the keyboard,
   and only a weak glow goes the rest of the way round. With it off, what is left
   on the desk is the screen's light and the moon's.
@@ -193,7 +206,18 @@ In `src/components/Apps/Computer/`, all loaded with `scene.ts`:
 
 ## 6. What is hidden
 
-`Thing` in `room.ts` lists them. A click on: the desk lamp turns it on or off;
+**The wall clock** tells the real time. A click sends its hands round and the day
+on: sunrise, day, sunset, night (`HOURS`). It hangs high, as clocks do (Alex), so
+it isn't in the opening view: dragging on past level looks up (`OVER.min`).
+
+**The desk's drawers** open the top one, and the view leans over it (`drawer`,
+a part of the view like `sit` and `play`). There, only the watches can be
+pressed, and anywhere else shuts it. One that is picked goes up on the wall and
+the view looks up at it (`lookUp`); the one that is up already changes its dial,
+if it has several, and the view stays. It is kept in `computer-watch-v1`. The
+Field's seconds hand says "hello" in Morse, which can be read only in the drawer.
+
+`Thing` in `room.ts` lists the rest. A click on: the desk lamp turns it on or off;
 the record player plays a record; the cactus on the sill dances; the season
 page turns to the next season; the mug, the sofa, the big plant and the door
 only make a sound (`SOUNDS_LIKE`), and somebody knocks back; either window sends a hot-air balloon past; the
@@ -212,8 +236,21 @@ Playing any piece to its end makes gold sparks.
    it goes in `build` in `outside.ts`, and a new thing to click in `Thing`, with
    `tappable` and a line in `tap`.
 3. Free it: `own(material)` and `keep(texture)` do that.
-4. Look from every side, by day and night, and on a phone. The opening view
-   should have nothing in front of the computer.
+4. Look from every side, at all four times of day, and on a phone. The opening
+   view should have nothing in front of the computer.
+
+**A watch** (Alex means to add more): a row in `WATCHES`, picking a dial, hands, a
+case and a band. Parts are swappable on purpose (Alex, 2026-12-31), so make a new
+one in `watchParts.ts` rather than change one for a single watch, and take
+colours as arguments, as `leather` and `batonDial` do. Everything is in the dial's
+own radius, and the drawer makes room by itself (`boxesIn`, tested up to nine).
+
+**Measure it off a photo** taken straight on: divide by the dial's radius. From
+words alone it took three tries, and Alex saw each time that the case or the
+bracelet wasn't the real one's. Where the lugs end, how wide they are apart,
+how long a link is and where a hand is widest say the most. Our own drawing,
+with a blank dial: no logo and no maker's name. Look at it in the drawer and on
+the wall, by day and by night.
 
 ## 8. Decisions
 
@@ -226,8 +263,8 @@ All Alex's, 2026-12-28, except where it says so:
    panel are only roughly right: no source for them was found.
 4. **Four panes in the windows**, so the joke in the computer's glass has a
    source.
-5. **The view stops level with the desk** (Claude): from below there is only
-   its underside.
+5. **The eye stops level with the desk** (Claude), as from below there is only
+   its underside. Dragged further, the view tilts up instead (2026-12-31).
 6. **Outside is 3D and in season.** Asked for as "adventure time ish"; a first
    try in flat layers looked flat. It is our own countryside in that rounded,
    candy-coloured spirit, with none of the show's places or people.
@@ -237,3 +274,7 @@ All Alex's, 2026-12-28, except where it says so:
 9. **No chair**: it was cramped and stood through the wall.
 10. **Nothing that couldn't be so**: the reflection has a real window, and the
    computer and the lamp are plugged in.
+11. **The clock is a watch, on the wall** (2026-12-31), as Alex loves watches:
+    a field watch first and a plain steel one, with nothing on the dials.
+12. **The season print is a scene**, not a sign (2026-12-31), in the room's own
+    colours.

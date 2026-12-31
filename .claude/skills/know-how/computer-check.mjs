@@ -377,10 +377,14 @@ const outside = async () => {
       return Math.round(data.reduce((sum, v, i) => (i % 4 === 3 ? sum : sum + v), 0) / (data.length * 0.75));
     })()`);
     const day = await h.picture(), light = await brightness();
+    // The wall clock's hands would make any two pictures differ
+    await t.ev(`(() => { const p = Date.prototype, was = [p.getMinutes, p.getSeconds, p.getMilliseconds]; p.getMinutes = p.getSeconds = p.getMilliseconds = () => 0; window.unstop = () => { [p.getMinutes, p.getSeconds, p.getMilliseconds] = was; }; })()`);
     await h.drag(0, -300);
-    const level = await h.picture();
+    await h.still();
+    const up = await h.picture();
     await h.drag(0, -200);
-    t.check('it tilts no lower than level with the desk', (await h.same(level, await h.picture())) && level !== day);
+    t.check('it looks up at the clock, and no further', (await h.same(up, await h.picture())) && up !== day);
+    await t.ev('window.unstop()');
     // All the way round, and back to the same view: everything that melted is back
     await h.button('Reset');
     await h.still();
@@ -457,7 +461,7 @@ const room = async () => {
     for (let i = 0; i < 3; i++) await h.button('Zoom out');
     await sleep(900);
     const seen = await around();
-    const missing = ['lamp', 'window', 'cactus', 'calendar', 'piano'].filter(name => !seen[name]);
+    const missing = ['lamp', 'window', 'cactus', 'calendar', 'piano', 'drawer'].filter(name => !seen[name]);
     t.check('hovering finds what is hidden in the opening view', missing.length === 0, missing.length ? `no ${missing.join(', ')}` : Object.keys(seen).join(' '));
     for (const name of ['lamp', 'cactus', 'calendar', 'window']) if (seen[name]) { await h.click(...seen[name]); await sleep(300); }
     await sleep(2500);
@@ -465,6 +469,35 @@ const room = async () => {
     if (seen.mug) await h.click(...seen.mug);
     t.check('…the mug rings', (await t.ev('window.notes')) === 2, String(await t.ev('window.notes')));
     t.check('…and a click on one leaves you where you were', !(await h.seated()) && (await data('playing')) === undefined);
+
+    // ---- The wall clock, and the watches in the drawer that it can be
+    const theme = () => t.ev(`document.documentElement.dataset.theme + getComputedStyle(document.documentElement).colorScheme`);
+    const site = await theme(), hours = [await data('hour')];
+    // It hangs high, so the view has to look up
+    await h.drag(0, -60);
+    await arrived();
+    const clock = (await around()).clock;
+    for (let i = 0; clock && i < 4; i++) {
+      await h.click(...clock);
+      hours.push(await data('hour'));
+    }
+    t.check('the wall clock goes round the day, and only in the room', hours.join(' ') === 'day sunset night sunrise day' && (await theme()) === site, hours.join(' '));
+    await h.button('Reset');
+    await arrived();
+    const { drawer } = await around();
+    if (drawer) await h.click(...drawer);
+    await sleep(900);
+    await arrived();
+    const boxes = await around(), watches = Object.keys(boxes).filter(name => name.startsWith('watch-')), up = () => t.ev(`localStorage.getItem('computer-watch-v1')`);
+    t.check('the drawer opens on the watches', (await data('drawer')) !== undefined && watches.length >= 2, watches.join(' '));
+    if (boxes['watch-classic']) await h.click(...boxes['watch-classic']);
+    await t.waitFor(`!('drawer' in ${STAGE}.dataset)`, 'the drawer to shut', 8000).catch(() => {});
+    await arrived();
+    t.check('…and one that is picked goes up on the wall, where the view goes too', (await up()) === 'classic 0' && (await data('drawer')) === undefined && !!(await around()).clock, String(await up()));
+    await h.button('Reset');
+    await arrived();
+    for (let i = 0; i < 3; i++) await h.button('Zoom out');
+    await arrived();
 
     // ---- The piano
     await t.ev(`${STAGE}.dispatchEvent(new PointerEvent('pointerleave', { pointerId: 99, pointerType: 'mouse' }))`);

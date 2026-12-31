@@ -7,7 +7,8 @@ import {
   OctahedronGeometry, Path, PlaneGeometry, Points, Quaternion,
   ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3, type Camera, type WebGLRenderer
 } from 'three';
-import { SUN, THROUGH, buildSky, clayMaterial, createClay, createWeather, lump, type Clay, type Opening } from './clay';
+import { SUN, THROUGH, buildSky, clayMaterial, createClay, createWeather, lump, setSky, type Clay, type Opening } from './clay';
+import type { Sky } from './hours';
 import { OUTSIDE as O, SEASON_COLOURS } from './palette';
 import { createPassers, type Passer } from './passers';
 import { dice } from './plants';
@@ -441,7 +442,7 @@ const buildLand = (season: Season) => {
 const AIR: Record<Season, { count: number; size: number; fall: number; inks: string[]; glow: number }> = {
   winter: { count: 950, size: 0.75, fall: 9, inks: [O.snow], glow: 0 },
   spring: { count: 220, size: 0.9, fall: 5, inks: [SEASON_COLOURS.spring.leafA, SEASON_COLOURS.spring.leafB], glow: 0 },
-  // Thistledown by day, fireflies by night
+  // Thistledown by day, fireflies whenever it isn't
   summer: { count: 130, size: 0.7, fall: 0.6, inks: [O.yellow], glow: 1 },
   autumn: { count: 210, size: 1.25, fall: 7, inks: [SEASON_COLOURS.autumn.leafA, SEASON_COLOURS.autumn.leafB, SEASON_COLOURS.autumn.leafC], glow: 0 }
 };
@@ -449,7 +450,7 @@ const AIR: Record<Season, { count: number; size: number; fall: number; inks: str
 export interface Outside {
   /** Before each picture: nothing is drawn when no window is in it. `hidden` hides it whatever is */
   lookFrom: (camera: Camera, hidden: boolean) => void;
-  setDusk: (dusk: number) => void;
+  setSky: (sky: Sky) => void;
   setSeason: (season: Season, calm: boolean) => void;
   /** Sends somebody or something past the window; false if it is out already */
   send: (who: Passer, camera: Camera) => boolean;
@@ -501,8 +502,8 @@ void main() {
   gl_PointSize = max(1.5, size * (0.6 + own * 0.8) * lines * projectionMatrix[1][1] / gl_Position.w);
 }`,
       fragmentShader: /* glsl */ `
-uniform float dusk, glow;
-uniform vec3 nightInk;
+uniform float dusk, gold, lamps, glow;
+uniform vec3 nightInk, goldSun;
 varying vec3 vInk, vWorld;
 varying float vTurn;
 ${THROUGH}
@@ -512,7 +513,8 @@ void main() {
   // Leaves and petals turn over as they come down; snow is round either way
   p = mat2(cos(vTurn), -sin(vTurn), sin(vTurn), cos(vTurn)) * p;
   if (length(p * vec2(1.0, fall_shape())) > 0.5) discard;
-  gl_FragColor = vec4(mix(glow > 0.0 ? vec3(0.95) : vInk, glow > 0.0 ? vInk * 1.3 : vInk * mix(nightInk, vec3(1.0), 0.45) * 0.7, dusk), 1.0);
+  vec3 falling = mix(mix(vInk, vInk * mix(nightInk, vec3(1.0), 0.45) * 0.7, dusk), vInk * goldSun, gold * 0.7);
+  gl_FragColor = vec4(glow > 0.0 ? mix(vec3(0.95), vInk * 1.3, lamps) : falling, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`.replace('void main()', `float fall_shape() { return ${season === 'spring' || season === 'autumn' ? '1.7' : '1.0'}; }\nvoid main()`)
@@ -550,7 +552,7 @@ void main() {
       // Out of the picture only if every corner is on the wrong side of the same edge of it
       parent.visible = !hidden && windows.some(corners => frustum.planes.every(plane => corners.some(corner => plane.distanceToPoint(corner) > 0)));
     },
-    setDusk: dusk => { weather.dusk.value = dusk; },
+    setSky: sky => setSky(weather, sky),
     setSeason: (season, calm) => {
       if (season === land.season) return;
       leaving?.free();

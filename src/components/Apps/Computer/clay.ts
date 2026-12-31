@@ -7,7 +7,8 @@ import {
   BackSide, BufferAttribute, BufferGeometry, Color, Euler, IcosahedronGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, SphereGeometry, Vector3, type Object3D
 } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { OUTSIDE, type SEASON_COLOURS } from './palette';
+import { lampsAt, type Sky } from './hours';
+import { GOLDEN, OUTSIDE, type SEASON_COLOURS } from './palette';
 import type { Place, Turn } from './shapes';
 
 export type Ink = string | ((x: number, y: number, z: number, up: number) => Color);
@@ -108,12 +109,23 @@ export const createWeather = (openings: Opening[]) => {
   const up = new Vector3(0, 1, 0), turned = (x: number, z: number, yaw: number) => new Vector3(x, 0, z).applyAxisAngle(up, yaw);
   const colour = () => ({ value: new Color() });
   return {
-    dusk: { value: 0 }, time: { value: 0 }, snow: { value: 0 }, haze: colour(), high: colour(), low: colour(), lines: { value: 600 },
+    /** hours.ts: how dark it is, how low the sun is, whether that is it coming up, and what is lit then */
+    dusk: { value: 0 }, gold: { value: 0 }, rise: { value: 0 }, lamps: { value: 0 },
+    goldLow: colour(), goldMid: colour(), goldHigh: colour(), goldHaze: colour(), goldSun: colour(), goldShade: colour(), time: { value: 0 }, snow: { value: 0 }, haze: colour(), high: colour(), low: colour(), lines: { value: 600 },
     middle: { value: openings.map(o => o.middle) }, inward: { value: openings.map(o => turned(0, 1, o.yaw)) },
     across: { value: openings.map(o => turned(1, 0, o.yaw).divideScalar(o.half[0])) }, tall: { value: openings[0].half[1] }
   };
 };
 export type Weather = ReturnType<typeof createWeather>;
+
+const LOW = Object.fromEntries((['sunset', 'sunrise'] as const).map(when => [when, Object.fromEntries(Object.entries(GOLDEN[when]).map(([part, ink]) => [part, new Color(ink)]))])) as Record<keyof typeof GOLDEN, Record<keyof typeof GOLDEN.sunset, Color>>;
+export const setSky = (weather: Weather, sky: Sky) => {
+  weather.dusk.value = sky.dusk;
+  weather.gold.value = sky.gold;
+  weather.rise.value = sky.rise;
+  weather.lamps.value = lampsAt(sky);
+  for (const [name, part] of [['goldLow', 'low'], ['goldMid', 'mid'], ['goldHigh', 'high'], ['goldHaze', 'haze'], ['goldSun', 'sun'], ['goldShade', 'shade']] as const) weather[name].value.lerpColors(LOW.sunset[part], LOW.sunrise[part], sky.rise);
+};
 
 /** Throws away what isn't seen through a window: where the line from the eye crosses its wall, on the way out of the room */
 export const THROUGH = /* glsl */ `
@@ -164,8 +176,8 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`,
   fragmentShader: /* glsl */ `
-uniform vec3 sun, sunInk, shadeInk, bounce, moonInk, nightInk, litInk, snowInk, haze, nightHaze;
-uniform float dusk, snow, time;
+uniform vec3 sun, sunInk, shadeInk, bounce, moonInk, nightInk, litInk, snowInk, haze, nightHaze, goldSun, goldShade, goldHaze;
+uniform float dusk, gold, rise, lamps, snow, time;
 varying vec3 vInk, vExtra, vWorld, vNormal2;
 ${THROUGH}
 ${NOISE}
@@ -184,27 +196,34 @@ void main() {
   float rim = pow(1.0 - max(0.0, dot(n, normalize(cameraPosition - vWorld))), 3.0);
   day += shadeInk * rim * 0.1;
   vec3 dark = ink * (moonInk * sunny * 0.62 + nightInk * 1.25 * mix(0.6, 1.0, vExtra.x));
-  vec3 c = mix(day, dark, dusk);
+  // The low sun is behind all of it, so it catches the edges
+  vec3 golden = ink * (goldSun * sunny * 0.95 + goldShade * mix(0.42, 0.72, vExtra.x)) + goldSun * rim * 0.34;
+  vec3 c = mix(mix(day, dark, dusk), golden, gold);
   // A window is lit warm; a coloured bulb (under 1) shines in its own colour, a little by day too, and twinkles
   float bulb = step(0.01, vExtra.y) * step(vExtra.y, 0.9), twinkle = 0.8 + 0.2 * sin(time * 2.2 + floor(dot(vInk, vec3(31.0, 57.0, 83.0))));
-  c = mix(c, litInk * (0.55 + 0.75 * vInk) * 1.25, vExtra.y * dusk * (1.0 - bulb));
-  c = mix(c, (vInk * 1.9 + 0.12) * twinkle, bulb * mix(0.45, 1.0, dusk));
+  c = mix(c, litInk * (0.55 + 0.75 * vInk) * 1.25, vExtra.y * lamps * (1.0 - bulb));
+  c = mix(c, (vInk * 1.9 + 0.12) * twinkle, bulb * mix(0.45, 1.0, lamps));
   // Further is paler
   float far = 1.0 - exp(-max(0.0, away - 160.0) / 900.0);
-  c = mix(c, mix(haze, nightHaze, dusk), far * (1.0 - vExtra.y * 0.6));
+  // …and early in the day a mist lies in the low places
+  far = max(far, gold * rise * 0.85 * smoothstep(70.0, 330.0, away) * exp(-max(0.0, vWorld.y + 24.0) / 34.0));
+  c = mix(c, mix(mix(haze, nightHaze, dusk), goldHaze, gold), far * (1.0 - vExtra.y * 0.6));
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
 });
 
-/** The sky: paler towards the ground, with a moon and stars when it is dark */
+/** Where the low sun shows: over the hills, in the window behind the desk */
+const LOW_SUN = new Vector3(0.36, 0.115, -0.83).normalize();
+
+/** The sky: paler towards the ground, with a moon and stars when it is dark, and the sun itself while it is low */
 export const buildSky = (parent: Object3D, weather: Weather, colours: { high: string; low: string }, come: { value: number }) => {
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
     uniforms: {
       ...weather, come, high: { value: new Color(colours.high) }, low: { value: new Color(colours.low) }, nightHigh: { value: new Color(OUTSIDE.nightHigh) },
-      nightLow: { value: new Color(OUTSIDE.nightLow) }, moonInk: { value: new Color(OUTSIDE.sun) }, moonAt: { value: new Vector3(0.505, 0.235, -0.83).normalize() }
+      nightLow: { value: new Color(OUTSIDE.nightLow) }, moonInk: { value: new Color(OUTSIDE.sun) }, moonAt: { value: new Vector3(0.505, 0.235, -0.83).normalize() }, sunAt: { value: LOW_SUN }
     },
     vertexShader: /* glsl */ `
 varying vec3 vWorld;
@@ -213,8 +232,8 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }`,
     fragmentShader: /* glsl */ `
-uniform vec3 high, low, nightHigh, nightLow, moonInk, moonAt;
-uniform float dusk;
+uniform vec3 high, low, nightHigh, nightLow, moonInk, moonAt, sunAt, goldLow, goldMid, goldHigh, goldSun;
+uniform float dusk, gold, rise;
 varying vec3 vWorld;
 ${THROUGH}
 ${NOISE}
@@ -223,15 +242,27 @@ void main() {
   vec3 way = normalize(vWorld);
   float up = clamp(way.y / 0.42, 0.0, 1.0);
   vec3 c = mix(low, high, pow(up, 0.75)), dark = mix(nightLow, nightHigh, pow(up, 0.6));
-  if (dusk > 0.0) {
+  vec3 stars = vec3(0.0);
+  // The last of the day has the first few stars
+  if (dusk > 0.0 || gold > rise) {
     vec3 cell = floor(way * 95.0), at = fract(way * 95.0) - 0.5, off = vec3(speck(cell), speck(cell + 7.0), speck(cell + 13.0)) - 0.5;
     float bright = speck(cell + 29.0);
-    dark += moonInk * step(0.84, bright) * smoothstep(0.17 + 0.14 * fract(bright * 91.0), 0.0, length(at - off * 0.6)) * smoothstep(0.02, 0.2, way.y);
+    stars = moonInk * step(0.84, bright) * smoothstep(0.17 + 0.14 * fract(bright * 91.0), 0.0, length(at - off * 0.6)) * smoothstep(0.02, 0.2, way.y);
+    dark += stars;
     float moon = distance(way, moonAt);
     dark += moonInk * 0.28 * exp(-moon * 13.0);
     dark = mix(dark, moonInk * (0.86 + 0.16 * noise(way * 60.0)), smoothstep(0.047, 0.044, moon));
   }
-  gl_FragColor = vec4(mix(c, dark, dusk), 1.0);
+  c = mix(c, dark, dusk);
+  if (gold > 0.0) {
+    vec3 golden = mix(mix(goldLow, goldMid, smoothstep(0.0, 0.42, up)), goldHigh, smoothstep(0.3, 1.0, up));
+    golden += stars * 0.8 * (1.0 - rise) * smoothstep(0.55, 0.95, up);
+    float near = distance(way, sunAt);
+    golden += goldSun * (0.34 * exp(-near * 7.0) + 0.3 * exp(-near * 26.0));
+    golden = mix(golden, vec3(1.0, 0.93, 0.76) * 1.25, smoothstep(0.062, 0.057, near));
+    c = mix(c, golden, gold);
+  }
+  gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`

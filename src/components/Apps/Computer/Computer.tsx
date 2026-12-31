@@ -28,7 +28,7 @@ const painted = () => new Promise<void>(done => {
 });
 
 const LESS_MOTION = '(prefers-reduced-motion: reduce)', DARK = '(prefers-color-scheme: dark)';
-const STANDING: Now = { seated: false, playing: false, pedal: false, grand: true, upright: false, nearer: false, further: false, sideways: false, typing: false, closer: false, larger: undefined, steady: false, loud: false, muted: false, paused: false, canPause: false, canPick: false, picking: false, followed: false, shared: false };
+const STANDING: Now = { seated: false, playing: false, drawer: false, pedal: false, grand: true, upright: false, nearer: false, further: false, sideways: false, typing: false, closer: false, larger: undefined, steady: false, loud: false, muted: false, paused: false, canPause: false, canPick: false, picking: false, followed: false, shared: false };
 
 /** The toolbar's pictures, drawn here: ◀ and its kin turn into emoji on a phone */
 const Icon = ({ d, big = false }: { d: string; big?: boolean }) => (
@@ -328,11 +328,11 @@ const Computer: React.FC = () => {
       <div className="kit-toolbar computer-toolbar" onMouseDown={e => e.preventDefault()}>
         {/* At the piano, more of its keys or fewer */}
         <div className={`computer-group${playing ? '' : ' computer-standing'}`} role="group" aria-label="Zoom">
-          {button('Zoom out', 'out', s => s.zoom(1.25), playing && !now.further)}
-          {button('Zoom in', 'in', s => s.zoom(0.8), playing && !now.nearer)}
+          {button('Zoom out', 'out', s => s.zoom(1.25), now.drawer || (playing && !now.further))}
+          {button('Zoom in', 'in', s => s.zoom(0.8), now.drawer || (playing && !now.nearer))}
           {!playing && button('Reset', 'reset', s => s.reset())}
         </div>
-        <button className="computer-tool computer-sit" disabled={state !== 'ready'} onClick={() => (playing ? scene?.play(false) : scene?.sit(!seated))}>{seated || playing ? 'Step Back' : 'Sit Down'}</button>
+        <button className="computer-tool computer-sit" disabled={state !== 'ready'} onClick={() => (playing ? scene?.play(false) : now.drawer ? scene?.reset() : scene?.sit(!seated))}>{seated || playing || now.drawer ? 'Step Back' : 'Sit Down'}</button>
         {seated && now.bare !== undefined && <button className="computer-tool" aria-label="Hide the keyboard and mouse" title={now.bare ? 'Bring the keyboard and mouse back' : 'Put the keyboard and mouse away, for more room'} aria-pressed={now.bare} onClick={() => scene?.bare()}><Icon d={ICONS.desk} big /></button>}
         {!seated && !playing && <button className="computer-tool" title="Go over to the piano" disabled={state !== 'ready'} onClick={() => scene?.play(true)}>Piano</button>}
         {playing && (
@@ -384,7 +384,7 @@ const Computer: React.FC = () => {
           tabIndex={0}
           aria-label={playing
             ? 'A piano. The letters from A to K play the white keys and the row above plays the black ones, Z and X move by an octave, and Space is the pedal.'
-            : `A ${colourName} late-90s computer in 3D, with a small desktop you can use, in a room with a piano. Sit down at it to use its screen, type to press its keys, drag to turn it.`}
+            : `A ${colourName} late-90s computer in 3D, with a small desktop you can use, in a room with a piano, a clock that changes the time of day and a drawer of watches. Sit down at it to use its screen, type to press its keys, drag to turn it.`}
         />
         {/* Shown by Computer.css when the mouse is over the piano; for a finger, whenever the sheet music is in the picture */}
         {scene && <button ref={scene.float} className="computer-float" tabIndex={-1} aria-hidden="true" onClick={() => scene.play(true)}>♪ Play</button>}

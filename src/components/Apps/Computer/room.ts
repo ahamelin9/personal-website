@@ -10,20 +10,27 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { AppId } from '../apps';
+import { createDrawer } from './drawer';
 import { createFurniture, type Volume } from './furniture';
+import { WHIRL, handsAt, lampsAt, whirlLeft, type Sky, type Worn } from './hours';
 import { HOUSE, PANES } from './house';
 import { OUTSIDE, ROOM_COLOURS as C, SCENE_COLOURS } from './palette';
 import { buildOutside } from './outside';
 import type { Passer } from './passers';
 import { PIANO, addPiano, type Piano } from './piano';
 import { createPlants, dice } from './plants';
-import { compactDisc, floppy, flooring, macrame, print, record, rug, seasonPage, shadeInside } from './roomArt';
+import { compactDisc, floppy, flooring, macrame, print, record, rug, shadeInside } from './roomArt';
+import { PAGE_SIZE, seasonPage } from './seasonArt';
 import { seasonAfter, seasonOf } from './season';
 import { createBatch, type Place, type Turn } from './shapes';
+import { DIALS, watchOf } from './watches';
+import { createWatchmaker, isLume, meshesOf, type BuiltWatch } from './watchmaker';
 import type { SoundName } from './desktop/sounds';
 
 /** The desk's top is just under 0, where everything on it stands, and the units are key widths (19 mm), as everywhere in the scene */
 const DESK = { left: -34, right: 36, back: -35, front: 11, top: -0.02, thick: 1.9 };
+/** The wall clock: its middle, and its dial's radius */
+const CLOCK = new Vector3(3, 54, HOUSE.back + 2), CLOCK_SIZE = 6;
 /** How long something takes to melt, in seconds */
 const MELTING = 0.28;
 /** The desk lamp's shade: where its bulb is, and what it lights */
@@ -43,7 +50,7 @@ if (gone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.0058
 };
 
 /** What in the room does something when it is tapped */
-export type Thing = 'mug' | 'door' | 'sofa' | 'plant' | 'lamp' | 'record' | 'cactus' | 'window' | 'calendar' | 'plane' | 'toucan' | 'rocket' | `book-${AppId}-${number}`;
+export type Thing = 'mug' | 'door' | 'sofa' | 'plant' | 'lamp' | 'record' | 'cactus' | 'window' | 'calendar' | 'plane' | 'toucan' | 'rocket' | 'clock' | 'drawer' | `watch-${string}` | `book-${AppId}-${number}`;
 /** Those that only make a sound */
 const SOUNDS_LIKE: Partial<Record<Thing, SoundName>> = { mug: 'mug', door: 'knock', sofa: 'sofa', plant: 'leaves' };
 /** Who goes past the window for each */
@@ -75,15 +82,24 @@ export interface Room {
   lookFrom: (camera: Camera, covered: boolean) => void;
   /** Moves that and everything else on by dt, or all the way at once; true while anything has to go on moving */
   melt: (dt: number, calm: boolean) => boolean;
-  /** 0 is day, 1 is night; and how brightly the desk lamp is lit */
-  setDusk: (dusk: number, lamp: number) => void;
+  /** How it looks outside, and how brightly the desk lamp is lit */
+  setSky: (sky: Sky, lamp: number) => void;
+  /** Sends the wall clock's hands round, to end where they should be */
+  whirl: () => void;
+  /** Where the wall clock is; and whether it is in the picture, so that its hands have to move */
+  clockAt: Vector3;
+  clockShows: () => boolean;
+  /** The drawer the watches are in: the middle of what shows once it is out, and half of that, across and deep */
+  drawer: { middle: Vector3; wide: number; deep: number; slide: (out: boolean) => void; isMoving: () => boolean; targets: () => Object3D[] };
+  /** Puts the watch that was tapped on the wall, or, if it is there already, its next dial. Undefined if that is no watch; `same` if it was up already */
+  wear: (name: string) => { worn: Worn; same: boolean } | undefined;
   /** Only the desk is wanted, for the picture of it on a phone */
   onlyDesk: (only: boolean) => void;
   dispose: () => void;
 }
 
-/** `middle`: of the computer, which must never be hidden; `inlet`: where its power lead goes in */
-export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room => {
+/** `middle`: of the computer, which must never be hidden; `inlet`: where its power lead goes in; `worn`: the watch on the wall */
+export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3, worn: Worn): Room => {
   const plants = createPlants();
   const textures: CanvasTexture[] = [], materials: Material[] = [], frees: (() => void)[] = [];
   const keep = <T extends CanvasTexture>(texture: T) => (textures.push(texture), texture);
@@ -95,7 +111,8 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
   const wall = own(new MeshLambertMaterial({ color: C.wallpaper, emissive: C.bulb })), white = paint(C.skirting, 0.5);
   const brass = own(new MeshStandardMaterial({ color: C.brass, roughness: 0.3, metalness: 0.55 }));
   const enamel = paint(C.cream, 0.35), enamelOut = paint(C.teal, 0.35), dark = paint(SCENE_COLOURS.chip, 0.6);
-  const { deskWood, oak, linen, plank, boarded, shade, grounded, shelve, volumes, addDoor, addBookcase, addSofa } = createFurniture({ own, keep, brass, white, dark });
+  const wood = createFurniture({ own, keep, brass, white, dark }), maker = createWatchmaker({ own, keep });
+  const { deskWood, oak, linen, plank, boarded, shade, grounded, shelve, volumes, addDoor, addBookcase, addSofa } = wood;
 
   // ---- Parts that come and go together
   type Part = { group: Group; gone: { value: number }; hidden: boolean; hides: (eye: Vector3) => boolean };
@@ -105,7 +122,7 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
     const group = new Group(), gone = { value: 0 };
     frees.push(batch.build(group));
     if (more.length) group.add(...more);
-    for (const mesh of group.children as Mesh[]) {
+    for (const mesh of meshesOf(group)) {
       mesh.castShadow = shadows;
       if (hides) mesh.material = own(melting(mesh.material as Material, gone));
     }
@@ -161,13 +178,17 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
   for (const side of [-1, 1]) plank(desk, CAP, DESK.thick, deskDeep, [deskX + side * (deskWide - CAP) / 2, topY, deskZ], deskWood, 2, undefined, { axis: 0, low: side > 0, high: side < 0 });
   const under = DESK.top - DESK.thick, legHigh = under - HOUSE.floor;
   for (const x of [DESK.left + 2.5, DESK.right - 2.5]) for (const z of [DESK.back + 2.5, DESK.front - 2.5]) plank(desk, 2.6, legHigh, 2.6, [x, HOUSE.floor + legHigh / 2, z], deskWood, 1);
-  plank(desk, deskWide - 6, 3.6, 1, [deskX, under - 1.8, DESK.front - 2], deskWood);
-  // Three drawers on the right
-  boarded(desk, [19, legHigh - 6, deskDeep - 6], [DESK.right - 12.5, under - (legHigh - 6) / 2, deskZ], deskWood, 2, 1, 3);
-  for (let i = 0; i < 3; i++) {
-    const high = (legHigh - 8) / 3, y = under - 1 - high * (i + 0.5);
-    plank(desk, 17, high - 0.8, 0.8, [DESK.right - 12.5, y, DESK.front - 2.8], deskWood);
-    desk.put(new SphereGeometry(0.8, 14, 10), brass, [DESK.right - 12.5, y, DESK.front - 1.9]);
+  const DRAWERS = DESK.right - 12.5, kneeRoom = DRAWERS - 9.5 - (DESK.left + 3);
+  plank(desk, kneeRoom, 3.6, 1, [DESK.left + 3 + kneeRoom / 2, under - 1.8, DESK.front - 2], deskWood);
+  // Three drawers on the right, and the top one opens
+  boarded(desk, [19, legHigh - 6, deskDeep - 6], [DRAWERS, under - (legHigh - 6) / 2, deskZ], deskWood, 2, 1, 3);
+  const high = (legHigh - 8) / 3, drawerY = (i: number) => under - 1 - high * (i + 0.5);
+  // The dark it comes out of
+  desk.put(new PlaneGeometry(16, high - 1.4), dark, [DRAWERS, drawerY(0), DESK.front - 2.97]);
+  for (let i = 1; i < 3; i++) {
+    const y = drawerY(i);
+    plank(desk, 17, high - 0.8, 0.8, [DRAWERS, y, DESK.front - 2.8], deskWood);
+    desk.put(new SphereGeometry(0.8, 14, 10), brass, [DRAWERS, y, DESK.front - 1.9]);
   }
 
   // Low things, which never hide anything
@@ -194,6 +215,13 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
   desk.put(new CylinderGeometry(0.42, 0.5, 1.7, 14).rotateZ(Math.PI / 2), plug, [inlet.x + 0.7, inlet.y, inlet.z]);
   const deskGroup = place(desk, true);
   tappable(deskGroup, 'mug', [6, 5, 5], [MUG[0] + 0.7, 2.4, MUG[2]]);
+  const DRAWER: Place = [DRAWERS, drawerY(0), DESK.front - 2.8], drawer = createDrawer(DRAWER, 17, high - 0.8, worn, { wood, own, brass, maker, tappable }), { inside } = drawer;
+  parent.add(drawer.object);
+  frees.push(drawer.free);
+  far.push(drawer.object);
+  tappable(drawer.object, 'drawer', [17, high - 0.8, 2.6], [0, 0, 0.5]);
+  // The rest of the drawers open it too: on a phone, their side is all that shows
+  tappable(deskGroup, 'drawer', [19.4, legHigh - 6, deskDeep - 4], [DRAWERS, under - (legHigh - 6) / 2, deskZ]);
 
   // ---- The floor
   const ground = createBatch();
@@ -289,10 +317,11 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
   knots.side = DoubleSide;
   back.put(new PlaneGeometry(22, 38), knots, [HUNG[0], HUNG[1] - 19, HUNG[2]]);
   back.put(new RoundedBoxGeometry(5.4, 3.8, 0.5, 2, 0.2), white, [OUTLET.x, OUTLET.y, HOUSE.back + 0.25]);
+  shade(back, CLOCK_SIZE * 2.9, CLOCK_SIZE * 2.9, CLOCK_SIZE * 1.1, 0.34, [CLOCK.x + 0.4, CLOCK.y - 1, HOUSE.back + 0.1]);
   // The page that says which season it is, on a board of its own
   const PAGE: Place = [6, 31, HOUSE.back + 0.75];
   plank(back, 11, 14, 0.7, [PAGE[0], PAGE[1], HOUSE.back + 0.35], oak, 1);
-  const page = new Mesh(new PlaneGeometry(9.6, 12.6), printed(seasonPage(season)));
+  const page = new Mesh(new PlaneGeometry(...PAGE_SIZE), printed(seasonPage(season)));
   page.position.set(...PAGE);
   frees.push(() => page.geometry.dispose());
   back.put(new SphereGeometry(0.4, 12, 8), brass, [PAGE[0], PAGE[1] + 5.7, PAGE[2] + 0.2]);
@@ -300,6 +329,24 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
   backBooks.reach(backGroup);
   far.push(backGroup);
   tappable(backGroup, 'calendar', [10, 13, 1], PAGE);
+  // The wall clock: whichever watch was picked, as big as a dinner plate, and as high as a clock hangs (Alex, 2026-12-31)
+  const backGone = parts.at(-1)!.gone, melted = new Map<Material, Material>();
+  let clock: BuiltWatch | undefined, whirling = { from: 0, t: 1 }, shows = false;
+  const hang = () => {
+    clock?.object.removeFromParent();
+    clock?.free();
+    clock = maker.build(watchOf(worn.id), worn.dial, false);
+    clock.object.position.copy(CLOCK);
+    clock.object.scale.setScalar(CLOCK_SIZE);
+    for (const mesh of meshesOf(clock.object)) {
+      const plain = mesh.material as Material;
+      if (!melted.has(plain)) melted.set(plain, own(melting(plain, backGone)));
+      mesh.material = melted.get(plain)!;
+    }
+    backGroup.add(clock.object);
+  };
+  hang();
+  tappable(backGroup, 'clock', [CLOCK_SIZE * 2.4, CLOCK_SIZE * 2.4, 1.5], CLOCK.toArray());
   tappable(backGroup, 'window', [PANES.wide, PANES.high - PANES.low, 0.5], [PANES.x, glassY, HOUSE.back - 1]);
   // The cactus on the sill, by itself, as it can dance
   const potted = createBatch(), POT: Place = [winX - 3.5, SILL, HOUSE.back + 1.8];
@@ -440,8 +487,12 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
     face.map?.dispose();
     face.map = keep(seasonPage(season));
   };
+  /** How brightly the watches' paint glows, on those there are */
+  let glowing = 0, drawerMoved = false;
+  const glowNow = () => { for (const m of materials.filter(isLume)) m.emissiveIntensity = glowing; };
+  const inDrawer = (t: Object3D) => t.name.startsWith('watch-'), clockSpot = new Vector3();
   const room: Room = {
-    targets: () => targets.filter(t => t.parent!.visible),
+    targets: () => targets.filter(t => t.parent!.visible && !inDrawer(t)),
     tap: (thing, camera, calm) => {
       const who = SENDS[thing];
       if (who) return outside.send(who, camera) ? ({ balloon: 'burner', plane: 'whoosh', toucan: 'squawk', rocket: 'whoosh', star: 'shimmer' } as const)[who] : undefined;
@@ -475,15 +526,46 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
     isSpinning: () => spinning,
     isFlipped: () => flipped,
     unflip: () => { flipped = false; },
+    whirl: () => { whirling = { from: whirlLeft(whirling.from, whirling.t) + WHIRL.hours, t: 0 }; },
+    clockAt: CLOCK,
+    clockShows: () => shows,
+    drawer: {
+      middle: new Vector3(DRAWER[0], DRAWER[1] + inside.down, DRAWER[2] + inside.out / 2), wide: inside.wide / 2, deep: inside.out / 2,
+      slide: on => {
+        drawer.slide(on);
+        glowNow();
+      },
+      isMoving: () => drawerMoved,
+      targets: () => targets.filter(t => t.parent!.visible && inDrawer(t))
+    },
+    wear: name => {
+      const id = name.replace('watch-', '');
+      if (id === name) return undefined;
+      const same = id === worn.id;
+      worn = { id, dial: same ? (worn.dial + 1) % DIALS[id] : 0 };
+      hang();
+      drawer.pick(worn);
+      glowNow();
+      return { worn, same: same && DIALS[id] > 1 };
+    },
     piano,
     hasWeather: outside.showing,
     lookFrom: (camera, covered) => {
       for (const part of parts) part.hidden = part.hides(camera.position);
       outside.lookFrom(camera, covered);
+      clockSpot.copy(CLOCK).project(camera);
+      shows = !covered && backGroup.visible && clockSpot.z < 1 && Math.abs(clockSpot.x) < 1.3 && Math.abs(clockSpot.y) < 1.3;
+      if (shows) clock!.setHands(handsAt(new Date(), watchOf(worn.id).beats, whirlLeft(whirling.from, whirling.t)));
     },
     melt: (dt, calm) => {
       let more = outside.step(dt, calm);
       if (piano.step(dt)) more = true;
+      drawerMoved = drawer.step(dt, calm);
+      if (drawerMoved) more = true;
+      if (whirling.t < 1) {
+        whirling.t = calm ? 1 : Math.min(1, whirling.t + dt / WHIRL.long);
+        more = true;
+      }
       if (spinning && !calm) {
         disc.rotation.y -= dt * 3.5;
         more = true;
@@ -513,15 +595,18 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
       }
       return more;
     },
-    setDusk: (dusk, lamp) => {
+    setSky: (sky, lamp) => {
+      const dusk = Math.max(sky.dusk, sky.gold * 0.5);
       // The sun on the walls opposite, sent back
-      wall.emissiveIntensity = 0.06 * (1 - dusk);
+      wall.emissiveIntensity = 0.06 * (1 - sky.dusk);
+      glowing = Math.max(sky.dusk * 0.95, sky.gold * 0.35);
+      glowNow();
       unlit.lerpColors(cool, DIM, dusk);
       for (const m of deskShade) m.color.lerpColors(unlit, warm, lamp);
       unlit.multiplyScalar(1 + dusk);
       for (const m of deskBulb) m.color.lerpColors(unlit, bright, lamp);
-      for (const m of pianoBulbs) m.color.lerpColors(cool, warm, dusk);
-      outside.setDusk(dusk);
+      for (const m of pianoBulbs) m.color.lerpColors(cool, warm, lampsAt(sky));
+      outside.setSky(sky);
     },
     onlyDesk: only => {
       if (only) view.visible = false;
@@ -537,6 +622,6 @@ export const buildRoom = (parent: Group, middle: Vector3, inlet: Vector3): Room 
       plants.dispose();
     }
   };
-  room.setDusk(0, 0);
+  room.setSky({ dusk: 0, gold: 0, rise: 0 }, 0);
   return room;
 };

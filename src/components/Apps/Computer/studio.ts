@@ -6,7 +6,8 @@ import {
   BackSide, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, PMREMGenerator, PointLight,
   Scene, SpotLight, Vector3, type WebGLRenderer
 } from 'three';
-import { ROOM_COLOURS, SCENE_COLOURS } from './palette';
+import type { Sky } from './hours';
+import { GOLDEN, ROOM_COLOURS, SCENE_COLOURS } from './palette';
 
 /** Soft lamps: where each is, its size, and how many times brighter than white */
 const PANELS: { at: [number, number, number]; size: [number, number, number]; bright: number }[] = [
@@ -22,6 +23,11 @@ const PANELS: { at: [number, number, number]; size: [number, number, number]; br
 
 /** How strong each light is by day and by night */
 const DAY = { shine: 0.5, sky: 0.4, key: 1.95, fill: 0.8 }, NIGHT = { shine: 0.08, sky: 0.2, key: 0.26, fill: 0.14, lamp: 3200, room: 620, screen: 110 };
+/** …and while the sun is low, when what comes in is warm */
+const LOW = { shine: 0.3, sky: 0.3, key: 1.9, fill: 0.34, room: 260, screen: 40 };
+
+/** Where the day's light comes from: over the typist's left shoulder, and lower when the sun is */
+const NOON = new Vector3(-15, 32, 20), EVENING = new Vector3(-27, 21, 17);
 
 /** `bulb`: where the desk lamp is, and what it points at; `glass`: just in front of the screen; `piano`: over its keys */
 export const lightScene = (scene: Scene, renderer: WebGLRenderer, bulb: { at: Vector3; onto: Vector3 }, glass: Vector3, piano: Vector3) => {
@@ -48,9 +54,8 @@ export const lightScene = (scene: Scene, renderer: WebGLRenderer, bulb: { at: Ve
 
   const sky = new HemisphereLight(SCENE_COLOURS.sky, SCENE_COLOURS.ground);
   scene.add(sky);
-  // Over the typist's left shoulder
   const lamp = new DirectionalLight(SCENE_COLOURS.lamp);
-  lamp.position.set(-15, 32, 20);
+  lamp.position.copy(NOON);
   lamp.target.position.set(2, 4, -9);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(2048, 2048);
@@ -75,23 +80,29 @@ export const lightScene = (scene: Scene, renderer: WebGLRenderer, bulb: { at: Ve
   const over = bulb.at.clone().setY(bulb.at.y + 6);
   screen.position.copy(glass);
   scene.add(desk, desk.target, glow, screen);
+  const evening = new Color(GOLDEN.sunset.room), morning = new Color(GOLDEN.sunrise.room), warm = new Color(), cool = new Color(), violet = new Color(GOLDEN.sunset.shade), pale = new Color(GOLDEN.sunrise.shade);
   const white = new Color(SCENE_COLOURS.lamp), moon = new Color(ROOM_COLOURS.moonlight), between = (a: number, b: number, t: number) => a + (b - a) * t;
 
   return {
-    /** `dusk` runs from 0 (day) to 1 (night); `power` is how brightly the screen is lit, `on` the desk lamp; `play` is 1 at the piano, which has a lamp of its own */
-    set: (dusk: number, power: number, on: number, play: number) => {
-      scene.environmentIntensity = between(DAY.shine, NIGHT.shine, dusk);
-      sky.intensity = between(DAY.sky, NIGHT.sky, dusk);
-      lamp.intensity = between(DAY.key, NIGHT.key, dusk);
-      fill.intensity = between(DAY.fill, NIGHT.fill, dusk);
-      for (const light of [sky, lamp, fill]) light.color.lerpColors(white, moon, dusk);
+    /** `power` is how brightly the screen is lit, `on` the desk lamp; `play` is 1 at the piano, which has a lamp of its own */
+    set: ({ dusk, gold, rise }: Sky, power: number, on: number, play: number) => {
+      const level = (part: 'shine' | 'sky' | 'key' | 'fill') => between(between(DAY[part], NIGHT[part], dusk), LOW[part], gold);
+      scene.environmentIntensity = level('shine');
+      sky.intensity = level('sky');
+      lamp.intensity = level('key');
+      fill.intensity = level('fill');
+      warm.lerpColors(evening, morning, rise);
+      cool.lerpColors(violet, pale, rise);
+      for (const light of [sky, lamp, fill]) light.color.lerpColors(white, moon, dusk).lerp(light === lamp ? warm : cool, gold);
+      // Lower, so the shadows are long
+      lamp.position.lerpVectors(NOON, EVENING, gold);
       // Off altogether by day, so they cost nothing then
       desk.visible = glow.visible = screen.visible = dusk > 0 || on > 0;
       desk.intensity = NIGHT.lamp * on * (0.5 + 0.5 * dusk);
       // One light does for both lamps' glow, going from one to the other with the visitor
       glow.position.lerpVectors(over, piano, play);
-      glow.intensity = NIGHT.room * dusk * (on * (1 - play) + play * 0.9);
-      screen.intensity = NIGHT.screen * dusk * power;
+      glow.intensity = Math.max(NIGHT.room * dusk, LOW.room * gold) * (on * (1 - play) + play * 0.9);
+      screen.intensity = Math.max(NIGHT.screen * dusk, LOW.screen * gold) * power;
     },
     dispose: () => {
       desk.dispose();

@@ -136,6 +136,11 @@ export const SOUNDS = {
   knock: [0, 0.17, 0.34].map(at => beep(190, 0.06, 0.85, at, 95, 'triangle')).concat([1.05, 1.22].map(at => beep(150, 0.06, 0.45, at, 80, 'triangle'))),
   sofa: [hiss(0.4, 0.55), beep(130, 0.28, 0.5, 0, 62, 'triangle')],
   leaves: [0, 0.09, 0.2, 0.28].map((at, i) => hiss(0.09, 0.62 - i * 0.09, at)),
+  // The wall clock wound on: clicks that go quickest halfway, as its hands do. And the drawer of watches
+  wind: [...Array.from({ length: 22 }, (_, i) => beep(1500 + (i % 2) * 260, 0.01, 0.17, 0.9 + 0.86 * Math.sin((i / 21 - 0.5) * Math.PI) * Math.abs(Math.sin((i / 21 - 0.5) * Math.PI)) ** 0.6, undefined, 'triangle')), beep(1175, 0.35, 0.2, 1.8, undefined, 'sine')],
+  drawer: [hiss(0.3, 0.3), beep(430, 0.05, 0.3, 0.36, 260, 'triangle'), hiss(0.03, 0.3, 0.36)],
+  shutDrawer: [hiss(0.26, 0.26), beep(480, 0.05, 0.4, 0.3, 240, 'triangle'), hiss(0.04, 0.45, 0.3)],
+  clasp: [beep(2300, 0.03, 0.2, 0, undefined, 'triangle'), beep(3100, 0.06, 0.16, 0.05, undefined, 'sine')],
   // The 3D keyboard and mouse, and a new colour for the case
   clack: [beep(620, 0.014, 0.3, 0, 300, 'triangle'), hiss(0.02, 0.35)],
   teal: tune([392, 587, 784], 0.07, 0.3, 'sine'),

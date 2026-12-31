@@ -169,6 +169,51 @@ export const OUTSIDE = {
   nightLow: '#5a4b93', // design-exception: a WebGL material's colour
   nightHaze: '#474d86' // design-exception: a WebGL material's colour
 } as const;
+/** The low sun's colours, going down and coming up: the sky from the ground up, what is far off, what the sun and the sky light things with, and the light it sends into the room */
+export const GOLDEN = {
+  sunset: {
+    low: '#ff9440', // design-exception: a WebGL material's colour
+    mid: '#ec6a86', // design-exception: a WebGL material's colour
+    high: '#54469c', // design-exception: a WebGL material's colour
+    haze: '#e07f80', // design-exception: a WebGL material's colour
+    sun: '#ffab62', // design-exception: a WebGL material's colour
+    shade: '#9a74bd', // design-exception: a WebGL material's colour
+    room: '#ffb484' // design-exception: a WebGL light
+  },
+  sunrise: {
+    low: '#ffd3a1', // design-exception: a WebGL material's colour
+    mid: '#f9c3c4', // design-exception: a WebGL material's colour
+    high: '#86b4ea', // design-exception: a WebGL material's colour
+    haze: '#f5dcd9', // design-exception: a WebGL material's colour
+    sun: '#ffdcb4', // design-exception: a WebGL material's colour
+    shade: '#aab4e6', // design-exception: a WebGL material's colour
+    room: '#ffd2ac' // design-exception: a WebGL light
+  }
+} as const;
+/** The watches in the drawer, one of which is the wall clock (watches.ts) */
+export const WATCH_COLOURS = {
+  steel: '#c6cbd0', // design-exception: a WebGL material's colour
+  brushed: '#c9ced3', // design-exception: a WebGL material's colour
+  mirror: '#dadee2', // design-exception: a WebGL material's colour
+  polished: '#f2f4f6', // design-exception: a WebGL material's colour
+  groove: '#8d9298', // design-exception: a WebGL material's colour
+  black: '#17181a', // design-exception: a WebGL material's colour
+  cream: '#ecd6b0', // design-exception: a WebGL material's colour
+  gold: '#c4ab72', // design-exception: a WebGL material's colour
+  white: '#fbfbf6', // design-exception: a WebGL material's colour
+  ink: '#24262a', // design-exception: a WebGL material's colour
+  green: '#a5f59a', // design-exception: a WebGL material's colour
+  blue: '#86dcff', // design-exception: a WebGL material's colour
+  strap: '#1d1c1c', // design-exception: a WebGL material's colour
+  stitch: '#d9ccb2', // design-exception: a WebGL material's colour
+  turquoise: '#6cc4c1', // design-exception: a WebGL material's colour
+  lavender: '#b3aede', // design-exception: a WebGL material's colour
+  yellow: '#f3cf3f', // design-exception: a WebGL material's colour
+  coral: '#e8594a', // design-exception: a WebGL material's colour
+  forest: '#2f6f4e', // design-exception: a WebGL material's colour
+  pink: '#f2b6c4', // design-exception: a WebGL material's colour
+  felt: '#2c4744' // design-exception: a WebGL material's colour
+} as const;
 /** …and what each season changes. `leafA` to `leafC` are the round trees' leaves, or blossom */
 export const SEASON_COLOURS = {
   spring: {
