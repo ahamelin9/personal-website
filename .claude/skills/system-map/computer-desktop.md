@@ -90,6 +90,9 @@ true of it (Alex, 2026-12-28).
 - **Nothing only low**: a phone's speaker hardly plays what is under 400, so a low sound has a higher
   one on top (Alex, 2026-12-30). Below -30 dB on a phone in `computer-loudness.mjs` is too faint, but for the
   invaders' feet (`left`, `right`), which never stop.
+- **Music** is a program's `music()`, so far only Tunnel Hopper's ([`computer-tunnel.md`](computer-tunnel.md), **Its music**). For another game: a hook of its own that comes
+  back at the big moments, notes that fade (`plucked`), and something in the game for it to follow. Send Alex an mp3 of a
+  whole game, not only the best part: that is how "too robotic" was found (2026-12-31).
 
 ## 2. Adding a program
 
@@ -105,7 +108,8 @@ true of it (Alex, 2026-12-28).
    `sounds.ts`) and `pad` (its buttons on a phone, six at most to fit a row). P
    and M are taken by then, and L with levels. `shared` says two players have a
    finger each, so a second is no pinch (`input.ts`). Anything else should work
-   with a mouse alone.
+   with a mouse alone. Something new in `Host` is optional or handed over by tests themselves, so test it through
+   `createDesktop` too: `tones` once passed every test of the game and was never handed over by the desktop.
 4. Look at it with `computer-pictures.mjs`, and write it a player in
    `computer-bots.mjs`. A game also goes by name in the README, Finder's note (`finderFiles.ts`) and `computer-games.md`;
    `desktop.test.ts` fails until it does.

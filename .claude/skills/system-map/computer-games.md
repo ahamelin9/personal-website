@@ -316,3 +316,5 @@ phone, but for how 8 to 10 are done.
    maze went by design, silently, and Alex took it for a fault.
 
 **An idea not built**: a maze in the shape of something, a rocket or a cat, broken from the inside.
+
+**Another**: music for Bricks, a tune that builds as the wall comes down (`computer-desktop.md`, **Music**).
