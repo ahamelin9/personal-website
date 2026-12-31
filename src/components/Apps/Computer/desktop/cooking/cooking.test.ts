@@ -4,10 +4,11 @@ import { textWidth } from '../font';
 import type { Pen } from '../pen';
 import { createDisk, GONE } from '../program';
 import { keepBest, packDisk, unpackDisk } from '../save';
+import { dayOf } from '../words/rules';
 import { drawBook, FACTS, PAGES, PAPER } from './book';
 import { createCooking } from './cooking';
-import { buy, canCook, DISHES, FINEST, GUESTS, hasPaint, hasStyle, keepDish, LAST, levelOf, moneyOf, percentOf, starsFor, starsOf, stillToWin, TOOLS, STYLES, TROPHY_PAYS, WARES, type Task } from './menu';
-import { guestsIn, isClosed, newShift, paidFor, SEATS, serve, stepShift } from './rush';
+import { buy, canCook, dailyOf, DISHES, FINEST, GUESTS, hasPaint, hasStyle, keepDish, LAST, levelOf, moneyOf, percentOf, starsFor, starsOf, stillToWin, TOOLS, STYLES, TROPHY_PAYS, WARES, type Task } from './menu';
+import { DAILY, guestsIn, isClosed, newShift, paidFor, SEATS, serve, stepShift } from './rush';
 import { drawSetting, settingOf, steam } from './setting';
 import { HOW, STEPS, type Step } from './steps';
 
@@ -399,6 +400,64 @@ describe('the game', () => {
   });
 });
 
+describe('the dish of the day', () => {
+  const some = ['dish-ramen', 'dish-pie'];
+  const daysOf = (bought: string[], from = 20000) => {
+    const { cooking } = createDisk();
+    cooking.bought = bought;
+    return Array.from({ length: 400 }, (_, i) => dailyOf(cooking, from + i));
+  };
+  it('is always one they can make, never two days running, and each has its turn', () => {
+    for (const bought of [[], some, WARES.map(w => w.id)]) {
+      const days = daysOf(bought), can = DISHES.map(d => d.id).filter(id => canCook({ ...createDisk().cooking, bought }, id));
+      expect(new Set(days)).toEqual(new Set(can));
+      expect(days.every((id, i) => id !== days[i - 1])).toBe(true);
+    }
+  });
+  it('mostly stays as it was when a dish is learned', () => {
+    const before = daysOf(some), after = daysOf([...some, 'dish-steak']);
+    expect(before.filter((id, i) => id === after[i]).length).toBeGreaterThan(250);
+  });
+  it('is asked for more than any other, by one at a time, and pays double without the tip', () => {
+    const { cooking } = createDisk();
+    cooking.bought = WARES.map(w => w.id);
+    const shift = newShift(1, 'pie'), random = dice(5), asked: string[] = [];
+    let seen: unknown[] = [];
+    while (shift.left > 0) {
+      stepShift(shift, cooking, 0.1, random);
+      const here = guestsIn(shift);
+      for (const g of here) if (!seen.includes(g)) asked.push(g.dish);
+      seen = here;
+      // Two may still both like it, but it is not what the day is for
+      if (here.length === 3) serve(shift, 0, 90);
+    }
+    expect(asked.filter(id => id === 'pie').length / asked.length).toBeGreaterThan(0.15);
+    const guest = { who: 0, dish: 'pie', waits: 40, most: 60, here: 0 } as const, usual = paidFor(guest, 100), today = paidFor(guest, 100, 'pie');
+    expect(today).toEqual({ pay: usual.pay * DAILY.times, tip: usual.tip });
+    expect(paidFor(guest, 100, 'ramen')).toEqual(usual);
+  });
+  it('is on the board, which opens the book at it, and stays the same for a shift that goes past midnight', () => {
+    let day = new Date(2027, 4, 1, 23, 59);
+    const disk = createDisk(), pen = minding(), game = createCooking({ disk, held: new Set(), play: () => {}, finger: true, pick: () => {} }, dice(2), () => day);
+    const tap = (x: number, y: number) => { for (const kind of ['down', 'up'] as const) game.pointer!(kind, x, y, false); };
+    const today = dailyOf(disk.cooking, dayOf(day));
+    game.draw(pen);
+    tap(200, 50);
+    expect(game.now().scene).toBe('menu');
+    game.draw(pen);
+    tap(143, 166);
+    expect(game.now()).toMatchObject({ scene: 'cook', dish: today });
+    game.key!('Backspace');
+    game.key!('Backspace');
+    tap(120, 146);
+    game.draw(pen);
+    tap(60, 90);
+    day = new Date(2027, 4, 2, 0, 1);
+    game.step!(1);
+    expect(game.now().shift!.daily).toBe(today);
+  });
+});
+
 describe('the book', () => {
   it('has a page for every dish, once, and something to say about each', () => {
     expect([...PAGES].sort()).toEqual(DISHES.map(d => d.id).sort());
@@ -413,7 +472,7 @@ describe('the book', () => {
     const pen: Pen = { ...minding(), text: (t, x, y, _i, bold) => fits(t, x, y, textWidth(t, bold), x > 118 ? PAPER.x : 4), middle: (t, x, y, _i, bold) => fits(t, x - textWidth(t, bold) / 2, y, textWidth(t, bold), 4) };
     for (const rich of [false, true]) {
       if (rich) Object.assign(cooking, { bought: WARES.map(w => w.id), trophies: [...PAGES], marks: Object.fromEntries(PAGES.map(p => [p, 100])) });
-      for (id of PAGES) drawBook(pen, cooking, id as (typeof PAGES)[number], rich ? undefined : 'Win the others first');
+      for (id of PAGES) drawBook(pen, cooking, id as (typeof PAGES)[number], id as (typeof PAGES)[number], rich ? undefined : 'Win the others first');
     }
     expect(over).toEqual([]);
   });

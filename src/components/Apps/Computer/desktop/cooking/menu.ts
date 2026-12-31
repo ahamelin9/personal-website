@@ -1,6 +1,7 @@
 // Cooking Alex's menu: every dish and the steps it takes, what each pays in
 // Dinner Rush and costs to learn, and all there is to buy with the money:
 // better tools, kitchens and paint (Alex, 2026-12-31). Pure.
+import { scramble } from '../words/rules';
 import { CASTS, type Character } from '../cast';
 import type { Ink } from '../pen';
 import type { Disk } from '../program';
@@ -145,6 +146,18 @@ export const paintOf = ({ look }: Kept, of: 'wall' | 'counter'): Paint => PAINTS
 /** The trophies still to win before the last dish */
 export const stillToWin = (kept: Kept) => DISHES.filter(d => d.id !== LAST && !kept.trophies.includes(d.id)).length;
 export const canCook = (kept: Kept, id: DishId) => (id === LAST ? !stillToWin(kept) : !dishOf(id).price || has(kept, `dish-${id}`));
+/**
+ * The dish of the day, which pays more in Dinner Rush: one they can make, and
+ * not the same two days running. Each day is a draw of its own, begun far
+ * enough back that every day agrees on the one before; learning a dish mostly
+ * leaves today's alone.
+ */
+export const dailyOf = (kept: Kept, day: number): DishId => {
+  const can = DISHES.map(d => d.id).filter(id => canCook(kept, id));
+  let is: DishId | undefined;
+  for (let d = day - 40; d <= day; d++) is = can.filter(id => id !== is).reduce((best, id) => (scramble(`${id} ${d}`) > scramble(`${best} ${d}`) ? id : best));
+  return is!;
+};
 /** Something to buy that there is money for */
 export const canAfford = (kept: Kept, of = '') => WARES.some(w => w.id.startsWith(of) && !has(kept, w.id) && w.price <= moneyOf(kept)
   // Not a second upgrade before the first

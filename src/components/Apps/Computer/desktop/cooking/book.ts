@@ -7,6 +7,7 @@ import type { Ink, Pen } from '../pen';
 import { faded, mark, scaled } from './art';
 import { BIG_TROPHY, drawDish, FOOD, TROPHY } from './food';
 import { canCook, dishOf, DISHES, GUESTS, LAST, moneyOf, starsOf, stillToWin, type DishId, type Kept } from './menu';
+import { DAILY } from './rush';
 
 export const HEART = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'];
 /** Three to a dish: small ones, for a mark */
@@ -80,7 +81,7 @@ const heading = (name: string, width: number): string[] => name.split(' ').reduc
   return last !== undefined && textWidth(longer, true) <= width ? [...lines.slice(0, -1), longer] : [...lines, word];
 }, []);
 /** `short`: what stands in the way of it, just now */
-const drawLeft = (pen: Pen, kept: Kept, id: DishId, short?: string) => {
+const drawLeft = (pen: Pen, kept: Kept, id: DishId, daily: DishId, short?: string) => {
   const dish = dishOf(id), can = canCook(kept, id), most = kept.marks[id], won = kept.trophies.includes(id), middle = 60;
   const title = heading(dish.name, 104), y = TOP + 6 + title.length * 11;
   title.forEach((line, i) => pen.middle(line, middle, TOP + 6 + i * 11, 'black', true));
@@ -89,6 +90,11 @@ const drawLeft = (pen: Pen, kept: Kept, id: DishId, short?: string) => {
   pen.rect(middle - 43, y + 1, 86, 67, can ? CHAPTERS[chapterOf(id)].behind : 'mist');
   pen.within(middle - 43, y + 1, 86, 67, inside => drawDish(scaled(can ? inside : faded(inside), 1, 1, 3), id));
   for (const s of [-1, 1]) pen.rect(middle + s * 40 - 6, y - 2, 12, 5, 'yellow');
+  if (id === daily) {
+    pen.rect(middle - 51, y + 56, 56, 13, 'black');
+    pen.rect(middle - 50, y + 57, 54, 11, 'purple');
+    pen.middle(`Today x${DAILY.times}`, middle - 23, y + 59, 'white', true);
+  }
   // Who likes it best
   const fan = GUESTS.find(g => g.likes === id);
   if (fan) {
@@ -126,17 +132,17 @@ const drawRight = (pen: Pen, id: DishId) => {
 };
 /** Where the last line of the right page ends: a test keeps every dish's inside it */
 export const PAPER = { x: RIGHT.x, right: RIGHT.x + RIGHT.w - 3, foot: TOP + 2 + TALL };
-/** `from`: the dish it is turned from, and how far over the page is, from 0 to 1 */
-export const drawBook = (pen: Pen, kept: Kept, id: DishId, short?: string, turn?: { from: DishId; part: number }) => {
+/** `daily`: the dish of the day. `from`: the dish it is turned from, and how far over the page is, from 0 to 1 */
+export const drawBook = (pen: Pen, kept: Kept, id: DishId, daily: DishId, short?: string, turn?: { from: DishId; part: number }) => {
   drawCover(pen);
   if (!turn || turn.part >= 1) {
-    drawLeft(pen, kept, id, short);
+    drawLeft(pen, kept, id, daily, short);
     drawRight(pen, id);
     drawFold(pen);
     return;
   }
   const { from, part } = turn, on = PAGES.indexOf(id) > PAGES.indexOf(from), far = Math.round(Math.abs(1 - part * 2) * LEFT.w);
-  drawLeft(pen, kept, on ? from : id);
+  drawLeft(pen, kept, on ? from : id, daily);
   drawRight(pen, on ? id : from);
   drawFold(pen);
   // The page itself, going over

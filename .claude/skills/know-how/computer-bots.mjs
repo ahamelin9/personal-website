@@ -424,10 +424,11 @@ const board = (name, games) => async only => {
 const COOKS = { new: { late: 0.075, off: 7, slip: 0.05, thinks: 0.45, speed: 230 }, practised: { late: 0.045, off: 4, slip: 0.015, thinks: 0.3, speed: 330 } };
 const cooking = async only => {
   const { createCooking } = await load('cooking/cooking'), { createDisk } = await load('program'), { DISHES, WARES } = await load('cooking/menu'), BAR = 14;
-  const open = (change, chance) => {
+  /** `day`: for the dish of the day */
+  const open = (change, chance, day = 0) => {
     const disk = createDisk();
     change(disk.cooking);
-    return { disk, game: createCooking({ disk, held: new Set(), play: () => {}, finger: true }, chance) };
+    return { disk, game: createCooking({ disk, held: new Set(), play: () => {}, finger: true }, chance, () => new Date(2027, 0, 1 + day)) };
   };
   const tap = (game, x, y) => { game.pointer('down', x, y, false); game.pointer('up', x, y, false); };
   const SWIPE = { Left: [-30, 0], Right: [30, 0], Up: [0, -30], Down: [0, 30] };
@@ -486,8 +487,10 @@ const cooking = async only => {
       for (let n = 1; n <= 20; n++) {
         const chance = dice(n * 31 + i), { game } = open(kept => Object.assign(kept, { earned: 9999, bought: [...new Set([...bought, `dish-${dish.id}`])], trophies: DISHES.map(d => d.id) }), chance);
         tap(game, 40, 146);
-        tap(game, 25 + (i % 5) * 47, 30 + Math.floor(i / 5) * 34);
-        tap(game, 175, 165);
+        // Through the contents of the book, to its page
+        tap(game, 15, 8);
+        tap(game, 25 + (i % 5) * 47, 34 + Math.floor(i / 5) * 34);
+        tap(game, 143, 166);
         seconds.push(cook(game, who, chance));
         marks.push(game.now().percent);
       }
@@ -495,7 +498,7 @@ const cooking = async only => {
       if (only) console.log(`  ${dish.name}, ${what}: ${middle(marks)}% (${Math.min(...marks)} to ${Math.max(...marks)}), perfect ${marks.filter(m => m === 100).length}/20, ${middle(seconds).toFixed(0)} s`);
     });
     const takings = [0, 1].map(is => middle(Array.from({ length: 9 }, (_, n) => {
-      const chance = dice(n * 17 + 3), { game, disk } = open(kept => Object.assign(kept, { earned: 9999, bought }), chance);
+      const chance = dice(n * 17 + 3), { game, disk } = open(kept => Object.assign(kept, { earned: 9999, bought }), chance, n);
       tap(game, 120, 146);
       tap(game, 60 + is * 104, 90);
       while (game.now().scene !== 'closed') {

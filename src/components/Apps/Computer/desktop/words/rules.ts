@@ -37,7 +37,7 @@ const dateOf = (day: number) => new Date(day * 864e5);
 /** The day the first round of the day's words began: 2026-12-30 */
 const START = Date.UTC(2026, 11, 30) / 864e5;
 /** An order that looks like none, and is the same for every visitor */
-const scramble = (word: string) => {
+export const scramble = (word: string) => {
   let n = 2166136261;
   for (const letter of word) n = Math.imul(n ^ letter.charCodeAt(0), 16777619);
   n = Math.imul(n ^ (n >>> 15), 2246822507);

@@ -23,6 +23,9 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
   Better and sooner pays more, perfect doubles the tip, and a dish somebody likes most (♥)
   tips half as much again. Whoever is being cooked for never leaves, and a dish begun
   before closing time still counts.
+- **The dish of the day** pays double in Dinner Rush (the price, not the tip), and a third of the customers ask
+  for it. It is on the title screen's chalkboard (a tap opens its page), and tagged x2 on an order. `dailyOf` in `menu.ts`
+  draws it from the date, out of what they can make, never the same two days running, so nothing is kept or looked after.
 - **The customers are the other games' characters** (`cast.ts`), and say hello in
   their own voices. Each likes one dish best, all different.
 - **The shop**: two upgrades for each of six tools, six kitchens, and paint for
@@ -60,12 +63,14 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 
 | | Perfect | A short shift | A long one |
 |---|---|---|---|
-| A new cook, nothing bought | 32 in 100 | $95 | $214 |
-| A new cook, everything bought | 62 in 100 | $236 | $517 |
-| A practised cook, nothing bought | 74 in 100 | $104 | $233 |
+| A new cook, nothing bought | 32 in 100 | $122 | $267 |
+| A new cook, everything bought | 62 in 100 | $229 | $520 |
+| A practised cook, nothing bought | 74 in 100 | $140 | $281 |
 
 - They know what to do and only do it a little wrong, so somebody's
   first evening is harder than this. Everything in the shop is about $4,200.
+- The dish of the day adds about a quarter to a shift with nothing bought, and under a tenth with everything. It pays double
+  because at 1.5 it added nothing in the end: a cheap dish took the place of a dear one.
 - At first a new cook was perfect 83 times in 100, and it was nothing special.
   Room for error in `steps.ts` and `FULL` in `menu.ts` are what to change.
 
