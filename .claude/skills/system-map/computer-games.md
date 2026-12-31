@@ -84,9 +84,9 @@ After the last arrangement the levels go round again.
   goes for the last five (`FEW`): without those three a maze took a pretend
   player up to eleven minutes. It flashes and says so first, as Alex took it for a
   fault. A ball there is only about as quick as on level 3, as the way in is hard
-  enough (Alex): two to four minutes, and five or six is the most Alex wants. Play a new one
-  through like that. A test looks for a way in to
-  every brick. A brick may drop a prize: W a wider bat, B another
+  enough (Alex): two to four minutes, and five or six is the most Alex wants. Time a new one
+  with `computer-bots.mjs bricks:mazes`; a test looks for a way in to every brick. If a
+  way in is still too hard to hit, widen it before slowing the ball more. A brick may drop a prize: W a wider bat, B another
   ball, S slower balls (`LUCK`, `LASTS`). Clearing a wall gives a life back, up
   to three.
 - **Pac-Man**: a maze from `HALVES`, its colour and its fruit. A swipe up to `LATE` past
@@ -221,7 +221,9 @@ A game with levels:
 
 What is read back from the browser is checked first (`save.ts`, `readGame`). A
 new kind of best score that is always at least the old one needs no reset:
-Snake's went from one point an apple to between one and ten.
+Snake's went from one point an apple to between one and ten. **Put a new
+arrangement last if you can**: bests are kept by level number, so the mazes put among
+Bricks' walls (2026-12-31) left old bests beside other walls.
 
 **The opponents** (`opponents.ts`, `think.ts`) are one search for all three
 boards, given each one's `Rules` (`checkers.ts`, `chess.ts`, `connect.ts`) and a
@@ -242,6 +244,7 @@ at `MOST` positions. Nothing runs while it is your turn.
   ```bash
   node .claude/skills/know-how/computer-bots.mjs           # all of them, a few minutes
   node .claude/skills/know-how/computer-bots.mjs snake     # one of them
+  node .claude/skills/know-how/computer-bots.mjs bricks:mazes   # how long each maze takes
   node .claude/skills/know-how/computer-bots.mjs chess:4   # the 4th opponent against the 5th
   node .claude/skills/know-how/computer-bots.mjs chess:casual   # one person against all five
   ```
@@ -259,8 +262,7 @@ at `MOST` positions. Nothing runs while it is your turn.
 - They compare one version with another. They can't say how hard it feels: ask
   Alex, who plays on a phone.
 - **See it** with `computer-pictures.mjs`: any game, at any level, after any
-  keys, in one picture, without sitting down at the 3D computer.
-
+  keys, in one picture.
 - **A bot that plans well makes a level look easy.** At Frogger one that looks
   some hops ahead loses next to nothing, and one that looks at the next hop alone is
   closer to a player: it gets about 70 rows into endless mode (2026-12-30). At Pong the last opponent loses about 3 matches in 20 to a good player;
@@ -287,8 +289,7 @@ phone, but for how 8 to 10 are done.
 5. **Solitaire** came with the levels: the other games are about being quick,
    and it needs no keys. No clock shows, as it is the one with no hurry.
 6. **A score has to be able to differ.** Snake's was one point an apple, so
-   everyone who passed a level had the same. Bricks' was left alone: with few
-   lives, how far you get is the score.
+   everyone who passed a level had the same.
 7. **Lives can be won back in Bricks**, and Pac-Man's extra one comes at 5,000,
    not 10,000, which was about level five.
 8. **Nine more games, and a rocket for them all.** Fifteen icons would fill the
@@ -311,3 +312,7 @@ phone, but for how 8 to 10 are done.
    (off by default): the view then moves in past the black beside such a game, and Tetris is 1.6 times its first size.
 13. **Frogger is good as it is** (Alex, 2026-12-30, after the coins and the Market). Alex will play on and
    say if anything should change, so ask before adding to it.
+14. **Nothing goes or changes in a game without saying so first** (Alex, 2026-12-31): the steel of a
+   maze went by design, silently, and Alex took it for a fault.
+
+**An idea not built**: a maze in the shape of something, a rocket or a cat, broken from the inside.

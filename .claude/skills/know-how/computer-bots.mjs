@@ -4,6 +4,7 @@
 // It loads the games' rules through Vite, with no browser and no dev server.
 //
 //   node .claude/skills/know-how/computer-bots.mjs [snake] [bricks] [pacman] [invaders] … (all of them if none is named)
+//   … bricks:mazes  how long each maze takes someone who never gives up (five minutes or so is the most Alex wants)
 //   … chess:4       only that opponent against the next one up
 //   … chess:casual  only that person (casual, better or good) against all five
 import { readFileSync } from 'node:fs';
@@ -54,14 +55,36 @@ const snake = async () => {
 };
 
 /** Sees the ball a tenth of a second late, and aims for a new spot on the bat each time, now and then beside it */
-const bricks = async () => {
+const bricks = async only => {
   const { batWidth, launch, moveBalls, moveBat, newBricks } = await load('bricks');
+  if (only === 'mazes') {
+    const { isMaze, WALLS } = await load('walls');
+    for (const level of WALLS.map((_, i) => i + 1).filter(isMaze)) {
+      const took = [];
+      for (let n = 1; n <= 24; n++) {
+        const chance = dice(n), game = newBricks(level);
+        let time = 0, aim = 0;
+        for (let i = 0; time < 600 && game.level === level; i++, time += 1 / 60) {
+          launch(game);
+          // Whichever ball is lowest on its way down, and not quite under it
+          const ball = game.balls.reduce((low, b) => (b.vy > 0 && b.y > low.y ? b : low));
+          if (i % 40 === 0) aim = (chance() - 0.5) * 30;
+          moveBat(game, game.bat + Math.max(-3.8, Math.min(3.8, ball.x + 2 - batWidth(game) / 2 + aim - game.bat)));
+          moveBalls(game, 1 / 60, chance);
+          if (game.lives < 3) Object.assign(game, { lives: 3, state: 'ready' });
+        }
+        took.push(time);
+      }
+      console.log(`Bricks, maze on level ${level}: ${Math.round(middle(took))} seconds, ${Math.round(Math.min(...took))} to ${Math.round(Math.max(...took))}`);
+    }
+    return;
+  }
   for (const [player, slip] of [['a poor player', 0.6], ['a fair one', 0.5], ['a good one', 0.45]]) {
     const reached = [];
     for (let n = 1; n <= 20; n++) {
       const chance = dice(n), game = newBricks(1), seen = [];
       let aim = 0, falling = false;
-      for (let time = 0; game.state !== 'over' && game.level < 15 && time < 900; time += 1 / 60) {
+      for (let time = 0; game.state !== 'over' && game.level < 15 && time < 2700; time += 1 / 60) {
         if (game.state !== 'playing') {
           launch(game);
           seen.length = 0;
