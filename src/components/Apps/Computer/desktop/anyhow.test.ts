@@ -104,7 +104,7 @@ describe('any game, pressed anyhow', () => {
   }, 20000 * RUNS);
 
   // Paused with a finger down, or a second one landing: the bat, the ship and the skier each went off to the left
-  it.each(['bricks', 'invaders', 'skiing', 'pong', 'snake', 'pacman', 'tetris', 'frogger'] as const)('%s goes nowhere for a press that is given up', id => {
+  it.each(['bricks', 'invaders', 'skiing', 'pong', 'snake', 'pacman', 'tetris', 'frogger', 'tunnel'] as const)('%s goes nowhere for a press that is given up', id => {
     for (const finger of [true, false]) {
       const after = (givenUp: boolean) => {
         chance = seeded(3);
@@ -121,7 +121,7 @@ describe('any game, pressed anyhow', () => {
         else desktop.pointer('up', middle, box.y + 60);
         const at = drawn(desktop);
         for (let s = 0; s < 12; s++) desktop.step(1 / 60);
-        return id === 'skiing' ? drawn(desktop) : at;
+        return id === 'skiing' || id === 'tunnel' ? drawn(desktop) : at;
       };
       // Two that swipe take a finger let go of as a tap, and a given up one as nothing
       if (finger && ['snake', 'pacman', 'frogger'].includes(id)) continue;

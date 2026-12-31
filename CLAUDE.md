@@ -19,7 +19,7 @@ description, so its first five lines say whether to read on.
 | For | Read |
 |---|---|
 | How the site fits together: the desktop, every app, the Spotify login, deploy and the live address, adding an app | the `system-map` skill |
-| One part of it | `system-map`: `windows.md` (and the Dock), `apple-menu.md`, `settings.md` (System Preferences), `themes.md` (the Wii), `finder.md`, `planes.md`, `computer.md`, `computer-desktop.md` (adding a program), `computer-games.md`, `computer-cooking.md`, `computer-room.md` (and its piano) |
+| One part of it | `system-map`: `windows.md` (and the Dock), `apple-menu.md`, `settings.md` (System Preferences), `themes.md` (the Wii), `finder.md`, `planes.md`, `computer.md`, `computer-desktop.md` (adding a program), `computer-games.md`, `computer-cooking.md`, `computer-tunnel.md`, `computer-room.md` (and its piano) |
 | Any outside API: keys and env vars, limits, known issues, live probes | the `apis` skill, one file per service |
 | The Field Guide | the `field-guide` skill; `data.md` (what the data means, checking it is right), `new-species.md` |
 | Any CSS or visual change | the `design` skill; `dark-mode.md`, `os-themes.md`, `decisions.md` |

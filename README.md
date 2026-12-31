@@ -16,7 +16,7 @@ app a channel.
 | Music | Spotify playlists: 30-second previews, or full songs with Spotify Premium |
 | Camera | Webcam snapshots you can download |
 | System Preferences | The theme, wallpaper, text size, light or dark, how big apps open, the Dock and the clock |
-| Computer | A late-90s all-in-one in 3D, in a room full of plants, with a small desktop you can use: a notepad, a paint app, a dictionary and sixteen games: Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor (guess the word), Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines and Cooking Alex, where you make twenty dishes by hand and run a restaurant. There is a piano to play, with sheet music that follows along and a song search, and outside it is whatever season it is (three.js) |
+| Computer | A late-90s all-in-one in 3D, in a room full of plants, with a small desktop you can use: a notepad, a paint app, a dictionary and seventeen games: Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor (guess the word), Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines, Cooking Alex, where you make twenty dishes by hand and run a restaurant, and Tunnel Hopper, an endless run round the inside of one tunnel after another. There is a piano to play, with sheet music that follows along and a song search, and outside it is whatever season it is (three.js) |
 | Calculator, Terminal | Toys |
 
 Built with React 19, TypeScript and Vite. Hosted on Cloudflare Pages, with

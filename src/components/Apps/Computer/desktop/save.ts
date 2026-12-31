@@ -70,10 +70,10 @@ const readWords = (v: unknown): WordsKept => {
   return words;
 };
 
-export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, cooking, words, daily, wins, solitaire, boards, recent, muted, larger }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, cooking, tunnel, words, daily, wins, solitaire, boards, recent, muted, larger }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, bests, shots, frogger, cooking, words, daily, wins, solitaire, boards, recent, muted, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, bests, shots, frogger, cooking, tunnel, words, daily, wins, solitaire, boards, recent, muted, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -126,6 +126,8 @@ export const unpackDisk = (text: string | null): Disk => {
     disk.levels.frogger = { reached: 1 };
   }
   disk.cooking = readCooking(kept.cooking);
+  const tunnel = record(kept.tunnel);
+  disk.tunnel = { far: whole(tunnel.far) ?? 0, earned: whole(tunnel.earned) ?? 0 };
   disk.words = readWords(kept.words);
   disk.daily = readDaily(kept.daily);
   disk.wins = whole(kept.wins) ?? 0;
@@ -160,6 +162,8 @@ export const keepBest = (disk: Disk, other: Disk) => {
   mine.trophies = [...new Set([...mine.trophies, ...trophies])];
   for (const [id, percent] of Object.entries(marks)) mine.marks[id] = Math.max(mine.marks[id] ?? 0, percent);
   mine.best = mine.best.map((most, i) => Math.max(most, best[i] ?? 0));
+  disk.tunnel.far = Math.max(disk.tunnel.far, other.tunnel.far);
+  disk.tunnel.earned = Math.max(disk.tunnel.earned, other.tunnel.earned);
   // Words: whatever was played there too, and today's as far as it got
   const ours = disk.words, theirs = other.words, had = new Set(ours.played.map(p => p.word));
   const more = theirs.played.filter(p => !had.has(p.word));

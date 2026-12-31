@@ -209,6 +209,9 @@ export const SOUNDS = {
   perfect: [...tune([784, 988, 1175, 1568, 1175, 1568], 0.085, 0.38, 'triangle'), beep(1976, 0.5, 0.34, 0.51, undefined, 'triangle'), ...later(0.56, tune([2349, 2637, 3136, 2637, 3136], 0.075, 0.14, 'sine'))],
   cash: [hiss(0.03, 0.4), beep(1319, 0.07, 0.3, 0.03, undefined, 'triangle'), beep(1760, 0.22, 0.3, 0.1, undefined, 'triangle')],
   huff: [beep(620, 0.12, 0.34, 0, 520, 'triangle'), beep(500, 0.24, 0.34, 0.15, 340, 'triangle')],
+  // Tunnel Hopper: each hop, which never stops, so softly; and a tile that gives way
+  bounce: [beep(540, 0.05, 0.13, 0, 760, 'sine')],
+  snap: [hiss(0.03, 0.4), beep(700, 0.05, 0.3, 0.01, 380, 'triangle'), hiss(0.05, 0.25, 0.05)],
   // ---- And what single games were missing
   hold: [beep(330, 0.05, 0.32, 0, 494, 'triangle'), beep(494, 0.05, 0.28, 0.06, 392, 'triangle')],
   // Space Invaders: their feet, which never stop, so softly; and a saucer

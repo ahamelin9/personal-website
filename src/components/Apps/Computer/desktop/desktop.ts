@@ -25,6 +25,7 @@ import { createPong } from './pong';
 import { GAMES, GONE, RECENT, type Disk, type GameId, type Host, type Pad, type PointerKind, type Program, type Stepped } from './program';
 import { disc } from './shapes';
 import { createSkiing } from './skiing';
+import { createTunnel } from './tunnel/tunnel';
 import { createSnake } from './snake';
 import { createSolitaire } from './solitaire';
 import type { SoundName } from './sounds';
@@ -194,6 +195,16 @@ const icons = {
     disc(pen, x + 10, y + 11, 6, 'slate');
     pen.sprite(['..www...', '.wwwwww.', 'wwwyywww', 'wwyyyyww', '.wwyywww', '..wwwww.'], x + 6, y + 8, { w: 'white', y: 'yellow' });
   },
+  tunnel: (pen: Pen, x: number, y: number) => {
+    // Down a square tunnel, with somebody in mid-air
+    pen.rect(x + 1, y, 22, 22, 'black');
+    (['sky', 'blue', 'sky', 'purple'] as const).forEach((ink, i) => {
+      const by = [0, 4, 7, 9][i];
+      pen.rect(x + 2 + by, y + 1 + by, 20 - by * 2, 20 - by * 2, ink);
+      pen.frame(x + 2 + by, y + 1 + by, 20 - by * 2, 20 - by * 2, 'black');
+    });
+    pen.sprite(['..kkkk..', '.kwwwwk.', '.kwwwwk.', '.kkkkkk.', 'kobbbbok', 'kobbbbok', '.kokkok.', '.krkkrk.'], x + 8, y + 11, { k: 'black', w: 'white', o: 'orange', b: 'blue', r: 'red' });
+  },
   games: (pen: Pen, x: number, y: number) => {
     // A rocket, on its way up, in a round window: every game's picture is square, and this one opens them all (Alex)
     disc(pen, x + 12, y + 11, 11.5, 'black');
@@ -225,6 +236,7 @@ const PROGRAMS = {
   chess: { title: 'Chess', create: createChess, icon: 'chess', at: [1, 19] },
   connect: { title: 'Connect 4', create: createConnect, icon: 'connect', at: [3, 32] },
   cooking: { title: 'Cooking Alex', short: 'Cooking', create: host => createCooking(host), icon: 'cooking', at: [8, 24] },
+  tunnel: { title: 'Tunnel Hopper', short: 'Tunnel', create: createTunnel, icon: 'tunnel', at: [16, 21] },
   about: { title: 'About', create: createAbout, at: [50, 60] }
 } as const satisfies Record<string, ProgramInfo>;
 export type ProgramId = keyof typeof PROGRAMS;

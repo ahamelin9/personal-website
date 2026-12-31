@@ -1,6 +1,6 @@
 ---
 name: computer-games
-description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines, Cooking Alex): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
+description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines, Cooking Alex, Tunnel Hopper): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
 ---
 
 # Computer's games
@@ -197,7 +197,7 @@ After the last arrangement the levels go round again.
 - **Daily** (Alex, 2026-12-31): Words, Mines and Cooking Alex wear a ribbon in Games until today's is done, then a star, silver for a
   word that was missed (`daily.ts`). Four or five games at most, or it is a chore. Next, if Alex wants them: a Solitaire
   deal that is sure to be winnable, and a hole of the day in Mini Golf. Not those about levels or somebody to beat.
-- **Cooking Alex** has a file of its own: [`computer-cooking.md`](computer-cooking.md).
+- **Cooking Alex** has a file of its own: [`computer-cooking.md`](computer-cooking.md). So has **Tunnel Hopper**, the one with no levels: [`computer-tunnel.md`](computer-tunnel.md).
 - **Solitaire**: drag a card, or tap it and it goes where it best fits. A card
   has to cover a third of a pile's width to land there. Undo goes all the way
   back. With every card open it finishes by itself. A game left part way is
