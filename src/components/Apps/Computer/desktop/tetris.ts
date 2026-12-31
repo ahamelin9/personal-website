@@ -2,7 +2,7 @@
 // functions, apart from the drawing. A level changes the pieces' colours and the
 // speed, and from the third a game picked there begins with messy rows to dig
 // out of (Alex, 2026-12-29).
-import { glyph, textWidth } from './font';
+import { drawBig } from './arcade';
 import { createLevels, toGo } from './levels';
 import type { Ink, Pen } from './pen';
 import type { Host, Program } from './program';
@@ -244,16 +244,6 @@ const drawSmall = (pen: Pen, level: number) => {
   rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') pen.rect(x * 3, y * 3, 2, 2, coloursOf(level)[Number(c)]); }));
 };
 
-/** Lettering with every dot that many across */
-const big = (pen: Pen, text: string, middle: number, y: number, size: number, ink: Ink) => {
-  let x = Math.round(middle - (textWidth(text, false) * size) / 2);
-  for (const letter of text) {
-    const { width, runs } = glyph(letter, false);
-    for (const [dx, dy, length] of runs) pen.rect(x + dx * size, y + dy * size, length * size, size, ink);
-    x += (width + 1) * size;
-  }
-};
-
 /** Held to one side, a piece waits this long and then slides a square this often; down has no wait */
 const SLIDE = { wait: 0.17, each: 0.045 };
 
@@ -321,6 +311,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
   return {
     width: WIDTH,
     height: TALL,
+    middle: WIDE / 2,
     fresh,
     levels: {
       ...levels,
@@ -332,6 +323,7 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
       picture: { ...SMALL, draw: drawSmall }
     },
     loud: true,
+    counts: () => game.state === 'level',
     playing: () => game.state !== 'waiting' && game.state !== 'over',
     pad: { ways: ['Left', 'Right', 'Down'], acts: [{ label: 'Turn', key: 'ArrowUp' }, { label: 'Hold', key: 'c' }] },
     key: key => {
@@ -389,8 +381,8 @@ export const createTetris = ({ disk, held, play, finger, pick }: Host): Program 
         if (game.state === 'level') {
           well.box(1, 48, WELL.w * CELL - 2, 62, 'mist');
           well.frame(1, 48, WELL.w * CELL - 2, 62, 'purple');
-          big(well, `Level ${levelOf(game)}`, (WELL.w * CELL) / 2, 56, 2, 'purple');
-          big(well, `${countOf(game)}`, (WELL.w * CELL) / 2, 78, 3, 'black');
+          drawBig(well, `Level ${levelOf(game)}`, (WELL.w * CELL) / 2, 56, 2, 'purple');
+          drawBig(well, `${countOf(game)}`, (WELL.w * CELL) / 2, 78, 3, 'black');
         }
         if (game.state !== 'waiting' && game.state !== 'over') return;
         const over = game.state === 'over';

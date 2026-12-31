@@ -166,6 +166,7 @@ export const createSnake = ({ disk, play, finger, pick }: Host): Program => {
       picture: { ...FIELD, draw: drawSmall }
     },
     loud: true,
+    steers: true,
     playing: () => game.state === 'playing' || game.state === 'ready',
     pad: { ways: ['Left', 'Right', 'Up', 'Down'], acts: [{ label: 'Go', key: ' ' }] },
     key: key => {

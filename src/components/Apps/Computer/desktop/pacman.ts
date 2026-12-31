@@ -445,6 +445,7 @@ export const createPacMan = ({ disk, play, finger, pick }: Host): Program => {
       picture: { ...SIZE, draw: drawSmall }
     },
     loud: true,
+    steers: true,
     playing: () => game.state !== 'waiting' && game.state !== 'over',
     pad: { ways: ['Left', 'Right', 'Up', 'Down'], acts: [{ label: 'Go', key: ' ' }] },
     key: key => {

@@ -218,7 +218,7 @@ describe('the small desktop', () => {
     desktop.key('ArrowLeft');
     expect(desktop.about().paused).toBe(true);
     desktop.key('p');
-    expect(desktop.step(0.01)).toBe('busy');
+    expect(desktop.about().paused).toBe(false);
     // Its button is second from the right of the title
     const { pen } = reader(), signs: number[][] = [];
     desktop.draw({ ...pen, sprite: (rows, x, y) => { if (rows.length === 6) signs.push([x, y]); } });
@@ -236,6 +236,62 @@ describe('the small desktop', () => {
     expect(desktop.about().paused).toBe(true);
   });
 
+  it('counts 3, 2, 1 before a paused game goes on', () => {
+    const { desktop, game, heard } = make();
+    const numbers = () => {
+      // Left of the icons, some of which are yellow too
+      let big = false;
+      desktop.draw({ ...reader().pen, rect: (x, _y, _w, h, ink) => { big ||= x < 200 && h === 4 && ink === 'yellow'; }, within: () => {} });
+      return big;
+    };
+    game('tetris');
+    desktop.key('ArrowUp');
+    desktop.key('p');
+    heard.length = 0;
+    desktop.key('p');
+    expect(numbers()).toBe(true);
+    for (let i = 0; i < 29; i++) desktop.step(0.1);
+    // A turn would be heard, and a drop would land: neither is taken yet
+    desktop.key('ArrowUp');
+    desktop.keyUp('ArrowUp');
+    desktop.key(' ');
+    expect(heard).toEqual(['count', 'count', 'count']);
+    desktop.step(0.2);
+    expect(heard).toEqual(['count', 'count', 'count', 'go']);
+    expect(numbers()).toBe(false);
+    // What is held as it ends is
+    desktop.key('p');
+    desktop.key('p');
+    desktop.key('ArrowUp');
+    heard.length = 0;
+    for (let i = 0; i < 31; i++) desktop.step(0.1);
+    expect(heard).toEqual(['count', 'count', 'go', 'turn']);
+    // Paused again while it counts, it starts over
+    desktop.key('p');
+    desktop.key('p');
+    desktop.step(2);
+    desktop.pause(true);
+    expect(desktop.about().paused).toBe(true);
+    expect(desktop.step(5)).toBe('rest');
+    expect(numbers()).toBe(false);
+  });
+
+  it('takes the way to go while it counts, for a game that is steered', () => {
+    const { desktop, game } = make();
+    const inks = () => {
+      const all: string[] = [], pen: Pen = { ...reader().pen, rect: (...of) => { all.push(of.join()); }, box: (...of) => { all.push(of.join()); }, within: (_x, _y, _w, _h, draw) => draw(pen) };
+      desktop.draw(pen);
+      return all.join();
+    };
+    game('bricks');
+    desktop.key(' ');
+    desktop.key('p');
+    desktop.key('p');
+    const before = inks();
+    desktop.key('ArrowLeft');
+    expect(inks()).not.toBe(before);
+  });
+
   it('lets go of a game’s own button as it pauses, though the finger lifts later', () => {
     const { desktop, game } = make();
     const dots = () => {
@@ -247,11 +303,11 @@ describe('the small desktop', () => {
     desktop.key('ArrowUp');
     // Down until its Left button is under it, wherever the window opened
     let at: [number, number] | undefined;
-    for (let y = 100; y < 230 && !at; y += 6) for (let x = 100; x < 300 && !at; x += 8) {
+    const box = desktop.frontBox()!;
+    for (let y = box.y + 100; y < box.y + box.h && !at; y += 6) for (let x = box.x + 100; x < box.x + box.w && !at; x += 8) {
       desktop.pointer('down', x, y);
       if (dots().includes('Left')) at = [x, y];
       else desktop.pointer('up', x, y);
-      if (desktop.showing() !== 'Tetris') game('tetris');
     }
     expect(at).toBeDefined();
     desktop.pause(true);
@@ -361,7 +417,7 @@ describe('the small desktop', () => {
     desktop.key('ArrowUp');
     desktop.key('p');
     desktop.key(' ');
-    expect(now()).toEqual(['goSnake', 'wait', 'onward']);
+    expect(now()).toEqual(['goSnake', 'wait', 'count']);
     // Told to wait by the page, as nobody is looking, it says nothing
     desktop.pause(true);
     expect(now()).toEqual([]);

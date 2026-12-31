@@ -277,5 +277,8 @@ phone, but for how 8 to 10 are done.
    makes real mistakes on purpose, so that anyone can win.
 10. **A phone doesn't zoom under two fingers at Pong**: the app stops the page's
    zoom everywhere, and `shared` says a second finger is a player, not a pinch.
-11. **Frogger is good as it is** (Alex, 2026-12-30, after the coins and the Market). Alex will play on and
+11. **A paused game counts 3, 2, 1 before it goes on** (Alex, 2026-12-30): it started the moment it was
+   tapped. A bat, a ship or a way to go can be steered meanwhile; a turn or a hop waits, and is
+   taken if it is still held at the end.
+12. **Frogger is good as it is** (Alex, 2026-12-30, after the coins and the Market). Alex will play on and
    say if anything should change, so ask before adding to it.

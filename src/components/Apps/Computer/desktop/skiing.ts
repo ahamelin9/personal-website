@@ -245,6 +245,7 @@ export const createSkiing = ({ disk, held, play, finger, pick }: Host): Program 
     },
     loud: true,
     follows: () => game.state === 'playing' || game.state === 'ready',
+    steers: true,
     playing: () => game.state === 'playing' || game.state === 'ready',
     pad: { ways: ['Left', 'Right'], acts: [{ label: 'Go', key: ' ' }] },
     key: key => {

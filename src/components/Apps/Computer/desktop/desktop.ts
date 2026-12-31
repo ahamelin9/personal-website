@@ -2,6 +2,7 @@
 // windows, drawn in 320×240 pixels. It knows nothing of 3D or the page:
 // scene.ts hands it the mouse and the keys and shows what it draws. Pure but
 // for the pen it is given, with tests (desktop.test.ts).
+import { drawBig } from './arcade';
 import { createCheckers, createChess, createConnect, drawMan, drawPiece } from './boardgames';
 import { createBricks } from './bricks';
 import { suitSprite } from './cards';
@@ -236,11 +237,13 @@ const tileAt = (x: number, y: number) => {
   return i < 0 || j < 0 || i >= GRID.across || j * GRID.across + i >= GAMES.length ? undefined : j * GRID.across + i;
 };
 
-interface OpenWindow { id: ProgramId; program: Program; x: number; y: number; paused?: boolean; /** Its level select, while that is open over it */ select?: Picker }
+interface OpenWindow { id: ProgramId; program: Program; x: number; y: number; paused?: boolean; /** Going on after a pause, seconds into 3, 2, 1, and the last key pressed meanwhile */ counting?: { time: number; key?: string }; /** Its level select, while that is open over it */ select?: Picker }
 type TitleBox = 'close' | 'pause' | 'mute' | 'levels';
 interface MenuItem { label: string; act: () => void }
 interface Menu { title: string; items: (MenuItem | null)[]; x: number; w: number }
 
+/** Seconds a paused game counts before it goes on */
+const COUNTS = 3;
 /** A finger that moves so many dots scrolls, and presses nothing */
 const SCROLLS = 4;
 /** The keys a level select takes */
@@ -340,17 +343,28 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       hold = undefined;
       toProgram(w, 'up', GONE, GONE, false);
     }
+    const was = w.paused;
     w.paused = on && (w.paused || !!w.program.playing?.());
+    w.counting = was && !w.paused && w.program.playing?.() && !w.program.counts?.() ? { time: 0 } : undefined;
   };
   /** The same by the player, who hears it */
   const holdOn = (w: OpenWindow | undefined) => {
     const was = !!w?.paused;
     pause(w);
-    if (w && !!w.paused !== was) play(was ? 'onward' : 'wait');
+    if (w && !!w.paused !== was) play(!was ? 'wait' : w.counting ? 'count' : 'onward');
   };
-  const goOn = (w: OpenWindow) => {
-    w.paused = false;
-    play('onward');
+  /** 3, 2, 1, and then the game goes on, with whatever is still held by then (Alex) */
+  const countIn = (w: OpenWindow, dt: number): Stepped => {
+    const counting = w.counting!, before = Math.floor(counting.time);
+    counting.time += dt;
+    if (Math.floor(counting.time) === before) return 'busy';
+    if (counting.time < COUNTS) play('count');
+    else {
+      w.counting = undefined;
+      play('go');
+      if (counting.key && held.has(plainKey(counting.key))) w.program.key?.(counting.key);
+    }
+    return 'changed';
   };
   /** The game waits under it, and is still paused once it closes, for the player to go on when ready */
   const pickLevel = (w: OpenWindow | undefined) => {
@@ -426,7 +440,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       const { fresh } = w.program;
       list.push({ title: PROGRAMS[w.id].title, items: [...(fresh ? [{ label: 'New', act: () => {
         w.paused = false;
-        w.select = undefined;
+        w.counting = w.select = undefined;
         fresh();
       } }] : []), ...(canPick(w.program) ? [{ label: 'Levels', act: () => pickLevel(w) }] : []), { label: 'Close', act: () => close(w) }] });
     }
@@ -474,7 +488,7 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   const levelAt = (w: OpenWindow, x: number, y: number) =>
     w.select?.targetAt(x - w.x - EDGE, y - w.y - TITLE - EDGE + 1);
   const toProgram = (w: OpenWindow, kind: PointerKind, x: number, y: number, second: boolean) =>
-    !w.paused && !w.select && w.program.pointer?.(kind, x - w.x - EDGE, y - w.y - TITLE - EDGE + 1, second);
+    !w.paused && !w.select && (!w.counting || w.program.steers || kind === 'up') && w.program.pointer?.(kind, x - w.x - EDGE, y - w.y - TITLE - EDGE + 1, second);
 
   /** The game in front is played by moving the mouse, and is going on */
   const isFollowed = () => {
@@ -516,8 +530,11 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     else if (w.select) {
       const target = levelAt(w, x, y);
       if (target !== undefined || w.select.drag) hold = { kind: 'level', window: w, target, inside: true, y, scrolls: false };
-    } else if (w.paused) goOn(w);
-    else {
+    } else if (w.paused) {
+      holdOn(w);
+      // It can stay down, to steer from the start
+      if (w.program.steers) hold = { kind: 'inside', window: w };
+    } else {
       hold = { kind: 'inside', window: w };
       toProgram(w, 'down', x, y, second);
     }
@@ -635,6 +652,13 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
       if (w.select) w.select.draw(pen, hold?.kind === 'level' && hold.window === w && hold.inside ? hold.target : undefined);
       else w.program.draw(pen);
     });
+    if (w.counting) {
+      // An outline and no box: what it is over may be just what the player has to see
+      const middle = w.x + EDGE + Math.round(w.program.middle ?? w.program.width / 2), top = Math.round(box.y + box.h / 2) - 12;
+      const number = (dx: number, dy: number, ink: Ink) => drawBig(pen, `${COUNTS - Math.floor(w.counting!.time)}`, middle + 2 + dx, top + dy, 4, ink);
+      for (const dx of [-2, 0, 2]) for (const dy of [-2, 0, 2]) if (dx || dy) number(dx, dy, 'black');
+      number(0, 0, 'yellow');
+    }
     if (!w.paused || w.select) return;
     const middle = Math.round(box.x + box.w / 2), top = Math.round(box.y + box.h / 2) - 14;
     pen.box(middle - 50, top, 100, 36, 'mist');
@@ -744,8 +768,14 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
         else if (PICKS.test(plain)) chosen(w, w.select.key(plain), true);
       } else if (plain === 'p' && w.program.playing) holdOn(w);
       else if (plain === 'm' && w.program.loud && !w.program.types) mute();
-      else if (!w.paused) w.program.key?.(key);
-      else if (key === ' ' || key === 'Enter') goOn(w);
+      else if (w.paused) {
+        if (key === ' ' || key === 'Enter') holdOn(w);
+      } else if (!w.counting) w.program.key?.(key);
+      // Not a shot or a drop: that is what is pressed to go on
+      else if (key !== ' ' && key !== 'Enter') {
+        if (w.program.steers) w.program.key?.(key);
+        else w.counting.key = key;
+      }
     },
     keyUp: key => { held.delete(plainKey(key)); },
     keysUp: () => held.clear(),
@@ -759,7 +789,13 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
     levels: () => { if (!all) pickLevel(front()); },
     step: dt => {
       if (power === 'off') return 'rest';
-      if (power === 'on') return (!all && (front()?.select ? front()!.select!.step?.(dt) : !front()?.paused && front()?.program.step?.(dt))) || 'rest';
+      if (power === 'on') {
+        const w = front();
+        if (all || !w) return 'rest';
+        if (w.select) return w.select.step?.(dt) ?? 'rest';
+        if (w.paused) return 'rest';
+        return w.counting ? countIn(w, dt) : w.program.step?.(dt) ?? 'rest';
+      }
       starting += dt;
       if (starting >= BOOT_SECONDS) power = 'on';
       return 'changed';

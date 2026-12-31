@@ -1,7 +1,7 @@
 // What the quick games share: the bar along the top, and the few words in the
 // middle before a game, between levels and after it. Pure but for the pen.
-import { textWidth } from './font';
-import type { Pen } from './pen';
+import { glyph, textWidth } from './font';
+import type { Ink, Pen } from './pen';
 
 export const BAR = 14;
 /** Clearing a level gives a life back, up to these */
@@ -25,6 +25,15 @@ export const drawWords = (pen: Pen, middle: number, top: number, head: string, .
   pen.box(Math.round(middle - wide / 2), top, wide, high, 'mist');
   pen.middle(head, middle, top + 5, 'black', true);
   rest.forEach((text, i) => pen.middle(text, middle, top + 18 + i * 12, 'slate'));
+};
+/** Lettering with every dot that many across */
+export const drawBig = (pen: Pen, text: string, middle: number, y: number, size: number, ink: Ink) => {
+  let x = Math.round(middle - (textWidth(text, false) * size) / 2);
+  for (const letter of text) {
+    const { width, runs } = glyph(letter, false);
+    for (const [dx, dy, length] of runs) pen.rect(x + dx * size, y + dy * size, length * size, size, ink);
+    x += (width + 1) * size;
+  }
 };
 /** "Tap to start" */
 export const how = (finger: boolean, over: boolean) => `${finger ? 'Tap' : 'Click or press space'} to ${over ? 'play again' : 'start'}`;

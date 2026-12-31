@@ -72,6 +72,8 @@ export interface Program {
   /** The size of the inside of its window */
   width: number;
   height: number;
+  /** Across to the middle of where it is played, if that isn't the window's */
+  middle?: number;
   draw: (pen: Pen) => void;
   /** `second` is the other mouse button, or the other player's finger while it is `shared`. A press that began inside is followed wherever it goes */
   pointer?: (kind: PointerKind, x: number, y: number, second: boolean) => void;
@@ -88,6 +90,10 @@ export interface Program {
   step?: (dt: number) => Stepped;
   /** For a game that can be paused: whether it is going on now */
   playing?: () => boolean;
+  /** A press only says which way to go, so it is taken while the game counts back in after a pause: not for one that acts at once */
+  steers?: true;
+  /** It is counting down by itself, so it needs no other to go on */
+  counts?: () => boolean;
   /** It makes sounds, so its window has a button to turn them off */
   loud?: boolean;
   /** Being played by moving the mouse, with nothing pressed: it is followed outside the window too */

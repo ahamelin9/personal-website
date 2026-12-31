@@ -90,9 +90,11 @@ true of it (Alex, 2026-12-28).
    tests in `programs.test.ts` (`arcade.test.ts`, `boards.test.ts` for a board).
 2. Add it to `PROGRAMS` in `desktop.ts`, with an icon in `icons`. A game also
    goes in `GAMES` (`program.ts`), and in `LEVEL_GAMES` if it has levels: Games
-   has room for fifteen, so a sixteenth needs smaller tiles. Its window may not
+   has room for fifteen, so the sixteenth comes with scrolling (Alex, 2026-12-31),
+   as Frogger's worlds have (`worldlist.ts`): smaller tiles are hard to tap. Its window may not
    reach the icons on the right; the tests check.
-3. A game also gives `playing` (it can be paused), `loud` (it has sounds, from
+3. A game also gives `playing` (it can be paused, and counts back in), `steers` if a press only says which way to
+   go, so it is taken during that count, `loud` (it has sounds, from
    `sounds.ts`) and `pad` (its buttons on a phone, six at most to fit a row). P
    and M are taken by then, and L with levels. `shared` says two players have a
    finger each, so a second is no pinch (`input.ts`). Anything else should work

@@ -91,6 +91,7 @@ describe('any game, pressed anyhow', () => {
         if (desktop.about().paused) {
           desktop.pause();
           say('at the end');
+          for (let s = 0; s < 70; s++) desktop.step(0.05);
           const before = drawn(desktop);
           let moved = false;
           for (let s = 0; s < 400 && !moved; s++) { desktop.step(0.05); moved = s % 10 === 9 && drawn(desktop) !== before; }

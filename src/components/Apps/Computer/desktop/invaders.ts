@@ -232,6 +232,7 @@ export const createInvaders = ({ disk, held, play, finger, pick }: Host): Progra
     },
     loud: true,
     follows: () => game.state === 'playing' || game.state === 'ready',
+    steers: true,
     playing: () => game.state === 'playing' || game.state === 'ready',
     pad: { ways: ['Left', 'Right'], acts: [{ label: 'Fire', key: ' ' }] },
     key: key => {

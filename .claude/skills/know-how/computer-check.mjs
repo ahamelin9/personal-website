@@ -1003,7 +1003,8 @@ const inside = async () => {
     await sleep(450);
     t.check('back from the Dock, the game is paused', !(await h.drawing()));
     await h.tapKey('Space', ' ');
-    t.check('…and space goes on with it', await h.drawing());
+    // It counts 3, 2, 1 first, and draws only as the number changes
+    t.check('…and space goes on with it', await h.drawing(1300));
     await h.key('down', 'KeyQ', 'q');
     t.check('…and it can be typed on at once', (await h.down()) === 'KeyQ', await h.down());
     await h.key('up', 'KeyQ', 'q');
@@ -1377,8 +1378,10 @@ const phone = async () => {
       const waited = await paused();
       await goOn();
       await sleep(300);
-      t.check(`phone: back from another app, ${how} has the pieces fall again`, waited && !(await paused()) && (await h.drawing(1500)), `paused ${waited}`);
+      t.check(`phone: back from another app, ${how} sets the game going again`, waited && !(await paused()) && (await h.drawing(1500)), `paused ${waited}`);
     }
+    // Until it has counted 3, 2, 1: a press before that scores nothing
+    await sleep(3200);
     await thumb('Down', 500);
     await h.button('Pause');
     await sleep(1300);

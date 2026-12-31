@@ -40,7 +40,7 @@ program ([`computer-desktop.md`](computer-desktop.md)), its games
 - The power button on the front, the one on the keyboard and Shut Down turn
   it off; a click on the dark screen or a power button turns it on.
 - **Games pause** with P, the button in their title, the toolbar's, or by
-  themselves when you go to another app, tab or window. Everything makes a
+  themselves when you go to another app, tab or window. Going on, they count 3, 2, 1 first. Everything makes a
   sound; M, the title's other button or the toolbar's turns it all off, but
   never the piano.
 - **Fifteen games** ([`computer-games.md`](computer-games.md)): all but
