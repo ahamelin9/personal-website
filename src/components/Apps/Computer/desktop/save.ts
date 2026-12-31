@@ -10,6 +10,7 @@ import { WARES } from './market';
 import { blankPaper } from './paint';
 import { INKS } from './pen';
 import { readGame } from './solitaire';
+import { isTheirs, OUTFITS, PEOPLE, WARES as FOR_TUNNELS } from './tunnel/people';
 import { LENGTHS } from './words/library';
 import { TRIES } from './words/rules';
 import { isTheme } from './words/themes';
@@ -44,6 +45,16 @@ const readCooking = (v: unknown): Disk['cooking'] => {
   if (wall) cooking.look.wall = wall;
   if (counter) cooking.look.counter = counter;
   return cooking;
+};
+
+const readTunnel = (v: unknown): Disk['tunnel'] => {
+  const { far, earned, bought, who, wears } = record(v), { tunnel } = createDisk();
+  Object.assign(tunnel, { far: whole(far) ?? 0, earned: whole(earned) ?? 0 });
+  if (Array.isArray(bought)) tunnel.bought = FOR_TUNNELS.map(w => w.id).filter(id => bought.includes(id));
+  // Only what is theirs
+  if (PEOPLE.some(p => p.id === who && isTheirs(tunnel, p))) tunnel.who = who as string;
+  if (OUTFITS.some(o => o.id === wears && isTheirs(tunnel, o))) tunnel.wears = wears as string;
+  return tunnel;
 };
 
 const readDaily = (v: unknown): Disk['daily'] => Object.fromEntries((['cooking', 'mines'] as const).flatMap(game => {
@@ -126,8 +137,7 @@ export const unpackDisk = (text: string | null): Disk => {
     disk.levels.frogger = { reached: 1 };
   }
   disk.cooking = readCooking(kept.cooking);
-  const tunnel = record(kept.tunnel);
-  disk.tunnel = { far: whole(tunnel.far) ?? 0, earned: whole(tunnel.earned) ?? 0 };
+  disk.tunnel = readTunnel(kept.tunnel);
   disk.words = readWords(kept.words);
   disk.daily = readDaily(kept.daily);
   disk.wins = whole(kept.wins) ?? 0;
@@ -164,6 +174,7 @@ export const keepBest = (disk: Disk, other: Disk) => {
   mine.best = mine.best.map((most, i) => Math.max(most, best[i] ?? 0));
   disk.tunnel.far = Math.max(disk.tunnel.far, other.tunnel.far);
   disk.tunnel.earned = Math.max(disk.tunnel.earned, other.tunnel.earned);
+  disk.tunnel.bought = [...new Set([...disk.tunnel.bought, ...other.tunnel.bought])];
   // Words: whatever was played there too, and today's as far as it got
   const ours = disk.words, theirs = other.words, had = new Set(ours.played.map(p => p.word));
   const more = theirs.played.filter(p => !had.has(p.word));

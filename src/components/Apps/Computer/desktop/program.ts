@@ -108,6 +108,8 @@ export interface Program {
   levels?: Levels;
   /** Its own level select, in place of the usual grid */
   worlds?: () => Picker;
+  /** What `pick` opens for a game with no levels but things to buy */
+  shop?: () => Picker;
   /** New, in its menu */
   fresh?: () => void;
 }
@@ -167,8 +169,8 @@ export interface Disk {
   frogger: { done: boolean[]; far: number; who: number; earned: number; bought: string[] };
   /** Cooking Alex (cooking/menu.ts): all the money ever earned and what was bought with it, the dishes with a trophy, the most out of a hundred for each, the best takings of a short shift and a long one, and how the kitchen looks */
   cooking: { earned: number; bought: string[]; trophies: string[]; marks: Record<string, number>; best: number[]; look: { style: string; wall: string; counter: string } };
-  /** Tunnel Hopper: the furthest anyone got, in feet, and all the coins ever found (tunnel/) */
-  tunnel: { far: number; earned: number };
+  /** Tunnel Hopper: the furthest anyone got, in feet, all the coins ever found, what was bought with them, who hops and what they wear (tunnel/people.ts) */
+  tunnel: { far: number; earned: number; bought: string[]; who: string; wears: string };
   /** Games of Solitaire won */
   wins: number;
   /** The game of it left part way */
@@ -190,7 +192,7 @@ export const createDisk = (): Disk => ({
   note: '', best: each(() => 0), muted: false, wins: 0, boards: {}, recent: ['snake', 'tetris', 'pacman'],
   levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: [], frogger: { done: [], far: 0, who: 0, earned: 0, bought: [] },
   cooking: { earned: 0, bought: [], trophies: [], marks: {}, best: [0, 0], look: { style: 'flat', wall: 'mist', counter: 'brown' } },
-  tunnel: { far: 0, earned: 0 },
+  tunnel: { far: 0, earned: 0, bought: [], who: 'astronaut', wears: '' },
   daily: {},
   words: { played: [], theme: 'any', length: 0, streak: 0, streakDay: 0, longest: 0 }
 });

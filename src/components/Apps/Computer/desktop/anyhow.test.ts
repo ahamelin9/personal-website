@@ -16,7 +16,7 @@ const seeded = (seed: number) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
-const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'z', 'c', 'f', 'u', 'h', 'n', '1', '2', 'w', 's', 'Backspace', 'p', 'l'];
+const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'z', 'c', 'f', 'u', 'h', 'n', '1', '2', 'w', 's', 'Backspace', 'p', 'l', 'b'];
 
 /** What it draws, as text; anything that isn't a number would be a mark nowhere */
 const drawn = (desktop: ReturnType<typeof createDesktop>) => {
@@ -33,8 +33,8 @@ const drawn = (desktop: ReturnType<typeof createDesktop>) => {
   return marks.join('\n');
 };
 
-const open = (id: GameId, finger: boolean) => {
-  const desktop = createDesktop(createDisk(), () => {}, finger), at = GAMES.indexOf(id);
+const open = (id: GameId, finger: boolean, disk = createDisk()) => {
+  const desktop = createDesktop(disk, () => {}, finger), at = GAMES.indexOf(id);
   const click = (x: number, y: number) => {
     desktop.pointer('down', x, y);
     desktop.pointer('up', x, y);
@@ -127,5 +127,26 @@ describe('any game, pressed anyhow', () => {
       if (finger && ['snake', 'pacman', 'frogger'].includes(id)) continue;
       expect(after(true), finger ? 'finger' : 'mouse').toBe(after(false));
     }
+  });
+});
+
+describe('a shop that is no level select', () => {
+  it('opens over the game, sells, and sends whoever was bought off', () => {
+    const disk = createDisk();
+    disk.tunnel.earned = 40;
+    const desktop = open('tunnel', false, disk);
+    expect(drawn(desktop)).toContain('Shop');
+    // Nothing calls it Levels
+    expect(drawn(desktop)).not.toContain('Levels');
+    desktop.key('b');
+    expect(drawn(desktop)).toContain('Characters');
+    desktop.key('ArrowRight');
+    desktop.key('Enter');
+    expect(disk.tunnel).toMatchObject({ bought: ['penguin'], who: 'penguin' });
+    desktop.key('Enter');
+    expect(drawn(desktop)).not.toContain('Characters');
+    const at = drawn(desktop);
+    for (let i = 0; i < 30; i++) desktop.step(1 / 60);
+    expect(drawn(desktop)).not.toBe(at);
   });
 });

@@ -411,10 +411,10 @@ export const createDesktop = (disk: Disk, sound: (name: SoundName) => void = () 
   };
   /** The game waits under it, and is still paused once it closes, for the player to go on when ready */
   const pickLevel = (w: OpenWindow | undefined) => {
-    if (!w || !canPick(w.program)) return;
+    if (!w || !(canPick(w.program) || w.program.shop)) return;
     pause(w, true);
-    const { levels, worlds, width, height } = w.program;
-    w.select = w.select ? undefined : worlds?.() ?? gridPicker(levels!, width, height);
+    const { levels, worlds, shop, width, height } = w.program;
+    w.select = w.select ? undefined : worlds?.() ?? shop?.() ?? gridPicker(levels!, width, height);
     play(w.select ? 'open' : 'shut');
   };
   const chosen = (w: OpenWindow, close: boolean, picked: boolean) => {

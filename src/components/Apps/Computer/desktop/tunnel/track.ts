@@ -28,7 +28,7 @@ const CALM = 7, START = 16;
 export const hardAt = (n: number) => 1 - Math.exp(-n / 900);
 /** Rows a second */
 export const paceAt = (n: number) => 5.2 + 5 * hardAt(n);
-/** Seconds a foe stays, and how far into a game the first may come */
+/** Seconds a foe stays at most (a test), and how far into a game the first may come */
 export const STAYS = 6.6;
 const FIRST = { posts: 45, foe: 110 };
 
@@ -54,7 +54,7 @@ export const createTrack = (chance: Chance, themes: readonly Theme[] = THEMES) =
   };
 
   const lay = () => {
-    const from = rows.length, tunnel = tunnelAt(from), all = around(tunnel.theme), hard = hardAt(from), left = tunnel.to - CALM - from;
+    const from = rows.length, tunnel = tunnelAt(from), { springs = 1, cracks = 1 } = tunnel.theme.twist ?? {}, all = around(tunnel.theme), hard = hardAt(from), left = tunnel.to - CALM - from;
     const wrap = (u: number) => ((u % all) + all) % all;
     const calm = from < START ? START - from : from - tunnel.from < CALM ? CALM - (from - tunnel.from) : left <= 0 ? tunnel.to - from : 0;
     const stay = Math.ceil(STAYS * paceAt(from)) + 10;
@@ -74,8 +74,8 @@ export const createTrack = (chance: Chance, themes: readonly Theme[] = THEMES) =
         const odds = kind === 'islands' ? chunk(`${Math.floor((i + (Math.floor(u / 3) % 2) * 2) / 4)},${Math.floor(u / 3)}`) : chunk(`${i >> 1},${u}`);
         const gone = kind === 'holes' ? 0.12 + hard * 0.48 : kind === 'springs' ? 0.26 + hard * 0.4 : kind === 'islands' ? 0.26 + hard * 0.34 : kind === 'lanes' ? (lanes[u] ? 0.05 : 0.97) : 0.08 + hard * 0.22;
         if (odds < gone) cells[u] = HOLE;
-        else if (kind === 'springs' && chance() < 0.12) cells[u] = SPRING;
-        else if (kind !== 'foe' && chance() < 0.02 + hard * 0.12) cells[u] = CRACKED;
+        else if (chance() < (kind === 'springs' ? 0.12 : 0) * Math.min(2, springs) + 0.03 * (springs - 1)) cells[u] = SPRING;
+        else if (kind !== 'foe' && chance() < Math.min(0.45, 0.02 + hard * 0.12 + 0.05 * (cracks - 1))) cells[u] = CRACKED;
       }
       // The lane that holds, two wide at first. It mostly goes on the way it was going, so it winds round
       const was = path;

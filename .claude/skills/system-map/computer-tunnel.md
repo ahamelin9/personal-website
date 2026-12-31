@@ -1,6 +1,6 @@
 ---
 name: computer-tunnel
-description: "Tunnel Hopper, the endless game on Computer's small desktop: how it plays, its files in desktop/tunnel/, how a tunnel is drawn and laid, adding a theme, how hard it is, decisions, and what is still to be built (more themes, the shop, characters, outfits)."
+description: "Tunnel Hopper, the endless game on Computer's small desktop: how it plays, its files in desktop/tunnel/, how a tunnel is drawn and laid, adding a theme, a character or an outfit, its shop and prices, how hard it is, decisions, and ideas not done yet."
 ---
 
 # Tunnel Hopper
@@ -17,11 +17,13 @@ What every game shares is in [`computer-games.md`](computer-games.md).
   fair, as nothing else says how far a hop goes. A yellow ring was too distracting (Alex, 2026-12-31). A landing just beside a tile still holds (`KIND`).
 - **Tiles**: most hold, arrows throw you high, a cracked one gives half a hop and is gone.
 - **Falling ends it. A post or a laser only dazes** (stars round your head, four seconds); another while dazed ends it.
-- **Whoever shoots** comes in now and then for six seconds, aims down the lane you are in, shows it in red for
-  most of a second, then fires. Not in the first 2,000 feet or so.
-- **The score is feet.** Another theme every 5,000, about 45 seconds at first, shuffled, and none again until all have been
-  seen. No levels: it is the one game that is only endless.
-- **Coins** are kept (`disk.tunnel.earned`), apart from Frogger's, for the shop to come.
+- **Whoever shoots** comes in now and then, says who it is and what it does, and takes from one shot to six: a beam that is there all at once, or
+  something thrown that takes a second or more to reach you. The lane it will hit is red from the moment it aims, always for 0.8 seconds
+  or more. Not in the first 2,000 feet or so. **No two do it the same way** (Alex, 2026-12-31, when all ten had two lasers); a test compares them.
+- **The score is feet.** Another of the ten themes every 5,000, about 45 seconds at first, shuffled, and none again until all have been
+  seen. Most have a twist, said as you come in: ice slides, the sea floats, the castle is dark, the clock tower turns by itself. No levels: it is the one game that is only endless.
+- **Coins** are for its own shop, apart from Frogger's: eight characters who each hop a little differently, and ten outfits, which are only for looks
+  and fit anyone. The shop's button is on the first screen and after a game, yellow when there is something you can buy. The arrows on the first screen change who hops.
 
 ## 2. Files, in `desktop/tunnel/`
 
@@ -32,6 +34,10 @@ What every game shares is in [`computer-games.md`](computer-games.md).
 | `track.ts` | Laying the rows, for ever, and how hard and how quick it is so many rows in |
 | `themes.ts` | The themes, all data, and what is where in a tunnel of any shape |
 | `draw.ts` | The picture |
+| `foes.ts` | Who shoots, what, how many times and how it comes: all data (`Shooter`) |
+| `art.ts` | Small pictures as ink numbers |
+| `people.ts` | Who hops, what they wear, their prices and what they do (`Gift`), and how a figure is put together |
+| `shop.ts` | The shop, opened by the host's `pick()` through `Program.shop` (so no button calls it Levels) |
 
 - **Round a tunnel is counted in tiles** (`u`), from the left of the floor, whatever its shape. `angleAt` and
   `roundTo` turn that into an angle and back, which is how you come into the next tunnel at the same side.
@@ -47,7 +53,18 @@ An entry in `THEMES`: its sides and tiles (24 round at most), inks from far to n
 `sky.paint` for what is seen through the holes. What to look at in a picture of it:
 
 - a hole must look like nothing at a glance: the sky far from the tiles in brightness;
-- the grey shadow and the red lane have to show on both sorts of tile.
+- the grey shadow and the red lane have to show on both sorts of tile (on black, the shadow is slate);
+- no tile green with yellow, or it looks like a spring.
+
+A `twist` is numbers for `play.ts`, `track.ts` and `draw.ts` to read, and the words to say. If it moves you, `comesRoundTo` has to
+know, or the shadow is wrong: a test lands everyone in every theme and compares.
+
+**Whoever shoots** is an entry in `foes.ts`: `shots` (the lanes of each, counted from yours), how long it aims, and `beam` or `throws`, which can
+curve in, sway, or hunt you. A test stands still for each, to be hit, and dodges each with a third of a second to see it, not to be.
+
+**A character** is a head, the colours of the body they share, and a `Gift`. **An outfit** is a hat, set on `brow` rows up each head, or
+something on the back. All rows are 15 wide unless they stick out, up to 23. An `id` never changes and a price never goes up: the disk
+keeps what was bought by `id`, and what is left is what was earned less today's prices.
 
 ## 4. How hard it is
 
@@ -55,6 +72,10 @@ An entry in `THEMES`: its sides and tiles (24 round at most), inks from far to n
 4,700 feet for a first time (41 s), 7,700 for a fair player and 8,700 for a good one, and the best over 25,000. Someone who always goes for the
 nearest tile hardly ever falls, so a fall is a slip, not bad luck. They can't say how the finger feels
 (`DOTS`, dots of finger to a tile): ask Alex.
+
+`tunnel:each` tells the themes apart and `tunnel:cat` hops as the cat. Prices follow how much further each got, 2026-12-31: a run finds 15 to 30 coins,
+so the penguin takes about two and the phoenix eight. The cat, at first 45, got further than anyone but the phoenix. Ice
+ended runs two or three times as often as the rest, so its slide was made shorter.
 
 ## 5. Decisions
 
@@ -64,10 +85,6 @@ nearest tile hardly ever falls, so a fall is a slip, not bad luck. They can't sa
 4. **A tile that breaks gives half a hop**: one that only fell away after would change nothing, as nobody lands twice.
 5. **Our own name and characters**, like everything on the small desktop.
 
-## 6. Still to build
+## 6. Ideas not done yet
 
-Alex said yes to all of it on 2026-12-31, after trying the first part:
-
-- seven more themes: jungle, undersea, haunted castle, neon city, volcano, clockwork, inside a computer, some with a twist as ice has;
-- a shop for the coins: eight characters, each hopping a little differently, and ten outfits that fit any of them;
-- an idea for later: a tunnel of the day, the same for the whole day, with its own best and the Daily ribbon.
+- A tunnel of the day, the same for the whole day, with its own best and the Daily ribbon.

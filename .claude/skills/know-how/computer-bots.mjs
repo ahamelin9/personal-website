@@ -319,13 +319,13 @@ const skiing = async () => {
     }, scoreOf);
   });
 };
-/** Three people in the tunnel: how long each takes to see, how far off they aim, and how often they look at the coins and not the holes */
-const tunnel = async () => {
-  const { feetOf, landingOf, newTunnel, stepTunnel, themeOf, tileAt } = await load('tunnel/play'), { across } = await load('tunnel/themes'), { paceAt } = await load('tunnel/track'), HOP = 0.62;
+/** `tunnel:bunny` hops as the bunny, `tunnel:each` tells the themes apart. Three people in the tunnel: how long each takes to see, how far off they aim, and how often they look at the coins and not the holes */
+const tunnel = async only => {
+  const { feetOf, halfOf, landingOf, newTunnel, speedOf, stepTunnel, themeOf, tileAt } = await load('tunnel/play'), { across } = await load('tunnel/themes'), { personOf } = await load('tunnel/people'), { gift } = personOf(only), HOP = 0.62;
   for (const [who, sees, off, dreams] of [['first time', 0.42, 0.95, 0.12], ['fair', 0.3, 0.6, 0.05], ['good', 0.2, 0.35, 0.02]]) {
-    const far = [], coins = [], ends = {}, seconds = [];
+    const far = [], coins = [], ends = {}, seconds = [], themes = {};
     for (let n = 1; n <= 60; n++) {
-      const chance = dice(n * 31), game = newTunnel(chance);
+      const chance = dice(n * 31), game = newTunnel(chance, undefined, gift);
       let think = 0, to = game.u;
       game.state = 'playing';
       while (game.state === 'playing' && game.time < 900) {
@@ -336,26 +336,29 @@ const tunnel = async () => {
           const costs = [];
           for (let by = -6; by <= 6; by++) {
             const u = Math.floor(game.u + by) + 0.5, on = tileAt(game.track, at, u);
-            const hot = foe && foe.does !== 'rests' && foe.does !== 'comes' && foe.does !== 'goes' && Math.abs(across(theme, foe.lane, u)) < 1.1;
+            const hot = foe?.shots.some(s => Math.abs(across(theme, s.lane, u)) < halfOf(theme.foe) + 0.4);
             const post = [0, 1, 2, 3].some(d => game.track.rowAt(Math.floor(game.at) + 1 + d).posts.some(p => Math.abs(across(theme, p + 0.5, u)) < 0.8));
             const coin = game.track.tunnelAt(n).theme === theme && game.track.rowAt(n).coins.some(c => Math.abs(across(theme, c + 0.5, u)) < 0.8);
             // And how far it is from there to somewhere to land after that
             let then = 9;
-            for (let d = 0; d < 9; d++) if ([d, -d].some(d => tileAt(game.track, at + HOP * paceAt(at), u + d))) { then = d; break; }
+            for (let d = 0; d < 9; d++) if ([d, -d].some(d => tileAt(game.track, at + HOP * speedOf(game), u + d))) { then = d; break; }
             costs.push({ u, cost: Math.abs(by) + then * 1.5 + (on && Math.abs(across(theme, on.u + 0.5, u)) < 0.1 ? 0 : on ? 1 : 30) + (hot ? 12 : 0) + (post ? 10 : 0) - (coin ? 2.5 : 0) });
           }
           costs.sort((a, b) => a.cost - b.cost);
           to = (chance() < dreams ? costs[Math.floor(chance() * 5)] : costs[0]).u + (chance() - 0.5) * 2 * off * 0.6;
         }
         const by = across(themeOf(game), game.u, to);
+        (themes[themeOf(game).name] ??= { time: 0, lost: 0 }).time += TICK;
         stepTunnel(game, TICK, Math.abs(by) < 0.12 ? 0 : Math.max(-1, Math.min(1, by * 1.6)));
       }
       far.push(feetOf(game));
       coins.push(game.coins);
       seconds.push(game.time);
+      if (game.lost) themes[themeOf(game).name].lost++;
       ends[game.lost?.how ?? 'never'] = (ends[game.lost?.how ?? 'never'] ?? 0) + 1;
     }
     console.log(`Tunnel Hopper, ${who}: ${middle(far)} feet in ${middle(seconds).toFixed(0)} s and ${middle(coins)} coins, from ${Math.min(...far)} to ${Math.max(...far)}; ${Object.entries(ends).map(([how, n]) => `${how} ${n}`).join(', ')}`);
+    if (only === 'each') console.log(Object.entries(themes).map(([name, { time, lost }]) => `  ${name}: lost every ${(time / Math.max(1, lost)).toFixed(0)} s`).join('\n'));
   }
 };
 /** Tries a few hundred shots in its head and takes the one that ends nearest, on foot, but its hand isn't as good as its eye */

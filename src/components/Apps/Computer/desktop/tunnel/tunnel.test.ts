@@ -3,13 +3,16 @@ import { seeded } from '../crossings';
 import type { Host } from '../program';
 import { createDisk } from '../program';
 import { keepBest, packDisk, unpackDisk } from '../save';
-import { feetOf, FOE, heightOf, landingOf, newTunnel, stepTunnel, themeOf, tileAt, type Heard, type TunnelGame } from './play';
+import { buy, canAfford, coinsOf, figureOf, OUTFITS, PEOPLE, personOf, WARES, type Gift } from './people';
+import { comesRoundTo, DAZED, feetOf, halfOf, heightOf, landingOf, newTunnel, stepTunnel, themeOf, tileAt, type Heard, type TunnelGame } from './play';
+import { createShop } from './shop';
+import { CLEAR } from './art';
 import { across, angleAt, around, farAt, roundTo, THEMES } from './themes';
-import { createTrack, CRACKED, FEET, HOLE, LONG, paceAt, SPRING, TILE } from './track';
+import { createTrack, CRACKED, FEET, HOLE, LONG, paceAt, SPRING, STAYS, TILE } from './track';
 import { createTunnel } from './tunnel';
 
 const STEP = 1 / 60;
-const playing = (seed = 1, themes = THEMES): TunnelGame => Object.assign(newTunnel(seeded(seed), themes), { state: 'playing' as const });
+const playing = (seed = 1, themes = THEMES, gift?: Gift): TunnelGame => Object.assign(newTunnel(seeded(seed), themes, gift), { state: 'playing' as const });
 /** Nothing but tiles from here on, as far as it goes */
 const flat = (game: TunnelGame, rows = 200) => {
   for (let n = 0; n < rows; n++) {
@@ -69,7 +72,7 @@ describe('a tunnel', () => {
     expect(angleAt(theme, theme.per / 2)).toBeCloseTo(0);
     expect(farAt(theme, 0)).toBeCloseTo(theme.wide);
     expect(around(theme)).toBeLessThanOrEqual(24);
-    for (const { w, h, dots } of [theme.foe]) expect(dots).toHaveLength(w * h);
+    for (const { w, h, dots } of [theme.foe.art, ...(theme.foe.throws ?? [])]) expect(dots).toHaveLength(w * h);
   });
 });
 
@@ -144,23 +147,41 @@ describe('hopping', () => {
     expect(run(game, 1)).toContain('lost');
     expect(game.lost?.how).toBe('bumped');
   });
-  it('is shot at only down a lane that was shown for most of a second, and not by standing aside', () => {
-    for (const aside of [false, true]) {
-      const game = playing(1, [THEMES[0]]);
-      flat(game);
-      Object.assign(game.track.rowAt(6), { foe: true });
-      let aims = 0;
-      const heard: Heard[] = [];
-      for (let i = 0; i < 60 * 9; i++) {
-        heard.push(...stepTunnel(game, STEP, aside && game.foe?.does === 'aims' && game.foe.since < 0.35 ? 1 : 0));
-        if (game.foe?.does === 'aims' && !heard.includes('fire')) aims += STEP;
-      }
-      expect(aims).toBeGreaterThan(0.75);
-      expect(heard.filter(h => h === 'fire').length).toBeGreaterThanOrEqual(2);
-      expect(heard.includes('hit')).toBe(!aside);
-      expect(game.foe).toBeUndefined();
+  /** One visit, on nothing but tiles, by somebody who takes a third of a second to see a mark and then goes the shortest way out of it, or by nobody at all */
+  const visit = (theme: (typeof THEMES)[number], dodges: boolean, seed = 1, at = 2) => {
+    const game = playing(seed, [theme]), heard: Heard[] = [], { foe: who } = theme;
+    // As late as this, and it is quicker
+    flat(game, at + 60);
+    game.at = at + 0.5;
+    Object.assign(game.track.rowAt(at + 4), { foe: true });
+    let came = 0, soonest = 9;
+    for (let i = 0; i < 60 * 9 && (!came || game.foe); i++) {
+      for (let n = 0; n < 12; n++) { const row = game.track.rowAt(Math.floor(game.at) + n); row.cells.fill(TILE); Object.assign(row, { posts: [], coins: [] }); }
+      if (game.foe) came++;
+      const marks = (game.foe?.shots ?? []).filter(s => s.time > 0.33), clear = (u: number) => marks.every(s => Math.abs(across(theme, s.lane, u)) > halfOf(who) + 0.35);
+      const to = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3, -3, 3.5, -3.5, 4, -4].find(by => clear(game.u + by)) ?? 0;
+      heard.push(...stepTunnel(game, STEP, dodges ? Math.sign(to) : 0));
+      for (const s of game.foe?.shots ?? []) if (s.time > 0 && !s.done) soonest = Math.min(soonest, s.aims + (who.flies ?? 0));
     }
-    expect(FOE.half).toBeLessThan(1);
+    return { game, heard, stayed: came * STEP, soonest };
+  };
+  it.each(THEMES)('has somebody who shoots at whoever stays put, and never at whoever moves out of the red ($name)', theme => {
+    const { heard, stayed, soonest, game } = visit(theme, false);
+    expect(heard).toContain('hit');
+    expect(soonest).toBeGreaterThan(0.8);
+    expect(stayed).toBeLessThan(STAYS + 0.9);
+    expect(game.lost?.how).not.toBe('fell');
+    for (const seed of [1, 2, 3]) for (const at of [2, 120]) {
+      const dodged = visit(theme, true, seed, at);
+      expect(dodged.heard).not.toContain('hit');
+      expect(dodged.heard.filter(h => h === (theme.foe.beam ? 'fire' : 'throw'))).toHaveLength(theme.foe.shots.length);
+      expect(dodged.game.foe).toBeUndefined();
+    }
+  });
+  it('has nobody who shoots as another does', () => {
+    const ways = THEMES.map(({ foe: { shots, every, aims, half, beam, flies, curves, sways, hunts } }) => JSON.stringify([shots, every, aims, half, beam, flies, curves, sways, hunts]));
+    expect(new Set(ways).size).toBe(THEMES.length);
+    expect(new Set(THEMES.map(t => t.foe.shots.length)).size).toBeGreaterThan(3);
   });
   it('comes into the next tunnel at the same side', () => {
     const game = playing(3);
@@ -201,13 +222,159 @@ describe('the game', () => {
   });
   it('keeps the furthest and the coins, whichever tab they are from', () => {
     const disk = createDisk();
-    disk.tunnel = { far: 5200, earned: 31 };
+    disk.tunnel = { far: 5200, earned: 131, bought: ['penguin', 'cape'], who: 'penguin', wears: 'cape' };
     const back = unpackDisk(packDisk(disk));
-    expect(back.tunnel).toEqual({ far: 5200, earned: 31 });
+    expect(back.tunnel).toEqual(disk.tunnel);
     const other = createDisk();
-    other.tunnel = { far: 900, earned: 60 };
+    other.tunnel = { ...other.tunnel, far: 900, earned: 160, bought: ['party'] };
     keepBest(back, other);
-    expect(back.tunnel).toEqual({ far: 5200, earned: 60 });
-    expect(unpackDisk('{"tunnel":{"far":"x","earned":-4}}').tunnel).toEqual({ far: 0, earned: 0 });
+    expect(back.tunnel).toMatchObject({ far: 5200, earned: 160, who: 'penguin' });
+    expect([...back.tunnel.bought].sort()).toEqual(['cape', 'party', 'penguin']);
+    expect(unpackDisk('{"tunnel":{"far":"x","earned":-4}}').tunnel).toEqual(createDisk().tunnel);
+    // Nobody and nothing that isn't theirs
+    expect(unpackDisk('{"tunnel":{"far":1,"earned":9,"bought":["nobody"],"who":"cat","wears":"crown"}}').tunnel).toMatchObject({ bought: [], who: 'astronaut', wears: '' });
+  });
+});
+
+describe('what is different in a tunnel', () => {
+  const only = (id: string) => THEMES.filter(t => t.id === id), giftOf = (id: string) => personOf(id).gift;
+  it('has ten themes, with a shooter, a post and 24 tiles round at most in each', () => {
+    expect(THEMES).toHaveLength(10);
+    expect(new Set(THEMES.map(t => t.id)).size).toBe(10);
+    for (const theme of THEMES) {
+      expect(around(theme)).toBeLessThanOrEqual(24);
+      expect(Number.isInteger(around(theme))).toBe(true);
+    }
+  });
+  it('says what it is as you come in', () => {
+    const game = playing(1, [...only('space'), ...only('sea')]);
+    flat(game, 300);
+    game.at = LONG - 1;
+    run(game, 1);
+    expect(game.note).toMatchObject({ text: themeOf(game).name, says: themeOf(game).twist?.says });
+    expect(game.note?.text).toMatch(/Space Station|Under the Sea/);
+  });
+  it('comes down where the shadow is, with everyone and in every theme', () => {
+    for (const theme of THEMES) for (const { gift } of PEOPLE) {
+      const game = playing(2, [theme], gift);
+      flat(game);
+      run(game, 0.2);
+      const lands = landingOf(game), round = comesRoundTo(game);
+      for (let i = 0; i < 200; i++) if (stepTunnel(game, STEP, 0).includes('hop')) break;
+      expect(Math.abs(game.at - lands)).toBeLessThan(0.35);
+      expect(Math.abs(across(theme, game.u, round))).toBeLessThan(0.1);
+    }
+  });
+  it('floats, hurries and turns by itself where it says it does', () => {
+    const goes = (id: string) => { const game = playing(2, only(id)); flat(game); const u = game.u, at = game.at; run(game, 0.5); return { long: game.hop.long, on: game.at - at, round: across(themeOf(game), u, game.u) }; };
+    expect(goes('sea').long).toBeGreaterThan(goes('space').long * 1.2);
+    expect(goes('neon').on).toBeGreaterThan(goes('space').on * 1.1);
+    expect(Math.abs(goes('clock').round)).toBeGreaterThan(0.4);
+    expect(goes('space').round).toBe(0);
+  });
+  it('has more springs in the jungle and more cracks in the volcano', () => {
+    const count = (id: string, kind: number) => { const track = createTrack(seeded(4), only(id)); let n = 0, all = 0; for (let i = 0; i < 1500; i++) for (const c of track.rowAt(i).cells) { all++; if (c === kind) n++; } return n / all; };
+    expect(count('jungle', SPRING)).toBeGreaterThan(count('space', SPRING) * 2);
+    expect(count('volcano', CRACKED)).toBeGreaterThan(count('space', CRACKED) * 1.5);
+  });
+  it('has no slide for the penguin, whole tiles for the frog, and higher hops for the bunny', () => {
+    const slide = (gift?: Gift) => { const game = playing(2, only('ice'), gift); flat(game); run(game, 0.4, 1); const u = game.u; run(game, 0.4); return Math.abs(across(themeOf(game), u, game.u)); };
+    expect(slide(giftOf('penguin'))).toBeLessThan(slide() / 2);
+    const cracks = (gift?: Gift) => { const game = playing(2, only('space'), gift); flat(game); for (let n = 0; n < 30; n++) game.track.rowAt(n).cells.fill(CRACKED); return run(game, 1.5); };
+    expect(cracks()).toContain('crack');
+    expect(cracks(giftOf('frog'))).not.toContain('crack');
+    expect(playing(2, only('space'), giftOf('bunny')).hop.high).toBeGreaterThan(playing(2, only('space')).hop.high);
+  });
+  it('brings coins to the robot, and holds the cat at an edge', () => {
+    const found = (gift?: Gift) => { const game = playing(2, only('space'), gift); flat(game); const n = around(themeOf(game)), lane = (Math.floor(game.u) + 1) % n; for (let i = 5; i < 30; i++) game.track.rowAt(i).coins = [lane]; run(game, 3); return game.coins; };
+    expect(found()).toBe(0);
+    expect(found(giftOf('robot'))).toBeGreaterThan(8);
+    const track = createTrack(seeded(1), only('space'));
+    track.rowAt(5).cells.fill(HOLE);
+    track.rowAt(4).cells.fill(HOLE);
+    track.rowAt(6).cells.fill(HOLE);
+    track.rowAt(5).cells[3] = TILE;
+    expect(tileAt(track, 5.5, 4.4)).toBeUndefined();
+    expect(tileAt(track, 5.5, 4.4, giftOf('cat').holds)).toBeDefined();
+  });
+  it('dazes the turtle for less, and lets the phoenix back up once', () => {
+    expect(giftOf('turtle').dazed).toBeLessThan(DAZED);
+    const falls = (gift?: Gift) => { const game = playing(2, only('space'), gift); for (let n = 0; n < 200; n++) { const row = game.track.rowAt(n); row.cells.fill(HOLE); Object.assign(row, { posts: [], coins: [], foe: undefined }); } return run(game, 8); };
+    expect(falls().filter(h => h === 'again' || h === 'lost')).toEqual(['lost']);
+    expect(falls(giftOf('phoenix')).filter(h => h === 'again' || h === 'lost')).toEqual(['again', 'lost']);
+  });
+});
+
+describe('the shop', () => {
+  const shop = (earned: number) => {
+    const { tunnel: kept } = createDisk(), calls: string[] = [];
+    kept.earned = earned;
+    return { kept, calls, picker: createShop({ wide: 238, high: 198, kept, bought: () => calls.push('bought'), worn: () => calls.push('worn'), off: () => calls.push('off') }) };
+  };
+  it('fits anything on anybody, whole', () => {
+    expect(PEOPLE).toHaveLength(8);
+    expect(OUTFITS).toHaveLength(10);
+    expect(new Set(WARES.map(w => w.id)).size).toBe(WARES.length);
+    for (const { id } of PEOPLE) for (const wears of [undefined, ...OUTFITS.map(o => o.id)]) for (const pose of ['up', 'down', 'low'] as const) {
+      const { w, dots } = figureOf(id, wears, pose);
+      expect(dots.some(d => d !== CLEAR)).toBe(true);
+      // Nothing is cut off by the top of its picture
+      expect([...dots.slice(0, w)].every(d => d === CLEAR)).toBe(true);
+    }
+  });
+  it('marks first and buys second, and only what there are coins for', () => {
+    const { kept, calls, picker } = shop(50), press = (x: number, y: number) => picker.choose(picker.targetAt(x, y)!);
+    expect(canAfford(kept)).toBe(true);
+    press(90, 80);
+    expect(kept.bought).toEqual([]);
+    expect(press(200, 185)).toBe(false);
+    expect(kept).toMatchObject({ bought: ['penguin'], who: 'penguin' });
+    expect(coinsOf(kept)).toBe(20);
+    expect(buy(kept, personOf('penguin'))).toBe(false);
+    press(150, 80);
+    press(200, 185);
+    expect(picker.refused()).toBe(true);
+    expect(kept.bought).toEqual(['penguin']);
+    // An outfit goes on, and comes off again
+    press(180, 34);
+    press(20, 80);
+    press(200, 185);
+    expect(kept.wears).toBe('party');
+    press(200, 185);
+    expect(kept.wears).toBe('');
+    // Whoever hops already is off to do it
+    press(60, 34);
+    press(90, 80);
+    expect(press(200, 185)).toBe(true);
+    expect(calls).toEqual(['bought', 'bought', 'worn', 'off']);
+    expect(press(20, 185)).toBe(true);
+  });
+  it('goes by keys alone', () => {
+    const { kept, picker } = shop(500);
+    picker.key('ArrowRight');
+    picker.key('ArrowDown');
+    picker.key(' ');
+    expect(kept.who).toBe('bunny');
+    // Off the end of the characters are the outfits
+    picker.key('ArrowDown');
+    picker.key('Enter');
+    expect(kept.wears).toBe('party');
+  });
+  it('is opened from the first screen, where the arrows show everyone', () => {
+    const disk = createDisk();
+    let picked = 0;
+    disk.tunnel.earned = 60;
+    disk.tunnel.bought = ['penguin'];
+    const game = createTunnel({ disk, held: new Set(), finger: true, play: () => {}, pick: () => { picked++; } }), press = (x: number, y: number) => { game.pointer!('down', x, y, false); game.pointer!('up', x, y, false); };
+    press(120, 154);
+    expect(picked).toBe(1);
+    expect(game.playing!()).toBe(false);
+    press(195, 69);
+    expect(disk.tunnel.who).toBe('penguin');
+    // The next isn't theirs, so the penguin is still who goes
+    press(195, 69);
+    expect(disk.tunnel.who).toBe('penguin');
+    press(120, 69);
+    expect(game.playing!()).toBe(true);
   });
 });
