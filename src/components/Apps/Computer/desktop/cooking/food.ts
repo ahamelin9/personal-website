@@ -4,6 +4,7 @@ import type { Ink, Pen } from '../pen';
 import { disc, line } from '../shapes';
 import { oval } from './art';
 import type { DishId } from './menu';
+import { croissant, LINES, pretzel } from './pastry';
 
 export const FOOD = { w: 28, h: 22 };
 type Draws = (pen: Pen) => void;
@@ -233,6 +234,48 @@ const PICTURES: Record<DishId, Draws> = {
     pen.rect(4, 9, 2, 2, 'red');
     pen.rect(6, 12, 2, 2, 'green');
     pen.rect(4, 13, 2, 1, 'brown');
+  },
+  croissants: pen => {
+    plate(pen);
+    for (const [x, y] of [[19, 6], [9, 11]]) croissant(pen, LINES.crescent[1], x, y, 'orange', 'brown', 'yellow', { by: 0.3 });
+  },
+  corndogs: pen => {
+    for (const [x, y] of [[7, 0], [18, 1]]) {
+      pen.rect(x + 1, y + 13, 2, 8, 'yellow');
+      pen.rect(x + 3, y + 13, 1, 8, 'brown');
+      oval(pen, x + 2, y + 7.5, 5, 7.5, 'brown');
+      oval(pen, x + 2, y + 7.5, 4, 6.5, 'orange');
+      for (let i = 0; i < 6; i++) pen.rect(x + (i % 2 ? 0 : 2), y + 2 + i * 2, 3, 1, 'yellow');
+      for (let i = 0; i < 5; i++) pen.rect(x + 2, y + 3 + i * 2, 1, 1, 'yellow');
+    }
+  },
+  pretzels: pen => {
+    pretzel(pen, 14, 10.5, 'orange', 'brown', { by: 0.19 });
+    for (const [x, y] of [[3, 7], [6, 3], [21, 3], [24, 8], [8, 17], [19, 17], [14, 18], [14, 10]]) pen.rect(x, y, 1, 1, 'white');
+  },
+  friedrice: pen => {
+    oval(pen, 14, 8, 12, 6.5, 'silver');
+    oval(pen, 14, 8, 11, 6, 'white');
+    for (const [x, y, ink] of [[6, 7, 'yellow'], [10, 4, 'orange'], [14, 6, 'lime'], [18, 4, 'pink'], [21, 7, 'yellow'], [9, 8, 'lime'], [16, 9, 'orange'], [12, 9, 'pink'], [19, 9, 'lime'], [14, 3, 'yellow']] as const) pen.rect(x, y, 3, 2, ink);
+    for (const [x, y] of [[8, 6], [13, 8], [17, 7], [11, 2], [20, 5]]) pen.rect(x, y, 2, 1, 'mist');
+    for (let i = 0; i < 9; i++) {
+      const w = Math.round(13 * Math.sqrt(1 - (i / 10) ** 2));
+      pen.rect(14 - w, 10 + i, w * 2, 1, i === 2 ? 'white' : 'teal');
+    }
+    pen.rect(9, 19, 10, 2, 'teal');
+  },
+  cheesecake: pen => {
+    plate(pen);
+    // A slice of it, its point to the left
+    for (let i = 0; i < 8; i++) pen.rect(24 - i * 3, 1 + i, i * 3 - (i > 6 ? 1 : 0), 1, 'white');
+    for (let i = 0; i < 7; i++) pen.rect(3 + i, 8, 21 - i, 1, 'white');
+    pen.rect(3, 8, 22, 6, 'yellow');
+    pen.rect(3, 8, 22, 1, 'white');
+    pen.rect(3, 14, 22, 3, 'brown');
+    pen.rect(3, 14, 22, 1, 'orange');
+    for (const [x, y, w] of [[18, 3, 5], [13, 5, 4], [19, 6, 4], [8, 7, 5]]) pen.rect(x, y, w, 1, 'red');
+    disc(pen, 21, 2.5, 2.6, 'red');
+    pen.rect(20, 0, 3, 1, 'green');
   },
   mac: pen => {
     oval(pen, 14, 9, 13, 5, 'blue');

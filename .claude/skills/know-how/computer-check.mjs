@@ -1572,7 +1572,7 @@ const swipes = async () => {
     await tap(...(await h.dot(51, 186)));
     await sleep(300);
     // The book is opened at its contents, which a finger scrolls, and the pizza is part of the way down
-    await swipe(await h.dot(37, 160), await h.dot(37, 100));
+    await swipe(await h.dot(37, 180), await h.dot(37, 86));
     await sleep(200);
     await tap(...(await h.dot(37, 148)));
     await sleep(700);

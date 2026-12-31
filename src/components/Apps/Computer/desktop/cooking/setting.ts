@@ -18,7 +18,8 @@ export const settingOf = (does: Does, of: string): Setting => {
   if (does === 'stack') return { is: 'counter', edge: 126 };
   if (does === 'decorate') return { is: 'counter', edge: 108 };
   if (does === 'bake') return { is: 'floor', edge: 142 };
-  if (does === 'simmer') return { is: 'cooker', edge: 140 };
+  if (does === 'toss' && of === 'dough') return { is: 'counter', edge: 136 };
+  if (does === 'simmer' || does === 'toss') return { is: 'cooker', edge: 140 };
   return { is: 'top' };
 };
 

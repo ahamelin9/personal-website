@@ -9,25 +9,25 @@ import type { Disk } from '../program';
 export type Kept = Disk['cooking'];
 
 /** What a hand does (steps.ts) */
-export type Does = 'chop' | 'crack' | 'stir' | 'hold' | 'cook' | 'bake' | 'simmer' | 'roll' | 'cover' | 'place' | 'stack' | 'fold' | 'decorate';
+export type Does = 'chop' | 'crack' | 'stir' | 'hold' | 'cook' | 'bake' | 'simmer' | 'roll' | 'cover' | 'place' | 'stack' | 'fold' | 'decorate' | 'beat' | 'trace' | 'toss' | 'crush';
 /** `of`: what it is done to, which is how it looks (art.ts); `n`: how many */
 export interface Task { does: Does; of: string; says: string; n?: number }
 
 export const TOOLS = [
   { id: 'knife', name: 'Knife', helps: ['chop'], says: 'Easier to cut on the line', best: 'Crystal Knife', boasts: 'It all but cuts by itself' },
-  { id: 'pan', name: 'Pan', helps: ['cook', 'hold'], says: 'Stays golden for longer', best: 'Dragon Pan', boasts: 'A real dragon keeps it hot' },
+  { id: 'pan', name: 'Pan', helps: ['cook', 'hold', 'toss'], says: 'Golden longer, easier to catch in', best: 'Dragon Pan', boasts: 'A real dragon keeps it hot' },
   { id: 'pot', name: 'Pot', helps: ['simmer'], says: 'Easier to keep just right', best: 'Cauldron', boasts: 'There is a little magic in it' },
   { id: 'oven', name: 'Oven', helps: ['bake'], says: 'More time to take it out', best: 'Rocket Oven', boasts: 'Baked at the speed of light' },
-  { id: 'bowl', name: 'Bowl', helps: ['stir', 'crack', 'roll'], says: 'Mixes in fewer turns', best: 'Moon Bowl', boasts: 'Everything in it is lighter' },
-  { id: 'spatula', name: 'Spatula', helps: ['cover', 'place', 'stack', 'fold', 'decorate'], says: 'A bigger, steadier hand', best: 'Magic Wand', boasts: 'Point, and there it goes' }
+  { id: 'bowl', name: 'Bowl', helps: ['stir', 'crack', 'roll', 'beat', 'crush'], says: 'Mixes and kneads with less work', best: 'Moon Bowl', boasts: 'Everything in it is lighter' },
+  { id: 'spatula', name: 'Spatula', helps: ['cover', 'place', 'stack', 'fold', 'trace', 'decorate'], says: 'A bigger, steadier hand', best: 'Magic Wand', boasts: 'Point, and there it goes' }
 ] as const satisfies readonly { id: string; name: string; helps: readonly Does[]; says: string; /** What the finest is called, and says */ best: string; boasts: string }[];
 export type ToolId = (typeof TOOLS)[number]['id'];
 export const toolFor = (does: Does) => TOOLS.find(t => (t.helps as readonly Does[]).includes(does))!.id;
 
 export interface Dish { id: string; name: string; short?: string; price: number; pays: number; tasks: readonly Task[] }
 export const DISHES = [
-  { id: 'pizza', name: 'Pizza', price: 0, pays: 9, tasks: [
-    { does: 'roll', of: 'dough', says: 'Roll the dough' }, { does: 'cover', of: 'pizza', says: 'Spread the sauce' },
+  { id: 'pizza', name: 'Pizza', price: 0, pays: 13, tasks: [
+    { does: 'roll', of: 'dough', says: 'Roll the dough' }, { does: 'toss', of: 'dough', says: 'Toss it in the air', n: 3 }, { does: 'cover', of: 'pizza', says: 'Spread the sauce' },
     { does: 'place', of: 'pizza', says: 'Add the toppings', n: 7 }, { does: 'bake', of: 'pizza', says: 'Bake it' }] },
   { id: 'pancakes', name: 'Pancakes', price: 0, pays: 11, tasks: [
     { does: 'stir', of: 'batter', says: 'Stir the batter' }, { does: 'hold', of: 'batter', says: 'Pour three circles', n: 3 },
@@ -41,21 +41,24 @@ export const DISHES = [
   { id: 'cheese', name: 'Grilled Cheese', short: 'Cheese', price: 30, pays: 10, tasks: [
     { does: 'cover', of: 'butter', says: 'Butter the bread' }, { does: 'stack', of: 'cheese', says: 'Layer it up' },
     { does: 'cook', of: 'sandwich', says: 'Flip when golden', n: 1 }, { does: 'chop', of: 'sandwich', says: 'Cut it', n: 2 }] },
-  { id: 'tacos', name: 'Tacos', price: 45, pays: 10, tasks: [
-    { does: 'chop', of: 'onion', says: 'Chop the onion' }, { does: 'stir', of: 'mince', says: 'Fry the beef' },
+  { id: 'tacos', name: 'Tacos', price: 45, pays: 11, tasks: [
+    { does: 'chop', of: 'onion', says: 'Chop the onion' }, { does: 'stir', of: 'mince', says: 'Fry the beef' }, { does: 'crush', of: 'avocado', says: 'Mash the avocado' },
     { does: 'place', of: 'tacos', says: 'Fill the shells', n: 6 }] },
   { id: 'cookies', name: 'Cookies', price: 45, pays: 10, tasks: [
     { does: 'stir', of: 'dough', says: 'Mix the dough' }, { does: 'place', of: 'cookies', says: 'Spoon out the cookies', n: 6 },
     { does: 'cover', of: 'chips', says: 'Sprinkle chocolate chips' }, { does: 'bake', of: 'cookies', says: 'Bake them' }] },
-  { id: 'nuggets', name: 'Chicken Nuggets', short: 'Nuggets', price: 45, pays: 10, tasks: [
-    { does: 'chop', of: 'chicken', says: 'Cut up the chicken' }, { does: 'cover', of: 'crumbs', says: 'Coat with crumbs' },
+  { id: 'nuggets', name: 'Chicken Nuggets', short: 'Nuggets', price: 45, pays: 11, tasks: [
+    { does: 'chop', of: 'chicken', says: 'Cut up the chicken' }, { does: 'crush', of: 'crackers', says: 'Crush the crackers' }, { does: 'cover', of: 'crumbs', says: 'Coat with crumbs' },
     { does: 'hold', of: 'nuggets', says: 'Fry till golden', n: 2 }] },
-  { id: 'waffles', name: 'Waffles', price: 50, pays: 11, tasks: [
+  { id: 'waffles', name: 'Waffles', price: 50, pays: 12, tasks: [
     { does: 'stir', of: 'batter', says: 'Mix the batter' }, { does: 'hold', of: 'waffle', says: 'Press till golden', n: 2 },
-    { does: 'place', of: 'waffles', says: 'Add the berries', n: 5 }] },
+    { does: 'trace', of: 'syrup', says: 'Drizzle berry syrup' }, { does: 'place', of: 'waffles', says: 'Add the berries', n: 5 }] },
   { id: 'spaghetti', name: 'Spaghetti & Meatballs', short: 'Spaghetti', price: 60, pays: 12, tasks: [
     { does: 'stir', of: 'meatball', says: 'Roll the meatballs', n: 3 }, { does: 'simmer', of: 'pasta', says: 'Boil the pasta' },
     { does: 'stir', of: 'sauce', says: 'Stir the sauce' }, { does: 'fold', of: 'twirl', says: 'Twirl it on the plate' }] },
+  { id: 'corndogs', name: 'Corn Dogs', price: 60, pays: 12, tasks: [
+    { does: 'stir', of: 'cornmeal', says: 'Mix the batter' }, { does: 'hold', of: 'corndogs', says: 'Fry till golden', n: 2 },
+    { does: 'trace', of: 'mustard', says: 'Zigzag the mustard', n: 2 }] },
   { id: 'omelette', name: 'Omelette', price: 70, pays: 12, tasks: [
     { does: 'crack', of: 'egg', says: 'Crack the eggs' }, { does: 'stir', of: 'eggs', says: 'Swirl them in the pan' },
     { does: 'place', of: 'omelette', says: 'Add the fillings', n: 5 }, { does: 'fold', of: 'omelette', says: 'Fold it over', n: 4 }] },
@@ -63,7 +66,7 @@ export const DISHES = [
     { does: 'chop', of: 'tomato', says: 'Slice the tomato' }, { does: 'stack', of: 'panini', says: 'Fill the bread' },
     { does: 'hold', of: 'panini', says: 'Press till golden', n: 2 }] },
   { id: 'donuts', name: 'Donuts', price: 90, pays: 14, tasks: [
-    { does: 'roll', of: 'dough', says: 'Roll the dough' }, { does: 'place', of: 'donuts', says: 'Cut out the rings', n: 5 },
+    { does: 'beat', of: 'dough', says: 'Knead the dough', n: 8 }, { does: 'place', of: 'donuts', says: 'Cut out the rings', n: 5 },
     { does: 'cook', of: 'donut', says: 'Flip when golden', n: 3 }, { does: 'cover', of: 'glaze', says: 'Glaze it' }] },
   { id: 'burrito', name: 'Breakfast Burrito', short: 'Burrito', price: 90, pays: 14, tasks: [
     { does: 'cook', of: 'bacon', says: 'Fry the bacon', n: 3 }, { does: 'stir', of: 'eggs', says: 'Scramble the eggs' },
@@ -74,6 +77,13 @@ export const DISHES = [
   { id: 'musubi', name: 'Spam Musubi', short: 'Musubi', price: 100, pays: 15, tasks: [
     { does: 'chop', of: 'spam', says: 'Slice the Spam' }, { does: 'cook', of: 'spam', says: 'Fry the slices', n: 3 },
     { does: 'stack', of: 'musubi', says: 'Put it on the rice' }, { does: 'fold', of: 'nori', says: 'Wrap the seaweed', n: 5 }] },
+  { id: 'pretzels', name: 'Soft Pretzels', short: 'Pretzels', price: 100, pays: 18, tasks: [
+    { does: 'beat', of: 'dough', says: 'Knead the dough', n: 8 }, { does: 'trace', of: 'pretzel', says: 'Twist it' },
+    { does: 'simmer', of: 'pretzels', says: 'Boil them a moment' }, { does: 'cover', of: 'coarse', says: 'Shake on the salt' },
+    { does: 'bake', of: 'pretzels', says: 'Bake them' }] },
+  { id: 'friedrice', name: 'Fried Rice', short: 'Rice', price: 110, pays: 16, tasks: [
+    { does: 'chop', of: 'carrot', says: 'Slice the carrot', n: 6 }, { does: 'stir', of: 'eggs', says: 'Scramble the eggs' },
+    { does: 'toss', of: 'rice', says: 'Toss it in the wok', n: 9 }] },
   { id: 'mac', name: 'Mac & Cheese', short: 'Mac', price: 110, pays: 16, tasks: [
     { does: 'simmer', of: 'macaroni', says: 'Boil the macaroni' }, { does: 'stir', of: 'melt', says: 'Melt the cheese' },
     { does: 'cover', of: 'cheddar', says: 'Sprinkle on more' }, { does: 'bake', of: 'mac', says: 'Bake it' }] },
@@ -86,9 +96,16 @@ export const DISHES = [
   { id: 'sushi', name: 'Sushi', price: 130, pays: 18, tasks: [
     { does: 'cover', of: 'rice', says: 'Spread the rice' }, { does: 'place', of: 'sushi', says: 'Lay the filling', n: 5 },
     { does: 'fold', of: 'sushi', says: 'Roll it up', n: 5 }, { does: 'chop', of: 'sushi', says: 'Slice it evenly', n: 6 }] },
+  { id: 'croissants', name: 'Croissants', price: 140, pays: 20, tasks: [
+    { does: 'beat', of: 'butter', says: 'Beat the butter flat', n: 8 }, { does: 'fold', of: 'butter', says: 'Fold it in the dough', n: 5 },
+    { does: 'trace', of: 'crescent', says: 'Roll up crescents', n: 3 }, { does: 'cover', of: 'wash', says: 'Brush on some egg' },
+    { does: 'bake', of: 'croissants', says: 'Bake them' }] },
   { id: 'sundae', name: 'Ice Cream Sundae', short: 'Sundae', price: 150, pays: 18, tasks: [
-    { does: 'stack', of: 'sundae', says: 'Stack the scoops' }, { does: 'cover', of: 'syrup', says: 'Drizzle the syrup' },
+    { does: 'stack', of: 'sundae', says: 'Stack the scoops' }, { does: 'trace', of: 'fudge', says: 'Drizzle the fudge' },
     { does: 'place', of: 'sundae', says: 'Add the treats', n: 6 }] },
+  { id: 'cheesecake', name: 'Cheesecake', price: 160, pays: 20, tasks: [
+    { does: 'crush', of: 'crackers', says: 'Crush the crackers' }, { does: 'stir', of: 'cheese', says: 'Stir the cream cheese' },
+    { does: 'trace', of: 'swirl', says: 'Swirl in the berries' }, { does: 'bake', of: 'cheesecake', says: 'Bake it' }] },
   { id: 'ribs', name: 'BBQ Ribs', short: 'Ribs', price: 170, pays: 21, tasks: [
     { does: 'cover', of: 'rub', says: 'Rub on the spices' }, { does: 'bake', of: 'ribs', says: 'Smoke them slowly' },
     { does: 'cover', of: 'bbq', says: 'Brush on the sauce' }, { does: 'chop', of: 'ribs', says: 'Cut between bones', n: 5 }] },
@@ -112,17 +129,17 @@ export const dishOf = (id: DishId): Dish & { id: DishId } => DISHES.find(d => d.
 
 /** The cookbook's chapters (book.ts), which some kitchens pay more for (perks.ts) */
 export const MEALS = {
-  Breakfast: ['pancakes', 'waffles', 'omelette', 'donuts', 'burrito'],
-  Lunch: ['burger', 'fries', 'cheese', 'tacos', 'nuggets', 'panini', 'musubi'],
-  Dinner: ['pizza', 'spaghetti', 'mac', 'ramen', 'sushi', 'ribs', 'steak'],
-  Dessert: ['cookies', 'cupcakes', 'smores', 'sundae', 'pie', 'birthday', 'wedding']
+  Breakfast: ['pancakes', 'waffles', 'omelette', 'donuts', 'burrito', 'croissants'],
+  Lunch: ['burger', 'fries', 'cheese', 'tacos', 'nuggets', 'panini', 'musubi', 'corndogs', 'pretzels'],
+  Dinner: ['pizza', 'spaghetti', 'mac', 'friedrice', 'ramen', 'sushi', 'ribs', 'steak'],
+  Dessert: ['cookies', 'cupcakes', 'smores', 'sundae', 'cheesecake', 'pie', 'birthday', 'wedding']
 } as const satisfies Record<string, readonly DishId[]>;
 
 /** Who there is to cook for, from the other games (cast.ts), and what each likes best: every dish is somebody's */
 const LIKES: Record<string, DishId | [DishId, DishId]> = {
-  Snail: 'spaghetti', Duck: ['cheese', 'mac'], Cat: 'sushi', Owl: 'cookies', Robot: 'donuts',
-  Jester: 'birthday', Knight: 'steak', Queen: ['cupcakes', 'omelette'], Wizard: 'ramen', Dragon: ['burger', 'smores'],
-  Starfish: 'tacos', Crab: 'musubi', Pufferfish: 'panini', Shark: 'nuggets', Octopus: 'pancakes',
+  Snail: ['spaghetti', 'croissants'], Duck: ['cheese', 'mac'], Cat: 'sushi', Owl: 'cookies', Robot: ['donuts', 'pretzels'],
+  Jester: ['birthday', 'cheesecake'], Knight: 'steak', Queen: ['cupcakes', 'omelette'], Wizard: 'ramen', Dragon: ['burger', 'smores'],
+  Starfish: 'tacos', Crab: 'musubi', Pufferfish: 'panini', Shark: ['nuggets', 'corndogs'], Octopus: ['pancakes', 'friedrice'],
   Turtle: 'pizza', Penguin: ['sundae', 'waffles'], Frog: 'wedding', Rabbit: ['pie', 'burrito'], Cheetah: ['fries', 'ribs']
 };
 export const GUESTS: readonly { is: Character; likes: readonly DishId[] }[] = Object.values(CASTS).flat().map(is => ({ is, likes: [LIKES[is.name]].flat() }));
@@ -196,7 +213,8 @@ export const styleOf = ({ look }: Kept): StyleId => STYLES.find(s => s.id === lo
 export const paintOf = ({ look }: Kept, of: 'wall' | 'counter'): Paint => PAINTS.find(ink => ink === look[of]) ?? PAINTS[of === 'wall' ? 0 : 1];
 /** The trophies still to win before the last dish */
 export const stillToWin = (kept: Kept) => DISHES.filter(d => d.id !== LAST && !kept.trophies.includes(d.id)).length;
-export const canCook = (kept: Kept, id: DishId) => (id === LAST ? !stillToWin(kept) : !dishOf(id).price || has(kept, `dish-${id}`));
+/** The last is theirs for good once it was made, however many more dishes there are to win by then */
+export const canCook = (kept: Kept, id: DishId) => (id === LAST ? !stillToWin(kept) || kept.marks[LAST] !== undefined : !dishOf(id).price || has(kept, `dish-${id}`));
 /**
  * The dish of the day, which pays more in Dinner Rush: one they can make, and
  * not the same two days running. Each day is a draw of its own, begun far

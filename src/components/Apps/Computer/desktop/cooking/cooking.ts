@@ -13,6 +13,7 @@ import * as art from './art';
 import { ARROWS, CELLS, chapterOf, CHAPTERS, CONTENTS, drawArrows, drawBook, drawContents, drawTabs, HEART, PAGES, SMALL, TABS as CHAPTER_TABS } from './book';
 import { drawExtras } from './extras';
 import { drawDish, FOOD, TROPHY } from './food';
+import { AREA, type Step, type Want } from './hands';
 import { drawCook, drawCounter, drawWall, WALL } from './kitchen';
 import { buy, canAfford, canCook, dailyOf, dishOf, DISHES, FINEST, gradeOf, GUESTS, keepDish, LAST, levelOf, moneyOf, paintOf, percentOf, PERFECT, SAYS, starsFor, styleOf, toolFor, TROPHY_PAYS, type DishId } from './menu';
 import { isFavored, perkOf, todayPays } from './perks';
@@ -20,7 +21,7 @@ import { FRESH, guestsIn, isClosed, newShift, serve, SHIFTS, stepShift, type Pai
 import { createScroll, type View } from './scroll';
 import { drawSetting, moved, settingOf, steam, twinkle } from './setting';
 import { cellsOf, drawKitchen, drawShelf, firstOf, offerOf, TABS, viewOf, type Shelf } from './shop';
-import { AREA, HOW, STEPS, type Step, type Treat, type Want } from './steps';
+import { HOW, STEPS, type Treat } from './steps';
 
 const W = 240, BAR = 14, H = BAR + AREA.h;
 type Scene = 'title' | 'menu' | 'shifts' | 'shop' | 'cook' | 'made' | 'counter' | 'closed';

@@ -518,7 +518,8 @@ const cooking = async only => {
       if (!want) { due = undefined; continue; }
       const [kind] = Object.keys(want), next = kind !== 'hold' || want.hold !== down;
       if (kind === 'drag') {
-        const [x, y] = want.drag, far = Math.hypot(x - at.x, y - at.y), go = Math.min(1, (who.speed * TICK) / (far || 1));
+        // Along a line, a hand is never quite on it
+        const [x, y] = want.way ? [want.drag[0] + Math.sin(time * 3.1) * who.off, want.drag[1] + Math.cos(time * 2.3) * who.off] : want.drag, far = Math.hypot(x - at.x, y - at.y), go = Math.min(1, (who.speed * TICK) / (far || 1));
         // Round a bowl, or over whatever is left to cover
         if (Math.abs(Math.hypot(x - 120, y - 95) - 30) < 0.01) {
           angle += (TICK * who.speed) / 24;

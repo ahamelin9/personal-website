@@ -12,7 +12,8 @@ import { isFavored, PERKS, todayPays } from './perks';
 import { guestsIn, isClosed, newShift, paidFor, SEATS, serve, stepShift, WORTH } from './rush';
 import { drawSetting, settingOf, steam } from './setting';
 import { cellsOf, drawShelf, offerOf, TABS as SHELVES, viewOf } from './shop';
-import { HOW, STEPS, type Step } from './steps';
+import type { Step } from './hands';
+import { HOW, STEPS } from './steps';
 
 const dice = (n: number) => {
   let s = n * 7919;
@@ -111,6 +112,8 @@ describe('each step', () => {
         else if ('hold' in want) {
           if (want.hold && !held.has(' ')) { held.add(' '); step.key?.(' '); }
           if (!want.hold) held.delete(' ');
+        } else if (task.does === 'trace' || task.does === 'toss') {
+          if (want.way && n % 3 === 0) press(step, ARROWS[want.way]);
         } else if (task.does === 'stir') {
           if (n % 8 === 0) press(step, ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'][(n / 8) % 4]);
         } else if (n % 3 === 0) {
@@ -126,6 +129,31 @@ describe('each step', () => {
     }
   // Every step of every dish at once: seconds, with all the other tests going
   }, 20000);
+  it('is not enough to go straight through a zigzag, to tap away without the beat, or to leave the wok where it is', () => {
+    const trace = STEPS.trace(kitchen(), { does: 'trace', of: 'mustard', says: '', n: 2 });
+    for (const dy of [-27, 27]) {
+      trace.down!(62, 95 + dy);
+      for (let x = 62; x <= 182; x += 3) { trace.move!(x, 95 + dy); trace.step(1 / 60); }
+      trace.up!(182, 95 + dy);
+    }
+    expect(gradeOf(trace.score())).toBeLessThan(PERFECT);
+    const beat = STEPS.beat(kitchen(), { does: 'beat', of: 'dough', says: '' });
+    let n = 0;
+    play(beat, () => { if (n++ % 9 === 0) beat.down!(120, 95); });
+    expect(starsFor(beat.score())).toBeLessThan(2);
+  });
+  it('lets go of a line and takes hold of it again, and does not mind the way from one to the next', () => {
+    const trace = STEPS.trace(kitchen(), { does: 'trace', of: 'crescent', says: '', n: 3 });
+    let n = 0;
+    play(trace, () => {
+      const want = trace.want();
+      if (!want || !('drag' in want)) return;
+      // Now and then the finger comes up; between the lines it never does
+      if (n++ % 25 === 0) trace.up!(0, 0);
+      (n % 25 === 1 ? trace.down : trace.move)!(...want.drag);
+    });
+    expect(gradeOf(trace.score())).toBe(PERFECT);
+  });
   it('goes on pouring after a press is given up, and does not mark it', () => {
     const step = STEPS.hold(kitchen(), { does: 'hold', of: 'broth', says: '', n: 1 });
     step.down?.(120, 95);
@@ -273,9 +301,16 @@ describe('marks, trophies and money', () => {
       expect(canAfford(cooking, id)).toBe(false);
     }
   });
-  it('asks for twenty-five trophies before the wedding cake', () => {
-    expect(DISHES.length).toBe(26);
-    expect(stillToWin(createDisk().cooking)).toBe(25);
+  it('asks for thirty trophies before the wedding cake', () => {
+    expect(DISHES.length).toBe(31);
+    expect(stillToWin(createDisk().cooking)).toBe(30);
+  });
+  it('leaves the wedding cake to whoever has made it, though there are new dishes since', () => {
+    const { cooking } = createDisk();
+    DISHES.slice(0, 20).forEach(d => keepDish(cooking, d.id, 100));
+    expect(canCook(cooking, LAST)).toBe(false);
+    keepDish(cooking, LAST, 60);
+    expect(canCook(cooking, LAST)).toBe(true);
   });
 });
 
@@ -477,7 +512,7 @@ describe('the game', () => {
     game.key!('Backspace');
     expect(game.now().scene).toBe('menu');
     // Up from the first chapter is the contents: down from the pancakes to the burger, and on past what fits, to the pizza
-    for (const [downs, dish] of [[1, 'burger'], [2, 'pizza']] as const) {
+    for (const [downs, dish] of [[2, 'burger'], [2, 'pizza']] as const) {
       game.key!('Backspace');
       while (game.now().scene === 'title') game.key!('Enter');
       for (let i = 0; i < downs; i++) game.key!('ArrowDown');

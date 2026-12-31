@@ -1,94 +1,12 @@
-// The things a hand does in Cooking Alex: thirteen of them make every dish
-// (menu.ts). Each is a small game of its own, by finger, mouse or keys, that
+// The things a hand does in Cooking Alex: seventeen of them make every dish
+// (menu.ts), thirteen here and four in moves.ts. Each is a small game of its own, by finger, mouse or keys, that
 // ends with how well it went, from 0 to 1. How things look is in art.ts.
 // Pure but for the pen, with tests (cooking.test.ts).
-import type { Pen } from '../pen';
-import { isGivenUp } from '../program';
-import type { SoundName } from '../sounds';
 import * as art from './art';
-import { gradeOf, HELPS, PERFECT, SAYS, wholeOf, type Does, type Task } from './menu';
+import { ARROW, clamp, createGrip, createWords, forTime, isPress, MID, near, outOf, type Kitchen, type Make, type Step, type Way } from './hands';
+import { HELPS, type Does, type Task } from './menu';
+import { beat, crush, toss, trace } from './moves';
 import { createBursts, settingOf, spit, steam } from './setting';
-
-/** Where it is done: the counter, under a strip of wall */
-export const AREA = { w: 240, h: 162, wall: 24 };
-const MID = { x: 120, y: 95 };
-
-export interface Kitchen {
-  play: (sound: SoundName) => void;
-  held: ReadonlySet<string>;
-  /** How good the tool is, from 0: how it looks, and by HELPS how much easier it is */
-  level: number;
-  /** In Dinner Rush: fewer of everything */
-  quick: boolean;
-  random: () => number;
-}
-export type Way = 'Left' | 'Right' | 'Up' | 'Down';
-/** What a perfect cook would do now, for the tests and for computer-bots.mjs */
-export type Want = { press: [x: number, y: number] } | { hold: boolean } | { drag: [x: number, y: number] } | { swipe: Way } | undefined;
-export interface Step {
-  step: (dt: number) => void;
-  down?: (x: number, y: number) => void;
-  move?: (x: number, y: number) => void;
-  up?: (x: number, y: number) => void;
-  key?: (key: string) => void;
-  done: () => boolean;
-  score: () => number;
-  draw: (pen: Pen) => void;
-  want: () => Want;
-}
-
-const clamp = (n: number, min = 0, max = 1) => Math.min(max, Math.max(min, n));
-/** All right up to `full` away, and worth nothing from `none` */
-const near = (off: number, full: number, none: number) => clamp(1 - (off - full) / (none - full));
-/** Whatever wasn't got to is worth nothing */
-const outOf = (many: number, scores: readonly number[]) => wholeOf([...scores, ...Array<number>(Math.max(0, many - scores.length)).fill(0)]);
-const ARROW: Record<string, Way> = { ArrowLeft: 'Left', a: 'Left', ArrowRight: 'Right', d: 'Right', ArrowUp: 'Up', w: 'Up', ArrowDown: 'Down', s: 'Down' };
-const isPress = (key: string) => key === ' ' || key === 'Enter';
-
-/** A word over each thing done, that floats up and goes */
-const createWords = ({ play }: Kitchen) => {
-  let list: { x: number; y: number; grade: number; age: number }[] = [];
-  return {
-    say: (x: number, y: number, score: number) => {
-      const grade = gradeOf(score);
-      // In place of one still there
-      list = list.filter(w => Math.abs(w.x - x) > 30 || Math.abs(w.y - w.age * 16 - y) > 14);
-      list.push({ x: clamp(x, 30, AREA.w - 30), y, grade, age: 0 });
-      play((['nope', 'soso', 'nice', 'nice', 'spotOn'] as const)[grade]);
-    },
-    step: (dt: number) => {
-      list.forEach(w => { w.age += dt; });
-      list = list.filter(w => w.age < 0.8);
-    },
-    draw: (pen: Pen) => list.forEach(({ x, y, grade, age }) => {
-      if (grade === PERFECT) art.rainbow(pen, SAYS[grade], x, y - age * 16, age);
-      else art.word(pen, SAYS[grade], x, y - age * 16, (['red', 'white', 'yellow', 'lime'] as const)[grade]);
-    })
-  };
-};
-/** Held down, by the pointer or the space bar. A space bar still down from the step before doesn't count */
-const createGrip = ({ held }: Kitchen) => {
-  let pointer = false, bar = false, lost = false;
-  return {
-    down: () => { pointer = true; },
-    /** Given up, it is only let go of: the pour can go on where it was */
-    up: (x: number, y: number) => {
-      pointer = false;
-      lost = isGivenUp(x, y);
-    },
-    key: (key: string) => { if (isPress(key)) bar = held.has(key); },
-    on: () => {
-      if (bar && !held.has(' ') && !held.has('Enter')) bar = false;
-      return pointer || bar;
-    },
-    isLost: () => lost,
-    find: () => { lost = false; }
-  };
-};
-/** A step that is only work: all right if it is done in time, less if it was slow */
-const forTime = (part: number, time: number, par: number, limit: number) => (part < 1 ? part * 0.55 : clamp(1 - Math.max(0, time - par) / (limit - par) * 0.6));
-
-type Make = (kitchen: Kitchen, task: Task) => Step;
 
 /** The knife goes along by itself: a press is a cut */
 const chop: Make = (kitchen, { of, n = 5 }) => {
@@ -790,7 +708,7 @@ const decorate = (kitchen: Kitchen, { of }: Task): Step & { made: Treat[] } => {
   };
 };
 
-export const STEPS: Record<Does, Make> = { chop, crack, stir, hold, cook, bake, simmer, roll, cover, place, stack, fold, decorate };
+export const STEPS: Record<Does, Make> = { chop, crack, stir, hold, cook, bake, simmer, roll, cover, place, stack, fold, decorate, beat, trace, toss, crush };
 /** Said while it is done: with a finger, and otherwise */
 export const HOW: Record<Does, [string, string]> = {
   chop: ['Tap when the knife is on a line', 'Click or space when the knife is on a line'],
@@ -805,5 +723,9 @@ export const HOW: Record<Does, [string, string]> = {
   place: ['Tap where each one goes', 'Click where each one goes'],
   stack: ['Tap to drop it in the middle', 'Click or space to drop it in the middle'],
   fold: ['Swipe the way it points', 'Arrow keys, or drag the way it points'],
-  decorate: ['Pick one, and tap the cake', 'Pick one, and click the cake']
+  decorate: ['Pick one, and tap the cake', 'Pick one, and click the cake'],
+  beat: ['Tap in time, as each is in the ring', 'Click or space as each is in the ring'],
+  trace: ['Follow the line with a finger', 'Hold and follow the line, or arrow keys'],
+  toss: ['Slide to catch what comes down', 'Move to catch what comes down'],
+  crush: ['Tap them all to crumbs', 'Click them all to crumbs, or space']
 };

@@ -205,6 +205,9 @@ export const SOUNDS = {
   spread: [hiss(0.12, 0.18), beep(480, 0.1, 0.14, 0, 420, 'sine')],
   plop: [beep(420, 0.07, 0.4, 0, 880, 'sine')],
   fold: [hiss(0.08, 0.26), beep(660, 0.07, 0.28, 0.02, 990, 'triangle')],
+  // Dough or butter hit with a pin, and the last of a cracker going to crumbs
+  thump: [beep(520, 0.09, 0.46, 0, 210, 'triangle'), hiss(0.05, 0.3)],
+  crackle: [hiss(0.03, 0.42), hiss(0.03, 0.34, 0.045), hiss(0.04, 0.26, 0.09), beep(900, 0.05, 0.24, 0, 480, 'triangle')],
   // Full marks for all of it, the money for it, and a customer who waited too long
   perfect: [...tune([784, 988, 1175, 1568, 1175, 1568], 0.085, 0.38, 'triangle'), beep(1976, 0.5, 0.34, 0.51, undefined, 'triangle'), ...later(0.56, tune([2349, 2637, 3136, 2637, 3136], 0.075, 0.14, 'sine'))],
   cash: [hiss(0.03, 0.4), beep(1319, 0.07, 0.3, 0.03, undefined, 'triangle'), beep(1760, 0.22, 0.3, 0.1, undefined, 'triangle')],

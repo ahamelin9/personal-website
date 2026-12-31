@@ -5,7 +5,7 @@ description: "Cooking Alex, Computer's cooking game: its dishes and steps, marks
 
 # Cooking Alex
 
-Computer's sixteenth game (Alex, 2026-12-31): twenty-six of Alex's favourite
+Computer's sixteenth game (Alex, 2026-12-31): thirty-one of Alex's favourite
 meals, each made by hand in a few steps, and a restaurant that pays for the rest.
 How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.md).
 
@@ -34,14 +34,17 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
   better: dented and stained, then steel, then trimmed with gold, then crystal, with a name of its own (Dragon Pan).
 - **The kitchen in use has a perk for the rush** (`perks.ts`): some pay more for a kind of food, marked with a green + on the order, and some are
   about the customers. The shop and the screen before a shift say which. The first flat has none.
-- **The wedding cake is the last dish**: never sold, won with the other twenty-five trophies.
+- **The wedding cake is the last dish**: never sold, won with the other thirty trophies, and theirs for good once they have made it, however many dishes come after.
 
 ## 2. Files, in `desktop/cooking/`
 
 | File | Holds |
 |---|---|
 | `menu.ts` | The dishes and their steps, all that is sold and for how much, money, stars, percent and trophies |
-| `steps.ts` | The thirteen things a hand does (chop, crack, stir, hold, cook, bake, simmer, roll, cover, place, stack, fold, decorate), each a small game that ends with a score from 0 to 1. `HOW` is what it says first |
+| `steps.ts` | Thirteen of the seventeen things a hand does (chop, crack, stir, hold, cook, bake, simmer, roll, cover, place, stack, fold, decorate), each a small game that ends with a score from 0 to 1. `HOW` is what it says first |
+| `moves.ts`, `moves-art.ts` | The other four, and how they look: `beat` (keep time), `trace` (follow a line), `toss` (catch what comes down) and `crush` (tap it to bits) |
+| `pastry.ts` | The lines that are traced (`LINES`), and croissants and pretzels, which are drawn along them, so what was traced is what is baked |
+| `hands.ts` | What every step is built from: what it is given, its marks, the word over it, a hold |
 | `rush.ts` | Dinner Rush: who comes, how long they wait, what they pay |
 | `art.ts`, `food.ts`, `kitchen.ts` | How the steps, the finished dishes, and the kitchens and tools look |
 | `book.ts` | The cookbook: `CHAPTERS`, the fun `FACTS`, its pages and its contents |
@@ -54,8 +57,10 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 
 - **`want()`** on a step is what a perfect cook would do at that moment. The tests
   play every step of every dish by it, and `computer-bots.mjs cooking` plays by it with
-  mistakes. A new step needs one.
-- **A new dish** is a row in `DISHES`, a picture in `food.ts`, a place in `CHAPTERS`, a fact in `FACTS` (looked up,
+  mistakes. A new step needs one, a tool that helps with it (`TOOLS`) and words in `HOW`.
+- **A line is marked by the worst half of each part of it** (`trace`): by the average, straight through a zigzag was nearly perfect. And it has to be
+  taken hold of at its end first, or a finger sliding over from the last line spoiled the next.
+- **A new dish** is a row in `DISHES`, a picture in `food.ts`, a place in its meal (`MEALS`), a fact in `FACTS` (looked up,
   and worded as a claim if it is only that; a test keeps it on the paper), and somebody
   who likes it in `LIKES` (a test counts them). Its steps are the ones above with a new `of`, which
   `art.ts` has to know how to draw.
@@ -71,14 +76,14 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 
 | | Perfect | A short shift | A long one |
 |---|---|---|---|
-| A new cook, nothing bought | 8 in 100 | $163 | $365 |
-| A new cook, everything bought | 24 in 100 | $522 | $1,142 |
-| A practised cook, nothing bought | 18 in 100 | $169 | $413 |
-| A practised cook, everything bought | 55 in 100 | $619 | $1,349 |
+| A new cook, nothing bought | 6 in 100 | $159 | $365 |
+| A new cook, everything bought | 30 in 100 | $514 | $1,132 |
+| A practised cook, nothing bought | 25 in 100 | $168 | $414 |
+| A practised cook, everything bought | 65 in 100 | $658 | $1,314 |
 
 - They know what to do and only do it a little wrong, so somebody's
-  first evening is harder than this. Everything in the shop is about $14,500, and $6,250 of that is kitchens.
-- Spending as they go, a cook owns all of it after 30 to 37 short shifts, and every recipe after 9 to 10 if those come first, or 16 to 20 if
+  first evening is harder than this. Everything in the shop is about $15,100, and $6,250 of that is kitchens.
+- Spending as they go, a cook owns all of it after 33 to 38 short shifts, and every recipe after 12 to 13 if those come first, or 19 to 21 if
   the cheapest thing does. It was 14 to 18: Alex took $152 on a first shift and felt it would go quickly. If it does again, add more to buy, never a higher price.
 - The third upgrade costs far more than the second ($450, $180) and is a bigger step up than either of the others, so that it is worth saving for.
 - **What a dish pays goes with how long it takes** (`cooking:new` says both). Pancakes, the burger and grilled cheese take longest for their
@@ -92,7 +97,7 @@ How games fit the small desktop is in [`computer-desktop.md`](computer-desktop.m
 - At first a new cook was perfect 83 times in 100, and it was nothing special. Then it went by a step's average, which hid a "Great!" or two.
   **Every dish has to be possible to do perfectly**, as the last one takes all the other trophies: look at `cooking:practised`, dish by dish, after any
   change here. The burger is the hardest (4 in 20 with everything), and was 1 in 20 until each layer got more room.
-  Room for error in `steps.ts` and `FULL` in `menu.ts` are what to change.
+  Room for error in `steps.ts` and `moves.ts`, and `FULL` in `menu.ts` are what to change.
 
 ## 4. Decisions
 
@@ -118,3 +123,6 @@ All Alex's, 2026-12-31.
 8. **Recipes are in the shop as well as the book**: nobody would guess that they are bought in the book. No curry, and no treehouse kitchen.
 9. **Three stars is not the same as perfect**: as in Cooking Mama, three are for doing very well, and perfect is for every bit of it.
 10. **Kitchens do something, and not only look nice**: they are the dearest things there are, so which to cook in should be a choice.
+11. **A new food brings a new thing to do** (croissants, cheesecake, corn dogs, pretzels and fried rice came with `beat`, `trace`, `toss` and `crush`), and
+    then older dishes get it where it is what a cook would do: pizza dough is tossed, donuts kneaded, avocado mashed, syrup and fudge drizzled.
+    A trophy won before a dish changed is kept.
