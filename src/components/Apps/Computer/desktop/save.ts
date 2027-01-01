@@ -2,6 +2,7 @@
 // painting, the best scores, the levels reached, the games last played, those of
 // Solitaire and on a board left part way, and whether the sound is off. Pure; scene.ts
 // stores it. What is read back may be old or damaged, so nothing is trusted.
+import { CHIPS, DECKS, isWon } from './chain/looks';
 import { DISHES, hasPaint, hasStyle, PAINTS, STYLES, WARES as FOR_COOKING } from './cooking/menu';
 import { HOLES, NINE } from './courses';
 import { LEVELS } from './crossings';
@@ -57,6 +58,17 @@ const readTunnel = (v: unknown): Disk['tunnel'] => {
   return tunnel;
 };
 
+const readChain = (v: unknown, disk: Disk): Disk['chain'] => {
+  const { deck, chips, left } = record(v), { chain } = disk, board = readBoard(left), seed = record(left).seed, [mine, theirs] = Array.isArray(chips) ? chips : [];
+  const chipOf = (id: unknown) => CHIPS.find(c => c.id === id && isWon(disk, c))?.id;
+  chain.deck = DECKS.find(d => d.id === deck && isWon(disk, d))?.id ?? chain.deck;
+  // Two alike couldn't be told apart
+  const [one, two] = [chipOf(mine) ?? chain.chips[0], chipOf(theirs) ?? chain.chips[1]];
+  if (one !== two) chain.chips = [one, two];
+  if (board && whole(seed) === seed) chain.left = { ...board, seed: seed as number };
+  return chain;
+};
+
 const readDaily = (v: unknown): Disk['daily'] => Object.fromEntries((['cooking', 'mines', 'tunnel'] as const).flatMap(game => {
   const { day, best } = record(record(v)[game]);
   return whole(day) ? [[game, { day: whole(day)!, ...(whole(best) !== undefined && { best: whole(best) }) }]] : [];
@@ -81,10 +93,10 @@ const readWords = (v: unknown): WordsKept => {
   return words;
 };
 
-export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, cooking, tunnel, words, daily, wins, solitaire, boards, recent, muted, tuneless, larger }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, cooking, tunnel, chain, words, daily, wins, solitaire, boards, recent, muted, tuneless, larger }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, bests, shots, frogger, cooking, tunnel, words, daily, wins, solitaire, boards, recent, muted, tuneless, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, bests, shots, frogger, cooking, tunnel, chain, words, daily, wins, solitaire, boards, recent, muted, tuneless, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -139,6 +151,7 @@ export const unpackDisk = (text: string | null): Disk => {
   }
   disk.cooking = readCooking(kept.cooking);
   disk.tunnel = readTunnel(kept.tunnel);
+  disk.chain = readChain(kept.chain, disk);
   disk.words = readWords(kept.words);
   disk.daily = readDaily(kept.daily);
   disk.wins = whole(kept.wins) ?? 0;

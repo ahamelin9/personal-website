@@ -124,14 +124,14 @@ export const GAMES = [
   'snake', 'bricks', 'pacman', 'tetris', 'invaders',
   'words', 'frogger', 'skiing', 'golf', 'pong',
   'checkers', 'chess', 'connect', 'solitaire', 'mines',
-  'cooking', 'tunnel'
+  'cooking', 'tunnel', 'chain'
 ] as const;
 export type GameId = (typeof GAMES)[number];
 /** How many of those last played have an icon of their own on the desktop (Alex) */
 export const RECENT = 3;
 
 /** The games with levels. Against the computer, a level is who you play (opponents.ts) */
-export const LEVEL_GAMES = ['snake', 'bricks', 'pacman', 'tetris', 'invaders', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'chess', 'connect'] as const;
+export const LEVEL_GAMES = ['snake', 'bricks', 'pacman', 'tetris', 'invaders', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'chess', 'connect', 'chain'] as const;
 export type LevelGame = (typeof LEVEL_GAMES)[number];
 
 /** The games on a board, for two, which can be left part way */
@@ -176,6 +176,8 @@ export interface Disk {
   cooking: { earned: number; bought: string[]; trophies: string[]; marks: Record<string, number>; best: number[]; look: { style: string; wall: string; counter: string } };
   /** Tunnel Hopper: the furthest anyone got, in feet, all the coins ever found, what was bought with them, who hops and what they wear (tunnel/people.ts) */
   tunnel: { far: number; earned: number; bought: string[]; who: string; wears: string };
+  /** Chain Reaction (chain/looks.ts): the deck, the chip of each player, and a game left part way, as the number it was dealt from and its moves */
+  chain: { deck: string; chips: [string, string]; left?: KeptBoard & { seed: number } };
   /** Games of Solitaire won */
   wins: number;
   /** The game of it left part way */
@@ -200,6 +202,7 @@ export const createDisk = (): Disk => ({
   levels: each(() => ({ reached: 1 })), bests: each(() => []), shots: [], frogger: { done: [], far: 0, who: 0, earned: 0, bought: [] },
   cooking: { earned: 0, bought: [], trophies: [], marks: {}, best: [0, 0], look: { style: 'flat', wall: 'mist', counter: 'brown' } },
   tunnel: { far: 0, earned: 0, bought: [], who: 'astronaut', wears: '' },
+  chain: { deck: 'classic', chips: ['red', 'blue'] },
   daily: {},
   words: { played: [], theme: 'any', length: 0, streak: 0, streakDay: 0, longest: 0 }
 });

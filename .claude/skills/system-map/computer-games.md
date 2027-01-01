@@ -1,6 +1,6 @@
 ---
 name: computer-games
-description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines, Cooking Alex, Tunnel Hopper): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
+description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines, Cooking Alex, Tunnel Hopper, Chain Reaction): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
 ---
 
 # Computer's games
@@ -50,11 +50,11 @@ it, are in [`computer-desktop.md`](computer-desktop.md).
 - **A game opens at level 1**, however far anyone has got. One picked in the
   level select is where it starts, after a game over too, until its window is
   closed. The score starts at 0.
-- **Against the computer** (Checkers, Chess, Connect 4, Pong) a level is an
+- **Against the computer** (Checkers, Chess, Connect 4, Pong, Chain Reaction) a level is an
   character, each better than the last. Every game has five of its own
   (`cast.ts`; each needs something to do in `antics.ts` too, for the loading
   screen, and a test says so): the Snail to the Robot at Checkers, a royal court at Chess, sea
-  creatures at Connect 4, and slow to fast animals at Pong.
+  creatures at Connect 4, slow to fast animals at Pong, and a card table of them at Chain Reaction.
   Beating one lets the next in, and the level select counts the times beaten.
 - **A tie** counts for neither, and all five of the game's characters hop across the screen to a march,
   once (`drawParade`): Alex wanted something hidden there. Pong can't tie.
@@ -197,6 +197,18 @@ After the last arrangement the levels go round again.
 - **Daily** (Alex, 2026-12-31): Words, Mines, Cooking Alex and Tunnel Hopper wear a ribbon in Games until today's is done, then a star, silver for a
   word that was missed (`daily.ts`). Four or five games at most, or it is a chore. One more fits, if Alex wants it: a Solitaire
   deal that is sure to be winnable, or a hole of the day in Mini Golf. Not those about levels or somebody to beat.
+- **Chain Reaction** (Alex, 2027-01-01: the board game with cards and chips, plus surprises), in `chain/`. Every card but the
+  jacks is on the 10×10 board twice, the second straight through the middle (`twinOf`). Play a card, chip on its spot; five in a
+  row twice wins, sharing one chip at most; corners count for both. Jacks say **Any** or **Off**, as nobody remembers which eye is which.
+  A card with both spots covered says Swap, and that is no turn. Six **gold spots** hide a surprise (`POWERS`), and one that would do
+  nothing gives another turn instead, so gold is never a let-down.
+  - **Beating somebody brings their deck and chip** (`looks.ts`, `from`): worked out from the times beaten, so nothing more is kept. No money in it.
+  - **Two players** share a screen, so the hand turns face down after each move until **Show my cards**.
+  - **A move is made at once and shown after** (`rules.ts` says what `happened`, `chain.ts` plays it out as `acts`). A kept game is
+    its seed and its moves. Nothing that explains a surprise may stay up once it is somebody's turn: it covered the spots.
+  - **Luck has a say**, so the climb is gentle: a better player wins about 80, 67, 59, 54 and 45 in 100 against the five
+    (`computer-bots.mjs chain`). Having them play games out in their heads made them hardly better and cost a phone half a second a turn.
+  - Its name is ours: the board game's is a brand, so it isn't in the code.
 - **Cooking Alex** has a file of its own: [`computer-cooking.md`](computer-cooking.md). So has **Tunnel Hopper**, the one with no levels: [`computer-tunnel.md`](computer-tunnel.md).
 - **Solitaire**: drag a card, or tap it and it goes where it best fits. A card
   has to cover a third of a pile's width to land there. Undo goes all the way

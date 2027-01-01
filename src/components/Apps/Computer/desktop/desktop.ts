@@ -10,6 +10,7 @@ import { KNIGHT } from './chess';
 import { CAPITAL, textWidth } from './font';
 import { DAILIES, drawDaily } from './daily';
 import { createDictionary } from './dictionary';
+import { createChain } from './chain/chain';
 import { createCooking } from './cooking/cooking';
 import { createFrogger } from './frogger';
 import { createGolf } from './golf';
@@ -206,6 +207,17 @@ const icons = {
     });
     pen.sprite(['..kkkk..', '.kwwwwk.', '.kwwwwk.', '.kkkkkk.', 'kobbbbok', 'kobbbbok', '.kokkok.', '.krkkrk.'], x + 8, y + 11, { k: 'black', w: 'white', o: 'orange', b: 'blue', r: 'red' });
   },
+  chain: (pen: Pen, x: number, y: number) => {
+    // Three chips in a row, linked, on a card
+    pen.rect(x + 1, y + 1, 22, 20, 'black');
+    pen.rect(x + 2, y + 2, 20, 18, 'purple');
+    for (const [dx, dy] of [[3, 3], [13, 3], [3, 12], [13, 12]]) pen.rect(x + dx, y + dy, 8, 7, 'white');
+    for (const i of [0, 1, 2]) {
+      disc(pen, x + 6 + i * 6, y + 16 - i * 5, 4, 'black');
+      disc(pen, x + 6 + i * 6, y + 16 - i * 5, 3, 'red');
+    }
+    for (let i = 0; i < 12; i++) pen.rect(x + 6 + i, y + 16 - Math.round(i * 0.84), 2, 1, 'yellow');
+  },
   games: (pen: Pen, x: number, y: number) => {
     // A rocket, on its way up, in a round window: every game's picture is square, and this one opens them all (Alex)
     disc(pen, x + 12, y + 11, 11.5, 'black');
@@ -238,6 +250,7 @@ const PROGRAMS = {
   connect: { title: 'Connect 4', create: createConnect, icon: 'connect', at: [3, 32] },
   cooking: { title: 'Cooking Alex', short: 'Cooking', create: host => createCooking(host), icon: 'cooking', at: [8, 24] },
   tunnel: { title: 'Tunnel Hopper', short: 'Tunnel', create: createTunnel, icon: 'tunnel', at: [16, 21] },
+  chain: { title: 'Chain Reaction', short: 'Chain', create: createChain, icon: 'chain', at: [1, 15] },
   about: { title: 'About', create: createAbout, at: [50, 60] }
 } as const satisfies Record<string, ProgramInfo>;
 export type ProgramId = keyof typeof PROGRAMS;

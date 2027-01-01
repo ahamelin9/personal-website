@@ -31,10 +31,14 @@ const tocks = each('tock', KNOCKS, n => [beep(560 + n * 60, 0.03, 0.1 + n * 0.13
 /** A card home: up a scale from the ace to the king */
 const STEPS = [0, 2, 4, 5, 7, 9, 11];
 const homes = each('home', RANKS, n => [hiss(0.025, 0.22), beep(523 * 2 ** ((STEPS[(n - 1) % 7] + 12 * Math.floor((n - 1) / 7)) / 12), 0.1, 0.32, 0.015, undefined, 'triangle')]);
+/** A chain, link by link: each a step up, and the last rings */
+const LINKS = [1, 2, 3, 4, 5] as const;
+const links = each('link', LINKS, n => [beep([523, 659, 784, 988, 1319][n - 1], n === 5 ? 0.5 : 0.12, 0.36, 0, undefined, 'triangle'), hiss(0.014, 0.3), ...(n === 5 ? tune([1568, 2093, 2637], 0.07, 0.18, 'sine') : [])]);
 const nearest = <K extends number>(of: readonly K[], n: number) => of[Math.min(of.length, Math.max(1, n)) - 1];
 export const discSound = (rows: number) => `disc-${nearest(ROWS, rows)}` as const;
 /** `part`: how hard, up to 1 */
 export const tockSound = (part: number) => `tock-${nearest(KNOCKS, Math.ceil(part * KNOCKS.length))}` as const;
+export const linkSound = (n: number) => `link-${nearest(LINKS, n)}` as const;
 export const homeSound = (rank: number) => `home-${nearest(RANKS, rank)}` as const;
 
 /** Hop, hop, leap, and down again */
@@ -245,6 +249,10 @@ export const SOUNDS = {
   snap: [hiss(0.03, 0.4), beep(700, 0.05, 0.3, 0.01, 380, 'triangle'), hiss(0.05, 0.25, 0.05)],
   // ---- And what single games were missing
   hold: [beep(330, 0.05, 0.32, 0, 494, 'triangle'), beep(494, 0.05, 0.28, 0.06, 392, 'triangle')],
+  // Chain Reaction: gold that was hiding something, a spark on its way, a chip turned over
+  surprise: [beep(784, 0.07, 0.34, 0, 1175, 'triangle'), ...later(0.08, tune([1319, 1760, 2093], 0.07, 0.3, 'triangle'))],
+  spark: [beep(700, 0.42, 0.28, 0, 2200, 'sine'), hiss(0.3, 0.12, 0.05)],
+  turnover: [0, 0.16, 0.32].map((at, i) => beep(520 + i * 120, 0.07, 0.34, at, 900 + i * 160, 'triangle')),
   // Space Invaders: their feet, which never stop, so softly; and a saucer
   left: [beep(98, 0.06, 0.2)],
   right: [beep(82, 0.06, 0.2)],
@@ -277,6 +285,7 @@ export const SOUNDS = {
   ...discs,
   ...tocks,
   ...homes,
+  ...links,
   ...VOICES
 } as const satisfies Record<string, Note[]>;
 export type SoundName = keyof typeof SOUNDS;

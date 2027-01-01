@@ -140,7 +140,8 @@ const LIKES: Record<string, DishId | [DishId, DishId]> = {
   Snail: ['spaghetti', 'croissants'], Duck: ['cheese', 'mac'], Cat: 'sushi', Owl: 'cookies', Robot: ['donuts', 'pretzels'],
   Jester: ['birthday', 'cheesecake'], Knight: 'steak', Queen: ['cupcakes', 'omelette'], Wizard: 'ramen', Dragon: ['burger', 'smores'],
   Starfish: 'tacos', Crab: 'musubi', Pufferfish: 'panini', Shark: ['nuggets', 'corndogs'], Octopus: ['pancakes', 'friedrice'],
-  Turtle: 'pizza', Penguin: ['sundae', 'waffles'], Frog: 'wedding', Rabbit: ['pie', 'burrito'], Cheetah: ['fries', 'ribs']
+  Turtle: 'pizza', Penguin: ['sundae', 'waffles'], Frog: 'wedding', Rabbit: ['pie', 'burrito'], Cheetah: ['fries', 'ribs'],
+  Hamster: ['cookies', 'mac'], Parrot: 'tacos', Raccoon: ['pizza', 'donuts'], Vampire: ['spaghetti', 'steak'], Genie: ['cupcakes', 'sundae']
 };
 export const GUESTS: readonly { is: Character; likes: readonly DishId[] }[] = Object.values(CASTS).flat().map(is => ({ is, likes: [LIKES[is.name]].flat() }));
 

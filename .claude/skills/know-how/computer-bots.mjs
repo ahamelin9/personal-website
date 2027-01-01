@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
-const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess', 'cooking', 'tunnel'];
+const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess', 'cooking', 'tunnel', 'chain'];
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const load = name => vite.ssrLoadModule(`/src/components/Apps/Computer/desktop/${name}.ts`);
 
@@ -628,7 +628,28 @@ const cooking = async only => {
   }
 };
 
-const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20), cooking, tunnel };
+/** Chain Reaction: each opponent against the next one up, then three people against all five, going first as they do. Luck has a say, so nobody wins them all */
+const chain = async () => {
+  const [{ deal, dice, ended, play }, { choose, WITS }] = await Promise.all(['chain/rules', 'chain/brain'].map(load)), games = 250;
+  const match = (one, two) => {
+    let won = 0, turns = 0, tied = 0;
+    for (let n = 1; n <= games; n++) {
+      const chance = dice(n * 7919), first = one.begins ? 0 : n % 2, wits = first ? [two, one] : [one, two];
+      let table = deal(n), made = 0;
+      for (; !ended(table) && made < 900; made++) ({ table } = play(table, choose(table, wits[table.turn], chance)));
+      const { winner } = ended(table) ?? {};
+      if (winner === undefined) tied++;
+      else if (winner === first) won++;
+      turns += made / 2;
+    }
+    return `${Math.round((won / games) * 100)}%${tied ? ` (${tied} tied)` : ''} in ${Math.round(turns / games)} turns`;
+  };
+  console.log(`Chain Reaction, each against the one before: ${WITS.slice(1).map((wits, i) => `${i + 2} beats ${i + 1} ${match(wits, WITS[i])}`).join(', ')}`);
+  const people = { casual: { miss: 0.35, slip: 0.7, guard: 0.35, plan: 0.1, save: 5 }, better: { miss: 0.2, slip: 0.45, guard: 0.6, plan: 0.3, save: 20 }, good: { miss: 0.08, slip: 0.25, guard: 0.9, plan: 0.5, save: 40 } };
+  for (const [name, who] of Object.entries(people)) console.log(`Chain Reaction, a ${name} player wins against each of the five: ${WITS.map(wits => match({ ...who, begins: true }, wits)).join(', ')}`);
+};
+
+const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20), cooking, tunnel, chain };
 for (const name of asked.length ? asked : GAMES) {
   const [game, level] = name.split(':');
   if (play[game]) await play[game](level && (Number(level) || level));

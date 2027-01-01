@@ -101,7 +101,18 @@ export const PROPS = {
   confetti: ['rr.yy', 'rr.yy', '.....', 'uu.ll', 'uu.ll'],
   splash: ['..b..', '.bbb.', 'bbwbb', 'bbbbb', '.bbb.'],
   spark: ['..o..', '.oyo.', 'oywyo', '.oyo.', '..o..'],
-  tooth: ['wwwww', 'kwwwk', 'kkwkk', '.kwk.', '..k..']
+  tooth: ['wwwww', 'kwwwk', 'kkwkk', '.kwk.', '..k..'],
+  treadmill: ['....kkkkkkkk....', '..kkiiiiiiiikk..', '.kii........iik.', '.ki..........ik.', 'kii..........iik', 'ki............ik', 'ki............ik', 'ki............ik', 'ki............ik', 'kii..........iik', '.ki..........ik.', '.kii........iik.', '..kkiiiiiiiikk..', '....kkkkkkkk....'],
+  seed: ['.kk.', 'kwsk', 'kwsk', '.kk.'],
+  perch: ['k............k', 'k............k', 'k............k', 'k............k', 'k............k', 'kkkkkkkkkkkkkk', 'khhhhhhhhhhhhk', 'kkkkkkkkkkkkkk'],
+  feather: ['...rr', '.rryr', 'rryr.', 'ryr..', 'r....'],
+  bin: ['kkkkkkkkkkkkkkkkkk', '.kimiimiimiimiimk.', '.kimiimiimiimiimk.', '.kimiimiimiimiimk.', '..kiimiimiimiiik..', '..kkkkkkkkkkkkkk..'],
+  lid: ['.......kkkk.......', '.......k..k.......', '..kkkkkkkkkkkkkk..', 'kiiiiiiiiiiiiiiiik', 'kkkkkkkkkkkkkkkkkk'],
+  bone: ['ww...ww', 'wwwwwww', 'ww...ww'],
+  coffin: ['..kkkkkkkkkkkk..', '.khhhhhhhhhhhhk.', 'khhhhhhhhhhhhhhk', 'khhhhhyyyyhhhhhk', 'khhhhhhyyhhhhhhk', 'kkkkkkkkkkkkkkkk'],
+  flying: ['pp.......pp', 'pppp.p.pppp', 'ppppppppppp', '.ppprprppp.', '..ppppppp..', '....p.p....'],
+  lamp: ['......kk..........', '.....kyyk.........', 'kkk.kyyyyk...kkk..', 'kyykkyyyyykkk...k.', '.kyyyyyyyyyyk...k.', '..kkyyyyyyyykkkk..', '....kkoooookk.....', '...kkkkkkkkkk.....'],
+  smoke: ['..ww...', '.wbbw..', 'wbbbbww', '.wbbbbw', '..wbbw.', '...ww..']
 } as const satisfies Record<string, Rows>;
 const P = PROPS;
 
@@ -430,6 +441,84 @@ export const ANTICS: Record<string, Antic> = {
       ms: 1500,
       sound: [beep(160, 0.26, 0.35, 0.08, 1500), hiss(0.25, 0.4, 0.1), beep(1500, 0.28, 0.35, 0.45, 160), hiss(0.12, 0.45, 0.72), beep(1760, 0.09, 0.22, 1.28, undefined, 'sine')],
       burst: P.dust, moves: { me: [[0], [0.1, -5, 0, -12], [0.25, 130, 0, 14], [0.26, 130, 0, 14, 1, 1, 0], [0.3, -130, 0, 14, 1, 1, 0], [0.31, -130, 0, 14, 1, 1, 1], [0.5, 3, 0, -10], [0.6], [1]], shades: [[0], [0.12, 0, -10, 90], [0.4, 0, -22, 500], [0.7, 0, -10, 700], [0.85, 0, 0, 720], [1, 0, 0, 720]] }
+    }
+  },
+  Hamster: {
+    said: 'Oiling the wheel…', icon: P.seed,
+    arrives: { ms: 1500, even: true, frames: [[0, -92], [0.14, -80, -2, 5], [0.28, -66, 0, -4], [0.42, -52, -2, 5], [0.57, -38, 0, -4], [0.71, -24, -2, 5], [0.86, -10, 0, -4], [1]] },
+    parts: [
+      { name: 'wheel', art: P.treadmill, x: 0, y: -2, move: { ms: 640, even: true, frames: [[0, 0, 0, 0, 1.45, 1.35], [1, 0, 0, -360, 1.45, 1.35]] } },
+      me(0, { ms: 320, frames: [[0, -1, 0, 5], [0.5, 1, -1, -4], [1, -1, 0, 5]] }),
+      { name: 'dust', art: P.dust, x: -9, y: 9, move: drift(-9, -6, 760, 0) }
+    ],
+    // Too fast: round with the wheel, and the seeds come out of its cheeks
+    trick: {
+      ms: 1400,
+      sound: [0, 0.1, 0.19, 0.27, 0.34, 0.4, 0.46, 0.52].map((at, i) => beep(520 + i * 90, 0.05, 0.34, at, 760 + i * 110, 'triangle')).concat([beep(1500, 0.5, 0.32, 0.6, 420, 'triangle'), hiss(0.1, 0.5, 1.12)]),
+      burst: P.seed, moves: { me: [[0], [0.2, 4, -4, -60], [0.4, 0, -12, -180], [0.6, -4, -4, -300], [0.78, 0, 0, -360, 1.2, 0.75], [1, 0, 0, -360]] }
+    }
+  },
+  Parrot: {
+    said: 'Saying it twice, saying it twice…', icon: P.feather,
+    arrives: { ms: 1600, frames: [[0, -70, -50, 20], [0.3, -44, -24, -10], [0.6, -14, -18, 12], [0.85, 0, -3, -6], [1]] },
+    parts: [
+      { name: 'perch', art: P.perch, x: 1, y: 7, about: '50% -200%', move: { ms: 1700, frames: [[0, 0, 0, -9], [0.5, 0, 0, 9], [1, 0, 0, -9]] } },
+      me(-2, { ms: 1700, frames: [[0, 2, 0, -9], [0.5, -2, 0, 9], [1, 2, 0, -9]] })
+    ],
+    // Right over the bar, and again, as with everything it does
+    trick: {
+      ms: 1700,
+      sound: [0, 0.85].flatMap(by => [beep(700, 0.3, 0.34, by, 1400, 'triangle'), beep(1400, 0.12, 0.34, by + 0.34, 900), beep(1400, 0.14, 0.34, by + 0.5, 800)]),
+      burst: P.feather, moves: { me: [[0], [0.12, 8, 2, 90], [0.25, 0, 14, 180], [0.37, -8, 2, 270], [0.5, 0, 0, 360], [0.62, 8, 2, 450], [0.75, 0, 14, 540], [0.87, -8, 2, 630], [1, 0, 0, 720]] }
+    }
+  },
+  Raccoon: {
+    said: 'Looking through the bins…', icon: P.bone,
+    // On tiptoe, so that nobody hears
+    arrives: { ms: 2000, frames: [[0, -92, 0, 6], [0.2, -72, -3, -6], [0.35, -66, 0, 6], [0.55, -40, -3, -6], [0.7, -34, 0, 6], [0.9, -4, -3, -4], [1]] },
+    parts: [
+      me(-1, { ms: 2600, frames: [[0, 0, 9], [0.2, 0, 9], [0.3, 0, -5], [0.45, 0, -5, -8], [0.6, 0, -5, 8], [0.72, 0, -4], [0.82, 0, 9], [1, 0, 9]] }, { dips: true }),
+      { name: 'bin', art: P.bin, x: -1, y: 8, move: { ms: 2600, frames: [[0], [0.18, 0, 0, 2], [0.26, 0, 0, -2], [0.32], [1]] } },
+      { name: 'lid', art: P.lid, x: -1, y: 3, about: '100% 100%', move: { ms: 2600, frames: [[0], [0.2], [0.3, 4, -2, 62], [0.72, 4, -2, 62], [0.84], [1]] } }
+    ],
+    // All of it, everywhere
+    trick: {
+      ms: 1600,
+      sound: [hiss(0.07, 0.5, 0.1), beep(900, 0.05, 0.4, 0.12, 500), hiss(0.07, 0.5, 0.34), beep(760, 0.05, 0.4, 0.36, 420), ...[0.9, 1.05, 1.17, 1.26, 1.33, 1.39, 1.44].map((at, i) => beep(1250 - (i % 2) * 260, 0.06, 0.34 - i * 0.03, at, 1000 - (i % 2) * 200, 'triangle'))],
+      burst: P.bone, moves: { bin: [[0], [0.1, -2, 0, -9], [0.2, 2, 0, 9], [0.3, -2, 0, -9], [0.4], [1]], lid: [[0], [0.3], [0.5, 14, -30, 300], [0.75, 4, -8, 660], [0.85, 0, 0, 720], [1, 0, 0, 720]], me: [[0], [0.35, 0, 6], [0.55, 0, -20, 0, 1.1, 1.1], [0.8, 0, 2], [1]] }
+    }
+  },
+  Vampire: {
+    said: 'Counting everything. Ah, ah…', icon: P.flying,
+    // As a bat would, if it had his face
+    arrives: { ms: 1900, frames: [[0, -74, -44, -14, 0.5, 0.5], [0.3, -40, -20, 12, 0.6, 0.6], [0.55, -24, -34, -12, 0.75, 0.75], [0.8, -4, -14, 8, 0.9, 0.9], [1]] },
+    parts: [
+      { name: 'bat', art: P.flying, x: -12, y: -10, move: { ms: 2200, frames: [[0, 0, 0, 0, 1, 1], [0.12, 5, -4, 6, 1, 0.5], [0.25, 11, 0, 0, 1, 1], [0.37, 17, -4, -6, 1, 0.5], [0.5, 22, 0, 0, 1, 1], [0.62, 17, 4, -6, 1, 0.5], [0.75, 11, 2, 0, 1, 1], [0.87, 5, 4, 6, 1, 0.5], [1]] } },
+      me(-4, { ms: 2800, frames: [[0, 0, 11], [0.25, 0, 11], [0.45, 0, 0], [0.75, 0, -1], [0.9, 0, 11], [1, 0, 11]] }, { dips: true }),
+      { name: 'coffin', art: P.coffin, x: 0, y: 8 }
+    ],
+    // One! Two! Three!
+    trick: {
+      ms: 1700,
+      sound: [0, 0.35, 0.7].map((at, i) => beep([392, 440, 494][i], 0.2, 0.4, at, [370, 415, 466][i])).concat([beep(0, 0.4, 0.4, 1.1, undefined, 'noise'), beep(520, 0.4, 0.34, 1.1, 130, 'triangle')]),
+      burst: P.flying, moves: { me: [[0], [0.1, 0, -7, 0, 1.1, 1.1], [0.2], [0.31, 0, -12, 0, 1.15, 1.15], [0.41], [0.52, 0, -18, 0, 1.25, 1.25], [0.64, 0, -18, 0, 1.25, 1.25], [0.8, 0, 3, 0, 1.1, 0.8], [1]], coffin: [[0], [0.52], [0.66, 0, 1, 0, 1.06, 0.8], [0.8], [1]] }
+    }
+  },
+  Genie: {
+    said: 'Rubbing the lamp…', icon: P.lamp,
+    // Out of the lamp, as thin as smoke to begin with
+    arrives: { ms: 1500, frames: [[0, 8, 14, 0, 0.05, 0.1, 0], [0.35, 8, 6, 20, 0.2, 0.6, 1], [0.6, -5, -6, -14, 0.6, 1.3, 1], [0.8, 3, -4, 6, 1.1, 1.1, 1], [1]] },
+    parts: [
+      { name: 'smoke', art: P.smoke, x: 2, y: 3, move: drift(4, -10, 1300, 0) },
+      { name: 'smoke2', art: P.smoke, x: 7, y: 3, move: drift(-5, -12, 1300, 0.5) },
+      me(-7, { ms: 2600, frames: [[0, -3, 0, -5], [0.25, 0, -3], [0.5, 3, 0, 5], [0.75, 0, -3], [1, -3, 0, -5]] }),
+      { name: 'lamp', art: P.lamp, x: -1, y: 6, move: { ms: 1300, frames: [[0, 0, 0, -2], [0.5, 0, 0, 2], [1, 0, 0, -2]] } }
+    ],
+    // Three wishes, granted
+    trick: {
+      ms: 1800,
+      sound: [beep(262, 0.5, 0.34, 0, 1400, 'sine'), ...later(0.5, tune([988, 1047, 1319, 1397, 1661, 2093], 0.09, 0.3, 'triangle')), beep(2637, 0.5, 0.2, 1.1, undefined, 'sine')],
+      burst: P.star, moves: { me: [[0], [0.2, 0, 8, 0, 0.3, 0.3], [0.45, 0, -20, 360, 1.7, 1.7], [0.65, 0, -20, 360, 1.6, 1.6], [0.85, 0, 0, 720, 1.05, 0.9], [1, 0, 0, 720]], lamp: [[0], [0.15, 0, 0, -12], [0.25, 0, 0, 12], [0.35, 0, 0, -8], [0.5], [1]] }
     }
   }
 };

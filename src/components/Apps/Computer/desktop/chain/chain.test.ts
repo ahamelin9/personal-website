@@ -1,0 +1,334 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RUNGS } from '../cast';
+import type { Pen } from '../pen';
+import { createDisk, GONE } from '../program';
+import { packDisk, unpackDisk } from '../save';
+import type { SoundName } from '../sounds';
+import { choose, SHARP, WITS } from './brain';
+import { createChain } from './chain';
+import { cardDots, CHIPS, DECKS, DOTS, isWon, theirChip } from './looks';
+import { CARD_ON, codeOf, CORNERS, deal, dice, ended, GOLDS, HAND, isCorner, isDead, isJack, LINES, movesOf, play, POWERS, replay, SPOTS, spotsOf, targetsOf, TOUCHING, twinOf, WILD, type Happening, type Move, type Power, type Table } from './rules';
+
+const bare = (more: Partial<Table> = {}): Table => ({ ...deal(1), gold: new Uint8Array(SPOTS), ...more });
+/** Chips by where they are: 1 the first player's, -1 the other's */
+const chips = (mine: number[], theirs: number[] = []) => {
+  const all = new Int8Array(SPOTS);
+  for (const at of mine) all[at] = 1;
+  for (const at of theirs) all[at] = -1;
+  return all;
+};
+/** Plays whatever card is printed there, whether or not it was in the hand */
+const putOn = (table: Table, at: number) => {
+  const hands: Table['hands'] = [[...table.hands[0]], [...table.hands[1]]];
+  hands[table.turn][0] = CARD_ON[at];
+  return play({ ...table, hands }, { is: 'put', card: CARD_ON[at], at });
+};
+const kinds = (happened: Happening[]) => happened.map(h => h.is);
+const hiding = (power: Power, at: number) => {
+  const gold = new Uint8Array(SPOTS);
+  gold[at] = POWERS.indexOf(power) + 1;
+  return gold;
+};
+
+describe('the board and the deal', () => {
+  it('has every card but the jacks twice, straight across from itself, and free corners', () => {
+    expect(CORNERS.map(at => CARD_ON[at])).toEqual([-1, -1, -1, -1]);
+    for (let card = 0; card < 52; card++) {
+      expect(spotsOf(card).length, `${card}`).toBe(isJack(card) ? 0 : 2);
+      if (!isJack(card)) expect(twinOf(spotsOf(card)[0])).toBe(spotsOf(card)[1]);
+    }
+    expect(LINES).toHaveLength(192);
+  });
+  it('deals seven each from two packs, the same for the same seed, with every surprise hidden', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const table = deal(seed), all = [...table.hands.flat(), ...table.pack], gold = [...table.gold].flatMap((g, at) => (g ? [at] : []));
+      expect(table.hands.map(h => h.length)).toEqual([HAND, HAND]);
+      expect(Array.from({ length: 52 }, (_, c) => all.filter(card => card === c).length)).toEqual(Array(52).fill(2));
+      expect(gold).toHaveLength(GOLDS);
+      expect(new Set(gold.map(at => table.gold[at])).size).toBe(POWERS.length);
+      for (const at of gold) expect(isCorner(at) || TOUCHING[at].some(n => table.gold[n])).toBe(false);
+      expect(deal(seed)).toEqual(table);
+    }
+    expect(deal(1).hands).not.toEqual(deal(2).hands);
+  });
+});
+
+describe('a chain', () => {
+  it('is five in a row any way, or four and a corner', () => {
+    for (const [line, last] of [[[11, 12, 13, 14], 15], [[11, 21, 31, 41], 51], [[22, 33, 44, 55], 66], [[28, 37, 46, 55], 64], [[1, 2, 3], 4]] as const) {
+      const { table, happened } = putOn(bare({ chips: chips([...line]) }), last);
+      expect(table.chains[0], `${line}`).toHaveLength(1);
+      expect(kinds(happened)).toEqual(['played', 'chip', 'chain', 'drew']);
+    }
+    expect(putOn(bare({ chips: chips([11, 12, 13]) }), 14).table.chains[0]).toHaveLength(0);
+    expect(putOn(bare({ chips: chips([11, 12, 13, 14]) }), 16).table.chains[0]).toHaveLength(0);
+  });
+  it('shares one chip with another at the most', () => {
+    const one = putOn(bare({ chips: chips([21, 22, 23, 24]) }), 25).table;
+    // A sixth on the end isn't another
+    const six = putOn({ ...one, turn: 0 }, 26).table;
+    expect(six.chains[0]).toHaveLength(1);
+    // But a ninth is, from the fifth on, and so is one that crosses it
+    const nine = putOn({ ...one, turn: 0, chips: chips([21, 22, 23, 24, 25, 26, 27, 28]) }, 29).table;
+    expect(nine.chains[0]).toHaveLength(2);
+    const cross = putOn({ ...one, turn: 0, chips: chips([21, 22, 23, 24, 25, 33, 43, 53]) }, 63).table;
+    expect(ended(cross)).toEqual({ winner: 0, why: 'Two chains of five' });
+    expect(movesOf(cross)).toEqual([]);
+  });
+  it('can come twice from one chip, which wins', () => {
+    const { table, happened } = putOn(bare({ chips: chips([41, 42, 43, 44, 15, 25, 35, 55]) }), 45);
+    expect(kinds(happened)).toEqual(['played', 'chip', 'chain', 'chain']);
+    expect(ended(table)?.winner).toBe(0);
+  });
+  it('stays: no jack takes from it', () => {
+    const { table } = putOn(bare({ chips: chips([21, 22, 23, 24, 71]) }), 25);
+    const hands: Table['hands'] = [table.hands[0], [10, ...table.hands[1].slice(1)]];
+    expect(targetsOf({ ...table, hands }, 10)).toEqual([71]);
+  });
+});
+
+describe('the cards', () => {
+  it('go on their own spots, and the jacks anywhere or on a chip of theirs', () => {
+    const table = bare({ chips: chips([11], [12, 13]) });
+    expect(targetsOf(table, CARD_ON[11])).toEqual([88]);
+    expect(targetsOf(table, WILD)).toHaveLength(SPOTS - 4 - 3);
+    expect(targetsOf(table, 10)).toEqual([12, 13]);
+    const taken = play({ ...table, hands: [[10, 1, 2, 3, 4, 5, 6], table.hands[1]] }, { is: 'take', card: 10, at: 12 });
+    expect(kinds(taken.happened)).toEqual(['played', 'off', 'drew']);
+    expect(taken.table.chips[12]).toBe(0);
+  });
+  it('are swapped when both spots are covered, which is no turn', () => {
+    const card = CARD_ON[11], table = bare({ chips: chips([11], [88]) });
+    table.hands[0] = [card, 1, 2, 3, 4, 5, 6];
+    expect(isDead(table, card)).toBe(true);
+    expect(movesOf(table).filter(m => 'card' in m && m.card === card)).toEqual([{ is: 'swap', card }]);
+    const { table: after } = play(table, { is: 'swap', card });
+    expect([after.turn, after.hands[0].length, after.hands[0][0] === table.pack.at(-1)]).toEqual([0, HAND, true]);
+  });
+  it('are shuffled again when they run out', () => {
+    const { table } = putOn(bare({ pack: [], spent: [1, 2, 3, 4] }), 11);
+    expect(table.pack).toHaveLength(4);
+    expect(table.hands[0]).toHaveLength(HAND);
+    expect(table.spent).toEqual([]);
+  });
+});
+
+describe('what the gold hides', () => {
+  const land = (power: Power, theirs: number[], mine: number[] = []) => putOn(bare({ gold: hiding(power, 44), chips: chips(mine, theirs) }), 44);
+  it('gives another turn', () => {
+    const { table } = land('again', []);
+    expect([table.turn, table.gold[44], table.hands[0].length]).toEqual([0, 0, HAND]);
+  });
+  it('puts a chip on the other spot of that card', () => {
+    const { table } = land('twin', []);
+    expect([table.chips[44], table.chips[55], table.turn]).toEqual([1, 1, 1]);
+  });
+  it('knocks off every chip of theirs beside it, and no others', () => {
+    const { table, happened } = land('blast', [43, 54, 46], [34]);
+    expect([43, 54, 46, 34].map(at => table.chips[at])).toEqual([0, 0, -1, 1]);
+    expect(happened.find(h => h.is === 'blast')).toMatchObject({ off: [43, 54] });
+  });
+  it('turns one of theirs over: the one chosen, if there are more', () => {
+    expect(land('flip', [12]).table).toMatchObject({ turn: 1, flipping: false });
+    expect(land('flip', [12]).table.chips[12]).toBe(1);
+    const { table } = land('flip', [12, 13]);
+    expect([table.turn, movesOf(table)]).toEqual([0, [{ is: 'flip', at: 12 }, { is: 'flip', at: 13 }]]);
+    const { table: after } = play(table, { is: 'flip', at: 13 });
+    expect([after.turn, after.chips[13], after.flipping]).toEqual([1, 1, false]);
+  });
+  it('gives a wild card', () => { expect(land('wild', []).table.hands[0][0]).toBe(WILD); });
+  it('is another turn when it would do nothing', () => {
+    for (const power of ['blast', 'flip'] as const) {
+      const { table, happened } = land(power, []);
+      expect([table.turn, table.flipping]).toEqual([0, false]);
+      expect(happened.find(h => h.is === 'power')).toMatchObject({ power, instead: true });
+    }
+    expect(land('twin', [55]).table.turn).toBe(0);
+  });
+});
+
+describe('the opponents', () => {
+  const game = (seed: number, wits: readonly [typeof SHARP, typeof SHARP]) => {
+    const chance = dice(seed * 7919), codes: number[] = [];
+    let table = deal(seed);
+    while (!ended(table) && codes.length < 400) {
+      const move = choose(table, wits[table.turn], chance);
+      expect(movesOf(table)).toContainEqual(move);
+      codes.push(codeOf(move));
+      ({ table } = play(table, move));
+      // Nobody is ever short of a card, and no chip is on a corner
+      expect(table.hands.map(h => h.length)).toEqual([HAND, HAND]);
+      expect(CORNERS.every(at => !table.chips[at])).toBe(true);
+    }
+    return { table, codes };
+  };
+  it('play only what the rules allow, to an end, and it plays again the same from its moves', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { table, codes } = game(seed, [WITS[seed % 5], WITS[(seed * 3) % 5]]);
+      expect(ended(table), `${seed}`).toBeDefined();
+      expect(replay(seed, codes)).toEqual(table);
+    }
+    expect(replay(1, [99999])).toBeUndefined();
+  });
+  it('finish a chain, or stop one of yours, when they see it', () => {
+    const at = (move: Move) => ('at' in move ? move.at : -1), hand = [CARD_ON[25], 1, 2, 3, 4, 5, 6];
+    const make = bare({ chips: chips([21, 22, 23, 24], [71, 72, 73]), hands: [hand, hand] });
+    expect(at(choose(make, SHARP))).toBe(25);
+    expect(at(choose(bare({ chips: chips([], [21, 22, 23, 24]), hands: [hand, hand] }), SHARP))).toBe(25);
+  });
+  it('get better one by one', () => {
+    // Far enough apart for luck not to decide it
+    const wins = (low: number, high: number) => Array.from({ length: 60 }, (_, i) => {
+      // Each begins as often
+      const first = i % 2, { table } = game(i + 1, first ? [WITS[low], WITS[high]] : [WITS[high], WITS[low]]), { winner } = ended(table)!;
+      return winner === undefined ? 0.5 : Number(winner === (first ? 1 : 0));
+    }).reduce<number>((a, b) => a + b, 0);
+    expect(wins(0, 2)).toBeGreaterThan(35);
+    expect(wins(2, 4)).toBeGreaterThan(30);
+    expect(wins(0, 4)).toBeGreaterThan(40);
+  });
+});
+
+
+describe('at the table', () => {
+  const open = (disk = createDisk(), finger = false) => {
+    const heard: SoundName[] = [], written: string[] = [], faces: Uint8Array[] = [];
+    const game = createChain({ disk, held: new Set(), play: s => heard.push(s), finger, pick: () => {} });
+    const tap = (x: number, y: number) => { for (const kind of ['down', 'up'] as const) game.pointer!(kind, x, y, false); };
+    const run = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) game.step!(1 / 30); };
+    const look = () => {
+      written.length = faces.length = 0;
+      const pen: Pen = {
+        rect: () => {}, frame: () => {}, box: () => {}, sprite: () => {}, text: t => written.push(t), middle: t => written.push(t), button: t => written.push(t),
+        picture: dots => faces.push(dots), within: (_x, _y, _w, _h, draw) => draw(pen)
+      };
+      game.draw(pen);
+      return written;
+    };
+    /** Plays a whole game against somebody, by the hints */
+    const through = () => {
+      for (let n = 0; n < 400 && !look().includes('Game over'); n++) {
+        game.key!('h');
+        game.key!('Enter');
+        run(6);
+      }
+      run(3);
+    };
+    return { disk, game, heard, tap, run, look, faces, through };
+  };
+  const on = (at: number): [number, number] => [2 + (at % 10) * 19 + 9, 2 + Math.floor(at / 10) * 16 + 7];
+  const table = (disk: ReturnType<typeof createDisk>) => replay(disk.chain.left!.seed, disk.chain.left!.moves)!;
+  /** One whose first card isn't a jack */
+  const dealt = (first = (card: number) => !isJack(card)) => Array.from({ length: 999 }, (_, n) => n).find(n => first(deal(n).hands[0][0]))!;
+  const seat = (seed: number, two = false) => {
+    vi.spyOn(Math, 'random').mockReturnValue((seed + 0.5) / 1e9);
+    const all = open();
+    if (two) {
+      all.game.key!('2');
+      all.game.key!('Enter');
+    } else all.game.levels!.start(1);
+    vi.restoreAllMocks();
+    all.run(2);
+    return all;
+  };
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('explains itself before the first game, and not again', () => {
+    const { game, look, tap } = open();
+    game.key!('1');
+    expect(look()).toContain('How to play');
+    tap(129, 189);
+    expect(look()).toContain('Your turn');
+    game.key!('n');
+    game.key!('1');
+    expect(look()).toContain('Your turn');
+  });
+  it('takes a tap on a card and one on its spot, or a card dragged there', () => {
+    const seed = dealt(), card = deal(seed).hands[0][0], at = spotsOf(card)[0];
+    const tapped = seat(seed);
+    tapped.tap(14, 185);
+    tapped.tap(...on(at));
+    expect(tapped.disk.chain.left!.moves).toEqual([codeOf({ is: 'put', card, at })]);
+    const { game, disk } = seat(seed);
+    game.pointer!('down', 14, 185, false);
+    game.pointer!('move', 60, 90, false);
+    game.pointer!('up', ...on(at), false);
+    expect(disk.chain.left!.moves).toHaveLength(1);
+  });
+  it('plays nothing for a press that was given up, or beside the board', () => {
+    const { game, disk, tap } = seat(dealt());
+    tap(14, 185);
+    game.pointer!('down', ...on(spotsOf(deal(dealt()).hands[0][0])[0]), false);
+    game.pointer!('up', GONE, GONE, false);
+    expect(disk.chain.left).toBeUndefined();
+  });
+  it('is answered, kept as it goes, and gone on with', () => {
+    const { disk, game, run } = seat(dealt());
+    game.key!('h');
+    game.key!('Enter');
+    run(12);
+    expect(disk.chain.left!.moves.length).toBeGreaterThan(1);
+    expect(table(disk).turn).toBe(0);
+    const later = open(unpackDisk(packDisk(disk)));
+    expect(later.look()).toContain('Go on with your game');
+    later.game.key!('Enter');
+    later.run(1);
+    expect(later.look()).toContain('Your turn');
+    expect(table(later.disk)).toEqual(table(disk));
+  });
+  it('hides each player\'s cards from the other', () => {
+    const { look, faces, game, tap, run, disk } = seat(dealt(), true), back = cardDots(DECKS[0], 'back');
+    const own = () => deal(dealt()).hands.map(h => h.some(card => faces.includes(cardDots(DECKS[0], card))));
+    expect(look()).toContain('Show my cards');
+    expect(own()).toEqual([false, false]);
+    expect(faces.filter(f => f === back)).toHaveLength(HAND + 2);
+    tap(97, 186);
+    look();
+    expect(own()[0]).toBe(true);
+    game.key!('h');
+    game.key!('Enter');
+    run(6);
+    if (!disk.chain.left || table(disk).turn === 0) return;
+    expect(look()).toContain('Show my cards');
+    expect(own()).toEqual([false, false]);
+  });
+  it('brings the cards and chip of whoever is beaten, once', () => {
+    for (let seed = 1; seed < 30; seed++) {
+      const { disk, game, look, through } = seat(seed);
+      through();
+      if (!disk.bests.chain[0]) continue;
+      expect(look()).toEqual(expect.arrayContaining(['You won!', 'New: Snack cards', 'Next: the Parrot']));
+      expect(disk.levels.chain.reached).toBe(2);
+      expect(disk.chain.left).toBeUndefined();
+      expect(DECKS.filter(d => isWon(disk, d)).map(d => d.id)).toEqual(['classic', 'snack']);
+      game.levels!.start(1);
+      return;
+    }
+    throw new Error('nobody won');
+  });
+});
+
+describe('the decks and chips', () => {
+  it('have four suits each, seven by seven, that can be read on their own paper', () => {
+    for (const deck of DECKS) for (const { rows, ink } of deck.suits) {
+      expect(rows.map(r => r.length), deck.id).toEqual(Array(7).fill(7));
+      for (const dot of rows.join('')) expect(dot === '.' || dot in DOTS).toBe(true);
+      expect(ink).not.toBe(deck.paper);
+    }
+    for (const { mark } of CHIPS) expect(mark!.map(r => r.length)).toEqual(Array(7).fill(7));
+    expect(new Set(CHIPS.map(c => c.ink)).size).toBe(CHIPS.length);
+  });
+  it('are one of each for every opponent, who never plays with the chip you hold', () => {
+    for (let level = 1; level <= RUNGS; level++) {
+      expect([DECKS, CHIPS].map(all => all.filter(one => one.from === level).length)).toEqual([1, 1]);
+      for (const { id } of CHIPS) expect(theirChip(level, id).id).not.toBe(id);
+    }
+  });
+  it('are only kept if they were won, and never two alike', () => {
+    const disk = createDisk();
+    disk.chain = { deck: 'night', chips: ['lamp', 'lamp'] };
+    expect(unpackDisk(packDisk(disk)).chain).toEqual(createDisk().chain);
+    disk.bests.chain = [1, 1, 1, 1, 1];
+    expect(unpackDisk(packDisk(disk)).chain).toEqual({ deck: 'night', chips: ['red', 'blue'] });
+  });
+});
