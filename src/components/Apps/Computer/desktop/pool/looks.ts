@@ -1,6 +1,6 @@
-// What Pool looks like: the balls, the cues and the cloths, which are for sale
-// (a cue does a little more, the others only look), and the powers. The places
-// are in places.ts. Nothing on a cloth is the colour of a ball. Pure but for the pen.
+// What Pool looks like: the balls and the cues, which are for sale (a cue does a
+// little more, balls only look), and the powers. The tables are in designs.ts and
+// the places in places.ts. Pure but for the pen.
 import { sells, type Ware } from '../hall/purse';
 import type { Ink, Pen } from '../pen';
 import type { Power } from './rules';
@@ -92,41 +92,22 @@ export const drawCue = (pen: Pen, cue: Cue, x: number, y: number, angle: number,
     pen.rect(px - 1 + (dark ? 1 : 0), py - 1 + (dark ? 2 : 0), thick, thick, dark ? 'black' : along(cue, at));
   }
 };
-/** Lying flat, as long as `long`, for the shop and for pulling back */
-export const drawFlatCue = (pen: Pen, cue: Cue, x: number, y: number, long: number) => {
+/** Lying flat, as long as `long`. `flip`: its tip to the right, so that it is pulled back to the left (Alex) */
+export const drawFlatCue = (pen: Pen, cue: Cue, left: number, y: number, long: number, flip = false) => {
   for (let at = 0; at < long; at++) {
-    const from = (at / long) * LENGTH, thick = from > 48 ? 6 : from > 20 ? 4 : 3;
+    const from = (at / long) * LENGTH, x = flip ? left + long - 1 - at * 2 : left, thick = from > 48 ? 6 : from > 20 ? 4 : 3;
     pen.rect(x + at, y - Math.floor(thick / 2) - 1, 1, thick + 2, 'black');
     pen.rect(x + at, y - Math.floor(thick / 2), 1, thick, along(cue, from));
     if (thick > 3) pen.rect(x + at, y - Math.floor(thick / 2), 1, 1, along(cue, from) === 'white' ? 'mist' : 'white');
   }
 };
 
-// ---- The cloths: a place has its own, and one that is bought goes along to all of them
-export interface Cloth extends Ware { ink: Ink; /** For what is drawn on it */ line: Ink; /** Here and there on it, out of the way */ dots?: { rows: readonly string[]; ink: Ink } }
-export const CLOTHS: readonly Cloth[] = sells([
-  { id: 'cloth', name: 'The table\'s own', says: 'Each place has another', price: 0, ink: 'mist', line: 'black' },
-  { id: 'cloth-green', name: 'Evergreen', says: 'Home, wherever you play', price: 40, ink: 'green', line: 'white' },
-  { id: 'cloth-pink', name: 'Bubblegum', says: 'Nothing sticks to it, honest', price: 60, ink: 'pink', line: 'black' },
-  { id: 'cloth-sea', name: 'Ocean', says: 'With a bit of a swell', price: 110, ink: 'teal', line: 'white', dots: { rows: ['.xx...', 'x..x.x', '....x.'], ink: 'sky' } },
-  { id: 'cloth-night', name: 'Night sky', says: 'Make a wish, then a pot', price: 170, ink: 'slate', line: 'white', dots: { rows: ['.x.', 'xxx', '.x.'], ink: 'silver' } },
-  { id: 'cloth-clover', name: 'Lucky clover', says: 'Four leaves on every one', price: 240, ink: 'green', line: 'white', dots: { rows: ['xx.xx', 'xx.xx', '..x..', 'xx.xx', 'xx.xx'], ink: 'teal' } }
-]);
-/** Where the dots of a cloth are: none near the middle line, where most of it happens */
-const STREWN = [[24, 14], [66, 30], [104, 12], [150, 24], [196, 12], [222, 40], [40, 92], [84, 80], [132, 96], [176, 84], [212, 94], [14, 54]] as const;
-const SAMPLE = [[5, 4], [25, 8], [46, 3], [12, 20], [36, 25], [57, 18], [4, 34], [22, 37], [50, 35]] as const;
-/** `small`: a piece of it, for the shop */
-export const drawCloth = (pen: Pen, { ink, dots }: Pick<Cloth, 'ink' | 'dots'>, x: number, y: number, w: number, h: number, small = false) => {
-  pen.rect(x, y, w, h, ink);
-  if (dots) for (const [dx, dy] of small ? SAMPLE : STREWN) if (dx + 6 < w && dy + 5 < h) pen.sprite(dots.rows, x + dx, y + dy, { x: dots.ink });
-};
-
 // ---- The powers
 export const GIFTS: Record<Power, { name: string; says: string; rows: readonly string[] }> = {
-  ghost: { name: 'Ghost ball', says: 'Goes through all but yours', rows: ['..kkkk...', '.kwwwwk..', 'kwwwwwwk.', 'kwkwwkwk.', 'kwkwwkwk.', 'kwwwwwwk.', 'kwwkwwwk.', 'kwwwwwwk.', 'kwkwwkwk.'] },
-  magnet: { name: 'Magnet', says: 'Pockets pull yours in', rows: ['rrr...rrr', 'rrr...rrr', 'rrr...rrr', 'rrr...rrr', 'rrrr.rrrr', '.rrrrrrr.', '..rrrrr..', '.........', 'ww.....ww'] },
   heavy: { name: 'Heavy ball', says: 'Knocks right through the lot', rows: ['.....o.y.', '....y.o..', '..kkk....', '.kkkkkk..', 'kkwkkkkk.', 'kkkkkkkk.', 'kkkkkkkk.', '.kkkkkk..', '..kkkk...'] },
   again: { name: 'Second try', says: 'Miss, and still go again', rows: ['..uuuu...', '.uu..uu..', 'uu....u.u', 'uu....uuu', 'uu...uuuu', 'uu.......', '.uu..uu..', '..uuuu...', '.........'] },
-  look: { name: 'Long look', says: 'See where it will all go', rows: ['.........', '..kkkkk..', '.kwwwwwk.', 'kwwuuuwwk', 'kwwukuwwk', 'kwwuuuwwk', '.kwwwwwk.', '..kkkkk..', '.........'] }
+  look: { name: 'Long look', says: 'See where it will all go', rows: ['.........', '..kkkkk..', '.kwwwwwk.', 'kwwuuuwwk', 'kwwukuwwk', 'kwwuuuwwk', '.kwwwwwk.', '..kkkkk..', '.........'] },
+  hand: { name: 'Free hand', says: 'Put the white ball anywhere', rows: ['...kk....', '..kwwk...', '..kwwkkk.', '..kwwkwwk', 'kkkwwwwwk', 'kwkwwwwwk', 'kwwwwwwwk', '.kwwwwwk.', '..kkkkk..'] },
+  jinx: { name: 'Jinx', says: 'Spoils their next shot', rows: ['k.......k', 'kk.....kk', 'kkkkkkkkk', 'kyykkkyyk', 'kyykkkyyk', 'kkkkpkkkk', 'kkkwkwkkk', '.kkkkkkk.', '..kkkkk..'] }
 };
-export const GIFT_KEY: Record<string, Ink> = { w: 'white', k: 'black', r: 'red', o: 'orange', y: 'yellow', u: 'blue' };
+export const GIFT_KEY: Record<string, Ink> = { w: 'white', k: 'black', r: 'red', o: 'orange', y: 'yellow', u: 'blue', p: 'pink' };

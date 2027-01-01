@@ -1,10 +1,11 @@
-// An evening at Pool or at Cups, but for the game itself: the first screen, the
+// An evening at Pool or at Cups, but for the game itself: the first screen, with
+// all the places and what is bet there (Alex, 2027-01-02: in the menu nobody found them), the
 // bet, who is there, what is said along the way, asking before a game is left,
 // and the money at the end. The game says what happened; this does the rest.
 import { RUNGS } from '../cast';
 import { textWidth } from '../font';
-import { createLevels } from '../levels';
-import { createTalker, opponentAt, opponentLevels } from '../opponents';
+import { createLevels, greyed, LOCK } from '../levels';
+import { createTalker, drawCharacter, opponentAt, opponentLevels } from '../opponents';
 import type { Ink, Pen } from '../pen';
 import type { Host, Program } from '../program';
 import { createHall, type Place, type Shelf } from './hall';
@@ -42,13 +43,16 @@ interface Sitting<L extends Left> {
 }
 /** Money spills over the end of a game for this long */
 const PARTY = 1.5, SAID = 1.9, BOX_W = 156;
+/** The places on the first screen: where the plate is, and a card for each */
+const FIRST = { w: 238, top: 30 }, CARD = { w: 44, h: 45, gap: 2 };
 const within = (b: { x: number; y: number; w: number; h: number }, x: number, y: number, by = 0) => x >= b.x - by && y >= b.y - by && x < b.x + b.w + by && y < b.y + b.h + by;
 
 export const createSitting = <L extends Left>({ host, game, width, height, purseAt, places, title, shelves, kept, each, one, sunk, why, start, resume, drop, rules, newAt = { x: 3, y: 7 } }: Sitting<L>) => {
   const { disk, play, pick } = host, { purse } = disk, MIDDLE = width / 2, BOX = { x: MIDDLE - BOX_W / 2, w: BOX_W };
   const levels = createLevels(disk, game, MIDDLE, 0, pick), talker = createTalker(game, play);
   const open = () => Math.min(RUNGS, disk.levels[game].reached), wares = shelves.flatMap(s => s.wares);
-  let at = Math.min(kept.at, open()), two = false, page: 'rules' | 'leave' | undefined, state: 'none' | 'on' | 'over' = 'none';
+  /** The one marked on the first screen, which may not be open yet, and whether the shop was asked for */
+  let at = Math.min(kept.at, open()), marked = at, shopping = false, two = false, page: 'rules' | 'leave' | undefined, state: 'none' | 'on' | 'over' = 'none';
   let won = [0, 0], first: Side = 0, winner: Side = 0, paid = 0, opened = false, sinceEnd = 0, pressed: string | undefined;
   let said: { text: string; says?: string; icon?: Icon; time: number }[] = [];
   /** What was wanted, once they have said they are sure */
@@ -107,7 +111,7 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
   };
   const sit = (level: number) => sure(() => {
     if (level !== at) leave();
-    at = kept.at = level;
+    at = marked = kept.at = level;
     begin(false);
   });
   const finished = (by: Side) => {
@@ -138,25 +142,39 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
     if (page === 'rules') return [{ id: 'back', label: 'Got it', x: MIDDLE - 40, y: height - 22, w: 80, h: 18 }];
     if (page === 'leave') return [{ id: 'quit', label: 'Leave', x: BOX.x + 8, y: 104, w: half, h: 18 }, { id: 'back', label: 'Stay', x: BOX.x + 12 + half, y: 104, w: half, h: 18 }];
     if (state === 'none') {
-      const list: [string, string][] = [...(kept.left ? [['resume', 'Go on with your game'] as [string, string]] : []), ['play', place().bet ? `Bet ${dollars(place().bet)} and play` : 'Play for free'], ['two', '2 players, for fun']];
-      const top = kept.left ? 62 : 72, last = top + list.length * 21;
-      return [...list.map(([id, label], i) => ({ id, label, ...wide, y: top + i * 21 })), { id: 'shop', label: `${title} and shop`, x: wide.x, y: last, w: wide.w - 26, h: 18, ink: yellow }, { id: 'rules', label: '?', x: BOX.x + BOX.w - 30, y: last, w: 22, h: 18 }];
+      const x = Math.round(MIDDLE - FIRST.w / 2) + 6, w = FIRST.w - 12, top = FIRST.top + 78, { bet: much } = places[marked - 1], can = marked === at && much <= moneyOf(purse), last = top + (kept.left ? 42 : 21);
+      return [
+        ...(kept.left ? [{ id: 'resume', label: 'Go on with your game', x, y: top, w, h: 18 }] : []),
+        { id: 'play', label: marked !== at ? 'Not open yet' : much ? `Bet ${dollars(much)} and play` : 'Play for free', x, y: last - 21, w, h: 18, ink: can ? 'lime' : 'silver' },
+        { id: 'two', label: '2 players, for fun', x, y: last, w: 126, h: 18 }, { id: 'shop', label: 'Shop', x: x + 129, y: last, w: 72, h: 18, ink: yellow }, { id: 'rules', label: '?', x: x + 204, y: last, w: 22, h: 18 }
+      ];
     }
-    if (state === 'over') return sinceEnd < PARTY ? [] : [{ id: 'again', label: !two && place().bet ? `Again for ${dollars(place().bet)}` : 'Play again', ...wide, y: 111 }, { id: 'shop', label: `${title} and shop`, ...wide, y: 132, ink: yellow }];
+    if (state === 'over') return sinceEnd < PARTY ? [] : [{ id: 'again', label: !two && place().bet ? `Again for ${dollars(place().bet)}` : 'Play again', ...wide, y: 111 }, { id: 'places', label: title, x: wide.x, y: 132, w: half, h: 18 }, { id: 'shop', label: 'Shop', x: wide.x + half + 4, y: 132, w: half, h: 18, ink: yellow }];
     return [{ id: 'leave', label: 'New', ...newAt, w: 30, h: 15 }];
   };
   const act = (id: string) => {
     play('click');
     if (id === 'rules') page = 'rules';
     else if (id === 'back') page = undefined;
-    else if (id === 'play') sure(() => begin(false));
+    else if (id === 'play') {
+      if (marked !== at || place().bet > moneyOf(purse)) play('nope');
+      else sure(() => begin(false));
+    } else if (id === 'places') {
+      // On to the one that has just opened
+      if (opened) at = marked = kept.at = at + 1;
+      leave();
+    }
     else if (id === 'two') sure(() => begin(true));
     else if (id === 'again') begin(two);
-    else if (id === 'shop') pick();
+    else if (id === 'shop') {
+      shopping = true;
+      pick();
+    }
     else if (id === 'leave') sure(() => {});
     else if (id === 'resume' && kept.left) {
       const { left } = kept;
       ({ at, two } = left);
+      marked = at;
       state = 'on';
       said = [];
       play('open');
@@ -168,15 +186,31 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
     }
   };
 
+  const cards = () => places.map((_, i) => ({ i, x: Math.round(MIDDLE - (places.length * (CARD.w + CARD.gap) - CARD.gap) / 2) + i * (CARD.w + CARD.gap), y: FIRST.top + 6, w: CARD.w, h: CARD.h }));
+  /** The place itself is seen behind it, if it is open */
+  const mark = (level: number) => {
+    marked = Math.min(places.length, Math.max(1, level));
+    if (marked <= open()) at = kept.at = marked;
+    play('click');
+  };
   const plate = (pen: Pen, y: number, h: number) => {
     pen.box(BOX.x, y, BOX.w, h, 'mist');
     pen.frame(BOX.x, y, BOX.w, h, 'black');
   };
   const drawFirst = (pen: Pen) => {
-    const top = kept.left ? 32 : 42, { name, bet: much } = place();
-    plate(pen, top, kept.left ? 118 : 97);
-    pen.middle(name, MIDDLE, top + 7, 'black', true);
-    pen.middle(much ? `The ${foe().name} puts in double` : `${dollars(each)} a ${one} and ${dollars(FREE.win)} for winning`, MIDDLE, top + 18, 'slate');
+    const { name, bet: much } = places[marked - 1], who = opponentAt(game, marked), mine = moneyOf(purse), x0 = Math.round(MIDDLE - FIRST.w / 2), high = kept.left ? 144 : 123, { top } = FIRST;
+    pen.box(x0, top, FIRST.w, high, 'mist');
+    pen.frame(x0, top, FIRST.w, high, 'black');
+    for (const { i, x, y, w, h } of cards()) {
+      const in_ = i < open(), on = i === marked - 1, { bet: put } = places[i];
+      pen.box(x, y, w, h, on ? 'white' : in_ ? 'mist' : 'silver', on);
+      drawCharacter(in_ ? pen : greyed(pen), opponentAt(game, i + 1), x + 14, y + 8 - (on && in_ ? talker.up() : 0));
+      pen.middle(put ? dollars(put) : 'Free', x + w / 2, y + 31, !in_ ? 'slate' : put > mine ? 'red' : 'black', true);
+      if (!in_) pen.sprite(LOCK, x + w - 11, y + 4, { x: 'slate' });
+      if (on) for (const d of [0, 1]) pen.frame(x + d, y + d, w - d * 2, h - d * 2, 'purple');
+    }
+    pen.middle(`${name}: the ${who.name}`, MIDDLE, top + 55, 'black', true);
+    pen.middle(marked !== at ? `Beat the ${opponentAt(game, marked - 1).name} to get in` : !much ? `Free: ${dollars(each)} a ${one}, and ${dollars(FREE.win)} for winning` : much > mine ? `You need ${dollars(much - mine)} more for this bet` : `Bet ${dollars(much)}, and the winner takes ${dollars(potOf(much))}`, MIDDLE, top + 66, much > mine && marked === at ? 'red' : 'slate');
     pen.middle(`You have ${dollars(moneyOf(purse))}`, MIDDLE, purseAt, 'black', true);
   };
   const drawEnd = (pen: Pen) => {
@@ -224,7 +258,9 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
     key: (key: string) => {
       const enter = key === ' ' || key === 'Enter', list = buttons(), plain = key.toLowerCase();
       if (!page && state === 'on') return false;
-      if (enter && list.length) act(list[0].id);
+      const way = !page && state === 'none' ? { ArrowLeft: -1, ArrowRight: 1 }[key] : undefined;
+      if (way) mark(marked + way);
+      else if (enter && list.length) act(list[0].id);
       else if (plain === '2' && !page && state === 'none') act('two');
       else if (plain === 'b' && !page && list.length) act('shop');
       else if ((key === 'Escape' || key === 'Backspace') && page) page = undefined;
@@ -237,6 +273,10 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
         if (pressed || page || state !== 'on') {
           // Heard and read
           if (!pressed && said.length) said[0].time = SAID;
+          if (!pressed && !page && state === 'none') {
+            const card = cards().find(c => within(c, x, y, 1));
+            if (card) mark(card.i + 1);
+          }
           return true;
         }
         return false;
@@ -277,7 +317,11 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
     program: {
       fresh: () => sure(() => {}),
       levels: { at: () => at, reached: open, bestOn: levels.bestOn, best: levels.best, ...opponentLevels(game), start: sit },
-      worlds: () => createHall({ wide: width, high: height, purse, title, at: () => at, open, places: places.map((p, i) => ({ ...p, who: opponentAt(game, i + 1).name })), shelves, go: sit, bought: () => play('buy') })
+      worlds: () => {
+        const shop = shopping;
+        shopping = false;
+        return createHall({ shop, wide: width, high: height, purse, title, at: () => at, open, places: places.map((p, i) => ({ ...p, who: opponentAt(game, i + 1).name })), shelves, go: sit, bought: () => play('buy') });
+      }
     } satisfies Partial<Program>
   };
 };

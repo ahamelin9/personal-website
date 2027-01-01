@@ -19,7 +19,8 @@ import { RUNGS } from './cast';
 import { isTheirs as isPaid, isWare, type Ware } from './hall/purse';
 import { CUPS, THROWN, TOPS } from './cups/looks';
 import { ALL, BALLS as EACH_TURN, type Game as CupsGame } from './cups/rules';
-import { BALLS, CLOTHS, CUES } from './pool/looks';
+import { DESIGNS } from './pool/designs';
+import { BALLS, CUES } from './pool/looks';
 import { HELD, POWERS, type Power } from './pool/rules';
 import { BOARD_GAMES, createDisk, DONE, GAMES, LEVEL_GAMES, RECENT, TIMED, type Disk, type GameId, type KeptBoard, type LevelGame, type WordsKept } from './program';
 
@@ -85,7 +86,7 @@ const placeOf = (at: unknown) => Math.min(RUNGS, Math.max(1, whole(at) ?? 1));
 const isSpot = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 400;
 /** A game of Pool left part way, or none if there is anything odd about it */
 const readRack = (v: unknown): Disk['pool']['left'] => {
-  const { at, two, sunk, game } = record(v), { balls, turn, low, breaking, hand, row, gold, powers } = record(game), is = (n: unknown, most: number) => whole(n) !== undefined && (n as number) <= most;
+  const { at, two, sunk, game } = record(v), { balls, turn, low, breaking, hand, row, gold, powers, jinxed } = record(game), is = (n: unknown, most: number) => whole(n) !== undefined && (n as number) <= most;
   if (!is(at, RUNGS) || !at || !is(sunk, 99) || !Array.isArray(balls) || balls.length !== 16 || !is(turn, 1) || !(low === undefined || is(low, 1)) || !is(row, 99) || !is(gold, 5)) return undefined;
   if (!balls.map(record).every((b, n) => b.n === n && isSpot(b.x) && isSpot(b.y)) || record(balls[0]).in || record(balls[8]).in || !Array.isArray(powers) || powers.length !== 2) return undefined;
   const held = powers.map(list => (Array.isArray(list) ? list.filter((p): p is Power => POWERS.includes(p as Power)).slice(0, HELD) : [])) as [Power[], Power[]];
@@ -93,7 +94,7 @@ const readRack = (v: unknown): Disk['pool']['left'] => {
     at: at as number, two: two === true, sunk: sunk as number,
     game: {
       balls: balls.map(record).map((b, n) => ({ n, x: b.x as number, y: b.y as number, vx: 0, vy: 0, rolled: 0, ...(b.in === true && { in: true }) })),
-      turn: turn as 0 | 1, ...(low !== undefined && { low: low as 0 | 1 }), breaking: breaking === true, hand: hand === true, row: row as number, gold: gold as number, powers: held
+      turn: turn as 0 | 1, ...(low !== undefined && { low: low as 0 | 1 }), breaking: breaking === true, hand: hand === true, row: row as number, gold: gold as number, powers: held, ...((jinxed === 0 || jinxed === 1) && { jinxed })
     }
   };
 };
@@ -111,7 +112,7 @@ const readCups = (v: unknown, { purse, cups }: Disk): Disk['cups'] => {
 };
 const readPool = (v: unknown, { purse, pool }: Disk): Disk['pool'] => {
   const { cue, balls, cloth, at, left } = record(v);
-  return { cue: paidFor(purse, CUES, cue) ?? pool.cue, balls: paidFor(purse, BALLS, balls) ?? pool.balls, cloth: paidFor(purse, CLOTHS, cloth) ?? pool.cloth, at: placeOf(at), left: readRack(left) };
+  return { cue: paidFor(purse, CUES, cue) ?? pool.cue, balls: paidFor(purse, BALLS, balls) ?? pool.balls, cloth: paidFor(purse, DESIGNS, cloth) ?? pool.cloth, at: placeOf(at), left: readRack(left) };
 };
 
 const readDaily = (v: unknown): Disk['daily'] => Object.fromEntries((['cooking', 'mines', 'tunnel'] as const).flatMap(game => {

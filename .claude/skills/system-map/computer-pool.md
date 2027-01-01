@@ -14,10 +14,11 @@ bet on them (Alex, 2027-01-01). What every game shares is in [`computer-games.md
 |---|---|
 | `purse.ts` | The wallet, one for both: what they begin with, what a bet takes and pays, what is sold. `Disk.purse` keeps won, lost and what is bought, never a balance |
 | `hall.ts` | The level select: a page of places, and a shelf for each kind of thing sold |
-| `sitting.ts` | All round a game: the first screen, putting a bet down, two players, what is said along the top, asking before a game is left, the end and its money |
+| `sitting.ts` | All round a game: the first screen with the five places and their bets, putting a bet down, two players, what is said along the top, asking before a game is left, the end and its money |
 
 - **There is always a way back**: the first place is free and pays for each ball or cup, and more for winning, so nobody
   waits a day or is stuck with nothing (Alex: "always have a free mode to play to earn money").
+- **The places and their bets are on the first screen**, a card each, and the level select has them too. In the menu alone, Alex didn't find the bets (2027-01-02).
 - **The character puts in double your bet**, so a win pays three times it. With equal bets the free place earned more than a table with a bet.
 - **Both games' places open by winning**, as any level does. A bet needs the money for it too.
 - **Two players** play for fun, with no money.
@@ -26,13 +27,18 @@ bet on them (Alex, 2027-01-01). What every game shares is in [`computer-games.md
 
 ## 2. Pool (`pool/`)
 
-Eight-ball. `table.ts` is the balls rolling, `rules.ts` what a shot means, `brain.ts` how a character picks one, `looks.ts` what is sold,
-`places.ts` the five rooms.
+Eight-ball. `table.ts` is the balls rolling, `rules.ts` what a shot means, `brain.ts` how a character picks one, `looks.ts` the balls, cues and powers,
+`designs.ts` the tables, `places.ts` the five rooms.
 
-- **Aim anywhere on the cloth, then pull the cue at the bottom back and let go.** They are two moves so that lifting a finger never changes the aim.
+- **Aim anywhere on the cloth, then pull the cue at the bottom back to the left and let go.** Left is Alex's (2027-01-02). They are two moves so that lifting a finger never changes the aim.
 - **Across the top is each player's seven**: those sunk, and a hollow for each to go (Alex, 2027-01-01).
-- **Powers are earned, not bought**: for two in a row, or for a ball in the **golden pocket**, which moves. The characters use theirs too.
-- **A cue helps a little** (a longer line, more strength or spin); balls and cloths are only for looks.
+- **Powers are earned, not bought**: for two in a row, or for a ball in the **golden pocket**, which moves. The characters use theirs too, and a tap on
+  one beside them says what it is. **None may aim for you**: a magnet and a ghost ball did, and lining it up is the fun (Alex, 2027-01-02).
+- **The golden pocket pays you too**, a fifth of the bet or $5, as gold looked like money to Alex. Not with two players.
+- **A cue helps a little** (a longer line, more strength or spin); balls and tables are only for looks.
+- **Tables are painted dot by dot, once** (`designs.ts`): a `wood` and a `cloth` that say the ink of each dot, and `moves` for what stirs.
+  Plain colours were boring, and one for sale looked like the basement's own. Each place has its own design as well. Those with an `id` that
+  begins `cloth-` were once only cloths.
 
 ## 3. Cups (`cups/`)
 
@@ -50,11 +56,12 @@ Eight-ball. `table.ts` is the balls rolling, `rules.ts` what a shot means, `brai
 
 `WITS` in each `brain.ts`: how far off a throw or a shot goes, and how many they look at. They play by the same rules and flight as you do,
 so nothing is made up. `node .claude/skills/know-how/computer-bots.mjs pool cups` (2027-01-01), wins in 100 for a better player:
-Pool about 80, 73, 58, 55 and 28; Cups 81, 71, 51, 42 and 24. Pool's run is short, so it can be ten either way.
+Pool about 86, 67, 56, 47 and 36 (2027-01-02, with `GAMES=70`; the usual 24 can be ten either way); Cups 81, 71, 51, 42 and 24.
 
 ## 5. Adding to them
 
 - **Something to sell**: a row in that `looks.ts`, with an `id` never used before. Tests check that prices climb.
-- **A power**: `POWERS` in `pool/rules.ts`, what it does in `giftOf` or `settle`, and its picture in `looks.ts`.
+- **A power**: `POWERS` in `pool/rules.ts`, what it does in `giftOf` or `settle`, when a character uses it in `brain.ts`, and its picture in `looks.ts`.
+- **A table**: a `Design` in `pool/designs.ts`. A cloth may not be the colour of a ball (a test says so), and what is on it stays faint.
 - **Another game with bets**: `createSitting` does all but the game (`cups/cups.ts` is the shorter example), then
   what it keeps in `program.ts` and `save.ts` ([`computer-desktop.md`](computer-desktop.md)).

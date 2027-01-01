@@ -1,10 +1,12 @@
 // The rules of Pool: eight-ball, as it is played at home. Sink your seven and
 // then the 8. And the twist (Alex, 2027-01-01): two in a row, or one in the
-// golden pocket, wins you a power for one later shot. Pure: table.ts rolls the balls.
+// golden pocket, wins you a power for one later shot. None of them aims for you:
+// a magnet and a ghost ball did, and lining it up is the fun of it (Alex,
+// 2027-01-02). Pure: table.ts rolls the balls.
 import { FOOT, HEAD, isFree, nearestFree, POCKETS, rack, TABLE, type Ball, type Gift, type Roll } from './table';
 
 export type Player = 0 | 1;
-export const POWERS = ['ghost', 'magnet', 'heavy', 'again', 'look'] as const;
+export const POWERS = ['heavy', 'again', 'look', 'hand', 'jinx'] as const;
 export type Power = (typeof POWERS)[number];
 /** In a row for a power, and how many can be held */
 export const IN_A_ROW = 2, HELD = 2;
@@ -23,12 +25,15 @@ export interface Game {
   /** The pocket that gives a power, which moves once it has */
   gold: number;
   powers: [Power[], Power[]];
+  /** Whose next shot is spoiled: a character is further off, and a person has no line to aim by */
+  jinxed?: Player;
   over?: { winner: Player; why: string };
 }
 export type Event =
   | { is: 'low'; by: Player }
   | { is: 'foul'; by: Player; why: string }
   | { is: 'power'; by: Player; power: Power; gold?: true }
+  | { is: 'gold'; by: Player }
   /** They go again, and why: one went in, or the power says so */
   | { is: 'more'; why: 'in' | 'again' }
   | { is: 'over' };
@@ -50,15 +55,14 @@ export const mayHit = (game: Pick<Game, 'low' | 'balls'>, by: Player, n: number)
   if (kind === undefined) return isWhole(n);
   return leftFor(game, by).length ? isWhole(n) && kindOf(n) === kind : n === 8;
 };
-export const giftOf = (game: Game, power?: Power): Gift => {
-  const mine = (n: number) => mayHit(game, game.turn, n);
-  return power === 'ghost' ? { through: n => !mine(n) } : power === 'magnet' ? { pulls: mine } : power === 'heavy' ? { weight: 3.2 } : {};
-};
+export const giftOf = (power?: Power): Gift => (power === 'heavy' ? { weight: 3.2 } : {});
 
 /** What a shot that has come to rest means */
 export const settle = (was: Game, { balls, first, potted, into }: Pick<Roll, 'balls' | 'first' | 'potted' | 'into'>, random: () => number, power?: Power): { game: Game; events: Event[] } => {
   const by = was.turn, events: Event[] = [], game: Game = { ...was, balls: balls.map(b => ({ ...b })), breaking: false, hand: false, powers: [[...was.powers[0]], [...was.powers[1]]] };
   if (power) game.powers[by].splice(game.powers[by].indexOf(power), 1);
+  if (was.jinxed === by) delete game.jinxed;
+  if (power === 'jinx') game.jinxed = other(by);
   const white = potted.includes(0), wasOn8 = kindFor(was, by) !== undefined && !leftFor(was, by).length;
   const foul = white ? 'The white ball went in' : first === undefined ? 'It hit nothing' : !mayHit(was, by, first) ? (first === 8 ? 'The 8 comes last' : 'That was theirs') : undefined;
   if (potted.includes(8)) {
@@ -90,6 +94,7 @@ export const settle = (was: Game, { balls, first, potted, into }: Pick<Roll, 'ba
   };
   if (goes && game.row >= IN_A_ROW) win();
   if (goes && potted.some((n, i) => isWhole(n) && kindOf(n) === kindFor(game, by) && into[i] === was.gold)) {
+    events.push({ is: 'gold', by });
     win(true);
     game.gold = (was.gold + 1 + Math.floor(random() * (POCKETS.length - 1))) % POCKETS.length;
   }

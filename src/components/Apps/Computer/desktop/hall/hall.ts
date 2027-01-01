@@ -25,12 +25,14 @@ interface Hall {
   shelves: readonly Shelf[];
   /** Off to a place */
   go: (level: number) => void;
+  /** Begins at what is sold, not at the places */
+  shop?: boolean;
   bought: () => void;
 }
 const GAP = 2, TAB = { y: 28, h: 16 }, GRID = 46, FOOT = 21, ACROSS = 3;
 
-export const createHall = ({ wide, high, purse, title, places, at, open, shelves, go, bought }: Hall): Picker => {
-  let tab = 0, refused = '';
+export const createHall = ({ wide, high, purse, title, places, at, open, shelves, go, shop, bought }: Hall): Picker => {
+  let tab = shop ? 1 : 0, refused = '';
   const marked = [at() - 1, ...shelves.map(s => Math.max(0, s.wares.findIndex(w => w.id === s.using())))], foot = high - FOOT + 2;
   const names = [title, ...shelves.map(s => s.name)], shelf = () => shelves[tab - 1] as Shelf | undefined, ware = () => shelf()!.wares[marked[tab]];
   const many = () => shelf()?.wares.length ?? places.length, across = () => shelf()?.across ?? ACROSS;

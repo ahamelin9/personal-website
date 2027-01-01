@@ -25,6 +25,8 @@ export const WITS: readonly Wits[] = [
   { off: 1.7, hard: 0.11, tries: 5, after: 0.35, slips: 0.1, uses: 0.85 },
   { off: 1.45, hard: 0.09, tries: 6, after: 0.5, slips: 0.05, uses: 1 }
 ];
+/** How much further off a shot is that has been jinxed */
+const JINXED = 2.4;
 export interface Plan extends Shot { power?: Power; /** Where it puts the white ball, if that is its to put */ from?: { x: number; y: number } }
 
 interface Chance { ball: Ball; angle: number; hard: number; good: number }
@@ -37,9 +39,8 @@ const clear = (balls: readonly Ball[], ax: number, ay: number, bx: number, by: n
   });
 };
 /** Every ball that could go straight in, the easiest first */
-export const chances = (game: Game, ghost = false): Chance[] => {
+export const chances = (game: Game): Chance[] => {
   const { balls, turn } = game, white = balls[0], list: Chance[] = [];
-  const inWay = ghost ? balls.filter(b => b.n && mayHit(game, turn, b.n)) : balls;
   for (const ball of balls) {
     if (ball.in || !mayHit(game, turn, ball.n)) continue;
     for (const [i, { aim, side }] of POCKETS.entries()) {
@@ -48,7 +49,7 @@ export const chances = (game: Game, ghost = false): Chance[] => {
       if (side && Math.abs(uy) < 0.55) continue;
       const gx = ball.x - ux * 2 * R, gy = ball.y - uy * 2 * R, wx = gx - white.x, wy = gy - white.y, run = Math.hypot(wx, wy) || 1, full = (wx * ux + wy * uy) / run;
       if (full < 0.26 || gx < R || gy < R || gx > TABLE.w - R || gy > TABLE.h - R) continue;
-      if (!clear(balls, ball.x, ball.y, aim.x, aim.y, [0, ball.n]) || !clear(inWay, white.x, white.y, gx, gy, [0, ball.n])) continue;
+      if (!clear(balls, ball.x, ball.y, aim.x, aim.y, [0, ball.n]) || !clear(balls, white.x, white.y, gx, gy, [0, ball.n])) continue;
       // Fast enough to get there with something left
       const into = Math.sqrt(2 * 70 * far) * 1.25 + 55, needs = Math.sqrt((into / full) ** 2 + 2 * 70 * run * 1.2);
       list.push({ ball, angle: Math.atan2(wy, wx), hard: Math.min(1, needs / HARD), good: (full ** 1.3 * 100) / (1 + (run * far) / 1800 + far / 160) + (i === game.gold && game.low !== undefined ? 10 : 0) });
@@ -74,26 +75,25 @@ const gauss = (random: () => number) => (random() + random() + random() - 1.5) *
 
 /** Thinks a little at a time, so that a phone goes on drawing: the plan is what it returns in the end */
 export function* ponder(game: Game, wits: Wits, random: () => number = Math.random): Generator<undefined, Plan> {
-  const missed = ({ angle, hard, ...rest }: Plan): Plan => ({ ...rest, angle: angle + ((gauss(random) * wits.off * (rest.power === 'look' ? 0.4 : 1)) / 180) * Math.PI, hard: Math.min(1, Math.max(0.08, hard * (1 + gauss(random) * wits.hard))) });
+  const missed = ({ angle, hard, ...rest }: Plan): Plan => ({ ...rest, angle: angle + ((gauss(random) * wits.off * (rest.power === 'look' ? 0.4 : 1) * (game.jinxed === game.turn ? JINXED : 1)) / 180) * Math.PI, hard: Math.min(1, Math.max(0.08, hard * (1 + gauss(random) * wits.hard))) });
   if (game.breaking) return missed({ angle: 0, hard: 0.96 });
-  let now = game, from: Plan['from'];
-  if (game.hand) {
+  const held = game.powers[game.turn], willing = random() < wits.uses, easy = (list: Chance[]) => list[0]?.good ?? 0;
+  let now = game, from: Plan['from'], power: Power | undefined;
+  // Where the white ball goes, if that is its to say, or if it has a hand for it and nothing better to do
+  const lifts = !game.hand && willing && held.includes('hand') && easy(chances(game)) < 30;
+  if (game.hand || lifts) {
     const spot = placed(game);
     if (spot) {
+      if (lifts) power = 'hand';
       from = { x: spot.x, y: spot.y };
       now = { ...game, balls: [{ ...game.balls[0], ...from }, ...game.balls.slice(1)] };
     }
   }
   yield;
-  const held = game.powers[game.turn], willing = random() < wits.uses, easy = (list: Chance[]) => list[0]?.good ?? 0;
-  let list = chances(now), power: Power | undefined;
-  // A ghost when something is in the way; the rest when it isn't sure
-  if (willing && held.includes('ghost') && easy(list) < 30) {
-    const through = chances(now, true);
-    if (easy(through) > easy(list) + 8) [list, power] = [through, 'ghost'];
-  }
-  if (willing && !power) power = (['look', 'magnet', 'again'] as const).find(p => held.includes(p) && (easy(list) < 55 || leftFor(game, game.turn).length < 3)) ?? (held.includes('heavy') && !list.length ? 'heavy' : undefined);
-  const gift = giftOf(now, power), marked: { plan: Plan; worth: number }[] = [];
+  const list = chances(now);
+  // The rest when it isn't sure
+  if (willing && !power) power = (['look', 'again', 'jinx'] as const).find(p => held.includes(p) && (easy(list) < 55 || leftFor(game, game.turn).length < 3)) ?? (held.includes('heavy') && !list.length ? 'heavy' : undefined);
+  const gift = giftOf(power), marked: { plan: Plan; worth: number }[] = [];
   for (const { angle, hard, good, ball } of list.slice(0, wits.tries)) for (const spin of wits.after > 0.5 ? [0, -1, 1] : [0]) {
     const end = finish(roll(now.balls, { angle, hard, spin }, gift));
     yield;

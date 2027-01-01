@@ -3,10 +3,11 @@
 // but for the pen.
 import type { Ink, Pen } from '../pen';
 import { disc } from '../shapes';
+import { OWN, type Look } from './designs';
 
 /** The wall is as wide as the window and this high */
 export const WALL = { w: 256, h: 28 };
-export interface Hall { name: string; bet: number; cloth: Ink; line: Ink; /** The wood round the table, its light edge and its dark one */ rail: readonly [Ink, Ink, Ink]; wall: (pen: Pen, time: number) => void }
+export interface Hall { name: string; bet: number; look: Look; wall: (pen: Pen, time: number) => void }
 
 const bricks = (pen: Pen, face: Ink, gap: Ink) => {
   pen.rect(0, 0, WALL.w, WALL.h, face);
@@ -23,7 +24,7 @@ const lamp = (pen: Pen, x: number, ink: Ink) => {
 
 export const HALLS: readonly Hall[] = [
   {
-    name: 'Basement', bet: 0, cloth: 'green', line: 'white', rail: ['brown', 'orange', 'black'],
+    name: 'Basement', bet: 0, look: OWN.basement,
     wall: (pen, time) => {
       bricks(pen, 'silver', 'slate');
       // A pipe along the top that drips, shelves with jars, and the washing machine going round
@@ -46,7 +47,7 @@ export const HALLS: readonly Hall[] = [
     }
   },
   {
-    name: 'Diner', bet: 25, cloth: 'pink', line: 'black', rail: ['silver', 'white', 'slate'],
+    name: 'Diner', bet: 25, look: OWN.diner,
     wall: (pen, time) => {
       pen.rect(0, 0, WALL.w, 18, 'teal');
       // Checks along the bottom, a neon sign that flickers, and a jukebox
@@ -66,7 +67,7 @@ export const HALLS: readonly Hall[] = [
     }
   },
   {
-    name: 'Pirate Ship', bet: 75, cloth: 'teal', line: 'white', rail: ['orange', 'yellow', 'brown'],
+    name: 'Pirate Ship', bet: 75, look: OWN.ship,
     wall: (pen, time) => {
       const sway = Math.sin(time * 0.9) * 3;
       pen.rect(0, 0, WALL.w, WALL.h, 'brown');
@@ -90,7 +91,7 @@ export const HALLS: readonly Hall[] = [
     }
   },
   {
-    name: 'Ski Lodge', bet: 200, cloth: 'sky', line: 'black', rail: ['brown', 'orange', 'black'],
+    name: 'Ski Lodge', bet: 200, look: OWN.lodge,
     wall: (pen, time) => {
       for (let y = 0; y < WALL.h; y += 7) {
         pen.rect(0, y, WALL.w, 7, 'orange');
@@ -121,7 +122,7 @@ export const HALLS: readonly Hall[] = [
     }
   },
   {
-    name: 'Penthouse', bet: 500, cloth: 'slate', line: 'white', rail: ['black', 'yellow', 'black'],
+    name: 'Penthouse', bet: 500, look: OWN.penthouse,
     wall: (pen, time) => {
       pen.rect(0, 0, WALL.w, WALL.h, 'blue');
       pen.rect(0, 0, WALL.w, 9, 'black');

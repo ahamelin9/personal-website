@@ -166,7 +166,7 @@ const nearly = (at: number): Disk => {
   disk.cups.left = { at, two: false, sunk: 9, game: { ...newGame(), cups: [standing(ALL), standing(1)], put: [ALL, 1] } };
   return disk;
 };
-const ON = [128, 70] as const, PLAY = [128, 80] as const, TWO = [128, 102] as const;
+const ON = [128, 117] as const, PLAY = [128, 117] as const, TWO = [60, 138] as const;
 /** How far a flick is for the cup that is left */
 const LAST = Math.round((throwAt(standing(1)[0]).hard - 0.52) * 134);
 

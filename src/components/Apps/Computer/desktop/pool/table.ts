@@ -17,10 +17,6 @@ export interface Ball { n: number; x: number; y: number; vx: number; vy: number;
 export interface Shot { /** Which way, and how hard, up to 1 */ angle: number; hard: number; /** 1 rolls on after the ball it hits, -1 comes back */ spin?: number }
 /** What is different about one shot (rules.ts, POWERS) */
 export interface Gift {
-  /** Balls the white one goes straight through */
-  through?: (n: number) => boolean;
-  /** Balls the pockets pull at */
-  pulls?: (n: number) => boolean;
   /** How many balls the white one weighs */
   weight?: number;
 }
@@ -50,7 +46,6 @@ const RAILS = [
   ...[0, TH].flatMap(y => [[MOUTH, y, TW / 2 - SIDE, y], [TW / 2 + SIDE, y, TW - MOUTH, y]]),
   ...[0, TW].map(x => [x, MOUTH, x, TH - MOUTH])
 ] as const;
-const PULL = { reach: 30, hard: 620 };
 
 /** Where the white ball starts, and the one that stands at the top of the rack */
 export const HEAD = { x: TW * 0.25, y: TH / 2 }, FOOT = { x: TW * 0.7, y: TH / 2 };
@@ -96,7 +91,6 @@ const collide = (r: Roll, a: Ball, b: Ball) => {
   const dx = b.x - a.x, dy = b.y - a.y, near = dx * dx + dy * dy;
   if (near >= 4 * R * R || !near) return 0;
   const white = !a.n ? a : !b.n ? b : undefined, other = white === a ? b : a;
-  if (white && r.gift.through?.(other.n)) return 0;
   const far = Math.sqrt(near), nx = dx / far, ny = dy / far, into = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
   const wa = !a.n ? r.gift.weight ?? 1 : 1, wb = !b.n ? r.gift.weight ?? 1 : 1, all = wa + wb, apart = 2 * R - far;
   a.x -= nx * apart * (wb / all);
@@ -119,7 +113,7 @@ const collide = (r: Roll, a: Ball, b: Ball) => {
 
 /** One step of it, and what was struck */
 const step = (r: Roll, heard: Knock[]) => {
-  const { balls, gift } = r;
+  const { balls } = r;
   for (const b of balls) {
     if (b.in || (!b.vx && !b.vy)) continue;
     b.x += b.vx * STEP;
@@ -130,12 +124,6 @@ const step = (r: Roll, heard: Knock[]) => {
     else {
       b.vx *= left / fast;
       b.vy *= left / fast;
-    }
-    if (gift.pulls?.(b.n)) for (const { x, y } of POCKETS) {
-      const dx = x - b.x, dy = y - b.y, far = Math.hypot(dx, dy);
-      if (far > PULL.reach || (!b.vx && !b.vy)) continue;
-      b.vx += (dx / far) * PULL.hard * STEP;
-      b.vy += (dy / far) * PULL.hard * STEP;
     }
     if (b.x < 12 || b.y < 12 || b.x > TW - 12 || b.y > TH - 12) {
       const pocket = POCKETS.findIndex(p => Math.hypot(p.x - b.x, p.y - b.y) < p.r);
@@ -191,12 +179,12 @@ export const finish = (r: Roll, seen?: (r: Roll) => void): Roll => {
 };
 
 /** What the white ball meets first going that way in a straight line: a ball, or a cushion, and where it is then */
-export const sightline = (balls: readonly Ball[], angle: number, through?: (n: number) => boolean) => {
+export const sightline = (balls: readonly Ball[], angle: number) => {
   const white = balls[0], dx = Math.cos(angle), dy = Math.sin(angle);
   let far = Math.min(...[dx > 0 ? (TW - R - white.x) / dx : dx < 0 ? (R - white.x) / dx : Infinity, dy > 0 ? (TH - R - white.y) / dy : dy < 0 ? (R - white.y) / dy : Infinity].map(f => Math.max(0, f)));
   let meets: Ball | undefined;
   for (const b of balls) {
-    if (!b.n || b.in || through?.(b.n)) continue;
+    if (!b.n || b.in ) continue;
     const ox = b.x - white.x, oy = b.y - white.y, along = ox * dx + oy * dy, off = Math.abs(ox * dy - oy * dx);
     if (along <= 0 || off >= 2 * R) continue;
     const at = Math.max(0, along - Math.sqrt(4 * R * R - off * off));

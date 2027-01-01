@@ -6,7 +6,8 @@ import { createDisk, GONE, type Disk } from '../program';
 import { packDisk, unpackDisk } from '../save';
 import type { SoundName } from '../sounds';
 import { think, WITS } from './brain';
-import { BALLS, CLOTHS, CUES, GIFTS, inkOf } from './looks';
+import { DESIGNS, OWN } from './designs';
+import { BALLS, CUES, GIFTS, inkOf } from './looks';
 import { HALLS } from './places';
 import { createPool } from './pool';
 import { giftOf, kindFor, leftFor, newGame, POWERS, settle, type Game, type Power } from './rules';
@@ -22,7 +23,7 @@ const dice = (seed: number) => () => {
 const laid = (at: Record<number, [number, number]>): Ball[] => Array.from({ length: 16 }, (_, n) => ({ n, x: at[n]?.[0] ?? 0, y: at[n]?.[1] ?? 0, vx: 0, vy: 0, rolled: 0, ...(at[n] ? {} : { in: true as const }) }));
 const midway = (at: Record<number, [number, number]>, more: Partial<Game> = {}): Game => ({ ...newGame(dice(1)), balls: laid(at), breaking: false, low: 0, gold: 0, ...more });
 const shoot = (game: Game, angle: number, hard: number, power?: Power, spin = 0) => {
-  const r = finish(roll(game.balls, { angle, hard, spin }, giftOf(game, power)));
+  const r = finish(roll(game.balls, { angle, hard, spin }, giftOf(power)));
   return { r, ...settle(game, r, dice(3), power) };
 };
 const is = (events: { is: string }[]) => events.map(e => e.is);
@@ -105,23 +106,23 @@ describe('the rules', () => {
     const gold = shoot(midway({ ...line(3), 4: [30, 30] }, { gold: corner }), down, 0.35);
     expect(gold.game.powers[0]).toHaveLength(1);
     expect(gold.game.gold).not.toBe(corner);
+    expect(is(gold.events)).toContain('gold');
     // Two are all that can be held, and two alike are never given
-    const full = shoot(midway({ ...line(3), 4: [30, 30] }, { row: 4, gold: corner, powers: [['ghost', 'look'], []] }), down, 0.35);
-    expect(full.game.powers[0]).toEqual(['ghost', 'look']);
+    const full = shoot(midway({ ...line(3), 4: [30, 30] }, { row: 4, gold: corner, powers: [['heavy', 'look'], []] }), down, 0.35);
+    expect(full.game.powers[0]).toEqual(['heavy', 'look']);
   });
   it('has powers that do as they say, once each', () => {
     const way = midway({ 0: [40, 56], 12: [90, 56], 3: [150, 56], 4: [30, 20] }, { powers: [[...POWERS], []] });
-    const ghost = shoot(way, 0, 0.4, 'ghost');
-    expect(ghost.r.first).toBe(3);
-    expect(ghost.game.powers[0]).not.toContain('ghost');
     const again = shoot(way, 1.2, 0.1, 'again');
     expect([again.game.turn, is(again.events)]).toEqual([0, ['foul', 'more']]);
     // A heavy one is slowed less by what it hits
     expect(shoot(way, 0, 0.4, 'heavy').r.balls[0].x).toBeGreaterThan(shoot(way, 0, 0.4).r.balls[0].x + 10);
-    // A ball that only just misses is pulled in
-    const near = midway({ 0: [180, 54], 3: [207, 84], 4: [30, 20] }, { powers: [['magnet'], []] });
-    const sank = (power?: Power) => [0.72, 0.74, 0.76, 0.78, 0.8, 0.82, 0.84, 0.86, 0.88].filter(a => shoot(near, a, 0.3, power).r.potted.includes(3)).length;
-    expect(sank('magnet')).toBeGreaterThan(sank());
+    expect(shoot(way, 0, 0.4, 'heavy').game.powers[0]).not.toContain('heavy');
+    // A jinx is for the other side's next shot, whenever that is, and only that one
+    const jinx = shoot(way, 1.2, 0.1, 'jinx');
+    expect(jinx.game.jinxed).toBe(1);
+    expect(shoot({ ...jinx.game, hand: false }, 1.2, 0.1).game.jinxed).toBeUndefined();
+    expect(shoot({ ...way, jinxed: 1 }, 1.2, 0.1).game.jinxed).toBe(1);
   });
 });
 
@@ -143,10 +144,10 @@ describe('who they play', () => {
         expect(Number.isFinite(plan.angle) && plan.hard > 0 && plan.hard <= 1.2).toBe(true);
         if (plan.power) expect(game.powers[game.turn]).toContain(plan.power);
         if (plan.from) {
-          expect(game.hand && isFree(game.balls, plan.from.x, plan.from.y)).toBe(true);
+          expect((game.hand || plan.power === 'hand') && isFree(game.balls, plan.from.x, plan.from.y)).toBe(true);
           Object.assign(game.balls[0], plan.from);
         }
-        game = settle(game, finish(roll(game.balls, plan, giftOf(game, plan.power))), random, plan.power).game;
+        game = settle(game, finish(roll(game.balls, plan, giftOf(plan.power))), random, plan.power).game;
       }
       expect(game.over, `seed ${seed}, ${shots} shots`).toBeDefined();
     }
@@ -159,9 +160,72 @@ describe('who they play', () => {
   });
 });
 
+describe('the golden pocket', () => {
+  it('pays a fifth of the bet, or a little at the free table, and nothing to the other side', () => {
+    for (const [at, paid] of [[1, 5], [2, 5], [4, 40]]) for (const turn of [0, 1] as const) {
+      const disk = nearly(at), { game } = disk.pool.left!, corner = POCKETS.findIndex(p => p.x > TABLE.w / 2 && p.y > TABLE.h / 2 && !p.side);
+      Object.assign(game, { ...midway({ 0: [180, 54], 3: [208, 82], 4: [30, 30], 8: [60, 90] }, { gold: corner, low: turn }), turn });
+      const t = sit(disk);
+      t.tap(...ON);
+      if (turn) t.run(4);
+      else {
+        t.pull(35);
+        for (let i = 0; i < 40 && t.disk.purse.won === 1000; i++) t.run(0.1);
+        expect(t.disk.purse.won).toBe(1000 + paid);
+        expect(t.read()).toContain(`Golden pocket! +$${paid}`);
+      }
+      if (turn) expect(t.disk.purse.won).toBe(1000);
+    }
+  });
+});
+
+describe('the first screen', () => {
+  it('shows every place and bet, and plays the one that is pressed', () => {
+    const disk = createDisk();
+    disk.levels.pool.reached = 3;
+    disk.purse.won = 100;
+    const t = sit(disk);
+    for (const bet of ['Free', '$25', '$75', '$200', '$500']) expect(t.read()).toContain(bet);
+    t.tap(128, 60);
+    expect(t.read()).toContain('Bet $75, and the winner takes $225');
+    t.tap(220, 60);
+    expect(t.read()).toContain('Beat the Moose to get in');
+    t.tap(...PLAY);
+    expect(t.heard).toContain('nope');
+    t.tap(82, 60);
+    t.tap(...PLAY);
+    expect([t.disk.pool.left?.at, moneyOf(t.disk.purse)]).toEqual([2, START + 75]);
+  });
+});
+describe('a free hand', () => {
+  it('moves the white ball, and puts it back if it isn\'t used after all', () => {
+    const disk = nearly(1);
+    disk.pool.left!.game.powers[0] = ['hand'];
+    const t = sit(disk);
+    t.tap(...ON);
+    // The corner of the cloth is at 9, 49
+    const drag = () => {
+      t.game.pointer!('down', 9 + 180, 49 + 54, false);
+      t.game.pointer!('move', 100, 120, false);
+      t.game.pointer!('up', 100, 120, false);
+    };
+    drag();
+    expect(t.heard).not.toContain('lift');
+    t.tap(40, 186);
+    drag();
+    expect(t.heard).toContain('lift');
+    // Back where it was, straight behind the 8, and still to be aimed
+    t.tap(40, 186);
+    t.tap(9 + 208, 49 + 82);
+    t.pull(35);
+    t.run(6);
+    expect(t.read()).toContain('You won!');
+  });
+});
+
 describe('what is sold', () => {
   it('costs something but for the first of each, and helps only as a cue', () => {
-    for (const list of [BALLS, CUES, CLOTHS]) {
+    for (const list of [BALLS, CUES, DESIGNS]) {
       expect(list[0].price).toBe(0);
       for (let i = 1; i < list.length; i++) expect(list[i].price).toBeGreaterThan(list[i - 1].price);
     }
@@ -170,7 +234,7 @@ describe('what is sold', () => {
   });
   it('is drawn in whole squares, on no cloth that hides a ball', () => {
     for (const set of BALLS) for (const art of [set.low, set.high, set.eight]) expect(art.map(row => row.length)).toEqual(Array(9).fill(9));
-    for (const cloth of [...CLOTHS.slice(1).map(c => c.ink), ...HALLS.map(h => h.cloth)]) for (let n = 0; n < 9; n++) expect(inkOf(n)).not.toBe(cloth);
+    for (const cloth of [...DESIGNS.flatMap(d => (d.look ? [d.look.ink] : [])), ...Object.values(OWN).map(l => l.ink)]) for (let n = 0; n < 9; n++) expect(inkOf(n)).not.toBe(cloth);
   });
 });
 
@@ -213,7 +277,7 @@ const nearly = (at: number, sunk = 7): Disk => {
   return disk;
 };
 /** Where the first button is, with a game to go on with and without */
-const ON = [128, 70] as const, PLAY = [128, 80] as const;
+const ON = [128, 117] as const, PLAY = [128, 117] as const, BET = [128, 138] as const;
 
 describe('playing it', () => {
   it('takes the bet as it begins, and gives three times that to a winner, who gets into the next place', () => {
@@ -250,7 +314,7 @@ describe('playing it', () => {
     const t = sit(nearly(2));
     const { left } = t.disk.pool;
     // Another, from the first screen
-    t.tap(128, 92);
+    t.tap(...BET);
     expect(t.read()).toContain('The Bulldog keeps your $25.');
     t.tap(160, 113);
     expect(t.disk.pool.left).toBe(left);
@@ -282,7 +346,7 @@ describe('playing it', () => {
     expect(t.disk.pool.left!.game.breaking).toBe(false);
     expect(t.disk.pool.left!.game.turn).toBe(0);
     const two = sit();
-    two.tap(128, 102);
+    two.tap(60, 138);
     expect(two.read()).toContain('Player 2');
     expect(two.disk.purse).toEqual(createDisk().purse);
   });
