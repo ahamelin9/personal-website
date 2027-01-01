@@ -141,7 +141,9 @@ const LIKES: Record<string, DishId | [DishId, DishId]> = {
   Jester: ['birthday', 'cheesecake'], Knight: 'steak', Queen: ['cupcakes', 'omelette'], Wizard: 'ramen', Dragon: ['burger', 'smores'],
   Starfish: 'tacos', Crab: 'musubi', Pufferfish: 'panini', Shark: ['nuggets', 'corndogs'], Octopus: ['pancakes', 'friedrice'],
   Turtle: 'pizza', Penguin: ['sundae', 'waffles'], Frog: 'wedding', Rabbit: ['pie', 'burrito'], Cheetah: ['fries', 'ribs'],
-  Hamster: ['cookies', 'mac'], Parrot: 'tacos', Raccoon: ['pizza', 'donuts'], Vampire: ['spaghetti', 'steak'], Genie: ['cupcakes', 'sundae']
+  Hamster: ['cookies', 'mac'], Parrot: 'tacos', Raccoon: ['pizza', 'donuts'], Vampire: ['spaghetti', 'steak'], Genie: ['cupcakes', 'sundae'],
+  Mole: ['pie', 'cookies'], Bulldog: ['burger', 'ribs'], Pirate: 'musubi', Moose: ['pancakes', 'smores'], Lion: ['steak', 'cheesecake'],
+  Gnome: 'pretzels', Pelican: ['sushi', 'tacos'], Bear: ['donuts', 'waffles'], Seal: ['corndogs', 'sundae'], Ninja: ['ramen', 'friedrice']
 };
 export const GUESTS: readonly { is: Character; likes: readonly DishId[] }[] = Object.values(CASTS).flat().map(is => ({ is, likes: [LIKES[is.name]].flat() }));
 

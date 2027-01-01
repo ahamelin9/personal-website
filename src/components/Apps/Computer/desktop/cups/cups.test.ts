@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest';
+import { RUNGS } from '../cast';
+import { moneyOf, START } from '../hall/purse';
+import type { Pen } from '../pen';
+import { createDisk, GONE, type Disk } from '../program';
+import { packDisk, unpackDisk } from '../save';
+import type { SoundName } from '../sounds';
+import { think, WITS } from './brain';
+import { createCups } from './cups';
+import { bounceAt, CUP, finish, fly, landing, TABLE, throwAt } from './flight';
+import { CUPS, THROWN, TOPS } from './looks';
+import { GROUNDS } from './places';
+import { ALL, BALLS, newGame, settle, standing, targets, type Game } from './rules';
+
+const dice = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const is = (events: { is: string }[]) => events.map(e => e.is);
+const IN = { into: 0, bounces: 0 }, MISS = { bounces: 1 };
+/** One after another */
+const after = (game: Game, ...balls: { into?: number; bounces: number }[]) => balls.reduce((g, ball) => settle(g, ball).game, game);
+
+describe('the ball in the air', () => {
+  it('goes into whichever cup it is thrown at, straight or off the table', () => {
+    for (const cup of standing(ALL)) {
+      const f = finish(fly(throwAt(cup)), [cup]), low = finish(fly(bounceAt(cup)), [cup]);
+      expect([f.into, f.bounces]).toEqual([0, 0]);
+      expect([low.into, low.bounces]).toEqual([0, 1]);
+      const { x, u } = landing(throwAt(cup));
+      expect(Math.hypot(x - cup.x, u - cup.u)).toBeLessThan(0.5);
+    }
+  });
+  it('is always over, and never in a cup that isn\'t under it', () => {
+    const random = dice(3), cups = standing(ALL);
+    for (let i = 0; i < 400; i++) {
+      const f = finish(fly({ aside: (random() - 0.5) * 0.9, hard: 0.4 + random() }), cups);
+      expect(f.time).toBeLessThan(5.1);
+      if (f.into !== undefined) expect(Math.hypot(cups[f.into].x - f.x, cups[f.into].u - f.u)).toBeLessThan(CUP.r);
+    }
+  });
+  it('misses when it is too short, too long or too wide', () => {
+    for (const [x, u] of [[0, 90], [0, 260], [45, 160]]) expect(finish(fly(throwAt({ x, u })), standing(ALL).slice(0, 1)).into).toBeUndefined();
+  });
+});
+
+describe('the rules', () => {
+  it('has as many cups as it says, on the table, none in another', () => {
+    for (let many = 1; many <= ALL; many++) {
+      if (many > 6 && many < ALL) continue;
+      const cups = standing(many);
+      expect(cups).toHaveLength(many);
+      for (const c of cups) expect(Math.abs(c.x) + CUP.r < TABLE.half && c.u + CUP.r < TABLE.long).toBe(true);
+      cups.forEach((a, i) => cups.slice(i + 1).forEach(b => expect(Math.hypot(a.x - b.x, a.u - b.u)).toBeGreaterThan(CUP.r * 2)));
+    }
+  });
+  it('takes one for one in, and two off the table: the nearest as well', () => {
+    const { game, events } = settle(newGame(), IN);
+    expect([game.cups[1].length, game.cups[0].length, game.balls]).toEqual([9, 10, 1]);
+    expect(is(events)).toEqual(['in']);
+    const two = settle(newGame(), { into: 9, bounces: 1 }), took = two.events[0];
+    expect(two.game.cups[1]).toHaveLength(8);
+    expect(took.is === 'in' && Math.hypot(took.took[0].x - took.took[1].x, took.took[0].u - took.took[1].u)).toBeLessThan(CUP.r * 2 + 3);
+  });
+  it('passes on after two balls, unless both went in', () => {
+    expect(after(newGame(), IN, MISS).turn).toBe(1);
+    const both = after(newGame(), IN, IN);
+    expect([both.turn, both.balls]).toEqual([0, BALLS]);
+    expect(is(settle(after(newGame(), IN), IN).events)).toContain('back');
+  });
+  it('burns from three in a row, over the turns, till there is a miss', () => {
+    const warm = after(newGame(), MISS, IN, MISS, MISS, IN);
+    expect(warm.row[0]).toBe(2);
+    const lit = settle(warm, IN);
+    expect(is(lit.events)).toContain('fire');
+    expect(lit.game.cups[1]).toHaveLength(7);
+    const burns = settle(lit.game, IN);
+    expect(burns.game.cups[1]).toHaveLength(5);
+    expect(after(burns.game, MISS).row[0]).toBe(0);
+  });
+  it('puts them together again at six, three and one, only between turns', () => {
+    const seven: Game = { ...newGame(), cups: [standing(ALL), standing(ALL).slice(0, 7)] };
+    const six = settle(seven, IN);
+    expect(is(six.events)).not.toContain('rack');
+    const next = settle(six.game, MISS);
+    expect(next.events).toContainEqual({ is: 'rack', of: 1 });
+    expect(next.game.cups[1]).toEqual(standing(6));
+    expect(next.game.put[1]).toBe(6);
+  });
+  it('is over as the last one goes', () => {
+    const { game, events } = settle({ ...newGame(1), cups: [standing(1), standing(4)] }, IN);
+    expect([game.winner, is(events).at(-1)]).toEqual([1, 'over']);
+  });
+});
+
+describe('who they play', () => {
+  it('has somebody, a place and a bet for every rung, each better and dearer than the last', () => {
+    expect([WITS.length, GROUNDS.length]).toEqual([RUNGS, RUNGS]);
+    expect(GROUNDS[0].bet).toBe(0);
+    for (let i = 1; i < RUNGS; i++) {
+      expect(GROUNDS[i].bet).toBeGreaterThan(GROUNDS[i - 1].bet);
+      expect(WITS[i].off).toBeLessThan(WITS[i - 1].off);
+    }
+  });
+  it('gets to the end of a game, and the best of them wins most', () => {
+    let best = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const random = dice(seed);
+      let game = newGame(seed % 2 ? 0 : 1), throws = 0;
+      for (; game.winner === undefined && throws < 400; throws++) game = settle(game, finish(fly(think(game, WITS[game.turn ? 4 : 0], random)), targets(game))).game;
+      expect(throws).toBeLessThan(400);
+      best += Number(game.winner === 1);
+    }
+    expect(best).toBeGreaterThan(30);
+  });
+});
+
+describe('what is sold', () => {
+  it('costs something but for the first of each, and only a ball helps', () => {
+    for (const list of [THROWN, CUPS, TOPS]) {
+      expect(list[0].price).toBe(0);
+      for (let i = 1; i < list.length; i++) expect(list[i].price).toBeGreaterThan(list[i - 1].price);
+    }
+    for (let i = 1; i < THROWN.length; i++) expect(THROWN[i].grip).toBeGreaterThanOrEqual(THROWN[i - 1].grip);
+    for (const { art } of THROWN) expect(art.map(row => row.length)).toEqual(Array(9).fill(9));
+  });
+});
+
+/** Everything that was written */
+const reader = () => {
+  const words: string[] = [], ignore = () => {};
+  const pen: Pen = {
+    rect: ignore, frame: ignore, box: ignore, sprite: ignore, picture: ignore, button: label => { words.push(label); },
+    text: text => { words.push(text); }, middle: text => { words.push(text); }, within: (_x, _y, _w, _h, draw) => draw(pen)
+  };
+  return { pen, words };
+};
+const sit = (disk: Disk = createDisk(), finger = true) => {
+  const heard: SoundName[] = [], held = new Set<string>();
+  const game = createCups({ disk, held, play: sound => { heard.push(sound); }, finger, pick: () => {} }, dice(4));
+  const read = () => {
+    const { pen, words } = reader();
+    game.draw(pen);
+    return words.join(' | ');
+  };
+  const run = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) game.step!(1 / 60); };
+  const tap = (x: number, y: number) => {
+    game.pointer!('down', x, y, false);
+    game.pointer!('up', x, y, false);
+  };
+  const flick = (up: number, across = 0, out = false) => {
+    game.pointer!('down', 128, 172, false);
+    run(0.1);
+    game.pointer!('move', 128 + across, 172 - up, false);
+    game.pointer!('up', out ? GONE : 128 + across, out ? GONE : 172 - up, false);
+  };
+  return { disk, game, heard, held, read, run, tap, flick };
+};
+/** One cup from a win, at a place */
+const nearly = (at: number): Disk => {
+  const disk = createDisk();
+  disk.levels.cups.reached = at;
+  disk.purse.won = 1000;
+  disk.cups.left = { at, two: false, sunk: 9, game: { ...newGame(), cups: [standing(ALL), standing(1)], put: [ALL, 1] } };
+  return disk;
+};
+const ON = [128, 70] as const, PLAY = [128, 80] as const, TWO = [128, 102] as const;
+/** How far a flick is for the cup that is left */
+const LAST = Math.round((throwAt(standing(1)[0]).hard - 0.52) * 134);
+
+describe('playing it', () => {
+  it('is won with the last cup, for three times the bet and the next place', () => {
+    const t = sit(nearly(2)), before = moneyOf(t.disk.purse);
+    t.tap(...ON);
+    t.run(0.6);
+    t.flick(LAST);
+    t.run(4);
+    expect(t.read()).toContain('You won!');
+    expect(moneyOf(t.disk.purse)).toBe(before + 75);
+    expect(t.disk.levels.cups.reached).toBe(3);
+    expect(t.disk.cups.left).toBeUndefined();
+  });
+  it('can be thrown off the table, for two', () => {
+    const t = sit();
+    t.tap(...PLAY);
+    t.flick(Math.round((bounceAt(standing(ALL)[9]).hard - 0.52) * 134));
+    t.run(2.5);
+    expect(t.disk.cups.left!.game.cups[1]).toHaveLength(8);
+    expect(t.heard).toContain('splashes');
+  });
+  it('goes where the finger goes, and not at all if it is only a tap or is taken away', () => {
+    for (const across of [-30, 30]) {
+      const t = sit();
+      t.tap(...TWO);
+      t.flick(60, across);
+      t.run(3);
+      expect(t.disk.cups.left!.game.cups[1]).toHaveLength(ALL);
+    }
+    const t = sit();
+    t.tap(...PLAY);
+    t.flick(3);
+    t.flick(60, 0, true);
+    t.run(1);
+    expect(t.heard).not.toContain('toss');
+  });
+  it('throws for them by itself, then it is your turn again', () => {
+    const t = sit();
+    t.tap(...PLAY);
+    for (let i = 0; i < 2; i++) {
+      t.flick(95);
+      t.run(3);
+    }
+    t.run(25);
+    expect(t.disk.cups.left!.game.turn).toBe(0);
+    expect(t.heard.filter(s => s === 'toss').length).toBeGreaterThanOrEqual(4);
+  });
+  it('can be played with the keys', () => {
+    const t = sit(createDisk(), false);
+    t.game.key!('Enter');
+    t.game.key!('ArrowUp');
+    t.game.key!(' ');
+    expect(t.heard).toContain('toss');
+  });
+  it('has no money in it for two people, and asks before a bet is left', () => {
+    const two = sit();
+    two.tap(...TWO);
+    expect(two.read()).toContain('Player 2');
+    expect(two.disk.purse).toEqual(createDisk().purse);
+    const t = sit(nearly(3));
+    t.tap(...ON);
+    t.tap(18, 24);
+    expect(t.read()).toContain('The Bear keeps your $75.');
+    t.tap(90, 113);
+    expect(t.disk.cups.left).toBeUndefined();
+  });
+  it('pays for the cups of a game at the free place that is left', () => {
+    const t = sit(nearly(1));
+    t.tap(...ON);
+    t.tap(18, 24);
+    expect(t.read()).toContain('You still get $9');
+    t.tap(90, 113);
+    expect(t.disk.purse.won).toBe(1009);
+  });
+  it('shares its money with Pool', () => {
+    const disk = createDisk();
+    disk.purse.won = 100;
+    const hall = sit(disk).game.worlds!();
+    hall.choose('tab1');
+    hall.choose(1);
+    hall.choose('do');
+    expect([disk.cups.ball, moneyOf(disk.purse)]).toEqual(['ball-tennis', START + 40]);
+  });
+});
+
+describe('what is kept of it', () => {
+  it('comes back as it was, a game part way too', () => {
+    const disk = nearly(4);
+    disk.purse.bought = ['ball-eye', 'cups-gold', 'top-space'];
+    Object.assign(disk.cups, { ball: 'ball-eye', cups: 'cups-gold', top: 'top-space', at: 4 });
+    expect(unpackDisk(packDisk(disk)).cups).toEqual(disk.cups);
+  });
+  it('leaves out what was not paid for, and a game that makes no sense', () => {
+    const disk = nearly(2);
+    disk.cups.ball = 'ball-gold';
+    expect(unpackDisk(packDisk(disk)).cups.ball).toBe('ball');
+    for (const spoil of [(g: Game) => { g.cups[0] = []; }, (g: Game) => { g.cups[1][0] = { x: NaN, u: 3 }; }, (g: Game) => { g.balls = 9; }, (g: Game) => { g.row = [-1, 0]; }]) {
+      const odd = nearly(2);
+      spoil(odd.cups.left!.game);
+      expect(unpackDisk(packDisk(odd)).cups.left).toBeUndefined();
+    }
+  });
+});

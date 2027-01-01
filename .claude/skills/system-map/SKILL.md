@@ -22,7 +22,7 @@ section in the same piece of work.
      when, What's overhead?, the Spotter's Log and Picks)
    - Computer: four files: the 3D part and loading three.js on demand, [`computer.md`](computer.md);
      its small desktop and adding a program, [`computer-desktop.md`](computer-desktop.md);
-     its games, [`computer-games.md`](computer-games.md), [`computer-cooking.md`](computer-cooking.md) and [`computer-tunnel.md`](computer-tunnel.md); the room round it, [`computer-room.md`](computer-room.md)
+     its games, [`computer-games.md`](computer-games.md), [`computer-cooking.md`](computer-cooking.md), [`computer-tunnel.md`](computer-tunnel.md) and [`computer-pool.md`](computer-pool.md); the room round it, [`computer-room.md`](computer-room.md)
 2. [The window manager](#2-the-window-manager): its own file,
    [`windows.md`](windows.md) (`useWindows`, a window and its buttons,
    full screen, minimize and the Scale effect, the Dock)

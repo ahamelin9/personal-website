@@ -1,3 +1,5 @@
+import type { Game as CupsGame } from './cups/rules';
+import type { Game as PoolGame } from './pool/rules';
 import type { Picker } from './levels';
 import type { Band, Note } from './notes';
 import type { Pen } from './pen';
@@ -124,14 +126,14 @@ export const GAMES = [
   'snake', 'bricks', 'pacman', 'tetris', 'invaders',
   'words', 'frogger', 'skiing', 'golf', 'pong',
   'checkers', 'chess', 'connect', 'solitaire', 'mines',
-  'cooking', 'tunnel', 'chain'
+  'cooking', 'tunnel', 'chain', 'pool', 'cups'
 ] as const;
 export type GameId = (typeof GAMES)[number];
 /** How many of those last played have an icon of their own on the desktop (Alex) */
 export const RECENT = 3;
 
 /** The games with levels. Against the computer, a level is who you play (opponents.ts) */
-export const LEVEL_GAMES = ['snake', 'bricks', 'pacman', 'tetris', 'invaders', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'chess', 'connect', 'chain'] as const;
+export const LEVEL_GAMES = ['snake', 'bricks', 'pacman', 'tetris', 'invaders', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'chess', 'connect', 'chain', 'pool', 'cups'] as const;
 export type LevelGame = (typeof LEVEL_GAMES)[number];
 
 /** The games on a board, for two, which can be left part way */
@@ -178,6 +180,12 @@ export interface Disk {
   tunnel: { far: number; earned: number; bought: string[]; who: string; wears: string };
   /** Chain Reaction (chain/looks.ts): the deck, the chip of each player, and a game left part way, as the number it was dealt from and its moves */
   chain: { deck: string; chips: [string, string]; left?: KeptBoard & { seed: number } };
+  /** What Pool and Cups are played for (hall/purse.ts): all that was won, all that was bet, and what it bought */
+  purse: { won: number; lost: number; bought: string[] };
+  /** Pool: what it is played with (pool/looks.ts), the last table, and a game left part way, with how many of their own they have sunk */
+  pool: { cue: string; balls: string; cloth: string; at: number; left?: { at: number; two: boolean; sunk: number; game: PoolGame } };
+  /** Cups: what it is thrown with (cups/looks.ts), the last place, and a game left part way */
+  cups: { ball: string; cups: string; top: string; at: number; left?: { at: number; two: boolean; sunk: number; game: CupsGame } };
   /** Games of Solitaire won */
   wins: number;
   /** The game of it left part way */
@@ -203,6 +211,9 @@ export const createDisk = (): Disk => ({
   cooking: { earned: 0, bought: [], trophies: [], marks: {}, best: [0, 0], look: { style: 'flat', wall: 'mist', counter: 'brown' } },
   tunnel: { far: 0, earned: 0, bought: [], who: 'astronaut', wears: '' },
   chain: { deck: 'classic', chips: ['red', 'blue'] },
+  purse: { won: 0, lost: 0, bought: [] },
+  pool: { cue: 'cue', balls: 'balls', cloth: 'cloth', at: 1 },
+  cups: { ball: 'ball', cups: 'cups', top: 'top', at: 1 },
   daily: {},
   words: { played: [], theme: 'any', length: 0, streak: 0, streakDay: 0, longest: 0 }
 });

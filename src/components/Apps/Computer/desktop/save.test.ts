@@ -23,7 +23,7 @@ describe('what the computer keeps', () => {
   it('leaves out a painting with nothing on it', () => {
     const disk = createDisk();
     disk.painting = blankPaper();
-    expect(packDisk(disk).length).toBeLessThan(1200);
+    expect(packDisk(disk)).not.toContain('painting');
   });
 
   it('starts afresh from nothing, and drops whatever is damaged', () => {

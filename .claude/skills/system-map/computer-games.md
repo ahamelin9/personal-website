@@ -1,6 +1,6 @@
 ---
 name: computer-games
-description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines, Cooking Alex, Tunnel Hopper, Chain Reaction): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
+description: "Computer's games (Snake, Bricks, Pac-Man, Tetris, Space Invaders, Word Processor, Frogger, Skiing, Mini Golf, Pong, Checkers, Chess, Connect 4, Solitaire, Mines, Cooking Alex, Tunnel Hopper, Chain Reaction, Pool, Cups): rules, levels, opponents, two players, scores, saved games, and changing how hard one is."
 ---
 
 # Computer's games
@@ -50,7 +50,7 @@ it, are in [`computer-desktop.md`](computer-desktop.md).
 - **A game opens at level 1**, however far anyone has got. One picked in the
   level select is where it starts, after a game over too, until its window is
   closed. The score starts at 0.
-- **Against the computer** (Checkers, Chess, Connect 4, Pong, Chain Reaction) a level is an
+- **Against the computer** (Checkers, Chess, Connect 4, Pong, Chain Reaction, Pool, Cups) a level is an
   character, each better than the last. Every game has five of its own
   (`cast.ts`; each needs something to do in `antics.ts` too, for the loading
   screen, and a test says so): the Snail to the Robot at Checkers, a royal court at Chess, sea
@@ -210,6 +210,7 @@ After the last arrangement the levels go round again.
     (`computer-bots.mjs chain`). Having them play games out in their heads made them hardly better and cost a phone half a second a turn.
   - Its name is ours: the board game's is a brand, so it isn't in the code.
 - **Cooking Alex** has a file of its own: [`computer-cooking.md`](computer-cooking.md). So has **Tunnel Hopper**, the one with no levels: [`computer-tunnel.md`](computer-tunnel.md).
+- **Pool** and **Cups**, with bets, places and a shop, share one: [`computer-pool.md`](computer-pool.md).
 - **Solitaire**: drag a card, or tap it and it goes where it best fits. A card
   has to cover a third of a pile's width to land there. Undo goes all the way
   back. With every card open it finishes by itself. A game left part way is

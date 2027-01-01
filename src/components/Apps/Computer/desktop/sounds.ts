@@ -35,6 +35,14 @@ const homes = each('home', RANKS, n => [hiss(0.025, 0.22), beep(523 * 2 ** ((STE
 const LINKS = [1, 2, 3, 4, 5] as const;
 const links = each('link', LINKS, n => [beep([523, 659, 784, 988, 1319][n - 1], n === 5 ? 0.5 : 0.12, 0.36, 0, undefined, 'triangle'), hiss(0.014, 0.3), ...(n === 5 ? tune([1568, 2093, 2637], 0.07, 0.18, 'sine') : [])]);
 const nearest = <K extends number>(of: readonly K[], n: number) => of[Math.min(of.length, Math.max(1, n)) - 1];
+/** Ball against ball, and against the side, by how hard */
+const HITS = [1, 2, 3, 4] as const;
+const knocks = each('knock', HITS, n => [beep(2100, 0.022, n * 0.16, 0, 1500, 'triangle'), hiss(0.012, n * 0.1)]);
+const rails = each('rail', HITS, n => [beep(330, 0.05, n * 0.16, 0, 200, 'triangle'), beep(660, 0.03, n * 0.11, 0, 400, 'triangle')]);
+const hops = each('hop', HITS, n => [beep(1500, 0.03, n * 0.14, 0, 1050, 'triangle'), hiss(0.01, n * 0.1)]);
+export const hopSound = (part: number) => `hop-${nearest(HITS, Math.ceil(part * 3))}` as const;
+export const knockSound = (part: number) => `knock-${nearest(HITS, Math.ceil(part * HITS.length))}` as const;
+export const railSound = (part: number) => `rail-${nearest(HITS, Math.ceil(part * HITS.length))}` as const;
 export const discSound = (rows: number) => `disc-${nearest(ROWS, rows)}` as const;
 /** `part`: how hard, up to 1 */
 export const tockSound = (part: number) => `tock-${nearest(KNOCKS, Math.ceil(part * KNOCKS.length))}` as const;
@@ -253,6 +261,21 @@ export const SOUNDS = {
   surprise: [beep(784, 0.07, 0.34, 0, 1175, 'triangle'), ...later(0.08, tune([1319, 1760, 2093], 0.07, 0.3, 'triangle'))],
   spark: [beep(700, 0.42, 0.28, 0, 2200, 'sine'), hiss(0.3, 0.12, 0.05)],
   turnover: [0, 0.16, 0.32].map((at, i) => beep(520 + i * 120, 0.07, 0.34, at, 900 + i * 160, 'triangle')),
+  // Pool: the cue, a ball against a ball or the side, from soft to hard, and one going down
+  cue: [beep(900, 0.03, 0.4, 0, 420, 'triangle'), hiss(0.02, 0.3)],
+  cueHard: [beep(1250, 0.04, 0.62, 0, 380, 'triangle'), hiss(0.04, 0.55)],
+  ...knocks,
+  ...rails,
+  pocket: [hiss(0.05, 0.35), beep(520, 0.08, 0.5, 0.03, 300, 'triangle'), beep(440, 0.07, 0.42, 0.14, 260, 'triangle'), beep(380, 0.07, 0.34, 0.23, 230, 'triangle')],
+  // Cups: a ball away, on the table, on a rim, in a drink, and in two; a miss; on fire; and a cup drunk up
+  toss: [hiss(0.1, 0.34), beep(420, 0.1, 0.24, 0, 900, 'triangle')],
+  ...hops,
+  rim: [beep(1250, 0.035, 0.44, 0, 900, 'triangle'), beep(1850, 0.05, 0.24, 0.02, 1500, 'triangle')],
+  splosh: [beep(950, 0.05, 0.46, 0, 320, 'triangle'), beep(420, 0.12, 0.46, 0.05, 1050, 'triangle'), hiss(0.14, 0.24, 0.05)],
+  splashes: [0, 0.14].flatMap((at, i) => [beep(950 + i * 180, 0.05, 0.46, at, 320, 'triangle'), beep(420 + i * 120, 0.12, 0.46, at + 0.05, 1050 + i * 350, 'triangle'), hiss(0.14, 0.24, at + 0.05)]),
+  drip: [beep(520, 0.1, 0.34, 0, 300, 'triangle'), beep(330, 0.14, 0.34, 0.1, 210, 'triangle')],
+  blaze: [hiss(0.5, 0.26), beep(260, 0.45, 0.2, 0, 1050), ...later(0.3, tune([988, 1319, 1568], 0.08, 0.3, 'triangle'))],
+  slurp: [0, 0.13].map(at => beep(260, 0.09, 0.5, at, 540, 'triangle')),
   // Space Invaders: their feet, which never stop, so softly; and a saucer
   left: [beep(98, 0.06, 0.2)],
   right: [beep(82, 0.06, 0.2)],

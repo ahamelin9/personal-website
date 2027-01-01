@@ -15,6 +15,12 @@ import { isTheirs, OUTFITS, PEOPLE, WARES as FOR_TUNNELS } from './tunnel/people
 import { LENGTHS } from './words/library';
 import { TRIES } from './words/rules';
 import { isTheme } from './words/themes';
+import { RUNGS } from './cast';
+import { isTheirs as isPaid, isWare, type Ware } from './hall/purse';
+import { CUPS, THROWN, TOPS } from './cups/looks';
+import { ALL, BALLS as EACH_TURN, type Game as CupsGame } from './cups/rules';
+import { BALLS, CLOTHS, CUES } from './pool/looks';
+import { HELD, POWERS, type Power } from './pool/rules';
 import { BOARD_GAMES, createDisk, DONE, GAMES, LEVEL_GAMES, RECENT, TIMED, type Disk, type GameId, type KeptBoard, type LevelGame, type WordsKept } from './program';
 
 /** Coins for a crossing done before Frogger had any */
@@ -69,6 +75,45 @@ const readChain = (v: unknown, disk: Disk): Disk['chain'] => {
   return chain;
 };
 
+const readPurse = (v: unknown): Disk['purse'] => {
+  const { won, lost, bought } = record(v);
+  return { won: whole(won) ?? 0, lost: whole(lost) ?? 0, bought: Array.isArray(bought) ? [...new Set(bought.filter(isWare))] : [] };
+};
+/** What is used, if it is theirs, and where they last were */
+const paidFor = (purse: Disk['purse'], list: readonly Ware[], id: unknown) => list.find(w => w.id === id && isPaid(purse, w))?.id;
+const placeOf = (at: unknown) => Math.min(RUNGS, Math.max(1, whole(at) ?? 1));
+const isSpot = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 400;
+/** A game of Pool left part way, or none if there is anything odd about it */
+const readRack = (v: unknown): Disk['pool']['left'] => {
+  const { at, two, sunk, game } = record(v), { balls, turn, low, breaking, hand, row, gold, powers } = record(game), is = (n: unknown, most: number) => whole(n) !== undefined && (n as number) <= most;
+  if (!is(at, RUNGS) || !at || !is(sunk, 99) || !Array.isArray(balls) || balls.length !== 16 || !is(turn, 1) || !(low === undefined || is(low, 1)) || !is(row, 99) || !is(gold, 5)) return undefined;
+  if (!balls.map(record).every((b, n) => b.n === n && isSpot(b.x) && isSpot(b.y)) || record(balls[0]).in || record(balls[8]).in || !Array.isArray(powers) || powers.length !== 2) return undefined;
+  const held = powers.map(list => (Array.isArray(list) ? list.filter((p): p is Power => POWERS.includes(p as Power)).slice(0, HELD) : [])) as [Power[], Power[]];
+  return {
+    at: at as number, two: two === true, sunk: sunk as number,
+    game: {
+      balls: balls.map(record).map((b, n) => ({ n, x: b.x as number, y: b.y as number, vx: 0, vy: 0, rolled: 0, ...(b.in === true && { in: true }) })),
+      turn: turn as 0 | 1, ...(low !== undefined && { low: low as 0 | 1 }), breaking: breaking === true, hand: hand === true, row: row as number, gold: gold as number, powers: held
+    }
+  };
+};
+/** A game of Cups left part way */
+const readCupsGame = (v: unknown): Disk['cups']['left'] => {
+  const { at, two, sunk, game } = record(v), { cups, turn, balls, sunk: went, row, put } = record(game), is = (n: unknown, least: number, most: number) => whole(n) !== undefined && (n as number) >= least && (n as number) <= most;
+  const pair = (list: unknown, ok: (one: unknown) => boolean) => Array.isArray(list) && list.length === 2 && list.every(ok);
+  if (!is(at, 1, RUNGS) || !is(sunk, 0, ALL) || !is(turn, 0, 1) || !is(balls, 1, EACH_TURN) || !is(went, 0, EACH_TURN) || !pair(row, n => is(n, 0, 99)) || !pair(put, n => is(n, 1, ALL))) return undefined;
+  if (!pair(cups, list => Array.isArray(list) && list.length > 0 && list.length <= ALL && list.map(record).every(c => isSpot(c.x) && isSpot(c.u)))) return undefined;
+  return { at: at as number, two: two === true, sunk: sunk as number, game: { cups: cups as CupsGame['cups'], turn: turn as 0 | 1, balls: balls as number, sunk: went as number, row: row as [number, number], put: put as [number, number] } };
+};
+const readCups = (v: unknown, { purse, cups }: Disk): Disk['cups'] => {
+  const { ball, cups: kind, top, at, left } = record(v);
+  return { ball: paidFor(purse, THROWN, ball) ?? cups.ball, cups: paidFor(purse, CUPS, kind) ?? cups.cups, top: paidFor(purse, TOPS, top) ?? cups.top, at: placeOf(at), left: readCupsGame(left) };
+};
+const readPool = (v: unknown, { purse, pool }: Disk): Disk['pool'] => {
+  const { cue, balls, cloth, at, left } = record(v);
+  return { cue: paidFor(purse, CUES, cue) ?? pool.cue, balls: paidFor(purse, BALLS, balls) ?? pool.balls, cloth: paidFor(purse, CLOTHS, cloth) ?? pool.cloth, at: placeOf(at), left: readRack(left) };
+};
+
 const readDaily = (v: unknown): Disk['daily'] => Object.fromEntries((['cooking', 'mines', 'tunnel'] as const).flatMap(game => {
   const { day, best } = record(record(v)[game]);
   return whole(day) ? [[game, { day: whole(day)!, ...(whole(best) !== undefined && { best: whole(best) }) }]] : [];
@@ -93,10 +138,10 @@ const readWords = (v: unknown): WordsKept => {
   return words;
 };
 
-export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, cooking, tunnel, chain, words, daily, wins, solitaire, boards, recent, muted, tuneless, larger }: Disk) => {
+export const packDisk = ({ note, painting, best, levels, bests, shots, frogger, cooking, tunnel, chain, purse, pool, cups, words, daily, wins, solitaire, boards, recent, muted, tuneless, larger }: Disk) => {
   const white = INKS.indexOf('white'), painted = painting?.some(ink => ink !== white);
   // One hexadecimal digit for each dot: there are sixteen colours
-  return JSON.stringify({ note, best, levels, bests, shots, frogger, cooking, tunnel, chain, words, daily, wins, solitaire, boards, recent, muted, tuneless, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
+  return JSON.stringify({ note, best, levels, bests, shots, frogger, cooking, tunnel, chain, purse, pool, cups, words, daily, wins, solitaire, boards, recent, muted, tuneless, larger, painting: painted ? Array.from(painting!, ink => ink.toString(16)).join('') : undefined });
 };
 
 export const unpackDisk = (text: string | null): Disk => {
@@ -152,6 +197,9 @@ export const unpackDisk = (text: string | null): Disk => {
   disk.cooking = readCooking(kept.cooking);
   disk.tunnel = readTunnel(kept.tunnel);
   disk.chain = readChain(kept.chain, disk);
+  disk.purse = readPurse(kept.purse);
+  disk.pool = readPool(kept.pool, disk);
+  disk.cups = readCups(kept.cups, disk);
   disk.words = readWords(kept.words);
   disk.daily = readDaily(kept.daily);
   disk.wins = whole(kept.wins) ?? 0;
@@ -189,6 +237,9 @@ export const keepBest = (disk: Disk, other: Disk) => {
   disk.tunnel.far = Math.max(disk.tunnel.far, other.tunnel.far);
   disk.tunnel.earned = Math.max(disk.tunnel.earned, other.tunnel.earned);
   disk.tunnel.bought = [...new Set([...disk.tunnel.bought, ...other.tunnel.bought])];
+  disk.purse.won = Math.max(disk.purse.won, other.purse.won);
+  disk.purse.lost = Math.max(disk.purse.lost, other.purse.lost);
+  disk.purse.bought = [...new Set([...disk.purse.bought, ...other.purse.bought])];
   // Words: whatever was played there too, and today's as far as it got
   const ours = disk.words, theirs = other.words, had = new Set(ours.played.map(p => p.word));
   const more = theirs.played.filter(p => !had.has(p.word));

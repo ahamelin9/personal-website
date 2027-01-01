@@ -33,6 +33,7 @@ true of it (Alex, 2026-12-28).
 | `words/` | Word Processor's words, rules and themes, and what the Dictionary reads (`library.ts`). The words come down when either is opened, not with the desktop |
 | `cooking/` | Cooking Alex, listed in [`computer-cooking.md`](computer-cooking.md) |
 | `tunnel/` | Tunnel Hopper, listed in [`computer-tunnel.md`](computer-tunnel.md) |
+| `pool/`, `cups/`, `hall/` | Pool, Cups, and the bets, places and shop they share, listed in [`computer-pool.md`](computer-pool.md) |
 | `chain/` | Chain Reaction: its rules, how its opponents choose, its decks and chips, and the two pages over it |
 | `fair.ts` | Whether a board of Mines can be won without a guess |
 | `cards.ts` | Solitaire's cards as small pictures, each worked out once |

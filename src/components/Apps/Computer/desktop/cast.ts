@@ -6,7 +6,7 @@
 import type { Ink } from './pen';
 
 export interface Character { name: string; key: Record<string, Ink>; rows: readonly string[] }
-export type Versus = 'checkers' | 'chess' | 'connect' | 'pong' | 'chain';
+export type Versus = 'checkers' | 'chess' | 'connect' | 'pong' | 'chain' | 'pool' | 'cups';
 
 const FIRST: readonly Character[] = [
   { name: 'Snail', key: { k: 'black', o: 'orange', b: 'brown', l: 'yellow', w: 'white' }, rows: [
@@ -77,7 +77,35 @@ const CARDS: readonly Character[] = [
     '......kkkk......', '....kkukkukk....', '...kuukyykuuk...', '..kuuukyykuuuk..', '..kyyyykkyyyyk..', '.ykbbbbbbbbbbky.', '.kbkkbbbbbbkkbk.', '.kbwkbbbbbbkwbk.', '.kbbbbbbbbbbbbk.', '..kbbkkkkkkbbk..', '..kkbwwwwwwbkk..', '...kbbkkkkbbk...', '..kbkkkkkkkkbk..', '.kbbbbbbbbbbbbk.'] }
 ];
 
-export const CASTS: Record<Versus, readonly Character[]> = { checkers: FIRST, chess: COURT, connect: SEA, pong: RACE, chain: CARDS };
+/** In a pool hall, and better dressed each time */
+const POOL: readonly Character[] = [
+  { name: 'Mole', key: { k: 'black', s: 'slate', w: 'white', p: 'pink' }, rows: [
+    '................', '.....kkkkkk.....', '...kksssssskk...', '..kssssssssssk..', '..kkkksssskkkk..', '..kwwwksskwwwk..', '..kwkwkkkkwkwk..', '..kwwwkppkwwwk..', '..kkkkppppkkkk..', '.ksssssppsssssk.', '.ksssskkkkssssk.', 'kkkksssssssskkkk', 'kwwkkkkkkkkkkwwk', 'kkkk........kkkk'] },
+  { name: 'Bulldog', key: { k: 'black', b: 'brown', w: 'white', r: 'red', y: 'yellow', p: 'pink' }, rows: [
+    '................', '.kkk.kkkkkk.kkk.', 'kbbbkwwwwwwkbbbk', 'kbbbbbwwwwbbbbbk', '.kbbbbwwwwbbbbk.', '.kbkkbwwwwbkkbk.', '.kbkwbwwwwbwkbk.', 'kwbbbwkkkkwbbbwk', 'kwwwwwkkkkwwwwwk', 'kwwwwwwkkwwwwwwk', 'kwwkkkkkkkkkkwwk', '.kwkwkppppkwkwk.', '.krrrrryyrrrrrk.', '..kkkkkkkkkkkk..'] },
+  { name: 'Pirate', key: { k: 'black', w: 'white', y: 'yellow', b: 'brown', p: 'pink', r: 'red' }, rows: [
+    '....kkkkkkkk....', '..kkkkwwwwkkkk..', '.kkkkkwkkwkkkkk.', 'kkkkkkkwwkkkkkkk', 'kyyyyyyyyyyyyyyk', '.kppppppppkkkkk.', '.kppkkpppkkkkpk.', '.kppkkpppkkkkpk.', '.kpppppppppkppk.', '.kbbbbbppbbbbbk.', '.kbbbbwwwwbbbbk.', '..kbbbbbbbbbbk..', '...kbbbbbbbbk...', '....kkkkkkkk....'] },
+  { name: 'Moose', key: { k: 'black', b: 'brown', o: 'yellow', m: 'silver', w: 'white' }, rows: [
+    'kk.kk......kk.kk', 'kokkok....kokkok', 'kookook..kookook', 'kooooookkooooook', '.kkkkookkookkkk.', '...kkkbbbbkkk...', 'kkkkbbbbbbbbkkkk', '.kbbbbbbbbbbbbk.', '..kbkkbbbbkkbk..', '..kbkwbbbbwkbk..', '.kmmmmmmmmmmmmk.', '.kmkkmmmmmmkkmk.', '.kmmmmkkkkmmmmk.', '..kkkkkkkkkkkk..'] },
+  { name: 'Lion', key: { k: 'black', b: 'brown', y: 'yellow', w: 'white', r: 'red', o: 'orange' }, rows: [
+    '...kkkkkkkkkk...', '.kkbbobbbbobbkk.', 'kbobbbbbbbbbbobk', '.kbbyyyyyyyybbk.', 'kbbyyyyyyyyyybbk', 'kokkkkkkkkkkkkok', '.kbkwkkkkkkwkbk.', 'kbbykkyyyykkybbk', 'kobyyykkkkyyybok', '.kbywwkwwkwwybk.', 'kbbywwwkkwwwybbk', '.kobbyrrrrybbok.', '..kkbbobbobbkk..', '....kkkkkkkk....'] }
+];
+
+/** On a day out, and steadier each time */
+const FAIR: readonly Character[] = [
+  { name: 'Gnome', key: { k: 'black', r: 'red', w: 'white', p: 'pink', o: 'orange' }, rows: [
+    '......kkkk......', '.....krrrrk.....', '....krrrrrrk....', '...krrrrrrrrk...', '...krrrrrrrrk...', '..krrrrrrrrrrk..', '.kkkkkkkkkkkkkk.', '..kppppppppppk..', '..kpkkppppkkpk..', '.kwwpppoopppwwk.', '.kwwwwwoowwwwwk.', '..kwwwwwwwwwwk..', '...kwwwwwwwwk...', '....kkkkkkkk....'] },
+  { name: 'Pelican', key: { k: 'black', w: 'white', o: 'orange', y: 'yellow', s: 'silver' }, rows: [
+    '...kkkkk........', '..kwwwwwk.......', '..kwwkkwkkkkkkk.', '..kwwkkwooooooyk', '..kwwwwwkkkkkkk.', '...kwwwkyyyyyyk.', '...kwwwkyyyyyyk.', '..kwwwwkyyyyyk..', '.kwwwwwwkkkkk...', 'kwssswwwwwk.....', 'kssssswwwwk.....', '.kssswwwwk......', '..kkkkkkk.......', '...ko.ko........'] },
+  { name: 'Bear', key: { k: 'black', b: 'brown', o: 'orange', w: 'white', y: 'yellow' }, rows: [
+    '.kkk........kkk.', 'kbbbkkkkkkkkbbbk', 'kbobbbbbbbbbbobk', 'kbbbbbbbbbbbbbbk', '.kbbbbbbbbbbbbk.', '.kbbkkbbbbkkbbk.', 'kbbbkwbbbbwkbbbk', 'kbbbbboooobbbbbk', 'kbbbbookkoobbbbk', 'kbbbbookkoobbbbk', 'kbbbboooooobbbbk', '.kbbbbokkobbbbk.', '..kbbbbbbbbbbk..', '...kkkkkkkkkk...'] },
+  { name: 'Seal', key: { k: 'black', s: 'slate', m: 'mist', r: 'red', y: 'yellow', w: 'white' }, rows: [
+    '.....kkkkkk.....', '....krrwwyyk....', '....krrwwyyk....', '....krrwwyyk....', '.....kkkkkk.....', '....ksskkssk....', '...kssssssssk...', '..ksskkssskssk..', '..kskwksskwksk..', '..ksssskkssssk..', '.k.kmmmkkmmmk.k.', '..kkmmmmmmmmkk..', '.ksskkkkkkkkssk.', 'kkkkkssssssskkkk'] },
+  { name: 'Ninja', key: { k: 'black', s: 'slate', r: 'red', p: 'pink', w: 'white' }, rows: [
+    '....kkkkkkkk....', '..kkssssssssk...', '.kssssssssssssk.', '.krrrrrrrrrrrrkk', '.krrrrrrrrrrrrrk', '.ksssssssssssskr', '.kppppppppppppkk', '.kpkkppppppkkpk.', '.kpkkppppppkkpk.', '.kssssssssssssk.', '.kssssssssssssk.', '..kssssssssssk..', '.kkssssrrsssskk.', 'kkkkkkkkkkkkkkkk'] }
+];
+
+export const CASTS: Record<Versus, readonly Character[]> = { checkers: FIRST, chess: COURT, connect: SEA, pong: RACE, chain: CARDS, pool: POOL, cups: FAIR };
 /** How many there are in each */
 export const RUNGS = 5;
 /** One from each game, and the Robot: Mini Golf has nobody to beat, but a tie there has its parade too */

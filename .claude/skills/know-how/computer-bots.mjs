@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
-const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess', 'cooking', 'tunnel', 'chain'];
+const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess', 'cooking', 'tunnel', 'chain', 'pool', 'cups'];
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const load = name => vite.ssrLoadModule(`/src/components/Apps/Computer/desktop/${name}.ts`);
 
@@ -649,7 +649,52 @@ const chain = async () => {
   for (const [name, who] of Object.entries(people)) console.log(`Chain Reaction, a ${name} player wins against each of the five: ${WITS.map(wits => match({ ...who, begins: true }, wits)).join(', ')}`);
 };
 
-const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20), cooking, tunnel, chain };
+/** Three people against all five at Pool: how often they win, how many shots it takes, and how long the balls are rolling. One of them by name is quicker */
+const pool = async only => {
+  const [{ newGame, settle, giftOf }, { finish, roll }, { think, WITS }] = await Promise.all(['pool/rules', 'pool/table', 'pool/brain'].map(load)), games = 24;
+  const people = { casual: { off: 2.6, hard: 0.15, tries: 2, after: 0, slips: 0.2, uses: 0.8 }, better: { off: 1.7, hard: 0.12, tries: 3, after: 0.2, slips: 0.1, uses: 1 }, good: { off: 1, hard: 0.1, tries: 5, after: 0.5, slips: 0.05, uses: 1 } };
+  for (const [name, who] of Object.entries(people)) if (!only || only === name) console.log(`Pool, a ${name} player wins against each of the five: ${WITS.map((wits, at) => {
+    let won = 0, shots = 0, time = 0;
+    for (let n = 1; n <= games; n++) {
+      const chance = dice(n * 7919 + at);
+      let game = newGame(chance, n % 2);
+      for (let i = 0; !game.over && i < 200; i++, shots++) {
+        const plan = think(game, game.turn ? wits : who, chance);
+        if (plan.from) Object.assign(game.balls[0], plan.from);
+        const rolled = finish(roll(game.balls, plan, giftOf(game, plan.power)));
+        time += rolled.time;
+        ({ game } = settle(game, rolled, chance, plan.power));
+      }
+      if (game.over?.winner === 0) won++;
+    }
+    return `${Math.round((won / games) * 100)}% (${Math.round(shots / games)} shots, ${Math.round(time / games)} s)`;
+  }).join(', ')}`);
+};
+
+/** And at Cups, with how often each throw goes in when all ten are there */
+const cups = async () => {
+  const [{ newGame, settle, targets }, { finish, fly }, { think, WITS }] = await Promise.all(['cups/rules', 'cups/flight', 'cups/brain'].map(load)), games = 400;
+  const people = { casual: { off: 19, bounces: 0.1 }, better: { off: 14, bounces: 0.15 }, good: { off: 10, bounces: 0.25 } };
+  const into = (wits, bounces) => {
+    const chance = dice(7919), game = newGame();
+    let went = 0;
+    for (let i = 0; i < 1000; i++) if (finish(fly(think(game, { ...wits, bounces }, chance)), targets(game)).into !== undefined) went++;
+    return Math.round(went / 10);
+  };
+  console.log(`Cups, the five: ${WITS.map((w, i) => `${i + 1} gets ${into(w, 0)}% in, and ${into(w, 1)}% off the table`).join(', ')}`);
+  for (const [name, who] of Object.entries(people)) console.log(`Cups, a ${name} player (${into(who, 0)}%) wins against each of the five: ${WITS.map((wits, at) => {
+    let won = 0, thrown = 0;
+    for (let n = 1; n <= games; n++) {
+      const chance = dice(n * 7919 + at);
+      let game = newGame(n % 2);
+      for (; game.winner === undefined; thrown++) ({ game } = settle(game, finish(fly(think(game, game.turn ? wits : who, chance)), targets(game))));
+      if (!game.winner) won++;
+    }
+    return `${Math.round((won / games) * 100)}% (${Math.round(thrown / games)} throws)`;
+  }).join(', ')}`);
+};
+
+const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20), cooking, tunnel, chain, pool, cups };
 for (const name of asked.length ? asked : GAMES) {
   const [game, level] = name.split(':');
   if (play[game]) await play[game](level && (Number(level) || level));

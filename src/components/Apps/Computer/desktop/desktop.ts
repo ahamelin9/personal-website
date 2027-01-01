@@ -23,6 +23,8 @@ import { createPacMan } from './pacman';
 import { createPaint } from './paint';
 import { INKS, type Ink, type Pen } from './pen';
 import { createPong } from './pong';
+import { createCups } from './cups/cups';
+import { createPool } from './pool/pool';
 import { GAMES, GONE, RECENT, type Disk, type GameId, type Host, type Pad, type PointerKind, type Program, type Stepped } from './program';
 import { disc } from './shapes';
 import { createSkiing } from './skiing';
@@ -218,6 +220,28 @@ const icons = {
     }
     for (let i = 0; i < 12; i++) pen.rect(x + 6 + i, y + 16 - Math.round(i * 0.84), 2, 1, 'yellow');
   },
+  pool: (pen: Pen, x: number, y: number) => {
+    // The 8 by a corner pocket, and the cue that put it there
+    pen.rect(x + 1, y, 22, 22, 'black');
+    pen.rect(x + 2, y + 1, 20, 20, 'brown');
+    pen.rect(x + 5, y + 4, 17, 17, 'green');
+    disc(pen, x + 6, y + 5, 4, 'black');
+    for (let i = 0; i < 8; i++) pen.rect(x + 14 + i, y + 13 + i, 2, 2, i > 4 ? 'red' : i ? 'yellow' : 'blue');
+    disc(pen, x + 13, y + 9, 5.5, 'black');
+    disc(pen, x + 13, y + 9, 2.5, 'white');
+    pen.sprite(['x', '.', 'x'], x + 12, y + 8, { x: 'black' });
+    pen.rect(x + 10, y + 5, 2, 1, 'silver');
+  },
+  cups: (pen: Pen, x: number, y: number) => {
+    // A ball on its way down into a red cup
+    pen.rect(x + 1, y, 22, 22, 'black');
+    pen.rect(x + 2, y + 1, 20, 14, 'sky');
+    pen.rect(x + 2, y + 15, 20, 6, 'orange');
+    for (const [dx, dy] of [[4, 8], [6, 5], [9, 3]]) pen.rect(x + dx, y + dy, 1, 1, 'black');
+    disc(pen, x + 14, y + 5, 3.5, 'black');
+    disc(pen, x + 14, y + 5, 2.5, 'white');
+    pen.sprite(['kkkkkkkkkk', 'kwyyyyyywk', 'krwwwwwwrk', 'krrrrrrrrk', '.krwwwwrk.', '.krrrrrrk.', '.krrrrrrk.', '..kkkkkk..'], x + 9, y + 11, { k: 'black', w: 'white', y: 'yellow', r: 'red' });
+  },
   games: (pen: Pen, x: number, y: number) => {
     // A rocket, on its way up, in a round window: every game's picture is square, and this one opens them all (Alex)
     disc(pen, x + 12, y + 11, 11.5, 'black');
@@ -251,6 +275,8 @@ const PROGRAMS = {
   cooking: { title: 'Cooking Alex', short: 'Cooking', create: host => createCooking(host), icon: 'cooking', at: [8, 24] },
   tunnel: { title: 'Tunnel Hopper', short: 'Tunnel', create: createTunnel, icon: 'tunnel', at: [16, 21] },
   chain: { title: 'Chain Reaction', short: 'Chain', create: createChain, icon: 'chain', at: [1, 15] },
+  pool: { title: 'Pool', create: createPool, icon: 'pool', at: [1, 15] },
+  cups: { title: 'Cups', create: createCups, icon: 'cups', at: [1, 15] },
   about: { title: 'About', create: createAbout, at: [50, 60] }
 } as const satisfies Record<string, ProgramInfo>;
 export type ProgramId = keyof typeof PROGRAMS;

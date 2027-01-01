@@ -653,15 +653,19 @@ describe('the dish of the day', () => {
   it('is asked for more than any other, by one at a time, and pays double without the tip', () => {
     const { cooking } = createDisk();
     cooking.bought = WARES.map(w => w.id);
-    const shift = newShift(1, 'pie'), random = dice(5), asked: string[] = [];
-    let seen: unknown[] = [];
-    while (shift.left > 0) {
-      stepShift(shift, cooking, 0.1, random);
-      const here = guestsIn(shift);
-      for (const g of here) if (!seen.includes(g)) asked.push(g.dish);
-      seen = here;
-      // Two may still both like it, but it is not what the day is for
-      if (here.length === 3) serve(shift, 0, 90);
+    const asked: string[] = [];
+    // A few days of it: one alone is some sixty orders, and says little
+    for (const seed of [5, 6, 7, 8, 9]) {
+      const shift = newShift(1, 'pie'), random = dice(seed);
+      let seen: unknown[] = [];
+      while (shift.left > 0) {
+        stepShift(shift, cooking, 0.1, random);
+        const here = guestsIn(shift);
+        for (const g of here) if (!seen.includes(g)) asked.push(g.dish);
+        seen = here;
+        // Two may still both like it, but it is not what the day is for
+        if (here.length === 3) serve(shift, 0, 90);
+      }
     }
     expect(asked.filter(id => id === 'pie').length / asked.length).toBeGreaterThan(0.15);
     const guest = { who: 0, dish: 'pie', waits: 40, most: 60, here: 0 } as const, usual = paidFor(guest, 100), today = paidFor(guest, 100, 'pie');
