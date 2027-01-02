@@ -43,9 +43,8 @@ program ([`computer-desktop.md`](computer-desktop.md)), its games
   themselves when you go to another app, tab or window. Going on, they count 3, 2, 1 first. Everything makes a
   sound; M, the title's other button or the toolbar's turns it all off, but
   never the piano.
-- **Sixteen games** ([`computer-games.md`](computer-games.md)): all but
-  Solitaire and Mines have **levels**, with a **level select**, or opponents to
-  beat one by one. Five can be played by two people. The three last played are on
+- **Games** ([`computer-games.md`](computer-games.md)): most have **levels**, with a **level select**, or opponents to
+  beat one by one, and some can be played by two people. The three last played are on
   the desktop, and **Games** shows them all.
 - **On a phone**, sitting down puts the screen at the top and shows the
   keyboard and mouse under it, both working; for Note Pad it comes in close on
@@ -195,7 +194,9 @@ In `src/components/Apps/Computer/`:
 
 - **Only `scene.ts` and the parts it imports touch three** (their first lines
   say so), by name, and nothing else imports those except as types. Otherwise it lands
-  in the main chunk (`npm run build` shows both). After a new import from
+  in the main chunk (`npm run build` shows both). three is a file of its own (`vite.config.ts`), so a push that changes
+  a game doesn't send it again: 150 kB gzipped, beside 335 kB for the room and all the games (2027-01-02). That is hidden by the
+  loading screen; past about 500 kB, load the big games (`cooking/`, `cups/`) as they are opened, as the Dictionary's words are. After a new import from
   three's examples, the dev server's first load can stall while it prepares it:
   load again.
 - **Listen on the app's own element**, never `window`: typing in another
@@ -263,6 +264,4 @@ sound, can't be proved there: ask Alex to try them. Know-how's `machines.md` has
 - Remembering the case colour.
 - The piano's keys marked with their notes' names (C, D, E), as a third choice
   beside the computer keyboard's letters and none.
-- **A daily crossing in Frogger**, the same for everyone that day, with a gem for
-  finishing it. Alex liked it (2026-12-30) but wants to play the game as it is first.
 - **"Surprise me" in the Dictionary**: a word at random.

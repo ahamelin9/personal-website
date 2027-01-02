@@ -60,6 +60,9 @@ Lessons from writing it:
 - **Random play misses what a rule catches.** Thousands of random shots at Mini
   Golf found one way a sliding gate pushed the ball through a wall; a test that
   the ball fits at both ends found another (2026-12-29).
+- **A flick by touch needs times of its own.** Headless Chrome is too slow to send eight moves in 130 ms, so the game
+  saw a press and a lift. Send them all without waiting, each with a `timestamp` (`Input.dispatchTouchEvent`, in seconds), and the game
+  reads `event.timeStamp` (2027-01-02).
 - **The phone part opens the app wide, then shrinks the screen**, because the
   checks of its missing code come first. `smoke-check.mjs` opens it from the
   phone's Dock.

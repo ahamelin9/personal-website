@@ -20,9 +20,9 @@ section in the same piece of work.
      HOME button, adding a theme)
    - Planes: its own file, [`planes.md`](planes.md) (what is shown and
      when, What's overhead?, the Spotter's Log and Picks)
-   - Computer: four files: the 3D part and loading three.js on demand, [`computer.md`](computer.md);
+   - Computer: its files: the 3D part and loading three.js on demand, [`computer.md`](computer.md);
      its small desktop and adding a program, [`computer-desktop.md`](computer-desktop.md);
-     its games, [`computer-games.md`](computer-games.md), [`computer-cooking.md`](computer-cooking.md), [`computer-tunnel.md`](computer-tunnel.md) and [`computer-pool.md`](computer-pool.md); the room round it, [`computer-room.md`](computer-room.md)
+     its games, [`computer-games.md`](computer-games.md), [`computer-worlds.md`](computer-worlds.md), [`computer-cooking.md`](computer-cooking.md), [`computer-tunnel.md`](computer-tunnel.md) and [`computer-pool.md`](computer-pool.md); the room round it, [`computer-room.md`](computer-room.md)
 2. [The window manager](#2-the-window-manager): its own file,
    [`windows.md`](windows.md) (`useWindows`, a window and its buttons,
    full screen, minimize and the Scale effect, the Dock)
@@ -241,8 +241,8 @@ when it gets in the way.
   18-column type chart loses Dark, Steel and Fairy in the 400px window
   (Steel and Fairy at Medium too). A container query giving it 9 columns
   in a narrow window, like its phone rule, would fix both sizes.
-- `npm run build` warns that the main JavaScript chunk is over 500 kB (685 kB,
-  214 kB gzipped, on 2026-12-29). It's a warning, not an
+- `npm run build` warns that the main JavaScript chunk is over 500 kB (754 kB,
+  235 kB gzipped, on 2027-01-02). It's a warning, not an
   error; lazy-loading the apps (as Computer's scene is) and each theme's chrome would clear it (for
   themes, wait for the next one: `themes.md`, **Loading themes on demand**).
 - The local Spotify backend listens on `0.0.0.0:8000` (`backend/main.py`), so

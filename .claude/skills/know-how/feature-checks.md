@@ -95,7 +95,8 @@ Maximized, it also opens the inspector from a card by keyboard, with the
 same date spelled out and the paper's doi.org link where there is one,
 jumps to the range (neither side of the toggle down), comes Back to the
 same tab with the inspector open, and leaves a tracked species with 📅. Its
-header lists every check. The list is the site's own file; the inspector's
+header lists every check. The list is the site's own file, which rebuilds itself each month, so **the check may not count on any
+group having a species**: the last bird left it in January 2027, and the check failed with nothing broken. The inspector's
 and the draw's iNaturalist and Wikipedia replies are canned. Any Field Guide change runs
 it, with the smoke check.
 

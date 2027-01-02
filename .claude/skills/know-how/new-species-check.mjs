@@ -145,7 +145,7 @@ for (const size of sizes) {
     await t.settle();
     const tab = await t.ev(`({ cards: ${cards}.length, badges: ${cards}.map(c => c.querySelector('.species-badge').textContent.trim()), names: ${cards}.map(c => c.querySelector('.species-scientific-name, .new-species-sci-title').textContent) })`);
     t.check(step('Mammals shows its count of mammals, and only mammals'),
-      tab.cards === mammals && tab.cards > 0 && tab.badges.every(b => b.endsWith('Mammalia')), `${tab.cards} of ${mammals}: ${tab.names.join(', ')}`);
+      tab.cards === mammals && tab.badges.every(b => b.endsWith('Mammalia')), `${tab.cards} of ${mammals}: ${tab.names.join(', ')}`);
 
     // ---- "Named in" a year: only that year, and the counts follow
     const years = await t.ev(`[...${namedIn}.options].map(o => o.value)`);
@@ -202,10 +202,14 @@ for (const size of sizes) {
     const birds = await t.ev(drawn);
     t.check(step('…Birds draws afresh: only birds'), birds.tab === 'Birds' && birds.badges.length > 0 && birds.badges.every(b => b === 'Aves'), JSON.stringify(birds));
     await t.ev(`${side('📅')}.click()`);
-    await t.waitFor(`${view}?.querySelector('.species-card')`, 'Newly Named again', 5000);
+    // A group may have none: the list moves on by itself, and lost its one bird in January 2027
+    await t.waitFor(`${view}?.querySelector('.species-card, .fieldguide-empty-box')`, 'Newly Named again', 5000);
     await t.settle();
-    const backTo = await t.ev(`({ tab: ${app}.querySelector('.category-tab.active').getAttribute('aria-label'), counts: ${app}.querySelectorAll('.category-tab-count').length, namedIn: !!${namedIn} })`);
-    t.check(step('📅 comes back on Birds, with its counts and "Named in"'), backTo.tab.startsWith('Birds') && backTo.counts > 0 && backTo.namedIn, JSON.stringify(backTo));
+    const backTo = await t.ev(`({ tab: ${app}.querySelector('.category-tab.active').getAttribute('aria-label'), counts: ${app}.querySelectorAll('.category-tab-count').length, namedIn: !!${namedIn}, birds: ${countOf('Birds')}, cards: ${cards}.length, none: ${view}.querySelector('.fieldguide-empty-box h3')?.textContent ?? '' })`);
+    t.check(step('📅 comes back on Birds, with its counts and "Named in", and says so if there are none'), backTo.cards === backTo.birds && (backTo.birds > 0 || /^No bird .+ named since \d{4} yet$/.test(backTo.none)) && backTo.tab.startsWith('Birds') && backTo.counts > 0 && backTo.namedIn, JSON.stringify(backTo));
+
+    // A group with a card in it for what follows
+    if (!backTo.birds) { await t.ev(`${groupTab('All Species')}.click()`); await t.settle(); }
 
     // ---- Reads clearly
     for (const [what, selector] of [
@@ -257,9 +261,10 @@ for (const size of sizes) {
 
     // ---- The way through: inspector, range, Back
     if (size.journey) {
-      await t.ev(`${groupTab('Mammals')}.click()`);
+      // The newest mammal, whichever it is, or the newest plant if there is none: the list rebuilds itself monthly
+      const group = await t.ev(countOf('Mammals')) > 0 ? 'Mammals' : 'Plants';
+      await t.ev(`${groupTab(group)}.click()`);
       await t.settle();
-      // The newest mammal, whichever it is: the list rebuilds itself monthly
       const first = await t.ev(`(() => {
         const card = ${cards}[0];
         card.focus();
@@ -290,7 +295,7 @@ for (const size of sizes) {
       await t.waitFor(`${view} && ${inspector}`, 'Newly Named again', 10000);
       await t.settle();
       const returned = await t.ev(`({ tab: ${app}.querySelector('.category-tab.active').getAttribute('aria-label'), title: ${inspector}.querySelector('.inspector-scientific').textContent })`);
-      t.check(step('Back returns to Newly Named on Mammals, the inspector open again'), returned.tab.startsWith('Mammals') && returned.title === first.name, JSON.stringify(returned));
+      t.check(step(`Back returns to Newly Named on ${group}, the inspector open again`), returned.tab.startsWith(group) && returned.title === first.name, JSON.stringify(returned));
 
       // 📅 while a species is tracked: back to the gallery, the search box cleared
       await t.clickButton('Where Else It Lives');
