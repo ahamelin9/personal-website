@@ -23,7 +23,7 @@ export const flicked = (path: readonly Touch[], now: number): Flick | undefined 
   let best: Flick | undefined;
   const measure = (a: Touch, b: Touch, time: number) => {
     const up = a.y - b.y, speed = Math.hypot(b.x - a.x, up) / time;
-    if (up > 0 && (!best || speed > best.speed)) best = { speed, slope: Math.max(-1, Math.min(1, (b.x - a.x) / up)) };
+    if (up > 0 && (!best || speed > best.speed)) best = { speed, slope: Math.max(-2, Math.min(2, (b.x - a.x) / up)) };
   };
   for (const [i, a] of path.entries()) for (const b of path.slice(i + 1)) if (b.t - a.t >= OVER.least && b.t - a.t <= OVER.most && last.t - b.t < OVER.early) measure(a, b, b.t - a.t);
   // So quick that there are only two or three of them

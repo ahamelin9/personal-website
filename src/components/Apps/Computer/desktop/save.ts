@@ -22,6 +22,7 @@ import { ARM } from './cups/hand';
 import { CUPS } from './cups/looks';
 import { ALL, BALLS as EACH_TURN, type Game as CupsGame } from './cups/rules';
 import { TOPS } from './cups/tops';
+import { STOPS } from './cups/tricks/tour';
 import { DESIGNS } from './pool/designs';
 import { BALLS, CUES } from './pool/looks';
 import { HELD, POWERS, type Power } from './pool/rules';
@@ -111,8 +112,8 @@ const readCupsGame = (v: unknown): Disk['cups']['left'] => {
   return { at: at as number, two: two === true, sunk: sunk as number, game: { cups: cups as CupsGame['cups'], turn: turn as 0 | 1, balls: balls as number, sunk: went as number, row: row as [number, number], put: put as [number, number] } };
 };
 const readCups = (v: unknown, { purse, cups }: Disk): Disk['cups'] => {
-  const { ball, cups: kind, top, at, left, arm } = record(v);
-  return { ball: paidFor(purse, THROWN, ball) ?? cups.ball, cups: paidFor(purse, CUPS, kind) ?? cups.cups, top: paidFor(purse, TOPS, top) ?? cups.top, at: placeOf(at), left: readCupsGame(left), ...(typeof arm === 'number' && arm >= ARM.least && arm <= ARM.most && { arm }) };
+  const { ball, cups: kind, top, at, left, arm, tour } = record(v), { best, been, stamps } = record(tour);
+  return { ball: paidFor(purse, THROWN, ball) ?? cups.ball, cups: paidFor(purse, CUPS, kind) ?? cups.cups, top: paidFor(purse, TOPS, top) ?? cups.top, at: placeOf(at), tour: { best: whole(best) ?? 0, been: Math.min(STOPS.length, Math.max(1, whole(been) ?? 1)), stamps: Array.isArray(stamps) ? stamps.slice(0, STOPS.length).map(n => Math.min(2, whole(n) ?? 0)) : [] }, left: readCupsGame(left), ...(typeof arm === 'number' && arm >= ARM.least && arm <= ARM.most && { arm }) };
 };
 const readPool = (v: unknown, { purse, pool }: Disk): Disk['pool'] => {
   const { cue, balls, cloth, at, left, nine, day } = record(v), { day: when, tries, stars } = record(day);
@@ -245,6 +246,10 @@ export const keepBest = (disk: Disk, other: Disk) => {
   disk.purse.won = Math.max(disk.purse.won, other.purse.won);
   disk.purse.lost = Math.max(disk.purse.lost, other.purse.lost);
   disk.purse.bought = [...new Set([...disk.purse.bought, ...other.purse.bought])];
+  const mineTour = disk.cups.tour, { best: most, been, stamps } = other.cups.tour;
+  mineTour.best = Math.max(mineTour.best, most);
+  mineTour.been = Math.max(mineTour.been, been);
+  mineTour.stamps = Array.from({ length: Math.max(mineTour.stamps.length, stamps.length) }, (_, i) => Math.max(mineTour.stamps[i] ?? 0, stamps[i] ?? 0));
   // Pool's challenge: the later day, and of one day the one that is done, or further on
   const [mineToday, there] = [disk.pool.day, other.pool.day];
   if (there && (!mineToday || there.day > mineToday.day || (there.day === mineToday.day && (there.stars ?? 0) * 1000 + there.tries > (mineToday.stars ?? 0) * 1000 + mineToday.tries))) disk.pool.day = there;

@@ -54,8 +54,13 @@ interface Alone {
   /** Where the places would be, and the two lines under them */
   draw: (pen: Pen, box: { x: number; y: number; w: number; h: number }) => void;
   label: () => string;
+  /** Whether what is marked there can be played yet */
+  ready?: () => boolean;
+  /** For what is drawn there */
+  press?: (x: number, y: number) => void;
+  key?: (key: string) => void;
   start: () => void;
-  end: () => { title: string; text: string; paid: number; stars: number; says: string };
+  end: () => { title: string; text: string; paid: number; stars?: number; says: string };
 }
 /** Money spills over the end of a game for this long */
 const PARTY = 1.5, SAID = 1.9, BOX_W = 156;
@@ -118,6 +123,10 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
     drop();
   };
   const beginAlone = () => {
+    if (alone!.ready && !alone!.ready()) {
+      play('nope');
+      return;
+    }
     solo = true;
     two = false;
     state = 'on';
@@ -185,7 +194,7 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
     if (page === 'leave') return [{ id: 'quit', label: 'Leave', x: BOX.x + 8, y: 104, w: half, h: 18 }, { id: 'back', label: 'Stay', x: BOX.x + 12 + half, y: 104, w: half, h: 18 }];
     if (state === 'none' && alone?.on()) {
       const x = Math.round(MIDDLE - FIRST.w / 2) + 6, w = FIRST.w - 12, top = FIRST.top + 78;
-      return [{ id: 'alone', label: alone.label(), x, y: top, w, h: 18, ink: 'lime' }, { id: 'shop', label: 'Shop', x, y: top + 21, w: w - 25, h: 18, ink: yellow }, { id: 'rules', label: '?', x: x + 204, y: top + 21, w: 22, h: 18 }];
+      return [{ id: 'alone', label: alone.label(), x, y: top, w, h: 18, ink: alone.ready && !alone.ready() ? 'silver' : 'lime' }, { id: 'shop', label: 'Shop', x, y: top + 21, w: w - 25, h: 18, ink: yellow }, { id: 'rules', label: '?', x: x + 204, y: top + 21, w: 22, h: 18 }];
     }
     if (state === 'none') {
       const x = Math.round(MIDDLE - FIRST.w / 2) + 6, w = FIRST.w - 12, top = FIRST.top + 78, { bet: much } = places[marked - 1], can = marked === at && much <= moneyOf(purse), last = top + (kept.left ? 42 : 21);
@@ -286,8 +295,8 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
     const { title: head, text, stars, says } = alone!.end(), shown = Math.round(paid * Math.min(1, sinceEnd / (PARTY * 0.8)));
     plate(pen, 30, 126);
     pen.middle(head, MIDDLE, 37, 'black', true);
-    for (let i = 0; i < 3; i++) if (sinceEnd > 0.6 + i * 0.25) drawStar(pen, MIDDLE - 25 + i * 20, 48, i < stars ? 'got' : 'missed');
-    pen.middle(text, MIDDLE, 64, 'slate');
+    if (stars !== undefined) for (let i = 0; i < 3; i++) if (sinceEnd > 0.6 + i * 0.25) drawStar(pen, MIDDLE - 25 + i * 20, 48, i < stars ? 'got' : 'missed');
+    pen.middle(text, MIDDLE, stars === undefined ? 56 : 64, 'slate');
     pen.middle(paid ? `+${dollars(shown)}` : says, MIDDLE, 78, paid ? 'green' : 'black', true);
     pen.middle(paid ? says : `You have ${dollars(moneyOf(purse))}`, MIDDLE, 92, 'slate');
   };
@@ -323,12 +332,12 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
 
   return {
     at: () => at, solo: () => solo, two: () => two, state: () => state, foe, nameOf, talker, tell, finished, begin,
-    /** It was done, with nobody to beat, and what it pays */
-    done: (much: number) => {
+    /** It was done, with nobody to beat, and what it pays. `had`: that is theirs already */
+    done: (much: number, had = false) => {
       state = 'over';
       sinceEnd = 0;
       paid = much;
-      purse.won += much;
+      if (!had) purse.won += much;
       play(much ? 'best' : 'four');
     },
     /** Its rules, or a question, are over the game, and it waits */
@@ -349,7 +358,8 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
       const enter = key === ' ' || key === 'Enter', list = buttons(), plain = key.toLowerCase();
       if (!page && state === 'on') return false;
       const way = !page && state === 'none' ? { ArrowLeft: -1, ArrowRight: 1 }[key] : undefined;
-      if (way && !alone?.on()) mark(marked + way);
+      if (!page && state === 'none' && alone?.on() && key.startsWith('Arrow')) alone.key?.(key);
+      else if (way) mark(marked + way);
       else if (enter && list.length) act(list[0].id);
       else if (plain === '2' && !page && state === 'none' && !alone?.on()) act('two');
       else if (plain === 'b' && !page && list.length) act('shop');
@@ -369,7 +379,7 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
             else if (flap) {
               tabs!.go(flap.i);
               play('click');
-            }
+            } else if (alone?.on()) alone.press?.(x, y);
           }
           return true;
         }

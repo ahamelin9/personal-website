@@ -7,6 +7,7 @@ import { INKS, type Ink, type Pen } from '../pen';
 import { disc } from '../shapes';
 import { TABLE } from './flight';
 import { alongAt, MIDDLE, see, sizeAt, turnedBy } from './looks';
+import { chance, rough } from './paint';
 
 const { half: HALF, long: LONG } = TABLE;
 /** A spot of the table, for what moves on it: where that is on the screen */
@@ -21,18 +22,7 @@ export interface Look {
 }
 export interface Top extends Ware, Look {}
 
-/** The same for the same numbers, from 0 up to 1 */
-const chance = (a: number, b: number) => {
-  const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-  return n - Math.floor(n);
-};
-/** Smooth hills of it, and smaller ones on those */
-const hills = (x: number, y: number) => {
-  const ix = Math.floor(x), iy = Math.floor(y), ease = (n: number) => n * n * (3 - 2 * n), fx = ease(x - ix), fy = ease(y - iy), row = (at: number) => chance(ix, at) * (1 - fx) + chance(ix + 1, at) * fx;
-  return row(iy) * (1 - fy) + row(iy + 1) * fy;
-};
-const rough = (x: number, y: number) => hills(x, y) * 0.55 + hills(x * 2.1 + 9, y * 2.1) * 0.3 + hills(x * 4.3, y * 4.3 + 5) * 0.15;
-/** Between two inks, more of one the more there is */
+/** Coarser than paint.ts has it, as it is seen from nearer */
 const mixed = (x: number, u: number, much: number) => much > [0.2, 0.7, 0.95, 0.45][(Math.floor(x * 1.4) & 1) + (Math.floor(u * 0.9) & 1) * 2];
 
 export const planks = (ink: Ink) => (x: number) => (Math.abs(((x + HALF) % 20) - 0.6) < 0.6 && x > -HALF + 5 ? ink : undefined);

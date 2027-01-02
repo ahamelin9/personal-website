@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
-const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess', 'cooking', 'tunnel', 'chain', 'pool', 'nine', 'cups'];
+const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess', 'cooking', 'tunnel', 'chain', 'pool', 'nine', 'cups', 'tricks'];
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const load = name => vite.ssrLoadModule(`/src/components/Apps/Computer/desktop/${name}.ts`);
 
@@ -703,7 +703,29 @@ const cups = async () => {
   }).join(', ')}`);
 };
 
-const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20), cooking, tunnel, chain, pool, nine: only => pool(only, true), cups };
+// Trick Shots: one that flicks as the people of Cups do, and allows for the wind and for whoever carries the cup, more or less
+const tricks = async () => {
+  const [{ aimed, fly, GUST, HAND, move, needs, timeTo, worldOf }, { cupOn, isCarried, keep, missed, onwards, sank, setOut, STOPS, stopOf }, { see }] = await Promise.all(['cups/tricks/toss', 'cups/tricks/tour', 'cups/tricks/view'].map(load)), tours = 300;
+  const people = { casual: { quick: 0.28, way: 8, lead: 0.5 }, better: { quick: 0.2, way: 6, lead: 0.3 }, good: { quick: 0.14, way: 4, lead: 0.15 } }, gauss = chance => (chance() + chance() + chance() - 1.5) * 2;
+  const shoot = (tour, who, clock, chance) => {
+    const stop = stopOf(tour), world = worldOf(stop, tour.wind), cup = cupOn(tour, clock), later = cupOn(tour, clock + timeTo(cup, world)), lead = (later.x - cup.x - tour.wind * GUST) * (1 + gauss(chance) * who.lead);
+    const mouth = see({ x: cup.x + lead, h: cup.h + 16, z: cup.z }), slope = Math.tan(Math.atan((mouth.x - HAND.x) / (HAND.y - mouth.y)) + gauss(chance) * who.way * Math.PI / 180);
+    const ball = fly(aimed({ speed: needs(cup) * Math.exp(gauss(chance) * who.quick), slope }, 1, cup, later, 0.25, world), world);
+    for (let t = clock; ball.is === 'up'; t += 1 / 60) move(ball, cupOn(tour, t), world, 1 / 60);
+    return ball.is === 'in';
+  };
+  for (const [name, who] of Object.entries(people)) {
+    const each = STOPS.map((stop, at) => { const chance = dice(at + 1); let went = [0, 0]; for (let n = 0; n < 600; n++) { const tour = { ...setOut(at, false, chance), hole: n % 2 ? 3 : n % 3 }; if (shoot(tour, who, n * 1.37, chance)) went[n % 2]++; } return went.map(n => Math.round(n / 3)); });
+    console.log(`Trick Shots, a ${name} player gets in, standing and carried: ${each.map(([a, b], i) => `${STOPS[i].name} ${a}/${b}%`).join(', ')}`);
+    for (const from of [0, 6]) {
+      const all = Array.from({ length: tours }, (_, n) => { const chance = dice(n * 31 + 5), kept = { best: 0, been: 12, stamps: Array(12).fill(2) }; let tour = setOut(from, false, chance), throws = 0; while (tour.balls && throws < 2000) { throws++; if (shoot(tour, who, throws * 2.3 + n, chance)) { const was = tour; ({ tour } = sank(was, kept, chance)); if (isCarried(was)) tour = onwards(tour, chance); keep(kept, tour); } else tour = missed(tour); } return { sunk: tour.sunk, throws, earned: tour.earned, places: tour.at - from }; });
+      const mid = key => all.map(t => t[key]).sort((a, b) => a - b)[tours >> 1];
+      console.log(`  a tour from ${STOPS[from].name}: ${mid('sunk')} cups, ${mid('places')} places, ${mid('throws')} throws, $${mid('earned')}; the best of ten ${all.map(t => t.sunk).sort((a, b) => b - a)[tours / 10]} cups`);
+    }
+  }
+};
+
+const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20), cooking, tunnel, chain, pool, nine: only => pool(only, true), cups, tricks };
 for (const name of asked.length ? asked : GAMES) {
   const [game, level] = name.split(':');
   if (play[game]) await play[game](level && (Number(level) || level));

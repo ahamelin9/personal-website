@@ -1,6 +1,6 @@
 ---
 name: computer-pool
-description: "Pool and Cups, the two betting games on Computer's small desktop: how they play, the one wallet, bets, places and shop they share (desktop/hall/), their files, adding a place, a power or something to sell, how hard each opponent is, and decisions."
+description: "Pool and Cups (and its Trick Shots, a tour of painted places), the two betting games on Computer's small desktop: how they play, the one wallet, bets, places and shop they share (desktop/hall/), their files, adding a place, a power or something to sell, how hard each opponent is, and decisions."
 ---
 
 # Pool and Cups
@@ -67,6 +67,21 @@ Eight-ball, nine-ball and a challenge of the day, a tab each on the first screen
 - **It is lemonade, grape soda, cocoa, slush and green tea** in them: the site is for families. Its name says no more than that.
 - Against a character the view turns to your own cups as they throw.
 
+### Trick Shots (`cups/tricks/`)
+
+Cups' other tab (Alex, 2027-01-02, after the paper toss of the first phones with games): one cup, somewhere new each time, in twelve places.
+`tour.ts` has what comes after what and what it pays, `toss.ts` the ball, `near.ts` and `far.ts` the places, `view.ts` how deep a picture is,
+`tricks.ts` the playing and the picture. The flick (`grab.ts`), the banner and the paint box (`paint.ts`) are Cups' own.
+
+- **A place is three cups that stand and a last one that somebody carries**, then a postcard. Five balls, a miss costs one and a place gives one back;
+  the second time round only for no miss, or a good hand went on for ever (the bots).
+- **The way of the flick is the game**, and the wind; how quick only has to be about right. With both as strict as in Cups, a casual player got one in three in.
+- **The wind stays till the cup is in**, so a miss teaches something. It says which way and how much before the throw.
+- **Money and the best are kept at each cup**, so closing the window loses nothing. A stamp pays once, a golden one (no miss) once more.
+- **A carried cup can come up past the ball between two frames**, so the ball keeps whether it was `over` the rim. It went through before.
+- **Any place once reached can be started from**; the others are greyed postcards. They are painted one a frame, as all at once was felt.
+- `computer-bots.mjs tricks` (2027-01-02), cups in a tour: casual 7, better 20, good 76, for about $7, $26 and $142.
+
 ## 4. How hard they are
 
 `WITS` in each `brain.ts`: how far off a throw or a shot goes, and how many they look at. They play by the same rules and flight as you do,
@@ -81,5 +96,7 @@ Nine-ball (`nine`, 2027-01-02, 60 games each) is closer, as luck can sink the 9:
 - **A power**: `POWERS` in `pool/rules.ts`, what it does in `giftOf` or `settle`, when a character uses it in `brain.ts`, and its picture in `looks.ts`.
 - **A cup or a ball**: a row with what paints it, a dot at a time. Look at it at the size it is played at, not only large.
 - **A table** of Pool: a `Design` in `pool/designs.ts`. A cloth may not be the colour of a ball (a test says so), and what is on it stays faint.
+- **A place for Trick Shots**: a `Stop` in `near.ts` or `far.ts`, painted once by `paint`, with what stirs in `live`. Each spot says how large a cup is there and, off the ground,
+  how `wide` what it stands on is; tests check that every cup can be seen and sunk. A new one goes last, as `stamps` and `been` are kept by number.
 - **Another game with bets**: `createSitting` does all but the game (`cups/cups.ts` is the shorter example), then
   what it keeps in `program.ts` and `save.ts` ([`computer-desktop.md`](computer-desktop.md)).

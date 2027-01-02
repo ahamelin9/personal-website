@@ -4,22 +4,26 @@
 // comes off the table, which takes two. Whoever throws stands at the near end, and
 // with two people the table turns round between them. flight.ts is the ball in the air, rules.ts says what it means, brain.ts
 // throws for the characters, and hall/ has the money, the shop and the rest.
-import { glyph, textWidth } from '../font';
+import { textWidth } from '../font';
 import { dollars } from '../hall/purse';
 import { createSitting, type Icon } from '../hall/sitting';
 import { drawCharacter, opponentAt } from '../opponents';
 import type { Ink, Pen } from '../pen';
-import { isGivenUp, type Host, type Program } from '../program';
+import type { Host, Program } from '../program';
 import { disc } from '../shapes';
 import { hopSound } from '../sounds';
 import { ballOf, drawBall, THROWN } from './balls';
+import { drawBanner } from './banner';
 import { think, WITS } from './brain';
 import { BALL, finish, FLOOR, fly, HAND, move, TABLE, tumble, type Flight, type Spot, type Throw } from './flight';
-import { ARM, asideFor, flicked, helped, learned, thrown, type Touch } from './hand';
+import { createGrab, touched } from './grab';
+import { ARM, asideFor, helped, learned, thrown } from './hand';
 import { CUPS, cupOf, drawCup, drawSmall, MIDDLE, see, sizeAt, turnedBy } from './looks';
 import { GROUNDS, SCENE } from './places';
 import { ALL, newGame, onFire, settle, targets, type Game, type Player } from './rules';
 import { drawSample, drawTop, TOPS, type Look } from './tops';
+import { createTricks } from './tricks/tricks';
+import { BALLS as SPARE, HOLES } from './tricks/tour';
 
 const W = SCENE.w, H = 202, NAMES = 12;
 /** Where the far end is as you throw, and as they do, when the near cups come into view */
@@ -28,24 +32,15 @@ const FAR = { ours: 96, theirs: 53 };
 const TURNS = 0.55, PAUSE = 0.6, MISSED = 0.35, THINKS = 0.65, SWINGS = 0.3, DRINKS = 0.75;
 /** With the keys, how far it is drawn back: dots for the least and the most, and for a whole throw's worth */
 const DRAWN = { least: 9, most: 105, base: 0.52, per: 134 };
-/** Seconds: for the table to turn round to the next player, what is said of it on a banner, and for one that missed to lie about */
-const ROUND = 1.15, BANNER = 1.9, STRAY = 2.4;
-/** How far the ball goes along with the finger, and how long it takes to get from there on to its way */
-const REACH = { across: 86, up: 84, down: 12 }, LIFT = 0.2;
+/** Seconds: for the table to turn round to the next player, and for one that missed to lie about */
+const ROUND = 1.15, STRAY = 2.4;
 /** What a cup pays at the free place: there are more of them than balls, and they go faster */
 const EACH = 1;
 const FLAME: Icon = { rows: ['....r....', '...rr.r..', '..rrr.rr.', '.rrorrrr.', '.roooorr.', 'rrooyoorr', 'rroyyyorr', '.royyyor.', '..rryrr..'], key: { r: 'red', o: 'orange', y: 'yellow' } };
 
-/** When the finger really was there, not when a busy phone got round to saying so, which would make a flick quicker or slower than it was */
-const touched = () => ((globalThis as { event?: Event }).event?.timeStamp || performance.now()) / 1000;
-
 export const createCups = (host: Host, random: () => number = Math.random, now = touched): Program => {
   const { disk, held, play, finger } = host, kept = disk.cups;
   let game: Game | undefined, flight: Flight | undefined, clock = 0, wait = 0, pan = 0, turned = 0;
-  /** A flick on its way, from where the finger came down */
-  let hold: Touch[] | undefined;
-  /** Where the ball was let go of, beside where it lies in the hand, and how long ago. It goes on from there, or back */
-  let lift = { x: 0, y: 0, time: LIFT };
   /** Of the last throw: what was wrong with it */
   let note = { text: '', time: 0 };
   /** Two players: how far round the table has turned, from where and since when, and whose turn the banner says it is */
@@ -77,7 +72,8 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
       game.row[0] = 1;
       if (two()) game.row[1] = 1;
     }
-    flight = hold = keyed = mark = plan = round = undefined;
+    flight = keyed = mark = plan = round = undefined;
+    grab.drop();
     going = [];
     drops = [];
     tail = [];
@@ -94,11 +90,6 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
     if (!keyed || keyed.y < DRAWN.least) return undefined;
     const hard = DRAWN.base + Math.min(DRAWN.most, keyed.y) / DRAWN.per;
     return { hard, aside: asideFor(keyed.x / keyed.y, hard) };
-  };
-  /** How far the finger has taken the ball */
-  const taken = () => {
-    const [from, to] = [hold?.[0], hold?.at(-1)];
-    return from && to ? { x: Math.max(-REACH.across, Math.min(REACH.across, to.x - from.x)), y: Math.max(-REACH.up, Math.min(REACH.down, to.y - from.y)) } : { x: 0, y: 0 };
   };
   const say = (text: string) => { note = { text, time: 0 }; };
   const toss = (by: Throw) => {
@@ -190,11 +181,11 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
     // It goes when nobody looks any more, and what is under the table is not seen as that turns
     if ((time > STRAY - 0.5 && Math.floor(time * 14) % 2) || (round && f.h < 0)) return;
     const p = spotAt(f, f.h, by), on = Math.abs(f.x) < TABLE.half && f.u < TABLE.long && f.u > 0 && f.h >= 0, under = spotAt(f, on ? 0 : FLOOR, by), mine = f === flight;
-    const late = mine && (two() || !by) ? Math.max(0, 1 - f.time / LIFT) ** 2 : 0, wide = BALL * 2 * p.s * (1 + 0.25 * late), fire = mine && game && onFire(game), trail = fire ? (['orange', 'yellow', 'red'] as const) : mine ? ball().trail : undefined;
+    const moved = mine && (two() || !by) ? grab.beside(f.time) : { x: 0, y: 0, late: 0 }, { late } = moved, wide = BALL * 2 * p.s * (1 + 0.25 * late), fire = mine && game && onFire(game), trail = fire ? (['orange', 'yellow', 'red'] as const) : mine ? ball().trail : undefined;
     const draw = (pen: Pen, off = 0) => {
       if (f.h > (on ? 0 : FLOOR)) for (const [dy, part] of [[0, 1], [1, 0.6]]) pen.rect(Math.round(under.x - off - BALL * part * p.s), Math.round(under.y) + dy, Math.round(BALL * 2 * part * p.s), 1, on && top().ink === 'black' ? 'slate' : 'black');
       if (trail) tail.forEach((t, i) => disc(pen, t.x - off, t.y, 1 + (i / tail.length) * wide * 0.45, trail[i % trail.length]));
-      drawBall(pen, by && !two() ? THROWN[0] : ball(), p.x - off + lift.x * late, p.y + lift.y * late, wide, Math.floor(f.time * 12));
+      drawBall(pen, by && !two() ? THROWN[0] : ball(), p.x - off + moved.x, p.y + moved.y, wide, Math.floor(f.time * 12));
     };
     // The table is in front of what is behind it, and of what is down beside it
     const edge = Math.round(TABLE.half * (1 + (p.y - far()) / 236)), side = p.x - MIDDLE;
@@ -218,7 +209,7 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
   /** The ball in your hand, and where it is going */
   const drawHand = (pen: Pen) => {
     if (!mine() || !game) return;
-    const at = see(0, HAND.u, HAND.h, FAR.ours), keys = aimed(), by = taken();
+    const at = see(0, HAND.u, HAND.h, FAR.ours), keys = aimed(), near = grab.at();
     if (mark && mark.by === game.turn && Math.abs(mark.spot.x) < TABLE.half && mark.spot.u < TABLE.long) {
       // Where the last one went
       const p = see(mark.spot.x, mark.spot.u, 0, FAR.ours);
@@ -232,43 +223,27 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
         disc(pen, x, y, 2.5, 'black');
         disc(pen, x, y, 1.5, i > 8 ? 'red' : i > 5 ? 'yellow' : 'lime');
       }
-    } else if (!hold && shots < 3) {
+    } else if (!grab.held() && shots < 3) {
       const up = (clock * 26) % 26;
       for (let i = 0; i < 2; i++) pen.sprite(['...k...', '..kwk..', '.kwwwk.', 'kwwwwwk', '.kkkkk.'], Math.round(at.x) - 3, Math.round(at.y - 18 - up + i * 7), { k: 'black', w: 'white' });
     }
-    const says = hold ? '' : note.time < 2.6 && note.text ? note.text : shots < 3 && !keyed ? (finger ? 'Flick the ball up' : 'Flick it up with the mouse') : '';
+    const says = grab.held() ? '' : note.time < 2.6 && note.text ? note.text : shots < 3 && !keyed ? (finger ? 'Flick the ball up' : 'Flick it up with the mouse') : '';
     if (says) {
       const wide = textWidth(says) + 14;
       pen.box(MIDDLE - Math.round(wide / 2), 186, wide, 14, 'white');
       pen.middle(says, MIDDLE, 189, 'black');
     }
     // Along with the finger, or on its way back
-    const back = Math.max(0, 1 - lift.time / LIFT) ** 2, near = hold ? by : { x: lift.x * back, y: lift.y * back };
     if (onFire(game)) for (let i = 0; i < 6; i++) disc(pen, at.x + near.x + Math.sin(clock * 9 + i) * 4, at.y + near.y - 3 - ((clock * 30 + i * 4) % 13), 3, i % 2 ? 'orange' : 'yellow');
     drawBall(pen, ball(), at.x + near.x, at.y + near.y, BALL * 2 * sizeAt(HAND.u) * 1.25);
     // And the next one
     if (game.balls > 1) drawBall(pen, ball(), 14, 190, BALL * 2 * 1.5);
   };
-  /** Twice as large as anything else that is written */
-  const large = (pen: Pen, text: string, x: number, y: number, ink: Ink) => {
-    for (const letter of text) {
-      const { width, runs } = glyph(letter, true);
-      for (const [dx, dy, long] of runs) pen.rect(x + dx * 2, y + dy * 2, (long + 1) * 2, 2, ink);
-      x += (width + 2) * 2;
-    }
-  };
   /** Whose turn it is, right across, as the table turns (Alex, 2027-01-02) */
-  const drawBanner = (pen: Pen) => {
-    if (!banner || banner.time > BANNER || !game) return;
-    const { by, time } = banner, opens = Math.min(1, time / 0.16, (BANNER - time) / 0.16), high = Math.round(21 * opens), y = 57, name = sitting.nameOf(by), ease = (n: number) => 1 - (1 - Math.max(0, Math.min(1, n))) ** 3;
-    pen.rect(0, y - high - 2, W, high * 2 + 4, 'black');
-    pen.rect(0, y - high, W, high * 2, by ? 'orange' : 'blue');
-    if (high < 21) return;
-    for (let x = -40 + Math.floor((time * 30) % 20); x < W; x += 20) for (const edge of [y - 20, y + 16]) pen.rect(x, edge, 10, 4, by ? 'yellow' : 'sky');
-    const wide = textWidth(name, true) * 2, x = Math.round(MIDDLE - wide / 2 - (1 - ease((time - 0.12) / 0.3)) * W);
-    for (const [dx, ink] of [[2, 'black'], [0, 'white']] as const) large(pen, name, x + dx, y - 13 + dx, ink);
-    const left = game.cups[by ? 0 : 1].length, says = finger && game.cups[0].length + game.cups[1].length < ALL * 2 ? 'Pass the phone over' : `${left} cup${left > 1 ? 's' : ''} to go`;
-    pen.middle(says, MIDDLE + (1 - ease((time - 0.24) / 0.3)) * W, y + 5, 'white');
+  const drawTurn = (pen: Pen) => {
+    if (!banner || !game) return;
+    const { by, time } = banner, left = game.cups[by ? 0 : 1].length;
+    drawBanner(pen, { time, name: sitting.nameOf(by), says: finger && game.cups[0].length + game.cups[1].length < ALL * 2 ? 'Pass the phone over' : `${left} cup${left > 1 ? 's' : ''} to go`, ink: by ? 'orange' : 'blue', edge: by ? 'yellow' : 'sky' });
   };
   const drawNames = (pen: Pen) => {
     pen.rect(0, 0, W, NAMES, 'black');
@@ -283,6 +258,15 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
       if (game.row[by] > 1) pen.sprite(['..r..', '.rr..', '.ror.', 'rooyr', 'royyr', '.ryr.'], by ? W - from - 11 - left * 5 : from + left * 5 + 2, 3, game.row[by] > 2 ? { r: 'red', o: 'orange', y: 'yellow' } : { r: 'slate', o: 'orange', y: 'orange' });
     }
     if (sitting.pot()) pen.middle(dollars(sitting.pot()), MIDDLE, 3, 'lime', true);
+  };
+  const drawTrickRules = (pen: Pen) => {
+    pen.text('One cup, somewhere new every time.', 9, 22, 'black', true);
+    for (const [i, says] of [
+      finger ? 'Flick the ball at it. The way you flick' : 'Press on the ball, flick it at the cup and let go.', finger ? 'matters most; how hard, only about.' : 'The way matters most; how hard, only about.', '',
+      `Where it blows, aim to the side of the cup:`, 'the wind stays the same till it is in.', '',
+      `${HOLES} cups clear a place, and the last of them`, 'is carried about: throw to where it will be.', '',
+      `You have ${SPARE} balls, and a miss costs one.`, 'Clearing a place gives one back.', '', 'Five in a row, and each cup pays double.'
+    ].entries()) pen.text(says, 9, 36 + i * 11, 'black');
   };
   const drawRules = (pen: Pen) => {
     const cup = cupOf(kept.cups), { drink, called } = ground();
@@ -305,6 +289,9 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
     pen.text(`Here it is ${called} in them.`, 9, 167, 'black');
   };
 
+  /** Which of the two is on the first screen */
+  let tab = 0;
+  const tricks = createTricks({ host, random, now, over: () => sitting.done(tricks.end().earned, true) });
   const sitting: ReturnType<typeof createSitting> = createSitting({
     host, game: 'cups', width: W, height: H, purseAt: 188, title: 'Places', kept, each: EACH, one: 'cup', newAt: { x: 3, y: 17 },
     places: GROUNDS.map(({ name, bet, scene, floor, top }, i) => ({
@@ -339,7 +326,8 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
     start: begin,
     resume: left => {
       game = left.game;
-      flight = hold = keyed = mark = plan = round = undefined;
+      flight = keyed = mark = plan = round = undefined;
+      grab.drop();
       going = [];
       strays = [];
       way = left.two && game.turn ? Math.PI : 0;
@@ -348,14 +336,21 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
       wait = 0.4;
     },
     drop: () => {
-      game = flight = hold = keyed = mark = plan = round = banner = undefined;
+      tricks.drop();
+      game = flight = keyed = mark = plan = round = banner = undefined;
+      grab.drop();
       going = [];
       drops = [];
       strays = [];
       pan = way = 0;
       note.text = '';
     },
-    rules: drawRules,
+    rules: pen => (tab || sitting.solo() ? drawTrickRules(pen) : drawRules(pen)),
+    tabs: { names: ['Cups', 'Trick Shots'], on: () => tab, go: i => { tab = i; } },
+    alone: {
+      on: () => tab === 1, label: tricks.label, ready: tricks.isReady, draw: tricks.drawFirst, press: tricks.pressFirst, key: tricks.keyFirst, start: tricks.start,
+      end: () => { const { earned, ...says } = tricks.end(); return { ...says, paid: earned }; }
+    },
     settle: () => {
       if (!game || !flight) return;
       finish(flight, targets(game));
@@ -367,24 +362,19 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
     note.text = '';
     toss(helped(by, targets(game!), ball().grip));
   };
-  /** The finger is off it */
-  const release = () => {
-    const path = hold ?? [], moved = taken(), flick = flicked(path, now());
-    hold = undefined;
-    lift = { ...moved, time: 0 };
-    if (!flick) {
-      // Taken somewhere and put down again is no throw, but may have been meant for one
-      if (moved.y < -14) say('Quicker! Flick it');
-      return;
-    }
-    const arm = kept.arm ?? (finger ? ARM.finger : ARM.mouse);
-    throwIt(thrown(flick, arm));
-    kept.arm = learned(arm, flick, shots < 5);
-  };
+  const grab = createGrab({
+    now,
+    flick: flick => {
+      const arm = kept.arm ?? (finger ? ARM.finger : ARM.mouse);
+      throwIt(thrown(flick, arm));
+      kept.arm = learned(arm, flick, shots < 5);
+    },
+    weak: () => say('Quicker! Flick it')
+  });
   const byKeys = () => {
     const by = aimed();
     keyed = undefined;
-    lift.time = LIFT;
+    grab.still();
     if (by) throwIt(by);
   };
   return {
@@ -393,7 +383,9 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
     loud: true,
     ...sitting.program,
     key: key => {
-      if (sitting.key(key) || !mine()) return;
+      if (sitting.key(key)) return;
+      if (sitting.solo()) tricks.key(key);
+      if (!mine()) return;
       if (key === ' ' || key === 'Enter') {
         keyed ??= { x: 0, y: 60 };
         byKeys();
@@ -405,33 +397,33 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
     },
     pointer: (kind, x, y) => {
       if (sitting.pointer(kind, x, y)) {
-        hold = undefined;
+        grab.drop();
+        tricks.hush();
         return;
       }
-      if (kind === 'down') {
-        keyed = undefined;
-        if (!two() && Math.abs(x - MIDDLE) < 18 && y > far() - 38 && y < far() - 12) sitting.talker.say(sitting.at());
-        else if (mine()) {
-          hold = [{ x, y, t: now() }];
-          sitting.hush();
-        }
+      if (sitting.solo()) {
+        tricks.pointer(kind, x, y);
         return;
       }
-      if (!hold) return;
-      if (!mine() || isGivenUp(x, y)) {
-        hold = undefined;
-        lift.time = LIFT;
-      } else {
-        const last = hold.at(-1)!;
-        // Letting go is not moving
-        if (x !== last.x || y !== last.y) hold = [...hold.slice(-40), { x, y, t: now() }];
-        if (kind === 'up') release();
+      if (kind !== 'down') {
+        grab.move(kind, x, y, mine());
+        return;
+      }
+      keyed = undefined;
+      if (!two() && Math.abs(x - MIDDLE) < 18 && y > far() - 38 && y < far() - 12) sitting.talker.say(sitting.at());
+      else if (mine()) {
+        grab.down(x, y);
+        sitting.hush();
       }
     },
     step: dt => {
       clock += dt;
       sitting.step(dt);
       if (sitting.waits()) return 'changed';
+      if (tab || sitting.solo()) {
+        if (sitting.state() !== 'over') tricks.step(dt);
+        return 'changed';
+      }
       for (const g of going) g.time += dt;
       const gulp = going.filter(g => g.time >= DRINKS);
       if (gulp.length) {
@@ -445,7 +437,7 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
         d.y += d.vy * dt;
       }
       drops = drops.filter(d => d.time < 0.7);
-      lift.time += dt;
+      grab.step(dt);
       note.time += dt;
       if (banner) banner.time += dt;
       for (const stray of strays) {
@@ -461,7 +453,7 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
         if (part === 1) round = undefined;
         return 'changed';
       }
-      if (keyed && !hold) {
+      if (keyed && !grab.held()) {
         const across = Number(held.has('ArrowRight')) - Number(held.has('ArrowLeft')), along = Number(held.has('ArrowUp')) - Number(held.has('ArrowDown'));
         turned = across || along ? turned + dt : 0;
         if (turned > 0.25) keyed = { x: keyed.x + across * 24 * dt, y: Math.max(DRAWN.least, Math.min(DRAWN.most, keyed.y + along * 30 * dt)) };
@@ -508,6 +500,12 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
         sitting.draw(pen);
         return;
       }
+      if (sitting.solo() || (tab && sitting.state() === 'none')) {
+        tricks.draw(pen);
+        if (!sitting.solo()) { pen.rect(0, H - 20, W, 20, 'mist'); pen.rect(0, H - 20, W, 1, 'white'); pen.rect(0, 0, W, NAMES, 'black'); }
+        sitting.draw(pen);
+        return;
+      }
       const at = Math.round(far());
       drawBehind(pen, at);
       if (!(two() && game)) drawFoe(pen, at);
@@ -520,7 +518,7 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
         pen.rect(0, H - 20, W, 1, 'white');
       }
       drawNames(pen);
-      drawBanner(pen);
+      drawTurn(pen);
       sitting.draw(pen);
     }
   };
