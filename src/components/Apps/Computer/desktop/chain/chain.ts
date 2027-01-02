@@ -13,7 +13,7 @@ import { discSound, linkSound } from '../sounds';
 import { choose, SHARP, WITS } from './brain';
 import { BOARD, boardDots, broughtBy, CARD, cardDots, chipOf, deckOf, DOTS, drawChip, isWon, SPOT, spotDots, SURPRISES, theirChip } from './looks';
 import { createLooks, createRules } from './pages';
-import { CARD_ON, codeOf, deal, ended, GOAL, HAND, isCorner, isDead, isTake, isWild, LONG, movesOf, play as makeMove, replay, SIDE, signOf, targetsOf, type Ended, type Happening, type Move, type Player, type Power, type Table } from './rules';
+import { CARD_ON, codeOf, deal, ended, GOAL, HAND, isCorner, isDead, isTake, isWild, LONG, movesOf, play as makeMove, replay, SIDE, signOf, targetsOf, threats, type Ended, type Happening, type Move, type Player, type Power, type Table } from './rules';
 
 const EDGE = 2, W = BOARD.w + EDGE * 2, PANEL = 64, TOP = BOARD.h + EDGE * 2, H = TOP + 38, side = W + 3, wide = PANEL - 6;
 const HAND_AT = { x: 4, y: H - CARD.h - 2, gap: 27 }, PACK_AT = { x: W + PANEL / 2 - 12, y: 112 };
@@ -79,6 +79,8 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     const card = held();
     return card === undefined ? [] : targetsOf(going!.table, card);
   };
+
+  const warned = () => (mine() && !going!.two ? threats(going!.table) : []);
 
   const settle = () => {
     const { table, two } = going!;
@@ -333,6 +335,8 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     });
     if (last !== undefined && !acts.length && !over && (going!.two || !going!.table.turn)) ring(pen, last, 'yellow');
     if (wave === undefined) for (const { line } of links) joined(pen, line);
+    // One more and they have a chain: it came from nowhere when nobody said so
+    for (const at of warned()) ring(pen, at, 'red');
     if (chosen.length) {
       const sign = signOf(going!.table.turn), many = chosen.length > 2;
       for (const at of chosen) {
@@ -468,7 +472,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     const first = two ? name : 'Your turn';
     if (acts.length) return [first, ''];
     if (table.flipping) return ['Flip one', 'of theirs'];
-    if (card === undefined) return [first, 'Pick a card'];
+    if (card === undefined) return warned().length ? ['Look out!', '4 in a row'] : [first, 'Pick a card'];
     return isWild(card) ? ['Any spot', 'you like'] : isTake(card) ? targets().length ? ['Take one', 'chip off'] : ['Nothing', 'to take yet'] : [first, 'Pick a spot'];
   };
   const drawPanel = (pen: Pen) => {

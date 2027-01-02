@@ -5,16 +5,19 @@ import { isCorner, isJack, isWild, movesOf, signOf, spotsOf, THROUGH, type Move,
 
 /** `miss`: the share of moves they overlook. `slip`: how far off they judge the rest, 1 being wildly. `guard`: how much they care what you are building. `plan`: how much they look at the rest of their hand. `save`: what a jack is worth keeping for */
 export interface Wits { miss: number; slip: number; guard: number; plan: number; save: number }
-/** Measured with computer-bots.mjs against players who overlook things too */
+/**
+ * Measured with computer-bots.mjs against people who don't see every line (`newcomer`). Against a bot that
+ * did see them all they looked easy, and Alex had almost no chance in three games (2027-01-02)
+ */
 export const WITS: readonly Wits[] = [
-  { miss: 0.72, slip: 1.2, guard: 0, plan: 0, save: 0 },
-  { miss: 0.55, slip: 0.9, guard: 0.15, plan: 0, save: 0 },
-  { miss: 0.38, slip: 0.6, guard: 0.3, plan: 0.1, save: 10 },
-  { miss: 0.18, slip: 0.3, guard: 0.4, plan: 0.2, save: 25 },
-  { miss: 0, slip: 0, guard: 0.5, plan: 0.2, save: 40 }
+  { miss: 0.89, slip: 1.2, guard: 0, plan: 0, save: 0 },
+  { miss: 0.81, slip: 1.1, guard: 0, plan: 0, save: 0 },
+  { miss: 0.72, slip: 1, guard: 0.1, plan: 0, save: 0 },
+  { miss: 0.6, slip: 0.8, guard: 0.2, plan: 0, save: 5 },
+  { miss: 0.4, slip: 0.5, guard: 0.35, plan: 0.1, save: 20 }
 ];
-/** As well as any of them, for a hint */
-export const SHARP = WITS[4];
+/** Overlooks nothing: for a hint */
+export const SHARP: Wits = { miss: 0, slip: 0, guard: 0.5, plan: 0.2, save: 40 };
 
 /** What a chip more is worth in a line with so many already, and what it is to stop one of theirs */
 const MAKES = [1, 5, 22, 110, 2000], STOPS = [0, 3, 15, 95, 900];

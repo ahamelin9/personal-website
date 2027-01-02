@@ -630,13 +630,31 @@ const cooking = async only => {
 
 /** Chain Reaction: each opponent against the next one up, then three people against all five, going first as they do. Luck has a say, so nobody wins them all */
 const chain = async () => {
-  const [{ deal, dice, ended, play }, { choose, WITS }] = await Promise.all(['chain/rules', 'chain/brain'].map(load)), games = 250;
+  const [{ deal, dice, ended, isCorner, movesOf, play, signOf, THROUGH }, { choose, WITS }] = await Promise.all(['chain/rules', 'chain/brain'].map(load)), games = 250;
+  // A person doesn't see every line there is, so `choose`, who does, was far too good at being one
+  const person = (table, { own, stop, wild }, chance) => {
+    const moves = movesOf(table), sign = signOf(table.turn);
+    let best = moves[Math.floor(chance() * moves.length)], most = 0;
+    for (const move of moves) {
+      if (move.is === 'swap') return move;
+      if (move.at === undefined) continue;
+      let worth = chance() * wild;
+      for (const line of THROUGH[move.at]) {
+        const others = line.filter(i => i !== move.at), count = side => (others.some(i => table.chips[i] === -side) ? 0 : others.filter(i => isCorner(i) || table.chips[i] === side).length);
+        const mine = count(sign), theirs = count(-sign);
+        if (move.is !== 'take' && chance() < own) worth = Math.max(worth, mine * mine * 4);
+        if (move.is !== 'flip' && theirs > 2 && chance() < stop) worth = Math.max(worth, theirs * theirs * 3.5);
+      }
+      if (worth > most) [best, most] = [move, worth];
+    }
+    return best;
+  };
   const match = (one, two) => {
     let won = 0, turns = 0, tied = 0;
     for (let n = 1; n <= games; n++) {
       const chance = dice(n * 7919), first = one.begins ? 0 : n % 2, wits = first ? [two, one] : [one, two];
       let table = deal(n), made = 0;
-      for (; !ended(table) && made < 900; made++) ({ table } = play(table, choose(table, wits[table.turn], chance)));
+      for (; !ended(table) && made < 900; made++) ({ table } = play(table, wits[table.turn].own ? person(table, wits[table.turn], chance) : choose(table, wits[table.turn], chance)));
       const { winner } = ended(table) ?? {};
       if (winner === undefined) tied++;
       else if (winner === first) won++;
@@ -645,7 +663,8 @@ const chain = async () => {
     return `${Math.round((won / games) * 100)}%${tied ? ` (${tied} tied)` : ''} in ${Math.round(turns / games)} turns`;
   };
   console.log(`Chain Reaction, each against the one before: ${WITS.slice(1).map((wits, i) => `${i + 2} beats ${i + 1} ${match(wits, WITS[i])}`).join(', ')}`);
-  const people = { casual: { miss: 0.35, slip: 0.7, guard: 0.35, plan: 0.1, save: 5 }, better: { miss: 0.2, slip: 0.45, guard: 0.6, plan: 0.3, save: 20 }, good: { miss: 0.08, slip: 0.25, guard: 0.9, plan: 0.5, save: 40 } };
+  // `own`: how often they see what a spot does for one of their lines. `stop`: the same for one of the other's, from three in it
+  const people = { newcomer: { own: 0.45, stop: 0.25, wild: 12 }, learning: { own: 0.65, stop: 0.5, wild: 8 }, good: { own: 0.9, stop: 0.85, wild: 4 } };
   for (const [name, who] of Object.entries(people)) console.log(`Chain Reaction, a ${name} player wins against each of the five: ${WITS.map(wits => match({ ...who, begins: true }, wits)).join(', ')}`);
 };
 

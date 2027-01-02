@@ -156,6 +156,15 @@ export const movesOf = (table: Table): Move[] => {
   return moves.length ? moves : [{ is: 'pass' }];
 };
 
+/** Where one more chip would give the one whose turn it isn't a chain */
+export const threats = (table: Table) => {
+  const sign = -signOf(table.turn);
+  return [...new Set(LINES.flatMap(line => {
+    const open = line.filter(i => !isCorner(i) && table.chips[i] !== sign);
+    return open.length === 1 && !table.chips[open[0]] && line.filter(i => table.chained[i] === sign).length < 2 ? open : [];
+  }))];
+};
+
 /** The chains a chip at `at` makes. One may cross or carry on from another by a single chip, no more */
 const linked = (table: Table, at: number, by: Player) => {
   const sign = signOf(by), found: (readonly number[])[] = [];

@@ -7,7 +7,7 @@ import type { SoundName } from '../sounds';
 import { choose, SHARP, WITS } from './brain';
 import { createChain } from './chain';
 import { cardDots, CHIPS, DECKS, DOTS, isWon, theirChip } from './looks';
-import { CARD_ON, codeOf, CORNERS, deal, dice, ended, SURPRISED, HAND, isCorner, isDead, isJack, LINES, movesOf, play, POWERS, replay, SPOTS, spotsOf, targetsOf, TOUCHING, twinOf, WILD, type Happening, type Move, type Power, type Table } from './rules';
+import { CARD_ON, codeOf, CORNERS, deal, dice, ended, SURPRISED, HAND, isCorner, isDead, isJack, LINES, movesOf, play, POWERS, replay, SPOTS, spotsOf, targetsOf, threats, TOUCHING, twinOf, WILD, type Happening, type Move, type Power, type Table } from './rules';
 
 const bare = (more: Partial<Table> = {}): Table => ({ ...deal(1), hidden: new Uint8Array(SPOTS), ...more });
 /** Chips by where they are: 1 the first player's, -1 the other's */
@@ -191,6 +191,15 @@ describe('the opponents', () => {
       const table = deal(seed);
       for (const wits of WITS) expect(choose(table, wits, dice(seed))).toEqual(choose({ ...table, hidden: new Uint8Array(SPOTS) }, wits, dice(seed)));
     }
+  });
+  it('warns where one more would give the other side a chain, and nowhere else', () => {
+    const at = (mine: number[], theirs: number[], more: Partial<Table> = {}) => threats(bare({ chips: chips(mine, theirs), ...more }));
+    expect(at([], [21, 22, 23, 24]).sort()).toEqual([20, 25]);
+    expect(at([20], [21, 22, 23, 24])).toEqual([25]);
+    expect(at([], [1, 2, 3])).toEqual([4]);
+    expect([...at([21, 22, 23, 24], []), ...at([], [21, 22, 23])]).toEqual([]);
+    // A chain already: only one chip of it may be in another
+    expect(at([], [20, 21, 22, 23, 24], { chained: chips([], [20, 21, 22, 23, 24]) })).toEqual([]);
   });
   it('get better one by one', () => {
     // Far enough apart for luck not to decide it
