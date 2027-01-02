@@ -273,6 +273,8 @@ export const SOUNDS = {
   rim: [beep(1250, 0.035, 0.44, 0, 900, 'triangle'), beep(1850, 0.05, 0.24, 0.02, 1500, 'triangle')],
   splosh: [beep(950, 0.05, 0.46, 0, 320, 'triangle'), beep(420, 0.12, 0.46, 0.05, 1050, 'triangle'), hiss(0.14, 0.24, 0.05)],
   splashes: [0, 0.14].flatMap((at, i) => [beep(950 + i * 180, 0.05, 0.46, at, 320, 'triangle'), beep(420 + i * 120, 0.12, 0.46, at + 0.05, 1050 + i * 350, 'triangle'), hiss(0.14, 0.24, at + 0.05)]),
+  // The table turning round to the next player
+  swish: [hiss(0.3, 0.26, 0.05), beep(210, 0.5, 0.26, 0, 640, 'triangle'), beep(660, 0.14, 0.24, 0.62, 880, 'triangle')],
   drip: [beep(520, 0.1, 0.34, 0, 300, 'triangle'), beep(330, 0.14, 0.34, 0.1, 210, 'triangle')],
   blaze: [hiss(0.5, 0.26), beep(260, 0.45, 0.2, 0, 1050), ...later(0.3, tune([988, 1319, 1568], 0.08, 0.3, 'triangle'))],
   slurp: [0, 0.13].map(at => beep(260, 0.09, 0.5, at, 540, 'triangle')),

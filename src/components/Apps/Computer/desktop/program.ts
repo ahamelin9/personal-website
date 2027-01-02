@@ -185,7 +185,7 @@ export interface Disk {
   /** Pool: what it is played with (pool/looks.ts), the last table, and a game left part way, with how many of their own they have sunk */
   pool: { cue: string; balls: string; cloth: string; at: number; /** Nine-ball was the last game they chose */ nine?: boolean; /** The day's challenge (pool/challenge.ts): how many tries it took so far, and the stars once it is done */ day?: { day: number; tries: number; stars?: number }; left?: { at: number; two: boolean; sunk: number; game: PoolGame } };
   /** Cups: what it is thrown with (cups/looks.ts), the last place, and a game left part way */
-  cups: { ball: string; cups: string; top: string; at: number; left?: { at: number; two: boolean; sunk: number; game: CupsGame } };
+  cups: { ball: string; cups: string; top: string; at: number; /** How quick an ordinary flick of theirs is (cups/hand.ts) */ arm?: number; left?: { at: number; two: boolean; sunk: number; game: CupsGame } };
   /** Games of Solitaire won */
   wins: number;
   /** The game of it left part way */

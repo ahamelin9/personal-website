@@ -17,8 +17,11 @@ import { TRIES } from './words/rules';
 import { isTheme } from './words/themes';
 import { RUNGS } from './cast';
 import { isTheirs as isPaid, isWare, type Ware } from './hall/purse';
-import { CUPS, THROWN, TOPS } from './cups/looks';
+import { THROWN } from './cups/balls';
+import { ARM } from './cups/hand';
+import { CUPS } from './cups/looks';
 import { ALL, BALLS as EACH_TURN, type Game as CupsGame } from './cups/rules';
+import { TOPS } from './cups/tops';
 import { DESIGNS } from './pool/designs';
 import { BALLS, CUES } from './pool/looks';
 import { HELD, POWERS, type Power } from './pool/rules';
@@ -108,8 +111,8 @@ const readCupsGame = (v: unknown): Disk['cups']['left'] => {
   return { at: at as number, two: two === true, sunk: sunk as number, game: { cups: cups as CupsGame['cups'], turn: turn as 0 | 1, balls: balls as number, sunk: went as number, row: row as [number, number], put: put as [number, number] } };
 };
 const readCups = (v: unknown, { purse, cups }: Disk): Disk['cups'] => {
-  const { ball, cups: kind, top, at, left } = record(v);
-  return { ball: paidFor(purse, THROWN, ball) ?? cups.ball, cups: paidFor(purse, CUPS, kind) ?? cups.cups, top: paidFor(purse, TOPS, top) ?? cups.top, at: placeOf(at), left: readCupsGame(left) };
+  const { ball, cups: kind, top, at, left, arm } = record(v);
+  return { ball: paidFor(purse, THROWN, ball) ?? cups.ball, cups: paidFor(purse, CUPS, kind) ?? cups.cups, top: paidFor(purse, TOPS, top) ?? cups.top, at: placeOf(at), left: readCupsGame(left), ...(typeof arm === 'number' && arm >= ARM.least && arm <= ARM.most && { arm }) };
 };
 const readPool = (v: unknown, { purse, pool }: Disk): Disk['pool'] => {
   const { cue, balls, cloth, at, left, nine, day } = record(v), { day: when, tries, stars } = record(day);

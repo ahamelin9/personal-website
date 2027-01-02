@@ -673,8 +673,17 @@ const pool = async (only, nine = false) => {
 
 /** And at Cups, with how often each throw goes in when all ten are there */
 const cups = async () => {
-  const [{ newGame, settle, targets }, { finish, fly }, { think, WITS }] = await Promise.all(['cups/rules', 'cups/flight', 'cups/brain'].map(load)), games = 400;
-  const people = { casual: { off: 19, bounces: 0.1 }, better: { off: 14, bounces: 0.15 }, good: { off: 10, bounces: 0.25 } };
+  const [{ newGame, settle, targets }, { finish, fly }, { think: thinks, WITS }, { thrown, helped, asideFor }] = await Promise.all(['cups/rules', 'cups/flight', 'cups/brain', 'cups/hand'].map(load)), games = 400;
+  // A person flicks: `quick`, how far from as quick as they meant, as a part of it, and `way`, how many degrees to the side
+  const people = { casual: { quick: 0.28, way: 8, bounces: 0.05 }, better: { quick: 0.2, way: 6, bounces: 0.1 }, good: { quick: 0.14, way: 4, bounces: 0.2 } };
+  const gauss = chance => (chance() + chance() + chance() - 1.5) * 2;
+  const speedFor = hard => { let low = 50, high = 9000; while (high - low > 0.5) { const mid = (low + high) / 2; if (thrown({ speed: mid, slope: 0 }, 900).hard < hard) low = mid; else high = mid; } return low; };
+  const think = (game, who, chance) => {
+    if (who.off !== undefined) return thinks(game, who, chance);
+    const meant = thinks(game, { off: 0, bounces: who.bounces }, chance), slope = meant.aside / (asideFor(1, meant.hard) || 1);
+    const flick = { speed: speedFor(meant.hard) * Math.exp(gauss(chance) * who.quick), slope: Math.tan(Math.atan(slope) + gauss(chance) * who.way * Math.PI / 180) };
+    return helped(thrown(flick, 900), targets(game), 0.25);
+  };
   const into = (wits, bounces) => {
     const chance = dice(7919), game = newGame();
     let went = 0;

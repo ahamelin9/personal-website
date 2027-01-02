@@ -5,12 +5,15 @@ import type { Pen } from '../pen';
 import { createDisk, GONE, type Disk } from '../program';
 import { packDisk, unpackDisk } from '../save';
 import type { SoundName } from '../sounds';
+import { THROWN } from './balls';
 import { think, WITS } from './brain';
 import { createCups } from './cups';
-import { bounceAt, CUP, finish, fly, landing, TABLE, throwAt } from './flight';
-import { CUPS, THROWN, TOPS } from './looks';
+import { bounceAt, CUP, finish, FLOOR, fly, landing, TABLE, throwAt, tumble, WALL, type Throw } from './flight';
+import { ARM, flicked, learned, thrown } from './hand';
+import { CUPS, drawCup, turnedBy } from './looks';
 import { GROUNDS } from './places';
 import { ALL, BALLS, newGame, settle, standing, targets, type Game } from './rules';
+import { TOPS } from './tops';
 
 const dice = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -41,8 +44,55 @@ describe('the ball in the air', () => {
       if (f.into !== undefined) expect(Math.hypot(cups[f.into].x - f.x, cups[f.into].u - f.u)).toBeLessThan(CUP.r);
     }
   });
+  it('comes to rest on the floor when it misses, and never falls through it or goes past the wall', () => {
+    const random = dice(8), cups = standing(ALL);
+    let down = 0;
+    for (let i = 0; i < 300; i++) {
+      const f = finish(fly({ aside: (random() - 0.5) * 1.4, hard: 0.5 + random() * 1.2 }), cups);
+      if (f.into !== undefined) continue;
+      expect(f.first).toBeDefined();
+      for (let t = 0; t < 2.4; t += 1 / 30) {
+        tumble(f, cups, 1 / 30);
+        expect(f.h).toBeGreaterThanOrEqual(FLOOR);
+        expect(f.u).toBeLessThan(WALL + 5);
+      }
+      if (f.h === FLOOR) down++;
+    }
+    expect(down).toBeGreaterThan(60);
+  });
   it('misses when it is too short, too long or too wide', () => {
     for (const [x, u] of [[0, 90], [0, 260], [45, 160]]) expect(finish(fly(throwAt({ x, u })), standing(ALL).slice(0, 1)).into).toBeUndefined();
+  });
+});
+
+describe('a flick of the finger', () => {
+  /** So quick, so far to the side for each step up, told every so many seconds */
+  const path = (speed: number, slope = 0, every = 1 / 60, long = 0.15) => Array.from({ length: Math.round(long / every) + 1 }, (_, i) => ({ x: slope * speed * i * every, y: -speed * i * every, t: i * every }));
+  const flick = (...by: Parameters<typeof path>) => { const list = path(...by); return flicked(list, list.at(-1)!.t + 0.01); };
+  it('is as quick as the finger, however often the phone tells of it', () => {
+    for (const every of [1 / 120, 1 / 60, 1 / 30]) expect(flick(900, 0, every)!.speed).toBeCloseTo(900, 0);
+    expect(flick(900, 0.3)!.slope).toBeCloseTo(0.3, 3);
+    // As quick as it was, though it slows down before it lets go
+    const slowed = [...path(900), { x: 0, y: -900 * 0.15 - 3, t: 0.17 }, { x: 0, y: -900 * 0.15 - 4, t: 0.19 }];
+    expect(flicked(slowed, 0.2)!.speed).toBeCloseTo(900, 0);
+  });
+  it('is none if it is a tap, goes down, is slow, or stops before it lets go', () => {
+    expect([flick(900, 0, 1 / 60, 0), flick(-900), flick(60, 0, 1 / 60, 0.5), flicked(path(900), 0.5)]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+  it('goes further the quicker it is, and an ordinary one among the cups', () => {
+    const at = (times: number) => landing(thrown({ speed: 900 * times, slope: 0 }, 900)).u, all = [0.3, 0.5, 0.8, 1, 1.25, 1.6, 2.5].map(at);
+    expect([...all].sort((a, b) => a - b)).toEqual(all);
+    for (const times of [0.85, 1, 1.2]) expect(at(times) > 130 && at(times) < TABLE.long).toBe(true);
+    expect(all[0]).toBeLessThan(110);
+    expect(all.at(-1)).toBeGreaterThan(TABLE.long + 20);
+  });
+  it('learns what is ordinary for somebody, but not from a soft one', () => {
+    let arm: number = ARM.finger;
+    for (let i = 0; i < 12; i++) arm = learned(arm, { speed: 2400, slope: 0 }, i < 5);
+    expect(arm > 1700 && arm <= 2400).toBe(true);
+    expect(learned(900, { speed: 300, slope: 0 }, false)).toBe(900);
+    for (let i = 0; i < 99; i++) arm = learned(arm, { speed: 99999, slope: 0 }, true);
+    expect(arm).toBe(ARM.most);
   });
 });
 
@@ -124,7 +174,15 @@ describe('what is sold', () => {
       for (let i = 1; i < list.length; i++) expect(list[i].price).toBeGreaterThan(list[i - 1].price);
     }
     for (let i = 1; i < THROWN.length; i++) expect(THROWN[i].grip).toBeGreaterThanOrEqual(THROWN[i - 1].grip);
-    for (const { art } of THROWN) expect(art.map(row => row.length)).toEqual(Array(9).fill(9));
+  });
+  it('has the same mouth on every cup, as high up, so that none is easier', () => {
+    for (const cup of CUPS) {
+      let first: number[] | undefined, widest = 0;
+      const pen = { ...reader().pen, rect: (x: number, y: number, w: number) => { first ??= [y]; if (y === first[0]) widest = Math.max(widest, w); } };
+      drawCup(pen, cup, 'yellow', 100, 100, 1.6, 0.45);
+      expect([cup.id, first![0] > 60, Math.abs(cup.wide(0) - 1) < 0.17]).toEqual([cup.id, true, true]);
+      expect(widest).toBeGreaterThan(0);
+    }
   });
 });
 
@@ -139,22 +197,29 @@ const reader = () => {
 };
 const sit = (disk: Disk = createDisk(), finger = true) => {
   const heard: SoundName[] = [], held = new Set<string>();
-  const game = createCups({ disk, held, play: sound => { heard.push(sound); }, finger, pick: () => {} }, dice(4));
+  let clock = 0;
+  const game = createCups({ disk, held, play: sound => { heard.push(sound); }, finger, pick: () => {} }, dice(4), () => clock);
   const read = () => {
     const { pen, words } = reader();
     game.draw(pen);
     return words.join(' | ');
   };
-  const run = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) game.step!(1 / 60); };
+  const run = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) { clock += 1 / 60; game.step!(1 / 60); } };
   const tap = (x: number, y: number) => {
     game.pointer!('down', x, y, false);
     game.pointer!('up', x, y, false);
   };
-  const flick = (up: number, across = 0, out = false) => {
+  /** As it takes to throw so hard, by somebody whose ordinary flick is known */
+  const flick = (hard: number, slope = 0, out = false) => {
+    disk.cups.arm = 900;
+    let speed = 200;
+    while (thrown({ speed, slope }, 900).hard < hard) speed++;
     game.pointer!('down', 128, 172, false);
-    run(0.1);
-    game.pointer!('move', 128 + across, 172 - up, false);
-    game.pointer!('up', out ? GONE : 128 + across, out ? GONE : 172 - up, false);
+    for (let i = 1; i <= 6; i++) {
+      run(0.01);
+      game.pointer!('move', 128 + (slope * speed * i) / 60, 172 - (speed * i) / 60, false);
+    }
+    game.pointer!('up', out ? GONE : 128 + (slope * speed) / 10, out ? GONE : 172 - speed / 10, false);
   };
   return { disk, game, heard, held, read, run, tap, flick };
 };
@@ -167,8 +232,8 @@ const nearly = (at: number): Disk => {
   return disk;
 };
 const ON = [128, 117] as const, PLAY = [128, 117] as const, TWO = [60, 138] as const, TWO2 = [60, 159] as const;
-/** How far a flick is for the cup that is left */
-const LAST = Math.round((throwAt(standing(1)[0]).hard - 0.52) * 134);
+/** How hard it is for the cup that is left */
+const LAST = throwAt(standing(1)[0]).hard, FAR: Throw['hard'] = 1.4;
 
 describe('playing it', () => {
   it('is won with the last cup, for three times the bet and the next place', () => {
@@ -185,31 +250,82 @@ describe('playing it', () => {
   it('can be thrown off the table, for two', () => {
     const t = sit();
     t.tap(...PLAY);
-    t.flick(Math.round((bounceAt(standing(ALL)[9]).hard - 0.52) * 134));
+    t.flick(bounceAt(standing(ALL)[9]).hard);
     t.run(2.5);
     expect(t.disk.cups.left!.game.cups[1]).toHaveLength(8);
     expect(t.heard).toContain('splashes');
   });
   it('goes where the finger goes, and not at all if it is only a tap or is taken away', () => {
-    for (const across of [-30, 30]) {
+    for (const across of [-0.6, 0.6]) {
       const t = sit();
       t.tap(...TWO);
-      t.flick(60, across);
+      t.run(2);
+      t.flick(1, across);
       t.run(3);
+      expect(t.heard).toContain('toss');
       expect(t.disk.cups.left!.game.cups[1]).toHaveLength(ALL);
     }
     const t = sit();
     t.tap(...PLAY);
-    t.flick(3);
-    t.flick(60, 0, true);
+    t.tap(128, 172);
+    t.flick(1, 0, true);
     t.run(1);
     expect(t.heard).not.toContain('toss');
+    // Nor if it is only carried up, and it says so
+    t.game.pointer!('down', 128, 172, false);
+    for (let i = 1; i < 40; i++) {
+      t.run(0.03);
+      t.game.pointer!('move', 128, 172 - i * 2, false);
+    }
+    t.run(0.3);
+    t.game.pointer!('up', 128, 94, false);
+    expect(t.heard).not.toContain('toss');
+    expect(t.read()).toContain('Quicker! Flick it');
+  });
+  it('says what was wrong with a miss', () => {
+    const t = sit();
+    t.tap(...PLAY);
+    t.flick(FAR);
+    t.run(2);
+    expect(t.read()).toContain('Too hard');
+    const two = sit();
+    two.tap(...TWO);
+    two.run(2);
+    two.flick(1, 0.9);
+    two.run(2);
+    expect(two.read()).toContain('Too far right');
+  });
+  it('turns the table round between two people, with a banner, and nobody throws meanwhile', () => {
+    for (const { x, u } of standing(ALL)) {
+      // Theirs are where yours were
+      const at = turnedBy(-x, TABLE.long - u, Math.PI);
+      expect([at.x, at.z]).toEqual([expect.closeTo(x, 6), expect.closeTo(u, 6)]);
+    }
+    const t = sit();
+    t.tap(...TWO);
+    t.run(0.6);
+    expect(t.read()).toContain('10 cups to go');
+    t.run(2);
+    for (let i = 0; i < 2; i++) {
+      t.flick(FAR);
+      t.run(i ? 1.2 : 3);
+    }
+    while (!t.heard.includes('swish')) t.run(0.05);
+    const thrown = t.heard.filter(s => s === 'toss').length;
+    t.run(0.3);
+    t.flick(1);
+    expect(t.heard.filter(s => s === 'toss')).toHaveLength(thrown);
+    t.run(1.2);
+    t.flick(LAST);
+    expect(t.heard.filter(s => s === 'toss')).toHaveLength(thrown + 1);
+    t.run(3);
+    expect(t.disk.cups.left!.game.turn).toBe(1);
   });
   it('throws for them by itself, then it is your turn again', () => {
     const t = sit();
     t.tap(...PLAY);
     for (let i = 0; i < 2; i++) {
-      t.flick(95);
+      t.flick(FAR);
       t.run(3);
     }
     t.run(25);
@@ -252,7 +368,7 @@ describe('playing it', () => {
     disk.purse.won = 100;
     const hall = sit(disk).game.worlds!();
     hall.choose('tab1');
-    hall.choose(1);
+    hall.choose(2);
     hall.choose('do');
     expect([disk.cups.ball, moneyOf(disk.purse)]).toEqual(['ball-tennis', START + 40]);
   });
@@ -262,13 +378,15 @@ describe('what is kept of it', () => {
   it('comes back as it was, a game part way too', () => {
     const disk = nearly(4);
     disk.purse.bought = ['ball-eye', 'cups-gold', 'top-space'];
-    Object.assign(disk.cups, { ball: 'ball-eye', cups: 'cups-gold', top: 'top-space', at: 4 });
+    Object.assign(disk.cups, { ball: 'ball-eye', cups: 'cups-gold', top: 'top-space', at: 4, arm: 812 });
     expect(unpackDisk(packDisk(disk)).cups).toEqual(disk.cups);
   });
   it('leaves out what was not paid for, and a game that makes no sense', () => {
     const disk = nearly(2);
     disk.cups.ball = 'ball-gold';
-    expect(unpackDisk(packDisk(disk)).cups.ball).toBe('ball');
+    disk.cups.arm = 1e9;
+    expect(unpackDisk(packDisk(disk)).cups).toMatchObject({ ball: 'ball' });
+    expect(unpackDisk(packDisk(disk)).cups.arm).toBeUndefined();
     for (const spoil of [(g: Game) => { g.cups[0] = []; }, (g: Game) => { g.cups[1][0] = { x: NaN, u: 3 }; }, (g: Game) => { g.balls = 9; }, (g: Game) => { g.row = [-1, 0]; }]) {
       const odd = nearly(2);
       spoil(odd.cups.left!.game);

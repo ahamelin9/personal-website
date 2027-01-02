@@ -2,7 +2,7 @@
 // you bet, what is in the cups, and what there is behind the table. Pure but for the pen.
 import type { Ink, Pen } from '../pen';
 import { disc } from '../shapes';
-import type { Look } from './looks';
+import { checks, planks, type Look } from './tops';
 
 /** What is behind the table, and how high it is: its foot is where the far end stands */
 export const SCENE = { w: 256, h: 84 };
@@ -24,7 +24,7 @@ const tree = (pen: Pen, x: number, foot: number, r: number, ink: Ink) => {
 
 export const GROUNDS: readonly Ground[] = [
   {
-    name: 'Backyard', bet: 0, drink: 'yellow', called: 'lemonade', floor: 'green', bits: 'lime', top: { ink: 'orange', line: 'yellow', edge: 'brown', with: 'planks', other: 'brown' },
+    name: 'Backyard', bet: 0, drink: 'yellow', called: 'lemonade', floor: 'green', bits: 'lime', top: { ink: 'orange', line: 'yellow', edge: 'brown', paint: planks('brown') },
     scene: (pen, time) => {
       pen.rect(0, 0, W, H, 'sky');
       disc(pen, 30, 14, 9, 'yellow');
@@ -49,7 +49,7 @@ export const GROUNDS: readonly Ground[] = [
     }
   },
   {
-    name: 'Beach', bet: 25, drink: 'purple', called: 'grape soda', floor: 'yellow', bits: 'orange', top: { ink: 'teal', line: 'white', edge: 'blue', with: 'planks', other: 'green' },
+    name: 'Beach', bet: 25, drink: 'purple', called: 'grape soda', floor: 'yellow', bits: 'orange', top: { ink: 'teal', line: 'white', edge: 'blue', paint: planks('green') },
     scene: (pen, time) => {
       pen.rect(0, 0, W, H, 'sky');
       disc(pen, 200, 20, 11, 'white');
@@ -71,7 +71,7 @@ export const GROUNDS: readonly Ground[] = [
     }
   },
   {
-    name: 'Campground', bet: 75, drink: 'brown', called: 'hot cocoa', floor: 'brown', bits: 'orange', top: { ink: 'brown', line: 'orange', edge: 'black', with: 'planks', other: 'black' },
+    name: 'Campground', bet: 75, drink: 'brown', called: 'hot cocoa', floor: 'brown', bits: 'orange', top: { ink: 'brown', line: 'orange', edge: 'black', paint: planks('black') },
     scene: (pen, time) => {
       pen.rect(0, 0, W, H, 'blue');
       pen.rect(0, 0, W, 26, 'black');
@@ -100,7 +100,7 @@ export const GROUNDS: readonly Ground[] = [
     }
   },
   {
-    name: 'Town Fair', bet: 200, drink: 'sky', called: 'blue slush', floor: 'orange', bits: 'yellow', top: { ink: 'white', line: 'red', edge: 'red', with: 'checks', other: 'yellow' },
+    name: 'Town Fair', bet: 200, drink: 'sky', called: 'blue slush', floor: 'orange', bits: 'yellow', top: { ink: 'white', line: 'red', edge: 'red', paint: checks('yellow') },
     scene: (pen, time) => {
       pen.rect(0, 0, W, H, 'purple');
       for (let i = 0; i < 18; i++) pen.rect((i * 53) % 255, (i * 19) % 40, 1, 1, 'pink');

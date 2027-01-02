@@ -51,27 +51,35 @@ Eight-ball, nine-ball and a challenge of the day, a tab each on the first screen
 
 ## 3. Cups (`cups/`)
 
-`flight.ts` is the ball in the air, in the thrower's own directions, so both sides throw by the same numbers. `rules.ts`, `brain.ts`,
-`looks.ts` and `places.ts` are as in Pool.
+`flight.ts` is the ball in the air, in the thrower's own directions, so both sides throw by the same numbers, and `hand.ts` the flick that throws it.
+`rules.ts`, `brain.ts` and `places.ts` are as in Pool; `looks.ts` has the view and the cups, `balls.ts` the balls, `tops.ts` the tables.
 
-- **Flick the ball up**: how long it is, not how quick, says how far it goes, as quickness is hard to repeat on a phone. Held too long, the hand shakes.
+- **Flick the ball up, as paper is tossed at a bin**: how quick it is says how far it goes, and its way is the ball's. At first its length counted,
+  which felt like dragging (Alex, 2027-01-02). Quickness is hard to repeat, so what is ordinary for whoever plays is learned (`Disk.cups.arm`)
+  and lands among the cups, and a miss says what was wrong with it. It is timed by when the finger was there (`event.timeStamp`), as a busy phone tells of it late.
+- **There is a floor and a wall**: one that missed bounces and rolls (`tumble`) while the game goes on. It used to fall through the ground (the same day).
 - **Off the table takes two**, both balls in gives them back, three in a row is **on fire** and each takes one more till a miss.
 - **Cups are put together again** by themselves at six, three and one, between turns only, so none moves as somebody aims.
-- **A ball helps a little** (`grip`, the part of a near miss it puts right); cups and tabletops are only for looks.
+- **A ball helps a little** (`grip`, the part of a near miss it puts right); cups and tabletops are only for looks. Every cup is a shape of its own
+  (`wide` and `side`), but its mouth is as wide and as high on all of them, so none is easier; a test says so.
+- **Tabletops are painted flat, once, and seen from any side** (`drawTop`), which is what lets the table turn.
+- **With two players the table turns round between them**, what is behind it goes by, and a banner says whose turn it is (the same day). Nobody can throw meanwhile.
 - **It is lemonade, grape soda, cocoa, slush and green tea** in them: the site is for families. Its name says no more than that.
-- The view turns to your own cups as they throw. With two players it stays, as whoever throws holds the phone.
+- Against a character the view turns to your own cups as they throw.
 
 ## 4. How hard they are
 
 `WITS` in each `brain.ts`: how far off a throw or a shot goes, and how many they look at. They play by the same rules and flight as you do,
 so nothing is made up. `node .claude/skills/know-how/computer-bots.mjs pool cups` (2027-01-01), wins in 100 for a better player:
-Pool about 86, 67, 56, 47 and 36 (2027-01-02, with `GAMES=70`; the usual 24 can be ten either way); Cups 81, 71, 51, 42 and 24.
+Pool about 86, 67, 56, 47 and 36 (2027-01-02, with `GAMES=70`; the usual 24 can be ten either way); Cups 94, 83, 79, 63 and 49, and
+a casual one 87, 79, 59, 46 and 28, with the flick (the bots flick too, off by a part of how quick and by some degrees: a guess at a person).
 Nine-ball (`nine`, 2027-01-02, 60 games each) is closer, as luck can sink the 9: about 58, 70, 62, 55 and 35.
 
 ## 5. Adding to them
 
 - **Something to sell**: a row in that `looks.ts`, with an `id` never used before. Tests check that prices climb.
 - **A power**: `POWERS` in `pool/rules.ts`, what it does in `giftOf` or `settle`, when a character uses it in `brain.ts`, and its picture in `looks.ts`.
-- **A table**: a `Design` in `pool/designs.ts`. A cloth may not be the colour of a ball (a test says so), and what is on it stays faint.
+- **A cup or a ball**: a row with what paints it, a dot at a time. Look at it at the size it is played at, not only large.
+- **A table** of Pool: a `Design` in `pool/designs.ts`. A cloth may not be the colour of a ball (a test says so), and what is on it stays faint.
 - **Another game with bets**: `createSitting` does all but the game (`cups/cups.ts` is the shorter example), then
   what it keeps in `program.ts` and `save.ts` ([`computer-desktop.md`](computer-desktop.md)).
