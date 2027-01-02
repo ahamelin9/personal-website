@@ -152,15 +152,18 @@ After the last arrangement the levels go round again.
   word that was missed (`daily.ts`). Five games at most, or it is a chore, so another only in place of one: a Solitaire
   deal that is sure to be winnable, or a hole of the day in Mini Golf.
 - **Chain Reaction** (Alex, 2027-01-01: the board game with cards and chips, plus surprises), in `chain/`. Every card but the
-  jacks is on the 10×10 board twice, the second straight through the middle (`twinOf`). Play a card, chip on its spot; five in a
+  jacks is on the 10×10 board twice: one pack winds round the outside from the top left, the other on into the middle. Play a card, chip on its spot; five in a
   row twice wins, sharing one chip at most; corners count for both. Jacks say **Any** or **Off**, as nobody remembers which eye is which.
-  A card with both spots covered says Swap, and that is no turn. Six **gold spots** hide a surprise (`POWERS`), and one that would do
-  nothing gives another turn instead, so gold is never a let-down.
+  A card with both spots covered says Swap, and that is no turn. Ten spots hide a surprise (`POWERS`), and one that would do
+  nothing gives another turn instead, so finding one is never a let-down.
+  - **Where the surprises are is a secret** (Alex, 2027-01-02; they were gold with a ?), and there are ten, as with six some games had none. The opponents and the hint don't know either.
+  - **The board runs in sixes** (`RUNS`: ace to six, seven to king). Whole suits in rows made lumps that were hard to play round (Alex): now half as
+    many neighbours share a suit, and no line of five has a card twice. Changing it ends every kept game, as that is only a seed and moves.
   - **Beating somebody brings their deck and chip** (`looks.ts`, `from`): worked out from the times beaten, so nothing more is kept. No money in it.
   - **Two players** share a screen, so the hand turns face down after each move until **Show my cards**.
   - **A move is made at once and shown after** (`rules.ts` says what `happened`, `chain.ts` plays it out as `acts`). A kept game is
     its seed and its moves. Nothing that explains a surprise may stay up once it is somebody's turn: it covered the spots.
-  - **Luck has a say**, so the climb is gentle: a better player wins about 80, 67, 59, 54 and 45 in 100 against the five
+  - **Luck has a say**, so the climb is gentle: a better player wins about 83, 67, 63, 51 and 48 in 100 against the five
     (`computer-bots.mjs chain`). Having them play games out in their heads made them hardly better and cost a phone half a second a turn.
   - Its name is ours: the board game's is a brand, so it isn't in the code.
 - **Cooking Alex** has a file of its own: [`computer-cooking.md`](computer-cooking.md). So has **Tunnel Hopper**, the one with no levels: [`computer-tunnel.md`](computer-tunnel.md).

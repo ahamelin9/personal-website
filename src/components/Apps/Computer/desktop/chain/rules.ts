@@ -1,6 +1,6 @@
 // Chain Reaction's rules: a board of playing cards, each there twice. Play one
-// from your hand, put a chip on its spot, and get five in a row, twice. Six
-// spots are gold and hide a surprise (Alex, 2027-01-01). A game comes out of one
+// from your hand, put a chip on its spot, and get five in a row, twice. Ten
+// spots hide a surprise, and look like any other (Alex, 2027-01-02). A game comes out of one
 // number, its seed, so one left part way is only that and its moves. Pure.
 
 export const SIDE = 10, SPOTS = SIDE * SIDE, HAND = 7;
@@ -15,24 +15,35 @@ const JACK = 10;
 export const isJack = (card: number) => card % 13 === JACK;
 export const isWild = (card: number) => isJack(card) && card >= 26;
 export const isTake = (card: number) => isJack(card) && card < 26;
-/** What the gold's wild card is */
+/** The wild card that a spot can hide */
 export const WILD = 26 + JACK;
 
-/** The card printed on each spot, -1 in the corners. The other one like it is straight through the middle, so the board is the same from either side of it */
-export const CARD_ON: readonly number[] = (() => {
-  const on = Array<number>(SPOTS).fill(-1), cards = Array.from({ length: 52 }, (_, c) => c).filter(c => !isJack(c));
-  let next = 0;
-  for (let y = 0; y < SIDE / 2; y++) for (let i = 0; i < SIDE; i++) {
-    // To and fro, so a suit runs on from one row to the next
-    const at = y * SIDE + (y % 2 ? SIDE - 1 - i : i);
-    if (isCorner(at)) continue;
-    on[at] = on[SPOTS - 1 - at] = cards[next++];
+/** From the top left round the outside, and on round to the middle */
+const WAY: readonly number[] = (() => {
+  const way: number[] = [];
+  for (let at = 0, by = 1; way.length < SPOTS; at += by) {
+    way.push(at);
+    const on = at + by, off = on < 0 || on >= SPOTS || (Math.abs(by) === 1 && Math.floor(on / SIDE) !== Math.floor(at / SIDE));
+    if (off || way.includes(on)) by = by === 1 ? SIDE : by === SIDE ? -1 : by === -1 ? -SIDE : 1;
   }
+  return way;
+})();
+/**
+ * Ace to six (small) or seven to king (big) of a suit, one after another along the way: one pack round the outside, the other in the middle.
+ * Picked by trying thousands for the least bunched up, and no card twice in a line of five. Whole suits in rows made lumps
+ * that were hard to play round (Alex, 2027-01-02). Changing it ends every kept game.
+ */
+const RUNS = 'cDHSsdhCdCSshHcD', LOW = [0, 1, 2, 3, 4, 5], HIGH = [6, 7, 8, 9, 11, 12];
+/** The card printed on each spot, -1 in the corners */
+export const CARD_ON: readonly number[] = (() => {
+  const on = Array<number>(SPOTS).fill(-1), cards = [...RUNS].flatMap(run => (run < 'a' ? HIGH : LOW).map(c => 'CDHS'.indexOf(run.toUpperCase()) * 13 + c));
+  WAY.filter(at => !isCorner(at)).forEach((at, i) => { on[at] = cards[i]; });
   return on;
 })();
-export const twinOf = (at: number) => SPOTS - 1 - at;
 const SPOTS_OF = Array.from({ length: 52 }, (_, card) => CARD_ON.flatMap((c, at) => (c === card ? [at] : [])));
 export const spotsOf = (card: number): readonly number[] => SPOTS_OF[card];
+/** The other spot with the same card on it */
+export const twinOf = (at: number) => spotsOf(CARD_ON[at]).find(i => i !== at)!;
 
 /** Every five in a row there could be, and those each spot is part of */
 export const LINES: readonly (readonly number[])[] = Array.from({ length: SPOTS }, (_, i) => i).flatMap(at => [[1, 0], [0, 1], [1, 1], [-1, 1]].flatMap(([dx, dy]) => {
@@ -42,11 +53,11 @@ export const LINES: readonly (readonly number[])[] = Array.from({ length: SPOTS 
 export const THROUGH = Array.from({ length: SPOTS }, (_, at) => LINES.filter(line => line.includes(at)));
 export const TOUCHING = Array.from({ length: SPOTS }, (_, at) => Array.from({ length: SPOTS }, (_, i) => i).filter(i => i !== at && Math.abs((i % SIDE) - (at % SIDE)) < 2 && Math.abs(Math.floor(i / SIDE) - Math.floor(at / SIDE)) < 2));
 
-/** What a gold spot can hide */
+/** What a spot can hide */
 export const POWERS = ['again', 'twin', 'blast', 'flip', 'wild'] as const;
 export type Power = (typeof POWERS)[number];
-/** One of each, and another of any */
-export const GOLDS = POWERS.length + 1;
+/** Two of each. About four of them are found in a game; with six, when nobody knew where they were, some games had none */
+export const SURPRISED = POWERS.length * 2;
 
 /** 0 is the one who begins */
 export type Player = 0 | 1;
@@ -56,7 +67,7 @@ export interface Table {
   /** The same, for those that are part of a chain: they stay */
   chained: Int8Array;
   /** Where the surprises are, each as its place in POWERS and one more; 0 for none. It is gone once somebody lands there */
-  gold: Uint8Array;
+  hidden: Uint8Array;
   hands: [number[], number[]];
   pack: number[];
   spent: number[];
@@ -100,18 +111,18 @@ const shuffled = <T>(list: readonly T[], chance: () => number) => {
   return order;
 };
 
-const layGold = (chance: () => number) => {
-  const gold = new Uint8Array(SPOTS), hidden = shuffled([...POWERS, POWERS[Math.floor(chance() * POWERS.length)]], chance);
-  for (let i = 0; i < GOLDS; i++) {
-    // As many in either half, and no two side by side
-    const can = Array.from({ length: SPOTS / 2 }, (_, n) => n + (i % 2) * (SPOTS / 2)).filter(at => !isCorner(at) && !gold[at] && !TOUCHING[at].some(n => gold[n]));
-    gold[can[Math.floor(chance() * can.length)]] = POWERS.indexOf(hidden[i]) + 1;
+const hide = (chance: () => number) => {
+  const hidden = new Uint8Array(SPOTS), powers = shuffled([...POWERS, ...POWERS], chance);
+  for (let i = 0; i < SURPRISED; i++) {
+    // As many in either half, and no two side by side while there is room
+    const free = Array.from({ length: SPOTS / 2 }, (_, n) => n + (i % 2) * (SPOTS / 2)).filter(at => !isCorner(at) && !hidden[at]), apart = free.filter(at => !TOUCHING[at].some(n => hidden[n])), can = apart.length ? apart : free;
+    hidden[can[Math.floor(chance() * can.length)]] = POWERS.indexOf(powers[i]) + 1;
   }
-  return gold;
+  return hidden;
 };
 export const deal = (seed: number): Table => {
   const chance = dice(seed), pack = shuffled(Array.from({ length: 104 }, (_, i) => i % 52), chance), hands: [number[], number[]] = [pack.splice(0, HAND), pack.splice(0, HAND)];
-  return { chips: new Int8Array(SPOTS), chained: new Int8Array(SPOTS), gold: layGold(chance), hands, pack, spent: [], turn: 0, flipping: false, chains: [[], []], seed };
+  return { chips: new Int8Array(SPOTS), chained: new Int8Array(SPOTS), hidden: hide(chance), hands, pack, spent: [], turn: 0, flipping: false, chains: [[], []], seed };
 };
 
 export const signOf = (player: Player) => (player ? -1 : 1);
@@ -162,7 +173,7 @@ const linked = (table: Table, at: number, by: Player) => {
 export const play = (before: Table, move: Move): { table: Table; happened: Happening[] } => {
   const by = before.turn, sign = signOf(by), happened: Happening[] = [];
   const table: Table = {
-    ...before, chips: before.chips.slice(), chained: before.chained.slice(), gold: before.gold.slice(), hands: [[...before.hands[0]], [...before.hands[1]]],
+    ...before, chips: before.chips.slice(), chained: before.chained.slice(), hidden: before.hidden.slice(), hands: [[...before.hands[0]], [...before.hands[1]]],
     pack: [...before.pack], spent: [...before.spent], chains: [[...before.chains[0]], [...before.chains[1]]]
   };
   const hand = table.hands[by];
@@ -216,8 +227,8 @@ export const play = (before: Table, move: Move): { table: Table; happened: Happe
     table.chips[at] = 0;
     happened.push({ is: 'off', by, at });
   } else {
-    const power = table.gold[at] ? POWERS[table.gold[at] - 1] : undefined;
-    table.gold[at] = 0;
+    const power = table.hidden[at] ? POWERS[table.hidden[at] - 1] : undefined;
+    table.hidden[at] = 0;
     put(at);
     if (power && !over()) {
       const near = TOUCHING[at].filter(i => isLoose(table, i, by)), loose = looseOf(table), twin = twinOf(at);
@@ -229,7 +240,7 @@ export const play = (before: Table, move: Move): { table: Table; happened: Happe
         for (const i of near) table.chips[i] = 0;
         happened.push({ is: 'blast', by, at, off: near });
       } else if (power === 'twin') {
-        // Its own surprise, if it is gold too, is still there for whoever gets the spot back
+        // Its own surprise, if it hides one too, is still there for whoever gets the spot back
         put(twin, at);
       } else if (loose.length === 1) flip(loose[0]);
       else table.flipping = true;

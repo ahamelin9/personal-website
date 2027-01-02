@@ -52,7 +52,7 @@ export const createRules = (w: number, h: number) => {
       pen.picture(cardDots(DECKS[0], 10), CARD.w, CARD.h, 134, 69, true);
       pen.text('A jack that takes', 163, 75, 'black');
       pen.text('one chip off', 163, 86, 'black');
-      pen.text('Six gold spots each hide a surprise:', 9, 107, 'black', true);
+      pen.text('Ten spots hide a surprise. Which ones?', 9, 107, 'black', true);
       POWERS.forEach((power, i) => {
         const { name, says, rows } = SURPRISES[power], y = 119 + i * 12;
         pen.sprite(rows, 9, y, DOTS);

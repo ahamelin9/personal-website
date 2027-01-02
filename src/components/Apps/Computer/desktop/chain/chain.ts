@@ -42,7 +42,10 @@ const slotX = (slot: number) => HAND_AT.x + slot * HAND_AT.gap;
 const fall = (part: number) => (part < 0.7 ? 1 - (part / 0.7) ** 2 : 0.1 * Math.sin(((part - 0.7) / 0.3) * Math.PI));
 
 export const createChain = ({ disk, play, finger, pick }: Host): Program => {
-  const kept = disk.chain, levels = createLevels(disk, 'chain', W / 2, BOX_TOP + 67, pick);
+  const kept = disk.chain;
+  // One that can't be played again, as the board has changed since, can't be gone on with
+  if (kept.left && !replay(kept.left.seed, kept.left.moves)) delete kept.left;
+  const levels = createLevels(disk, 'chain', W / 2, BOX_TOP + 67, pick);
   const opening = createOpening('Chain Reaction', levels, W / 2, BOX_TOP, () => !!kept.left);
   const talker = createTalker('chain', play);
   const rules = createRules(W + PANEL, H), looks = createLooks(disk, W + PANEL, H);
@@ -51,7 +54,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   /** What to go on to once the rules have been read */
   let after: (() => void) | undefined, toldRules = false;
   /** The table as it is seen: behind the one in play while anything is still on its way */
-  let chips = new Int8Array(0), gold = new Uint8Array(0), links: { by: Player; line: readonly number[] }[] = [], hand: (number | undefined)[] = [];
+  let chips = new Int8Array(0), links: { by: Player; line: readonly number[] }[] = [], hand: (number | undefined)[] = [];
   /** Where the other one last put a chip, or took one from */
   let last: number | undefined;
   let acts: Act[] = [], banner: { power: Power; instead?: boolean; low: boolean } | undefined;
@@ -80,7 +83,6 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   const settle = () => {
     const { table, two } = going!;
     chips = table.chips.slice();
-    gold = table.gold.slice();
     links = ([0, 1] as const).flatMap(by => table.chains[by].map(line => ({ by, line })));
     const turned = two && table.turn !== viewer;
     viewer = two ? table.turn : 0;
@@ -203,10 +205,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   const showed = ({ of }: Act) => {
     if (of.is === 'chip') {
       chips[of.at] = signOf(of.by);
-      if (of.from === undefined) {
-        gold[of.at] = 0;
-        last = of.at;
-      }
+      if (of.from === undefined) last = of.at;
       play(discSound(4));
     } else if (of.is === 'flipped') chips[of.at] = signOf(of.by);
     else if (of.is === 'chain') links.push({ by: of.by, line: of.line });
@@ -323,7 +322,6 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     const now = acts[0], part = now ? Math.min(1, now.time / now.long) : 0, of = now?.of, chosen = targets();
     pen.rect(0, 0, W, TOP, 'black');
     pen.picture(boardDots(deck()), BOARD.w, BOARD.h, EDGE, EDGE, true);
-    gold.forEach((is, at) => { if (is && !chips[at]) pen.picture(spotDots(deck(), at, true), SPOT.w - 1, SPOT.h - 1, seat(at).x, seat(at).y, true); });
     const safe = new Set(links.flatMap(l => l.line)), wave = over?.winner !== undefined && sinceEnd < PARTY ? over.winner : undefined;
     chips.forEach((chip, at) => {
       if (!chip || (of?.is === 'flipped' && of.at === at)) return;
@@ -360,7 +358,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     pen.box(left, top, 26, 23, 'white');
     pen.frame(left, top, 26, 23, 'black');
     if (chips[at]) drawChip(pen, chipFor(chips[at] > 0 ? 0 : 1), left + 13, top + 11);
-    else pen.picture(spotDots(deck(), at, !!gold[at]), SPOT.w - 1, SPOT.h - 1, left + 4, top + 4, true);
+    else pen.picture(spotDots(deck(), at), SPOT.w - 1, SPOT.h - 1, left + 4, top + 4, true);
   };
   const handSpot = (by: Player, slot: number) => (by === viewer ? { x: slotX(slot) + 12, y: HAND_AT.y + 14 } : { x: side + wide / 2, y: 14 });
   /** A card on its way, over everything: from a hand to the board, or from the pack to a hand */

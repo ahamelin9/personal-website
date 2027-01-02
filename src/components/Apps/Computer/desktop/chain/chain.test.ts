@@ -7,9 +7,9 @@ import type { SoundName } from '../sounds';
 import { choose, SHARP, WITS } from './brain';
 import { createChain } from './chain';
 import { cardDots, CHIPS, DECKS, DOTS, isWon, theirChip } from './looks';
-import { CARD_ON, codeOf, CORNERS, deal, dice, ended, GOLDS, HAND, isCorner, isDead, isJack, LINES, movesOf, play, POWERS, replay, SPOTS, spotsOf, targetsOf, TOUCHING, twinOf, WILD, type Happening, type Move, type Power, type Table } from './rules';
+import { CARD_ON, codeOf, CORNERS, deal, dice, ended, SURPRISED, HAND, isCorner, isDead, isJack, LINES, movesOf, play, POWERS, replay, SPOTS, spotsOf, targetsOf, TOUCHING, twinOf, WILD, type Happening, type Move, type Power, type Table } from './rules';
 
-const bare = (more: Partial<Table> = {}): Table => ({ ...deal(1), gold: new Uint8Array(SPOTS), ...more });
+const bare = (more: Partial<Table> = {}): Table => ({ ...deal(1), hidden: new Uint8Array(SPOTS), ...more });
 /** Chips by where they are: 1 the first player's, -1 the other's */
 const chips = (mine: number[], theirs: number[] = []) => {
   const all = new Int8Array(SPOTS);
@@ -25,28 +25,38 @@ const putOn = (table: Table, at: number) => {
 };
 const kinds = (happened: Happening[]) => happened.map(h => h.is);
 const hiding = (power: Power, at: number) => {
-  const gold = new Uint8Array(SPOTS);
-  gold[at] = POWERS.indexOf(power) + 1;
-  return gold;
+  const hidden = new Uint8Array(SPOTS);
+  hidden[at] = POWERS.indexOf(power) + 1;
+  return hidden;
 };
 
 describe('the board and the deal', () => {
-  it('has every card but the jacks twice, straight across from itself, and free corners', () => {
+  it('has every card but the jacks twice, and free corners', () => {
     expect(CORNERS.map(at => CARD_ON[at])).toEqual([-1, -1, -1, -1]);
     for (let card = 0; card < 52; card++) {
       expect(spotsOf(card).length, `${card}`).toBe(isJack(card) ? 0 : 2);
-      if (!isJack(card)) expect(twinOf(spotsOf(card)[0])).toBe(spotsOf(card)[1]);
+      if (!isJack(card)) expect(spotsOf(card).map(twinOf)).toEqual([...spotsOf(card)].reverse());
     }
     expect(LINES).toHaveLength(192);
   });
+  it('is not bunched up: no card twice in a line of five, and few neighbours of its own suit', () => {
+    for (const line of LINES) {
+      const cards = line.map(at => CARD_ON[at]).filter(card => card >= 0);
+      expect(new Set(cards).size, `${line}`).toBe(cards.length);
+    }
+    const suit = (at: number) => Math.floor(CARD_ON[at] / 13), beside = CARD_ON.map((_, at) => (isCorner(at) ? 0 : TOUCHING[at].filter(n => !isCorner(n) && suit(n) === suit(at)).length));
+    // Whole suits in rows had four
+    expect(beside.reduce((a, b) => a + b, 0) / 96).toBeLessThan(2.1);
+    for (let card = 0; card < 52; card++) if (!isJack(card)) expect(TOUCHING[spotsOf(card)[0]]).not.toContain(spotsOf(card)[1]);
+  });
   it('deals seven each from two packs, the same for the same seed, with every surprise hidden', () => {
     for (let seed = 1; seed < 40; seed++) {
-      const table = deal(seed), all = [...table.hands.flat(), ...table.pack], gold = [...table.gold].flatMap((g, at) => (g ? [at] : []));
+      const table = deal(seed), all = [...table.hands.flat(), ...table.pack], where = [...table.hidden].flatMap((h, at) => (h ? [at] : []));
       expect(table.hands.map(h => h.length)).toEqual([HAND, HAND]);
       expect(Array.from({ length: 52 }, (_, c) => all.filter(card => card === c).length)).toEqual(Array(52).fill(2));
-      expect(gold).toHaveLength(GOLDS);
-      expect(new Set(gold.map(at => table.gold[at])).size).toBe(POWERS.length);
-      for (const at of gold) expect(isCorner(at) || TOUCHING[at].some(n => table.gold[n])).toBe(false);
+      expect(where).toHaveLength(SURPRISED);
+      expect(new Set(where.map(at => table.hidden[at])).size).toBe(POWERS.length);
+      for (const at of where) expect(isCorner(at) || TOUCHING[at].some(n => table.hidden[n])).toBe(false);
       expect(deal(seed)).toEqual(table);
     }
     expect(deal(1).hands).not.toEqual(deal(2).hands);
@@ -90,7 +100,7 @@ describe('a chain', () => {
 describe('the cards', () => {
   it('go on their own spots, and the jacks anywhere or on a chip of theirs', () => {
     const table = bare({ chips: chips([11], [12, 13]) });
-    expect(targetsOf(table, CARD_ON[11])).toEqual([88]);
+    expect(targetsOf(table, CARD_ON[11])).toEqual([twinOf(11)]);
     expect(targetsOf(table, WILD)).toHaveLength(SPOTS - 4 - 3);
     expect(targetsOf(table, 10)).toEqual([12, 13]);
     const taken = play({ ...table, hands: [[10, 1, 2, 3, 4, 5, 6], table.hands[1]] }, { is: 'take', card: 10, at: 12 });
@@ -98,7 +108,7 @@ describe('the cards', () => {
     expect(taken.table.chips[12]).toBe(0);
   });
   it('are swapped when both spots are covered, which is no turn', () => {
-    const card = CARD_ON[11], table = bare({ chips: chips([11], [88]) });
+    const card = CARD_ON[11], table = bare({ chips: chips([11], [twinOf(11)]) });
     table.hands[0] = [card, 1, 2, 3, 4, 5, 6];
     expect(isDead(table, card)).toBe(true);
     expect(movesOf(table).filter(m => 'card' in m && m.card === card)).toEqual([{ is: 'swap', card }]);
@@ -113,15 +123,15 @@ describe('the cards', () => {
   });
 });
 
-describe('what the gold hides', () => {
-  const land = (power: Power, theirs: number[], mine: number[] = []) => putOn(bare({ gold: hiding(power, 44), chips: chips(mine, theirs) }), 44);
+describe('what a spot can hide', () => {
+  const land = (power: Power, theirs: number[], mine: number[] = []) => putOn(bare({ hidden: hiding(power, 44), chips: chips(mine, theirs) }), 44);
   it('gives another turn', () => {
     const { table } = land('again', []);
-    expect([table.turn, table.gold[44], table.hands[0].length]).toEqual([0, 0, HAND]);
+    expect([table.turn, table.hidden[44], table.hands[0].length]).toEqual([0, 0, HAND]);
   });
   it('puts a chip on the other spot of that card', () => {
     const { table } = land('twin', []);
-    expect([table.chips[44], table.chips[55], table.turn]).toEqual([1, 1, 1]);
+    expect([table.chips[44], table.chips[twinOf(44)], table.turn]).toEqual([1, 1, 1]);
   });
   it('knocks off every chip of theirs beside it, and no others', () => {
     const { table, happened } = land('blast', [43, 54, 46], [34]);
@@ -143,7 +153,7 @@ describe('what the gold hides', () => {
       expect([table.turn, table.flipping]).toEqual([0, false]);
       expect(happened.find(h => h.is === 'power')).toMatchObject({ power, instead: true });
     }
-    expect(land('twin', [55]).table.turn).toBe(0);
+    expect(land('twin', [twinOf(44)]).table.turn).toBe(0);
   });
 });
 
@@ -175,6 +185,12 @@ describe('the opponents', () => {
     const make = bare({ chips: chips([21, 22, 23, 24], [71, 72, 73]), hands: [hand, hand] });
     expect(at(choose(make, SHARP))).toBe(25);
     expect(at(choose(bare({ chips: chips([], [21, 22, 23, 24]), hands: [hand, hand] }), SHARP))).toBe(25);
+  });
+  it("don't know where a surprise is, and nor does a hint", () => {
+    for (let seed = 1; seed < 30; seed++) {
+      const table = deal(seed);
+      for (const wits of WITS) expect(choose(table, wits, dice(seed))).toEqual(choose({ ...table, hidden: new Uint8Array(SPOTS) }, wits, dice(seed)));
+    }
   });
   it('get better one by one', () => {
     // Far enough apart for luck not to decide it
@@ -275,6 +291,12 @@ describe('at the table', () => {
     later.run(1);
     expect(later.look()).toContain('Your turn');
     expect(table(later.disk)).toEqual(table(disk));
+  });
+  it('does not offer to go on with one from before the board changed', () => {
+    const disk = createDisk(), card = deal(5).hands[0].find(c => !isJack(c))!;
+    disk.chain.left = { two: false, level: 1, seed: 5, moves: [codeOf({ is: 'put', card, at: spotsOf(card)[0] + 1 })] };
+    expect(open(disk).look()).not.toContain('Go on with your game');
+    expect(disk.chain.left).toBeUndefined();
   });
   it('hides each player\'s cards from the other', () => {
     const { look, faces, game, tap, run, disk } = seat(dealt(), true), back = cardDots(DECKS[0], 'back');

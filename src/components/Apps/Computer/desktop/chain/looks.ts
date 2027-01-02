@@ -122,8 +122,8 @@ const once = (key: string, make: () => Dots) => {
 const NAMES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 export const nameOf = (card: number) => NAMES[card % 13];
 const STAR: Rows = ['...y...', '...y...', 'yyyyyyy', '.yyyyy.', '..yyy..', '.yy.yy.', '.y...y.'];
-/** One card as it is printed on the board, or a corner. A gold one is drawn over it in yellow */
-const spotOn = (on: Sheet, deck: Deck, at: number, x: number, y: number, gold: boolean) => {
+/** One card as it is printed on the board, or a corner. */
+const spotOn = (on: Sheet, deck: Deck, at: number, x: number, y: number) => {
   const card = CARD_ON[at];
   if (card < 0) {
     on.rect(x, y, SPOT.w - 1, SPOT.h - 1, 'black');
@@ -131,29 +131,19 @@ const spotOn = (on: Sheet, deck: Deck, at: number, x: number, y: number, gold: b
     return;
   }
   const { rows, ink } = deck.suits[Math.floor(card / 13)];
-  on.rect(x, y, SPOT.w - 1, SPOT.h - 1, gold ? 'yellow' : deck.paper);
-  if (gold) {
-    // Bright along the top, and a glint
-    on.rect(x, y, SPOT.w - 1, 1, 'white');
-    on.rect(x, y, 1, SPOT.h - 1, 'white');
-    on.rect(x, y + SPOT.h - 2, SPOT.w - 1, 1, 'orange');
-    on.rect(x + SPOT.w - 2, y, 1, SPOT.h - 1, 'orange');
-    on.text('?', x + 11, y + 4, 'brown', true);
-    on.text(NAMES[card % 13], x + 2, y + 1, 'black');
-    return;
-  }
+  on.rect(x, y, SPOT.w - 1, SPOT.h - 1, deck.paper);
   on.text(NAMES[card % 13], x + 1, y + 1, ink);
   on.sprite(rows, x + SPOT.w - 9, y + SPOT.h - 9);
 };
 export const boardDots = (deck: Deck) => once(`board ${deck.id}`, () => {
   const all = sheet(BOARD.w, BOARD.h, deck.felt);
-  for (let at = 0; at < SPOTS; at++) spotOn(all, deck, at, (at % SIDE) * SPOT.w, Math.floor(at / SIDE) * SPOT.h, false);
+  for (let at = 0; at < SPOTS; at++) spotOn(all, deck, at, (at % SIDE) * SPOT.w, Math.floor(at / SIDE) * SPOT.h);
   return all.dots;
 });
-/** One spot by itself: gold, or as a card on its way there */
-export const spotDots = (deck: Deck, at: number, gold: boolean) => once(`${gold ? 'gold' : 'spot'} ${deck.id} ${at}`, () => {
+/** One spot by itself */
+export const spotDots = (deck: Deck, at: number) => once(`spot ${deck.id} ${at}`, () => {
   const one = sheet(SPOT.w - 1, SPOT.h - 1, deck.paper);
-  spotOn(one, deck, at, 0, 0, gold);
+  spotOn(one, deck, at, 0, 0);
   return one.dots;
 });
 
@@ -212,7 +202,7 @@ export const drawChip = (pen: Pen, chip: Chip, x: number, y: number, wide = 1, l
   if (chip.mark) pen.sprite(chip.mark, x - 4, y - 4, DOTS);
 };
 
-// ---- What the gold hides
+// ---- What a spot can hide
 export const SURPRISES: Record<Power, { name: string; says: string; rows: Rows }> = {
   again: { name: 'Go again!', says: 'Another turn right away', rows: ['....bb...', '...bbb...', '..bbb....', '.bbbbbb..', '...bbbb..', '...bbb...', '..bbb....', '..bb.....', '..b......'] },
   twin: { name: 'Twins!', says: 'A chip on the matching card', rows: ['.ggg.....', 'glllg....', 'glllg....', 'glllgggg.', '.ggglllg.', '...glllg.', '...glllg.', '....ggg..', '.........'] },

@@ -1,6 +1,6 @@
 // How the five opponents at Chain Reaction choose: they look at every line a
 // spot is part of, for what it does for them and what it spoils for you. They
-// see only their own cards, and no more than you do of what the gold hides. Pure.
+// see only their own cards, and don't know where a surprise is either. Pure.
 import { isCorner, isJack, isWild, movesOf, signOf, spotsOf, THROUGH, type Move, type Table } from './rules';
 
 /** `miss`: the share of moves they overlook. `slip`: how far off they judge the rest, 1 being wildly. `guard`: how much they care what you are building. `plan`: how much they look at the rest of their hand. `save`: what a jack is worth keeping for */
@@ -17,7 +17,7 @@ export const WITS: readonly Wits[] = [
 export const SHARP = WITS[4];
 
 /** What a chip more is worth in a line with so many already, and what it is to stop one of theirs */
-const MAKES = [1, 5, 22, 110, 2000], STOPS = [0, 3, 15, 95, 900], GOLD = 60;
+const MAKES = [1, 5, 22, 110, 2000], STOPS = [0, 3, 15, 95, 900];
 
 export const choose = (table: Table, { miss, slip, guard, plan, save }: Wits, chance: () => number = Math.random): Move => {
   const moves = movesOf(table), sign = signOf(table.turn), hand = table.hands[table.turn];
@@ -44,7 +44,7 @@ export const choose = (table: Table, { miss, slip, guard, plan, save }: Wits, ch
       }
       if (theirs !== undefined) worth += STOPS[theirs] * guard;
     }
-    return worth + (table.gold[at] ? GOLD : 0);
+    return worth;
   };
   /** What it spoils of theirs, and opens of our own, to have their chip off that spot */
   const taking = (at: number) => THROUGH[at].reduce((worth, line) => {
