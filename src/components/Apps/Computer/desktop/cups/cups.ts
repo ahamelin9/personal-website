@@ -293,7 +293,12 @@ export const createCups = (host: Host, random: () => number = Math.random): Prog
       drops = [];
       pan = 0;
     },
-    rules: drawRules
+    rules: drawRules,
+    settle: () => {
+      if (!game || !flight) return;
+      finish(flight, targets(game));
+      landed();
+    }
   });
   const release = () => {
     const thrown = aimed();

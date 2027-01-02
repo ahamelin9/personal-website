@@ -8,7 +8,8 @@ export const TABLE = { w: 238, h: 112 }, R = 4.5;
 export const HARD = 430;
 const STEP = 1 / 400, SLOWS = 62, DRAG = 0.34, STILL = 3;
 /** What is left of a knock: off a cushion, and off another ball */
-const CUSHION = 0.78, KNOCK = 0.95;
+export const CUSHION = 0.78;
+const KNOCK = 0.95;
 /** How much of its pace the white ball keeps past the first ball it meets with spin, or comes back with */
 const SPIN = 0.42;
 
@@ -27,6 +28,8 @@ export interface Roll {
   spin: number;
   /** The first ball the white one met, and what has gone in, in order */
   first?: number;
+  /** The white one met a cushion before any ball */
+  cushion?: true;
   potted: number[];
   /** The pocket each of those went in */
   into: number[];
@@ -50,6 +53,18 @@ const RAILS = [
 /** Where the white ball starts, and the one that stands at the top of the rack */
 export const HEAD = { x: TW * 0.25, y: TH / 2 }, FOOT = { x: TW * 0.7, y: TH / 2 };
 const ball = (n: number, x: number, y: number): Ball => ({ n, x, y, vx: 0, vy: 0, rolled: 0 });
+/** Nine-ball's: nine in a diamond, the 1 in front and the 9 in the middle, and the rest not there */
+export const rackNine = (random: () => number): Ball[] => {
+  const rest = [2, 3, 4, 5, 6, 7, 8], list: Ball[] = [ball(0, HEAD.x, HEAD.y)];
+  [1, 2, 3, 2, 1].forEach((many, row) => {
+    for (let i = 0; i < many; i++) {
+      const n = !row ? 1 : row === 2 && i === 1 ? 9 : rest.splice(Math.floor(random() * rest.length), 1)[0];
+      list.push(ball(n, FOOT.x + row * (R * Math.sqrt(3) + 0.15) + random() * 0.1, FOOT.y + (i - (many - 1) / 2) * (R * 2 + 0.2) + random() * 0.1));
+    }
+  });
+  for (let n = 10; n < 16; n++) list.push({ ...ball(n, 0, 0), in: true });
+  return list.sort((a, b) => a.n - b.n);
+};
 /** All of them set up: the black one in the middle, and one of each kind in the far corners */
 export const rack = (random: () => number): Ball[] => {
   const mix = (list: number[]) => {
@@ -139,6 +154,7 @@ const step = (r: Roll, heard: Knock[]) => {
       }
       for (const rail of RAILS) {
         const hard = bounce(b, rail);
+        if (hard && !b.n && r.first === undefined) r.cushion = true;
         if (hard > 12) heard.push({ is: 'rail', hard });
       }
     }
@@ -184,7 +200,7 @@ export const sightline = (balls: readonly Ball[], angle: number) => {
   let far = Math.min(...[dx > 0 ? (TW - R - white.x) / dx : dx < 0 ? (R - white.x) / dx : Infinity, dy > 0 ? (TH - R - white.y) / dy : dy < 0 ? (R - white.y) / dy : Infinity].map(f => Math.max(0, f)));
   let meets: Ball | undefined;
   for (const b of balls) {
-    if (!b.n || b.in ) continue;
+    if (!b.n || b.in) continue;
     const ox = b.x - white.x, oy = b.y - white.y, along = ox * dx + oy * dy, off = Math.abs(ox * dy - oy * dx);
     if (along <= 0 || off >= 2 * R) continue;
     const at = Math.max(0, along - Math.sqrt(4 * R * R - off * off));

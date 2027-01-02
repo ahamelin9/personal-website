@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RUNGS } from '../cast';
 import { moneyOf, START } from '../hall/purse';
 import type { Pen } from '../pen';
 import { createDisk, GONE, type Disk } from '../program';
-import { packDisk, unpackDisk } from '../save';
+import { DAILIES } from '../daily';
+import { keepBest, packDisk, unpackDisk } from '../save';
+import { dayOf } from '../words/rules';
 import type { SoundName } from '../sounds';
 import { think, WITS } from './brain';
 import { DESIGNS, OWN } from './designs';
+import { begin, challengeOf, GOALS, judge, PRIZES, RING, SAYS, starsFor } from './challenge';
 import { BALLS, CUES, GIFTS, inkOf } from './looks';
 import { HALLS } from './places';
 import { createPool } from './pool';
@@ -91,7 +94,7 @@ describe('the rules', () => {
     expect(isFree(white.game.balls, white.game.balls[0].x, white.game.balls[0].y)).toBe(true);
   });
   it('is won with the 8 last, and lost with it too soon', () => {
-    expect(shoot(midway(line(8)), down, 0.35).game.over).toEqual({ winner: 0, why: 'sank the 8' });
+    expect(shoot(midway(line(8)), down, 0.35).game.over).toEqual({ winner: 0, by: 0, why: 'sank the 8' });
     expect(shoot(midway({ ...line(8), 3: [30, 30] }), down, 0.35).game.over?.winner).toBe(1);
   });
   it('only puts the 8 back if it goes in off the break', () => {
@@ -160,6 +163,170 @@ describe('who they play', () => {
   });
 });
 
+describe('nine-ball', () => {
+  const nine = (at: Record<number, [number, number]>, more: Partial<Game> = {}) => midway(at, { nine: true, low: undefined, ...more });
+  const into: Record<number, [number, number]> = { 0: [180, 54] };
+  it('has nine in a diamond, the 1 in front and the 9 in the middle', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const { balls } = newGame(dice(seed), 0, true), on = balls.filter(b => !b.in && b.n);
+      expect(balls.map(b => b.n)).toEqual(Array.from({ length: 16 }, (_, n) => n));
+      expect(on).toHaveLength(9);
+      expect([...on].sort((a, b) => a.x - b.x)[0].n).toBe(1);
+      expect(balls[9].x).toBeCloseTo(on.reduce((sum, b) => sum + b.x, 0) / 9, 0);
+      for (const a of on) for (const b of on) if (a.n < b.n) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(R * 2 - 0.01);
+    }
+  });
+  it('goes on for the lowest, and is a foul for any other', () => {
+    const good = shoot(nine({ ...into, 2: [208, 82], 5: [30, 30], 9: [60, 90] }), Math.PI / 4, 0.35);
+    expect([good.game.turn, good.game.balls[2].in, good.game.over]).toEqual([0, true, undefined]);
+    const wrong = shoot(nine({ ...into, 5: [208, 82], 2: [30, 30], 9: [60, 90] }), Math.PI / 4, 0.35);
+    expect(wrong.events).toContainEqual({ is: 'foul', by: 0, why: 'The 2 comes first' });
+    expect([wrong.game.turn, wrong.game.hand]).toEqual([1, true]);
+  });
+  it('is won with the 9 at any time, but off the lowest', () => {
+    const last = shoot(nine({ ...into, 9: [208, 82] }), Math.PI / 4, 0.35);
+    expect(last.game.over).toEqual({ winner: 0, by: 0, why: 'sank the 9' });
+    const foul = shoot(nine({ ...into, 9: [208, 82], 3: [30, 30] }), Math.PI / 4, 0.35);
+    expect(foul.game.over).toBeUndefined();
+    expect(foul.game.balls[9].in).toBeUndefined();
+  });
+  it('is played to its end by every character', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const random = dice(seed);
+      let game = newGame(random, seed % 2 ? 1 : 0, true), shots = 0;
+      for (; !game.over && shots < 160; shots++) {
+        const plan = think(game, WITS[seed - 1], random);
+        if (plan.from) Object.assign(game.balls[0], plan.from);
+        game = settle(game, finish(roll(game.balls, plan, giftOf(plan.power))), random, plan.power).game;
+      }
+      expect(game.over, `seed ${seed}`).toBeDefined();
+    }
+  }, 20000);
+  it('is chosen on the first screen, and comes back after it is closed', () => {
+    const t = sit();
+    t.tap(128, 22);
+    t.tap(...PLAY);
+    t.pull(60);
+    t.run(6);
+    expect(t.disk.pool.left!.game.nine).toBe(true);
+    const back = unpackDisk(packDisk(t.disk));
+    expect(back.pool.nine).toBe(true);
+    expect(back.pool.left!.game.balls.map(b => b.in)).toEqual(t.disk.pool.left!.game.balls.map(b => b.in));
+  });
+});
+
+describe('the challenge of the day', () => {
+  /** Two years of it, from 2027-01-01 */
+  const from = 20819, days = Array.from({ length: 371 }, (_, i) => from + i);
+  it('can be done, every day of the year', () => {
+    for (const day of days) {
+      const it = challengeOf(day);
+      let now = begin(it), won = false;
+      for (const shot of it.way) {
+        const went = judge(it, now, finish(roll(now.balls, shot)));
+        now = went.now;
+        won = !!went.won;
+      }
+      // If not, run .claude/skills/know-how/pool-days.mjs
+      expect(won, `${day}: ${it.goal}`).toBe(true);
+      expect(it.way.length).toBeLessThanOrEqual(SAYS[it.goal].shots);
+    }
+  });
+  it('is another kind each weekday, another table each week, and the same whenever it is asked', () => {
+    expect(new Set(days.slice(0, 7).map(d => challengeOf(d).goal)).size).toBe(7);
+    // 2027-01-03 was a Sunday
+    expect(challengeOf(from + 2).goal).toBe(GOALS[0]);
+    expect(new Set(days.map(d => JSON.stringify(challengeOf(d).balls))).size).toBe(371);
+    expect(challengeOf(from)).toEqual(challengeOf(from));
+    for (const day of days) {
+      const { balls, ring } = challengeOf(day), on = balls.filter(b => !b.in);
+      for (const a of on) for (const b of on) if (a.n < b.n) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(R * 2);
+      if (ring) expect(ring.x > RING && ring.y > RING && ring.x < TABLE.w - RING && ring.y < TABLE.h - RING).toBe(true);
+    }
+  });
+  it('knows what went wrong', () => {
+    const table = (at: Record<number, [number, number]>) => ({ balls: laid(at), used: 0, golds: 0 }), down = { angle: Math.PI / 4, hard: 0.35 };
+    const go = (goal: (typeof GOALS)[number], at: Record<number, [number, number]>, more = {}) => { const was = table(at); return judge({ goal, balls: was.balls, ...more }, was, finish(roll(was.balls, down))); };
+    const line = { 0: [180, 54], 3: [208, 82] } as Record<number, [number, number]>;
+    expect(go('two', { ...line, 4: [30, 30] }).lost).toBe('Only the one');
+    expect(go('wall', line).lost).toBe('No cushion first');
+    expect(go('order', { ...line, 1: [30, 30] }).lost).toBe('Out of order');
+    expect(go('park', line, { ring: { x: 30, y: 30 } }).lost).toBe('Not in the ring');
+    expect(go('sweep', line).won).toBe(true);
+    expect(go('sweep', { ...line, 4: [30, 30] })).toMatchObject({ now: { used: 1 } });
+    expect(go('sweep', { 0: [208, 82], 4: [30, 30] }).lost).toBe('The white ball went in');
+  });
+  afterEach(() => void vi.useRealTimers());
+  const onDay = (day: number) => vi.useFakeTimers({ now: new Date(2027, 0, day, 12), toFake: ['Date'] });
+  it.each(Array.from({ length: Number(process.env.WEEKS ?? 1) * 7 }, (_, i) => i + 3))('pays once, by how many tries it took, and a game with a bet is still there after (January %i)', date => {
+    onDay(date);
+    const disk = nearly(2), { left } = disk.pool, t = sit(disk, false), { way, balls, goal } = challengeOf(dayOf(new Date())), before = moneyOf(disk.purse);
+    t.tap(210, 22);
+    t.tap(...PLAY);
+    expect(t.read()).toContain(SAYS[goal].says);
+    // Taken up and put back is a miss, if it was more than a look
+    t.pull(8);
+    t.run(0.1);
+    t.tap(18, 14);
+    expect(disk.pool.day).toMatchObject({ tries: 1 });
+    const play = () => {
+      let now = balls;
+      for (const shot of way) {
+        // The corner of the cloth is at 9, 49
+        const x = 9 + now[0].x + Math.cos(shot.angle) * 6, y = 49 + now[0].y + Math.sin(shot.angle) * 6;
+        for (let i = 0; i < (shot.spin! < 0 ? 2 : shot.spin!); i++) t.tap(241, 186);
+        t.game.pointer!('down', x, y, false);
+        t.game.pointer!('up', x, y, false);
+        t.pull(shot.hard * 84 + 3);
+        t.run(14);
+        now = finish(roll(now, shot)).balls;
+      }
+    };
+    t.tap(...PLAY);
+    play();
+    expect(t.read()).toContain('done!');
+    expect(disk.pool.day).toMatchObject({ tries: 2, stars: 3 });
+    expect(moneyOf(disk.purse)).toBe(before + PRIZES[2]);
+    // For fun from then on
+    t.tap(128, 120);
+    play();
+    expect(t.read()).toContain('done!');
+    expect(disk.pool.day).toMatchObject({ tries: 2, stars: 3 });
+    expect(moneyOf(disk.purse)).toBe(before + PRIZES[2]);
+    expect(disk.pool.left).toBe(left);
+  });
+  it('gives fewer stars for more tries', () => {
+    expect([1, 3, 4, 7, 8].map(starsFor)).toEqual([3, 3, 2, 2, 1]);
+  });
+  it('counts a try that is left part way, once', () => {
+    onDay(4);
+    const t = sit(createDisk(), false);
+    t.tap(210, 22);
+    t.tap(...PLAY);
+    t.pull(8);
+    t.run(0.1);
+    t.tap(18, 14);
+    expect([t.disk.pool.day!.tries, t.disk.pool.day!.stars]).toEqual([1, undefined]);
+    // And looking is not one
+    t.tap(...PLAY);
+    t.tap(18, 14);
+    expect(t.disk.pool.day!.tries).toBe(1);
+  });
+  it('wears its ribbon until it is done, and two tabs agree', () => {
+    const disk = createDisk(), day = 20900;
+    expect(DAILIES.pool!(disk, day)).toBeUndefined();
+    disk.pool.day = { day, tries: 4 };
+    expect(DAILIES.pool!(disk, day)).toBeUndefined();
+    disk.pool.day = { day, tries: 5, stars: 2 };
+    expect([DAILIES.pool!(disk, day), DAILIES.pool!(disk, day + 1)]).toEqual(['got', undefined]);
+    expect(unpackDisk(packDisk(disk)).pool.day).toEqual(disk.pool.day);
+    const other = createDisk();
+    other.pool.day = { day, tries: 9 };
+    keepBest(disk, other);
+    expect(disk.pool.day.stars).toBe(2);
+  });
+});
+
 describe('the golden pocket', () => {
   it('pays a fifth of the bet, or a little at the free table, and nothing to the other side', () => {
     for (const [at, paid] of [[1, 5], [2, 5], [4, 40]]) for (const turn of [0, 1] as const) {
@@ -211,11 +378,11 @@ describe('a free hand', () => {
     };
     drag();
     expect(t.heard).not.toContain('lift');
-    t.tap(40, 186);
+    t.tap(185, 186);
     drag();
     expect(t.heard).toContain('lift');
     // Back where it was, straight behind the 8, and still to be aimed
-    t.tap(40, 186);
+    t.tap(185, 186);
     t.tap(9 + 208, 49 + 82);
     t.pull(35);
     t.run(6);
@@ -262,9 +429,9 @@ const sit = (disk: Disk = createDisk(), finger = true) => {
   };
   /** Pulls the cue that far back and lets go */
   const pull = (by: number, out = false) => {
-    game.pointer!('down', 220, 186, false);
-    game.pointer!('move', 220 - by, 186, false);
-    game.pointer!('up', out ? GONE : 220 - by, out ? GONE : 186, false);
+    game.pointer!('down', 160, 186, false);
+    game.pointer!('move', 160 - by, 186, false);
+    game.pointer!('up', out ? GONE : 160 - by, out ? GONE : 186, false);
   };
   return { disk, game, heard, read, run, tap, pull };
 };
@@ -319,11 +486,23 @@ describe('playing it', () => {
     t.tap(160, 113);
     expect(t.disk.pool.left).toBe(left);
     t.tap(...ON);
+    // The menu costs nothing: it is there to go on with
     t.tap(18, 14);
-    expect(t.read()).toContain('Leave that game?');
+    expect(t.read()).toContain('Go on with your game');
+    expect(t.disk.pool.left).toBeDefined();
+    t.tap(...BET);
     t.tap(90, 113);
-    expect(t.disk.pool.left).toBeUndefined();
-    expect(t.read()).toContain('Bet $25 and play');
+    expect(t.read()).toContain('You break');
+    expect(moneyOf(t.disk.purse)).toBe(START + 1000 - 25);
+  });
+  it('ends a shot that is rolling before the menu, so that it can\'t be had again', () => {
+    const t = sit(nearly(1, 5));
+    t.tap(...ON);
+    t.pull(35);
+    t.run(0.2);
+    t.tap(18, 14);
+    t.run(3);
+    expect(t.read()).toContain('You won!');
   });
   it('can\'t be bet on with too little money, and there is always the free table', () => {
     const disk = createDisk();

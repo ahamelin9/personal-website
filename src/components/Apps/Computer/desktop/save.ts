@@ -86,13 +86,14 @@ const placeOf = (at: unknown) => Math.min(RUNGS, Math.max(1, whole(at) ?? 1));
 const isSpot = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 400;
 /** A game of Pool left part way, or none if there is anything odd about it */
 const readRack = (v: unknown): Disk['pool']['left'] => {
-  const { at, two, sunk, game } = record(v), { balls, turn, low, breaking, hand, row, gold, powers, jinxed } = record(game), is = (n: unknown, most: number) => whole(n) !== undefined && (n as number) <= most;
+  const { at, two, sunk, game } = record(v), { nine, balls, turn, low, breaking, hand, row, gold, powers, jinxed } = record(game), is = (n: unknown, most: number) => whole(n) !== undefined && (n as number) <= most;
   if (!is(at, RUNGS) || !at || !is(sunk, 99) || !Array.isArray(balls) || balls.length !== 16 || !is(turn, 1) || !(low === undefined || is(low, 1)) || !is(row, 99) || !is(gold, 5)) return undefined;
-  if (!balls.map(record).every((b, n) => b.n === n && isSpot(b.x) && isSpot(b.y)) || record(balls[0]).in || record(balls[8]).in || !Array.isArray(powers) || powers.length !== 2) return undefined;
+  if (!balls.map(record).every((b, n) => b.n === n && isSpot(b.x) && isSpot(b.y)) || record(balls[0]).in || record(balls[nine === true ? 9 : 8]).in || !Array.isArray(powers) || powers.length !== 2) return undefined;
   const held = powers.map(list => (Array.isArray(list) ? list.filter((p): p is Power => POWERS.includes(p as Power)).slice(0, HELD) : [])) as [Power[], Power[]];
   return {
     at: at as number, two: two === true, sunk: sunk as number,
     game: {
+      ...(nine === true && { nine }),
       balls: balls.map(record).map((b, n) => ({ n, x: b.x as number, y: b.y as number, vx: 0, vy: 0, rolled: 0, ...(b.in === true && { in: true }) })),
       turn: turn as 0 | 1, ...(low !== undefined && { low: low as 0 | 1 }), breaking: breaking === true, hand: hand === true, row: row as number, gold: gold as number, powers: held, ...((jinxed === 0 || jinxed === 1) && { jinxed })
     }
@@ -111,8 +112,8 @@ const readCups = (v: unknown, { purse, cups }: Disk): Disk['cups'] => {
   return { ball: paidFor(purse, THROWN, ball) ?? cups.ball, cups: paidFor(purse, CUPS, kind) ?? cups.cups, top: paidFor(purse, TOPS, top) ?? cups.top, at: placeOf(at), left: readCupsGame(left) };
 };
 const readPool = (v: unknown, { purse, pool }: Disk): Disk['pool'] => {
-  const { cue, balls, cloth, at, left } = record(v);
-  return { cue: paidFor(purse, CUES, cue) ?? pool.cue, balls: paidFor(purse, BALLS, balls) ?? pool.balls, cloth: paidFor(purse, DESIGNS, cloth) ?? pool.cloth, at: placeOf(at), left: readRack(left) };
+  const { cue, balls, cloth, at, left, nine, day } = record(v), { day: when, tries, stars } = record(day);
+  return { cue: paidFor(purse, CUES, cue) ?? pool.cue, balls: paidFor(purse, BALLS, balls) ?? pool.balls, cloth: paidFor(purse, DESIGNS, cloth) ?? pool.cloth, at: placeOf(at), left: readRack(left), ...(nine === true && { nine }), ...(whole(when) && { day: { day: whole(when)!, tries: whole(tries) ?? 0, ...(whole(stars) && { stars: Math.min(3, whole(stars)!) }) } }) };
 };
 
 const readDaily = (v: unknown): Disk['daily'] => Object.fromEntries((['cooking', 'mines', 'tunnel'] as const).flatMap(game => {
@@ -241,6 +242,9 @@ export const keepBest = (disk: Disk, other: Disk) => {
   disk.purse.won = Math.max(disk.purse.won, other.purse.won);
   disk.purse.lost = Math.max(disk.purse.lost, other.purse.lost);
   disk.purse.bought = [...new Set([...disk.purse.bought, ...other.purse.bought])];
+  // Pool's challenge: the later day, and of one day the one that is done, or further on
+  const [mineToday, there] = [disk.pool.day, other.pool.day];
+  if (there && (!mineToday || there.day > mineToday.day || (there.day === mineToday.day && (there.stars ?? 0) * 1000 + there.tries > (mineToday.stars ?? 0) * 1000 + mineToday.tries))) disk.pool.day = there;
   // Words: whatever was played there too, and today's as far as it got
   const ours = disk.words, theirs = other.words, had = new Set(ours.played.map(p => p.word));
   const more = theirs.played.filter(p => !had.has(p.word));

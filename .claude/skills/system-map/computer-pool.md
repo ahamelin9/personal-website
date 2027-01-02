@@ -14,7 +14,7 @@ bet on them (Alex, 2027-01-01). What every game shares is in [`computer-games.md
 |---|---|
 | `purse.ts` | The wallet, one for both: what they begin with, what a bet takes and pays, what is sold. `Disk.purse` keeps won, lost and what is bought, never a balance |
 | `hall.ts` | The level select: a page of places, and a shelf for each kind of thing sold |
-| `sitting.ts` | All round a game: the first screen with the five places and their bets, putting a bet down, two players, what is said along the top, asking before a game is left, the end and its money |
+| `sitting.ts` | All round a game: the first screen with the five places and their bets, putting a bet down, two players, what is said along the top, asking before a game is left, the end and its money. More than one game at the same tables is `tabs`, and one played alone is `alone` |
 
 - **There is always a way back**: the first place is free and pays for each ball or cup, and more for winning, so nobody
   waits a day or is stuck with nothing (Alex: "always have a free mode to play to earn money").
@@ -22,15 +22,16 @@ bet on them (Alex, 2027-01-01). What every game shares is in [`computer-games.md
 - **The character puts in double your bet**, so a win pays three times it. With equal bets the free place earned more than a table with a bet.
 - **Both games' places open by winning**, as any level does. A bet needs the money for it too.
 - **Two players** play for fun, with no money.
-- **Leaving a game with a bet on it loses the bet**, so it always asks first and says how much. Closing the window doesn't: it is there next time.
+- **Menu and closing the window cost nothing**: the game is there to go on with, and a shot that is rolling is brought to its end first, so it can't be had again.
+  **Starting another loses the bet**, so that asks first and says how much.
 - **Don't raise a price or change an `id`**: Alex may have bought it.
 
 ## 2. Pool (`pool/`)
 
-Eight-ball. `table.ts` is the balls rolling, `rules.ts` what a shot means, `brain.ts` how a character picks one, `looks.ts` the balls, cues and powers,
-`designs.ts` the tables, `places.ts` the five rooms.
+Eight-ball, nine-ball and a challenge of the day, a tab each on the first screen. `table.ts` is the balls rolling, `rules.ts` what a shot means, `brain.ts` how a character picks one, `looks.ts` the balls, cues and powers,
+`designs.ts` the tables, `places.ts` the five rooms, `challenge.ts` and `days.ts` the day's.
 
-- **Aim anywhere on the cloth, then pull the cue at the bottom back to the left and let go.** Left is Alex's (2027-01-02). They are two moves so that lifting a finger never changes the aim.
+- **Aim anywhere on the cloth, then pull the cue at the bottom back to the left and let go.** Left is Alex's (2027-01-02). The bar for it is at the left edge, powers and spin to its right, so that the pull starts where a thumb can go left (the same day). They are two moves so that lifting a finger never changes the aim.
 - **Across the top is each player's seven**: those sunk, and a hollow for each to go (Alex, 2027-01-01).
 - **Powers are earned, not bought**: for two in a row, or for a ball in the **golden pocket**, which moves. The characters use theirs too, and a tap on
   one beside them says what it is. **None may aim for you**: a magnet and a ghost ball did, and lining it up is the fun (Alex, 2027-01-02).
@@ -39,6 +40,14 @@ Eight-ball. `table.ts` is the balls rolling, `rules.ts` what a shot means, `brai
 - **Tables are painted dot by dot, once** (`designs.ts`): a `wood` and a `cloth` that say the ink of each dot, and `moves` for what stirs.
   Plain colours were boring, and one for sale looked like the basement's own. Each place has its own design as well. Those with an `id` that
   begins `cloth-` were once only cloths.
+
+- **Nine-ball** (Alex, 2027-01-02) is the same table, powers and bets with `nine` on the `Game`, and the balls from 10 up marked `in`. The lowest has to be hit first and has a ring round it;
+  any ball that goes in after that is good, and the 9 wins at any time. Shorter than eight-ball, by about ten shots.
+- **The challenge of the day** (Alex, 2027-01-02) is alone, with no bet, and can be tried until it is done: 3 stars in 3 tries, 2 in 7, and it pays once.
+  A hint comes after 3. Each weekday has its own kind (`GOALS`), so it changes a lot but is soon learned. Cues don't help in it, so it is the same for everybody.
+  - **A year of them is worked out ahead** and comes round again, so nothing needs looking after: `node .claude/skills/know-how/pool-days.mjs`
+    (about three minutes) writes `days.ts`. It keeps only those a slightly shaky player does in one try out of two to seven. **Run it again after any change to how balls roll**;
+    `pool.test.ts` plays all 371 and fails if one can't be done any more.
 
 ## 3. Cups (`cups/`)
 
@@ -57,6 +66,7 @@ Eight-ball. `table.ts` is the balls rolling, `rules.ts` what a shot means, `brai
 `WITS` in each `brain.ts`: how far off a throw or a shot goes, and how many they look at. They play by the same rules and flight as you do,
 so nothing is made up. `node .claude/skills/know-how/computer-bots.mjs pool cups` (2027-01-01), wins in 100 for a better player:
 Pool about 86, 67, 56, 47 and 36 (2027-01-02, with `GAMES=70`; the usual 24 can be ten either way); Cups 81, 71, 51, 42 and 24.
+Nine-ball (`nine`, 2027-01-02, 60 games each) is closer, as luck can sink the 9: about 58, 70, 62, 55 and 35.
 
 ## 5. Adding to them
 

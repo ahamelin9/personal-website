@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
-const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess', 'cooking', 'tunnel', 'chain', 'pool', 'cups'];
+const asked = process.argv.slice(2), GAMES = ['snake', 'bricks', 'pacman', 'invaders', 'words', 'frogger', 'skiing', 'golf', 'pong', 'checkers', 'connect', 'chess', 'cooking', 'tunnel', 'chain', 'pool', 'nine', 'cups'];
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const load = name => vite.ssrLoadModule(`/src/components/Apps/Computer/desktop/${name}.ts`);
 
@@ -649,15 +649,15 @@ const chain = async () => {
   for (const [name, who] of Object.entries(people)) console.log(`Chain Reaction, a ${name} player wins against each of the five: ${WITS.map(wits => match({ ...who, begins: true }, wits)).join(', ')}`);
 };
 
-/** Three people against all five at Pool: how often they win, how many shots it takes, and how long the balls are rolling. One of them by name is quicker (`pool:better`), and GAMES=80 surer */
-const pool = async only => {
+/** Three people against all five at Pool, or at its other game, `nine`: how often they win, how many shots it takes, and how long the balls are rolling. One of them by name is quicker (`pool:better`), and GAMES=80 surer */
+const pool = async (only, nine = false) => {
   const [{ newGame, settle, giftOf }, { finish, roll }, { think, WITS }] = await Promise.all(['pool/rules', 'pool/table', 'pool/brain'].map(load)), games = Number(process.env.GAMES ?? 24);
   const people = { casual: { off: 2.6, hard: 0.15, tries: 2, after: 0, slips: 0.2, uses: 0.8 }, better: { off: 1.7, hard: 0.12, tries: 3, after: 0.2, slips: 0.1, uses: 1 }, good: { off: 1, hard: 0.1, tries: 5, after: 0.5, slips: 0.05, uses: 1 } };
-  for (const [name, who] of Object.entries(people)) if (!only || only === name) console.log(`Pool, a ${name} player wins against each of the five: ${WITS.map((wits, at) => {
+  for (const [name, who] of Object.entries(people)) if (!only || only === name) console.log(`${nine ? 'Nine-ball' : 'Pool'}, a ${name} player wins against each of the five: ${WITS.map((wits, at) => {
     let won = 0, shots = 0, time = 0;
     for (let n = 1; n <= games; n++) {
       const chance = dice(n * 7919 + at);
-      let game = newGame(chance, n % 2);
+      let game = newGame(chance, n % 2, nine);
       for (let i = 0; !game.over && i < 200; i++, shots++) {
         const plan = think(game, game.turn ? wits : who, chance);
         if (plan.from) Object.assign(game.balls[0], plan.from);
@@ -694,7 +694,7 @@ const cups = async () => {
   }).join(', ')}`);
 };
 
-const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20), cooking, tunnel, chain, pool, cups };
+const play = { snake, bricks, pacman, invaders, words, frogger, skiing, golf, pong, checkers: board('checkers', 40), connect: board('connect', 40), chess: board('chess', 20), cooking, tunnel, chain, pool, nine: only => pool(only, true), cups };
 for (const name of asked.length ? asked : GAMES) {
   const [game, level] = name.split(':');
   if (play[game]) await play[game](level && (Number(level) || level));

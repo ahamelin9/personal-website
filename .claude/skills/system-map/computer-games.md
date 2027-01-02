@@ -194,9 +194,9 @@ After the last arrangement the levels go round again.
   `fair.ts` plays each board out before it is used, trying every way the mines
   could lie along the edge. About one in seven would need a guess, and is laid
   again, in a few milliseconds at most.
-- **Daily** (Alex, 2026-12-31): Words, Mines, Cooking Alex and Tunnel Hopper wear a ribbon in Games until today's is done, then a star, silver for a
-  word that was missed (`daily.ts`). Four or five games at most, or it is a chore. One more fits, if Alex wants it: a Solitaire
-  deal that is sure to be winnable, or a hole of the day in Mini Golf. Not those about levels or somebody to beat.
+- **Daily** (Alex, 2026-12-31): Words, Mines, Cooking Alex, Tunnel Hopper and Pool (2027-01-02) wear a ribbon in Games until today's is done, then a star, silver for a
+  word that was missed (`daily.ts`). Five games at most, or it is a chore, so another only in place of one: a Solitaire
+  deal that is sure to be winnable, or a hole of the day in Mini Golf.
 - **Chain Reaction** (Alex, 2027-01-01: the board game with cards and chips, plus surprises), in `chain/`. Every card but the
   jacks is on the 10×10 board twice, the second straight through the middle (`twinOf`). Play a card, chip on its spot; five in a
   row twice wins, sharing one chip at most; corners count for both. Jacks say **Any** or **Off**, as nobody remembers which eye is which.

@@ -29,7 +29,7 @@ export const WITS: readonly Wits[] = [
 const JINXED = 2.4;
 export interface Plan extends Shot { power?: Power; /** Where it puts the white ball, if that is its to put */ from?: { x: number; y: number } }
 
-interface Chance { ball: Ball; angle: number; hard: number; good: number }
+interface Chance { ball: Ball; angle: number; hard: number; good: number; pocket: number }
 const clear = (balls: readonly Ball[], ax: number, ay: number, bx: number, by: number, but: readonly number[]) => {
   const dx = bx - ax, dy = by - ay, long = dx * dx + dy * dy;
   return balls.every(b => {
@@ -52,7 +52,7 @@ export const chances = (game: Game): Chance[] => {
       if (!clear(balls, ball.x, ball.y, aim.x, aim.y, [0, ball.n]) || !clear(balls, white.x, white.y, gx, gy, [0, ball.n])) continue;
       // Fast enough to get there with something left
       const into = Math.sqrt(2 * 70 * far) * 1.25 + 55, needs = Math.sqrt((into / full) ** 2 + 2 * 70 * run * 1.2);
-      list.push({ ball, angle: Math.atan2(wy, wx), hard: Math.min(1, needs / HARD), good: (full ** 1.3 * 100) / (1 + (run * far) / 1800 + far / 160) + (i === game.gold && game.low !== undefined ? 10 : 0) });
+      list.push({ ball, angle: Math.atan2(wy, wx), hard: Math.min(1, needs / HARD), good: (full ** 1.3 * 100) / (1 + (run * far) / 1800 + far / 160) + (i === game.gold && (game.nine || game.low !== undefined) ? 10 : 0), pocket: i });
     }
   }
   return list.sort((a, b) => b.good - a.good);
@@ -97,9 +97,9 @@ export function* ponder(game: Game, wits: Wits, random: () => number = Math.rand
   for (const { angle, hard, good, ball } of list.slice(0, wits.tries)) for (const spin of wits.after > 0.5 ? [0, -1, 1] : [0]) {
     const end = finish(roll(now.balls, { angle, hard, spin }, gift));
     yield;
-    const white = end.potted.includes(0), went = end.potted.includes(ball.n), lost = end.potted.includes(8) && ball.n !== 8;
+    const white = end.potted.includes(0), went = end.potted.includes(ball.n), lost = !now.nine && end.potted.includes(8) && ball.n !== 8, wins = now.nine && !white && end.potted.includes(9);
     const next = white || lost ? 0 : easy(chances({ ...now, balls: end.balls.map(b => ({ ...b })) }));
-    marked.push({ plan: { angle, hard, spin, power, from }, worth: lost ? -99 : (went ? good : good * 0.3) - (white ? 60 : 0) + next * wits.after * 0.5 });
+    marked.push({ plan: { angle, hard, spin, power, from }, worth: lost ? -99 : wins ? 200 : (went ? good : good * 0.3) - (white ? 60 : 0) + next * wits.after * 0.5 });
   }
   marked.sort((a, b) => b.worth - a.worth);
   const second = marked.length > 1 && random() < wits.slips;
@@ -110,8 +110,8 @@ export function* ponder(game: Game, wits: Wits, random: () => number = Math.rand
     const own = now.balls.filter(b => !b.in && mayHit(now, now.turn, b.n)), at = own[Math.floor(random() * own.length)], direct = Math.atan2(at.y - now.balls[0].y, at.x - now.balls[0].x) + (random() - 0.5) * 0.12;
     const angle = i % 3 ? direct : random() * Math.PI * 2, hard = 0.2 + random() * 0.5, end = finish(roll(now.balls, { angle, hard }, gift));
     yield;
-    const fine = end.first !== undefined && mayHit(now, now.turn, end.first) && !end.potted.includes(0) && !end.potted.includes(8);
-    const worth = (fine ? 50 : 0) + (end.potted.includes(8) ? -200 : 0) + end.potted.filter(n => mayHit(now, now.turn, n)).length * 30 - easy(chances({ ...now, turn: now.turn ? 0 : 1, balls: end.balls })) * wits.after * 0.4;
+    const fine = end.first !== undefined && mayHit(now, now.turn, end.first) && !end.potted.includes(0) && (now.nine || !end.potted.includes(8));
+    const worth = (fine ? 50 : 0) + (!now.nine && end.potted.includes(8) ? -200 : 0) + (now.nine && fine && end.potted.includes(9) ? 300 : 0) + end.potted.filter(n => (now.nine ? fine && n : mayHit(now, now.turn, n))).length * 30 - easy(chances({ ...now, turn: now.turn ? 0 : 1, balls: end.balls })) * wits.after * 0.4;
     if (worth > best.worth) best = { plan: { angle, hard, power, from }, worth };
   }
   return missed(best.plan);

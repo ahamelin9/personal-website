@@ -166,7 +166,7 @@ const nearly = (at: number): Disk => {
   disk.cups.left = { at, two: false, sunk: 9, game: { ...newGame(), cups: [standing(ALL), standing(1)], put: [ALL, 1] } };
   return disk;
 };
-const ON = [128, 117] as const, PLAY = [128, 117] as const, TWO = [60, 138] as const;
+const ON = [128, 117] as const, PLAY = [128, 117] as const, TWO = [60, 138] as const, TWO2 = [60, 159] as const;
 /** How far a flick is for the cup that is left */
 const LAST = Math.round((throwAt(standing(1)[0]).hard - 0.52) * 134);
 
@@ -230,15 +230,19 @@ describe('playing it', () => {
     expect(two.disk.purse).toEqual(createDisk().purse);
     const t = sit(nearly(3));
     t.tap(...ON);
+    // The menu costs nothing, but another game does
     t.tap(18, 24);
+    expect(t.read()).toContain('Go on with your game');
+    t.tap(...TWO2);
     expect(t.read()).toContain('The Bear keeps your $75.');
     t.tap(90, 113);
-    expect(t.disk.cups.left).toBeUndefined();
+    expect(t.disk.cups.left!.two).toBe(true);
   });
   it('pays for the cups of a game at the free place that is left', () => {
     const t = sit(nearly(1));
     t.tap(...ON);
     t.tap(18, 24);
+    t.tap(...TWO2);
     expect(t.read()).toContain('You still get $9');
     t.tap(90, 113);
     expect(t.disk.purse.won).toBe(1009);

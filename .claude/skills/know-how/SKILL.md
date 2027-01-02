@@ -116,6 +116,7 @@ so only the others are listed here. Run one by hand with
 | `computer-pictures.mjs` | One picture of any of Computer's games, at any level, after any keys, without the 3D (`system-map` skill, `computer-games.md`) |
 | `computer-music.mjs` | Tunnel Hopper's music as an mp3, and how loud each part is beside the game's sounds, with no browser (`computer-tunnel.md`) |
 | `computer-cooking-steps.mjs` | One picture of any of Cooking Alex's steps, at any moments and with any tools, and of the finished dishes (`computer-cooking.md`) |
+| `pool-days.mjs` | A year of Pool's challenges of the day, each proved possible, written to `pool/days.ts`. After any change to how its balls roll |
 | `computer-bots.mjs` | Players that make mistakes, at most of Computer's games: how far they get, how long it takes, how fast it goes. For before and after a change to how hard a game is |
 | `frogger-crossings.mjs` | Whole crossings of Frogger side by side, coins, creatures and characters included, to see that nothing is lost against its ground |
 | `computer-loudness.mjs` | How loud Computer's sounds are beside one another, on a laptop and on a phone, worked out from their notes |

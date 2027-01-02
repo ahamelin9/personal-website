@@ -1,5 +1,5 @@
 // The games with something new each day (Alex, 2026-12-31), for the ribbon they
-// wear in Games until today's is done, and the star after. Four or five at most:
+// wear in Games until today's is done, and the star after. These five at most:
 // with one on every game it would be a chore. Pure, with tests (daily.test.ts).
 import type { Pen } from './pen';
 import type { Disk, GameId } from './program';
@@ -16,7 +16,8 @@ export const DAILIES: Partial<Record<GameId, (disk: Disk, day: number) => Went>>
   cooking: doneOn('cooking'),
   mines: doneOn('mines'),
   // Not for a try, but for getting far enough
-  tunnel: ({ daily: { tunnel } }, day) => (tunnel?.day === day && (tunnel.best ?? 0) >= DAY.far ? 'got' : undefined)
+  tunnel: ({ daily: { tunnel } }, day) => (tunnel?.day === day && (tunnel.best ?? 0) >= DAY.far ? 'got' : undefined),
+  pool: ({ pool }, day) => (pool.day?.day === day && pool.day.stars ? 'got' : undefined)
 };
 
 const STAR = ['.....k.....', '....kyk....', '....kyk....', 'kkkkyyykkkk', 'kyyyyyyyyyk', '.kyyyyyyyk.', '..kyyyyyk..', '..kyyyyyk..', '.kyyykyyyk.', '.kykk.kkyk.', '.kk.....kk.'];

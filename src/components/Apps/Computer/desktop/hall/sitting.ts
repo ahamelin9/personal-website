@@ -3,6 +3,7 @@
 // bet, who is there, what is said along the way, asking before a game is left,
 // and the money at the end. The game says what happened; this does the rest.
 import { RUNGS } from '../cast';
+import { drawStar } from '../daily';
 import { textWidth } from '../font';
 import { createLevels, greyed, LOCK } from '../levels';
 import { createTalker, drawCharacter, opponentAt, opponentLevels } from '../opponents';
@@ -39,20 +40,35 @@ interface Sitting<L extends Left> {
   /** Off the table with it */
   drop: () => void;
   rules: (pen: Pen) => void;
+  /** What is going on is brought to its end at once, before they go to look at the menu */
+  settle: () => void;
+  /** More than one game at the same tables, and which it is */
+  tabs?: { names: readonly string[]; on: () => number; go: (i: number) => void };
+  /** And one with nobody to play, which has no bet and is never kept */
+  alone?: Alone;
   newAt?: { x: number; y: number };
+}
+interface Alone {
+  /** Whether that is the tab they are at */
+  on: () => boolean;
+  /** Where the places would be, and the two lines under them */
+  draw: (pen: Pen, box: { x: number; y: number; w: number; h: number }) => void;
+  label: () => string;
+  start: () => void;
+  end: () => { title: string; text: string; paid: number; stars: number; says: string };
 }
 /** Money spills over the end of a game for this long */
 const PARTY = 1.5, SAID = 1.9, BOX_W = 156;
 /** The places on the first screen: where the plate is, and a card for each */
-const FIRST = { w: 238, top: 30 }, CARD = { w: 44, h: 45, gap: 2 };
+const FIRST = { w: 238, top: 30, tab: 16 }, CARD = { w: 44, h: 45, gap: 2 };
 const within = (b: { x: number; y: number; w: number; h: number }, x: number, y: number, by = 0) => x >= b.x - by && y >= b.y - by && x < b.x + b.w + by && y < b.y + b.h + by;
 
-export const createSitting = <L extends Left>({ host, game, width, height, purseAt, places, title, shelves, kept, each, one, sunk, why, start, resume, drop, rules, newAt = { x: 3, y: 7 } }: Sitting<L>) => {
+export const createSitting = <L extends Left>({ host, game, width, height, purseAt, places, title, shelves, kept, each, one, sunk, why, start, resume, drop, rules, settle, tabs, alone, newAt = { x: 3, y: 7 } }: Sitting<L>) => {
   const { disk, play, pick } = host, { purse } = disk, MIDDLE = width / 2, BOX = { x: MIDDLE - BOX_W / 2, w: BOX_W };
   const levels = createLevels(disk, game, MIDDLE, 0, pick), talker = createTalker(game, play);
   const open = () => Math.min(RUNGS, disk.levels[game].reached), wares = shelves.flatMap(s => s.wares);
   /** The one marked on the first screen, which may not be open yet, and whether the shop was asked for */
-  let at = Math.min(kept.at, open()), marked = at, shopping = false, two = false, page: 'rules' | 'leave' | undefined, state: 'none' | 'on' | 'over' = 'none';
+  let at = Math.min(kept.at, open()), marked = at, shopping = false, solo = false, two = false, page: 'rules' | 'leave' | undefined, state: 'none' | 'on' | 'over' = 'none';
   let won = [0, 0], first: Side = 0, winner: Side = 0, paid = 0, opened = false, sinceEnd = 0, pressed: string | undefined;
   let said: { text: string; says?: string; icon?: Icon; time: number }[] = [];
   /** What was wanted, once they have said they are sure */
@@ -67,6 +83,7 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
       return;
     }
     two = both;
+    solo = false;
     state = 'on';
     said = [];
     sinceEnd = paid = 0;
@@ -82,7 +99,7 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
   };
   /** A game that isn't over, here or kept from before, and what walking out on it means */
   const going = () => {
-    const on = state === 'on' ? { at, two, sunk: sunk() } : state === 'none' ? kept.left : undefined;
+    const on = state === 'on' && solo ? undefined : state === 'on' ? { at, two, sunk: sunk() } : state === 'none' ? kept.left : undefined;
     return on && !on.two ? { who: opponentAt(game, on.at).name, bet: places[on.at - 1].bet, sunk: on.sunk } : undefined;
   };
   /** Back to the first screen. What was sunk at the free place is paid for */
@@ -93,14 +110,39 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
       play('cash');
     }
     state = 'none';
-    kept.left = undefined;
+    if (!solo) kept.left = undefined;
+    solo = false;
     said = [];
     won = [0, 0];
     first = 0;
     drop();
   };
+  const beginAlone = () => {
+    solo = true;
+    two = false;
+    state = 'on';
+    said = [];
+    sinceEnd = paid = 0;
+    opened = false;
+    alone!.start();
+  };
+  /** Off to the menu. The game is there to go on with, so nothing is lost by looking (Alex plays a game with a bet beside the day's) */
+  const away = () => {
+    settle();
+    // Which may have been the end of it
+    if (state !== 'on') return;
+    if (solo) {
+      leave();
+      return;
+    }
+    state = 'none';
+    said = [];
+    drop();
+  };
   /** Nothing is walked out on without saying so */
   const sure = (then: () => void) => {
+    // The one that is kept is asked about too
+    if (solo) leave();
     after = then;
     if (going()) page = 'leave';
     else {
@@ -141,6 +183,10 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
     const wide = { x: BOX.x + 8, w: BOX.w - 16, h: 18 }, half = (BOX.w - 20) / 2, yellow = canAfford(purse, wares) ? 'yellow' : undefined;
     if (page === 'rules') return [{ id: 'back', label: 'Got it', x: MIDDLE - 40, y: height - 22, w: 80, h: 18 }];
     if (page === 'leave') return [{ id: 'quit', label: 'Leave', x: BOX.x + 8, y: 104, w: half, h: 18 }, { id: 'back', label: 'Stay', x: BOX.x + 12 + half, y: 104, w: half, h: 18 }];
+    if (state === 'none' && alone?.on()) {
+      const x = Math.round(MIDDLE - FIRST.w / 2) + 6, w = FIRST.w - 12, top = FIRST.top + 78;
+      return [{ id: 'alone', label: alone.label(), x, y: top, w, h: 18, ink: 'lime' }, { id: 'shop', label: 'Shop', x, y: top + 21, w: w - 25, h: 18, ink: yellow }, { id: 'rules', label: '?', x: x + 204, y: top + 21, w: 22, h: 18 }];
+    }
     if (state === 'none') {
       const x = Math.round(MIDDLE - FIRST.w / 2) + 6, w = FIRST.w - 12, top = FIRST.top + 78, { bet: much } = places[marked - 1], can = marked === at && much <= moneyOf(purse), last = top + (kept.left ? 42 : 21);
       return [
@@ -149,8 +195,8 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
         { id: 'two', label: '2 players, for fun', x, y: last, w: 126, h: 18 }, { id: 'shop', label: 'Shop', x: x + 129, y: last, w: 72, h: 18, ink: yellow }, { id: 'rules', label: '?', x: x + 204, y: last, w: 22, h: 18 }
       ];
     }
-    if (state === 'over') return sinceEnd < PARTY ? [] : [{ id: 'again', label: !two && place().bet ? `Again for ${dollars(place().bet)}` : 'Play again', ...wide, y: 111 }, { id: 'places', label: title, x: wide.x, y: 132, w: half, h: 18 }, { id: 'shop', label: 'Shop', x: wide.x + half + 4, y: 132, w: half, h: 18, ink: yellow }];
-    return [{ id: 'leave', label: 'New', ...newAt, w: 30, h: 15 }];
+    if (state === 'over') return sinceEnd < PARTY ? [] : [{ id: 'again', label: !two && !solo && place().bet ? `Again for ${dollars(place().bet)}` : 'Play again', ...wide, y: 111 }, { id: 'places', label: 'Menu', x: wide.x, y: 132, w: half, h: 18 }, { id: 'shop', label: 'Shop', x: wide.x + half + 4, y: 132, w: half, h: 18, ink: yellow }];
+    return [{ id: 'away', label: 'Menu', ...newAt, w: 32, h: 15 }];
   };
   const act = (id: string) => {
     play('click');
@@ -165,16 +211,21 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
       leave();
     }
     else if (id === 'two') sure(() => begin(true));
-    else if (id === 'again') begin(two);
+    else if (id === 'alone') beginAlone();
+    else if (id === 'again') {
+      if (solo) beginAlone();
+      else begin(two);
+    }
     else if (id === 'shop') {
       shopping = true;
       pick();
     }
-    else if (id === 'leave') sure(() => {});
+    else if (id === 'away') away();
     else if (id === 'resume' && kept.left) {
       const { left } = kept;
       ({ at, two } = left);
       marked = at;
+      solo = false;
       state = 'on';
       said = [];
       play('open');
@@ -197,7 +248,25 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
     pen.box(BOX.x, y, BOX.w, h, 'mist');
     pen.frame(BOX.x, y, BOX.w, h, 'black');
   };
+  const flaps = () => (tabs?.names ?? []).map((name, i, all) => ({ name, i, x: Math.round(MIDDLE - FIRST.w / 2) + i * Math.floor(FIRST.w / all.length), y: FIRST.top - FIRST.tab, w: Math.floor(FIRST.w / all.length), h: FIRST.tab }));
   const drawFirst = (pen: Pen) => {
+    const on = !!alone?.on(), left = Math.round(MIDDLE - FIRST.w / 2);
+    if (on) {
+      pen.box(left, FIRST.top, FIRST.w, 123, 'mist');
+      pen.frame(left, FIRST.top, FIRST.w, 123, 'black');
+      alone!.draw(pen, { x: left + 6, y: FIRST.top + 6, w: FIRST.w - 12, h: 68 });
+      pen.middle(`You have ${dollars(moneyOf(purse))}`, MIDDLE, purseAt, 'black', true);
+    } else drawPlaces(pen);
+    for (const { name, i, x, y, w, h } of flaps()) {
+      const up = i === tabs!.on();
+      pen.box(x, y, w, h + 1, up ? 'mist' : 'silver');
+      pen.frame(x, y, w, h + 1, 'black');
+      // The one that is open runs on into the plate
+      if (up) pen.rect(x + 1, y + h - 1, w - 2, 3, 'mist');
+      pen.middle(name, x + w / 2, y + 5, up ? 'purple' : 'black', true);
+    }
+  };
+  const drawPlaces = (pen: Pen) => {
     const { name, bet: much } = places[marked - 1], who = opponentAt(game, marked), mine = moneyOf(purse), x0 = Math.round(MIDDLE - FIRST.w / 2), high = kept.left ? 144 : 123, { top } = FIRST;
     pen.box(x0, top, FIRST.w, high, 'mist');
     pen.frame(x0, top, FIRST.w, high, 'black');
@@ -213,7 +282,20 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
     pen.middle(marked !== at ? `Beat the ${opponentAt(game, marked - 1).name} to get in` : !much ? `Free: ${dollars(each)} a ${one}, and ${dollars(FREE.win)} for winning` : much > mine ? `You need ${dollars(much - mine)} more for this bet` : `Bet ${dollars(much)}, and the winner takes ${dollars(potOf(much))}`, MIDDLE, top + 66, much > mine && marked === at ? 'red' : 'slate');
     pen.middle(`You have ${dollars(moneyOf(purse))}`, MIDDLE, purseAt, 'black', true);
   };
+  const drawAlone = (pen: Pen) => {
+    const { title: head, text, stars, says } = alone!.end(), shown = Math.round(paid * Math.min(1, sinceEnd / (PARTY * 0.8)));
+    plate(pen, 30, 126);
+    pen.middle(head, MIDDLE, 37, 'black', true);
+    for (let i = 0; i < 3; i++) if (sinceEnd > 0.6 + i * 0.25) drawStar(pen, MIDDLE - 25 + i * 20, 48, i < stars ? 'got' : 'missed');
+    pen.middle(text, MIDDLE, 64, 'slate');
+    pen.middle(paid ? `+${dollars(shown)}` : says, MIDDLE, 78, paid ? 'green' : 'black', true);
+    pen.middle(paid ? says : `You have ${dollars(moneyOf(purse))}`, MIDDLE, 92, 'slate');
+  };
   const drawEnd = (pen: Pen) => {
+    if (solo) {
+      drawAlone(pen);
+      return;
+    }
     const { by, text } = why(), much = place().bet;
     plate(pen, 46, 110);
     pen.middle(two ? `${nameOf(winner)} wins!` : winner ? `The ${foe().name} won` : 'You won!', MIDDLE, 53, 'black', true);
@@ -240,14 +322,22 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
   };
 
   return {
-    at: () => at, two: () => two, state: () => state, foe, nameOf, talker, tell, finished, begin,
+    at: () => at, solo: () => solo, two: () => two, state: () => state, foe, nameOf, talker, tell, finished, begin,
+    /** It was done, with nobody to beat, and what it pays */
+    done: (much: number) => {
+      state = 'over';
+      sinceEnd = 0;
+      paid = much;
+      purse.won += much;
+      play(much ? 'best' : 'four');
+    },
     /** Its rules, or a question, are over the game, and it waits */
     waits: () => page !== undefined,
     /** In the way of the whole window */
     reading: () => page === 'rules',
     hush: () => { said = []; },
     /** What is bet on it, by both */
-    pot: () => (!two && place().bet ? potOf(place().bet) : 0),
+    pot: () => (!two && !solo && place().bet ? potOf(place().bet) : 0),
     step: (dt: number) => {
       talker.step(dt);
       if (page) return;
@@ -259,9 +349,9 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
       const enter = key === ' ' || key === 'Enter', list = buttons(), plain = key.toLowerCase();
       if (!page && state === 'on') return false;
       const way = !page && state === 'none' ? { ArrowLeft: -1, ArrowRight: 1 }[key] : undefined;
-      if (way) mark(marked + way);
+      if (way && !alone?.on()) mark(marked + way);
       else if (enter && list.length) act(list[0].id);
-      else if (plain === '2' && !page && state === 'none') act('two');
+      else if (plain === '2' && !page && state === 'none' && !alone?.on()) act('two');
       else if (plain === 'b' && !page && list.length) act('shop');
       else if ((key === 'Escape' || key === 'Backspace') && page) page = undefined;
       return true;
@@ -274,8 +364,12 @@ export const createSitting = <L extends Left>({ host, game, width, height, purse
           // Heard and read
           if (!pressed && said.length) said[0].time = SAID;
           if (!pressed && !page && state === 'none') {
-            const card = cards().find(c => within(c, x, y, 1));
+            const card = alone?.on() ? undefined : cards().find(c => within(c, x, y, 1)), flap = flaps().find(f => within(f, x, y));
             if (card) mark(card.i + 1);
+            else if (flap) {
+              tabs!.go(flap.i);
+              play('click');
+            }
           }
           return true;
         }

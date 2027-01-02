@@ -183,7 +183,7 @@ export interface Disk {
   /** What Pool and Cups are played for (hall/purse.ts): all that was won, all that was bet, and what it bought */
   purse: { won: number; lost: number; bought: string[] };
   /** Pool: what it is played with (pool/looks.ts), the last table, and a game left part way, with how many of their own they have sunk */
-  pool: { cue: string; balls: string; cloth: string; at: number; left?: { at: number; two: boolean; sunk: number; game: PoolGame } };
+  pool: { cue: string; balls: string; cloth: string; at: number; /** Nine-ball was the last game they chose */ nine?: boolean; /** The day's challenge (pool/challenge.ts): how many tries it took so far, and the stars once it is done */ day?: { day: number; tries: number; stars?: number }; left?: { at: number; two: boolean; sunk: number; game: PoolGame } };
   /** Cups: what it is thrown with (cups/looks.ts), the last place, and a game left part way */
   cups: { ball: string; cups: string; top: string; at: number; left?: { at: number; two: boolean; sunk: number; game: CupsGame } };
   /** Games of Solitaire won */
