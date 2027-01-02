@@ -1,7 +1,8 @@
 // The rules of Cups (Alex, 2027-01-01): ten cups each, two balls a turn, and
 // whoever clears the other's wins. Both balls in and you have them back. Off the
-// table and in takes two. Three in a row and you are on fire, which takes one
-// more with each until you miss. Pure: flight.ts throws the ball.
+// table and in takes two. Three in a row and the next ball is on fire, which takes
+// one more if it goes in, and then has to be earned again: when it burned until a miss
+// it was too easy (Alex, 2027-01-02). Pure: flight.ts throws the ball.
 import { CUP, TABLE, type Spot } from './flight';
 
 export type Player = 0 | 1;
@@ -58,7 +59,7 @@ export const settle = (was: Game, { into, bounces }: { into?: number; bounces: n
     const near = cups.filter(c => c !== cup).sort((a, b) => Math.hypot(a.x - cup.x, a.u - cup.u) - Math.hypot(b.x - cup.x, b.u - cup.u));
     const took = [cup, ...near.slice(0, Number(bounced) + Number(fire))];
     game.cups[of] = cups.filter(c => !took.includes(c));
-    game.row[by]++;
+    game.row[by] = fire ? 0 : game.row[by] + 1;
     game.sunk++;
     events.push({ is: 'in', took, bounced, fire });
     if (!game.cups[of].length) {

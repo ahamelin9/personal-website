@@ -40,7 +40,6 @@ Eight-ball, nine-ball and a challenge of the day, a tab each on the first screen
 - **Tables are painted dot by dot, once** (`designs.ts`): a `wood` and a `cloth` that say the ink of each dot, and `moves` for what stirs.
   Plain colours were boring, and one for sale looked like the basement's own. Each place has its own design as well. Those with an `id` that
   begins `cloth-` were once only cloths.
-
 - **Nine-ball** (Alex, 2027-01-02) is the same table, powers and bets with `nine` on the `Game`, and the balls from 10 up marked `in`. The lowest has to be hit first and has a ring round it;
   any ball that goes in after that is good, and the 9 wins at any time. Shorter than eight-ball, by about ten shots.
 - **The challenge of the day** (Alex, 2027-01-02) is alone, with no bet, and can be tried until it is done: 3 stars in 3 tries, 2 in 7, and it pays once.
@@ -57,8 +56,11 @@ Eight-ball, nine-ball and a challenge of the day, a tab each on the first screen
 - **Flick the ball up, as paper is tossed at a bin**: how quick it is says how far it goes, and its way is the ball's. At first its length counted,
   which felt like dragging (Alex, 2027-01-02). Quickness is hard to repeat, so what is ordinary for whoever plays is learned (`Disk.cups.arm`)
   and lands among the cups, and a miss says what was wrong with it. It is timed by when the finger was there (`event.timeStamp`), as a busy phone tells of it late.
+- **A ball let go of up by the finger only ever goes up, over and down** (`climbOf`, `grab.ts`): what it is off by goes as it climbs. Brought back in a fifth of
+  a second, it went down first and round in a little loop, which Alex saw as a spin (2027-01-02). A test follows it.
 - **There is a floor and a wall**: one that missed bounces and rolls (`tumble`) while the game goes on. It used to fall through the ground (the same day).
-- **Off the table takes two**, both balls in gives them back, three in a row is **on fire** and each takes one more till a miss.
+- **Off the table takes two**, both balls in gives them back, and after three in a row **the next ball is on fire** and takes two, then it has to be
+  earned again. It burned till a miss, and two cups every time was too easy (Alex, 2027-01-02). It hardly changes who wins, as the characters have it too.
 - **Cups are put together again** by themselves at six, three and one, between turns only, so none moves as somebody aims.
 - **A ball helps a little** (`grip`, the part of a near miss it puts right); cups and tabletops are only for looks. Every cup is a shape of its own
   (`wide` and `side`), but its mouth is as wide and as high on all of them, so none is easier; a test says so.
@@ -79,15 +81,15 @@ Cups' other tab (Alex, 2027-01-02, after the paper toss of the first phones with
 - **The wind stays till the cup is in**, so a miss teaches something. It says which way and how much before the throw.
 - **Money and the best are kept at each cup**, so closing the window loses nothing. A stamp pays once, a golden one (no miss) once more.
 - **A carried cup can come up past the ball between two frames**, so the ball keeps whether it was `over` the rim. It went through before.
-- **Any place once reached can be started from**; the others are greyed postcards. They are painted one a frame, as all at once was felt.
+- **Any place once reached can be started from**; the others are greyed postcards. They are painted one a frame, as each takes 10 to 40 ms.
 - `computer-bots.mjs tricks` (2027-01-02), cups in a tour: casual 7, better 20, good 76, for about $7, $26 and $142.
 
 ## 4. How hard they are
 
 `WITS` in each `brain.ts`: how far off a throw or a shot goes, and how many they look at. They play by the same rules and flight as you do,
 so nothing is made up. `node .claude/skills/know-how/computer-bots.mjs pool cups` (2027-01-01), wins in 100 for a better player:
-Pool about 86, 67, 56, 47 and 36 (2027-01-02, with `GAMES=70`; the usual 24 can be ten either way); Cups 94, 83, 79, 63 and 49, and
-a casual one 87, 79, 59, 46 and 28, with the flick (the bots flick too, off by a part of how quick and by some degrees: a guess at a person).
+Pool about 86, 67, 56, 47 and 36 (2027-01-02, with `GAMES=70`; the usual 24 can be ten either way); Cups 96, 86, 78, 62 and 49, and
+a casual one 88, 78, 59, 45 and 28, with the flick (the bots flick too, off by a part of how quick and by some degrees: a guess at a person).
 Nine-ball (`nine`, 2027-01-02, 60 games each) is closer, as luck can sink the 9: about 58, 70, 62, 55 and 35.
 
 ## 5. Adding to them
@@ -97,6 +99,10 @@ Nine-ball (`nine`, 2027-01-02, 60 games each) is closer, as luck can sink the 9:
 - **A cup or a ball**: a row with what paints it, a dot at a time. Look at it at the size it is played at, not only large.
 - **A table** of Pool: a `Design` in `pool/designs.ts`. A cloth may not be the colour of a ball (a test says so), and what is on it stays faint.
 - **A place for Trick Shots**: a `Stop` in `near.ts` or `far.ts`, painted once by `paint`, with what stirs in `live`. Each spot says how large a cup is there and, off the ground,
-  how `wide` what it stands on is; tests check that every cup can be seen and sunk. A new one goes last, as `stamps` and `been` are kept by number.
+  how `wide` what it stands on is; tests check that every cup can be seen and sunk, and
+  `cups-places.mjs` (know-how) shows them all in a few seconds. A new one goes last, as `stamps` and `been` are kept by number.
 - **Another game with bets**: `createSitting` does all but the game (`cups/cups.ts` is the shorter example), then
   what it keeps in `program.ts` and `save.ts` ([`computer-desktop.md`](computer-desktop.md)).
+
+**Ideas not built**: a secret trick shot in each place of Trick Shots (off the arcade machine, through the arch), with a stamp of its own;
+days in a row at Pool's challenge, with a cue for seven.

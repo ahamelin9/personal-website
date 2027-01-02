@@ -12,7 +12,7 @@ import { disc } from '../../shapes';
 import { hopSound } from '../../sounds';
 import { ballOf, drawBall } from '../balls';
 import { BANNER, drawBanner } from '../banner';
-import { createGrab } from '../grab';
+import { climbOf, createGrab } from '../grab';
 import { ARM, learned, type Flick } from '../hand';
 import { cupOf, drawCup } from '../looks';
 import { createSheet } from '../paint';
@@ -50,7 +50,7 @@ export const createTricks = ({ host: { disk, held, play, finger }, random, now, 
   let tour: Tour | undefined, start = 0, best = 0, clock = 0, blown = 0, phase: 'slide' | 'play' | 'in' | 'card' | 'last' = 'slide', since = 0;
   /** The cup was just set down */
   let fresh = true;
-  let b: Ball | undefined, threw = 0, strays: { b: Ball; cup: Cup; world: World; time: number }[] = [], tail: { x: number; y: number }[] = [];
+  let b: Ball | undefined, climb: ReturnType<typeof climbOf> = () => 0, strays: { b: Ball; cup: Cup; world: World; time: number }[] = [], tail: { x: number; y: number }[] = [];
   let keyed: { slope: number; hard: number } | undefined, turned = 0, flicks = 0;
   let note = { text: '', time: 9 }, pops: { text: string; x: number; y: number; time: number; ink: Ink }[] = [], drops: { x: number; y: number; vx: number; vy: number; time: number; ink: Ink }[] = [];
   /** The place that was just done, and what it meant */
@@ -79,7 +79,8 @@ export const createTricks = ({ host: { disk, held, play, finger }, random, now, 
   const toss = (flick: Flick, arm: number) => {
     const w = world(), c = cup(), later = cup(clock + timeTo(c, w));
     b = fly(aimed(flick, arm, c, later, ball().grip, w), w);
-    threw = clock;
+    const ahead = { ...b, hits: { ...b.hits } };
+    climb = climbOf(ahead, () => see(ahead).y, () => move(ahead, c, w, 1 / 60));
     tail = [];
     flicks++;
     note.time = 9;
@@ -151,7 +152,7 @@ export const createTricks = ({ host: { disk, held, play, finger }, random, now, 
   };
   const drawFlying = (pen: Pen, ball_: Ball, c: Cup, w: World, time: number) => {
     if (time > TAKES.stray - 0.5 && Math.floor(time * 14) % 2) return;
-    const p = see(ball_), mine = ball_ === b, moved = mine ? grab.beside(clock - threw) : { x: 0, y: 0, late: 0 }, wide = Math.max(3, BALL * 2 * p.s * (1 + 0.1 * moved.late)), fire = mine && tour && tour.row >= HOT, trail = fire ? (['orange', 'yellow', 'red'] as const) : mine ? ball().trail : undefined;
+    const p = see(ball_), mine = ball_ === b, moved = mine ? grab.beside(climb(ball_.time, p.y)) : { x: 0, y: 0, late: 0 }, wide = Math.max(3, BALL * 2 * p.s * (1 + 0.1 * moved.late)), fire = mine && tour && tour.row >= HOT, trail = fire ? (['orange', 'yellow', 'red'] as const) : mine ? ball().trail : undefined;
     const draw = (pen: Pen) => {
       const over = Math.abs(ball_.x - c.x) < (c.wide ?? 0) && Math.abs(ball_.z - c.z) < 16 && ball_.h >= c.h ? c.h : 0;
       // Its shadow, where there is ground for one

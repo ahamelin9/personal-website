@@ -8,11 +8,12 @@ import type { SoundName } from '../sounds';
 import { THROWN } from './balls';
 import { think, WITS } from './brain';
 import { createCups } from './cups';
-import { bounceAt, CUP, finish, FLOOR, fly, landing, TABLE, throwAt, tumble, WALL, type Throw } from './flight';
+import { climbOf, createGrab } from './grab';
+import { bounceAt, CUP, finish, FLOOR, fly, landing, move, TABLE, throwAt, tumble, WALL, type Throw } from './flight';
 import { ARM, flicked, learned, thrown } from './hand';
-import { CUPS, drawCup, turnedBy } from './looks';
+import { CUPS, drawCup, see, turnedBy } from './looks';
 import { GROUNDS } from './places';
-import { ALL, BALLS, newGame, settle, standing, targets, type Game } from './rules';
+import { ALL, BALLS, newGame, onFire, settle, standing, targets, type Game } from './rules';
 import { TOPS } from './tops';
 
 const dice = (seed: number) => () => {
@@ -120,7 +121,7 @@ describe('the rules', () => {
     expect([both.turn, both.balls]).toEqual([0, BALLS]);
     expect(is(settle(after(newGame(), IN), IN).events)).toContain('back');
   });
-  it('burns from three in a row, over the turns, till there is a miss', () => {
+  it('burns for one ball after three in a row, over the turns, and then it has to be earned again', () => {
     const warm = after(newGame(), MISS, IN, MISS, MISS, IN);
     expect(warm.row[0]).toBe(2);
     const lit = settle(warm, IN);
@@ -128,7 +129,8 @@ describe('the rules', () => {
     expect(lit.game.cups[1]).toHaveLength(7);
     const burns = settle(lit.game, IN);
     expect(burns.game.cups[1]).toHaveLength(5);
-    expect(after(burns.game, MISS).row[0]).toBe(0);
+    expect([burns.game.row[0], onFire(burns.game, 0)]).toEqual([0, false]);
+    expect(after(lit.game, MISS).row[0]).toBe(0);
   });
   it('puts them together again at six, three and one, only between turns', () => {
     const seven: Game = { ...newGame(), cups: [standing(ALL), standing(ALL).slice(0, 7)] };
@@ -391,6 +393,27 @@ describe('what is kept of it', () => {
       const odd = nearly(2);
       spoil(odd.cups.left!.game);
       expect(unpackDisk(packDisk(odd)).cups.left).toBeUndefined();
+    }
+  });
+});
+
+describe('a ball that is let go of up by the finger', () => {
+  it('goes up, over and down from there, never back first', () => {
+    for (const [x, u] of [[0, 186], [-25, 186], [15, 160], [0, 130]]) for (const [aside, up] of [[0, 20], [10, 60], [-20, 90]]) {
+      let now = 0;
+      const grab = createGrab({ now: () => now, flick: () => {}, weak: () => {} }), ball = fly(throwAt({ x, u })), ahead = { ...ball }, y = (f: typeof ball) => see(f.x, f.u, f.h, 0).y;
+      grab.down(128, 174);
+      for (let i = 1; i <= 6; i++) { now = i / 60; grab.move('move', 128 + (aside * i) / 6, 174 - (up * i) / 6, true); }
+      const held = grab.at();
+      grab.move('up', 128 + aside, 174 - up, true);
+      const climb = climbOf(ahead, () => y(ahead), () => move(ahead, [], 1 / 60)), seen: number[] = [];
+      expect(climb(0, y(ball))).toBe(1);
+      expect(grab.beside(1).y).toBeCloseTo(held.y);
+      while (!ball.first && !ball.done) { seen.push(y(ball) + grab.beside(climb(ball.time, y(ball))).y); move(ball, [], 1 / 60); }
+      const top = seen.indexOf(Math.min(...seen));
+      expect(top).toBeGreaterThan(5);
+      seen.slice(1, top + 1).forEach((at, i) => expect(at).toBeLessThanOrEqual(seen[i] + 1e-6));
+      seen.slice(top + 1).forEach((at, i) => expect(at).toBeGreaterThanOrEqual(seen[top + i] - 1e-6));
     }
   });
 });

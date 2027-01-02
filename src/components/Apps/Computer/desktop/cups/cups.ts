@@ -16,7 +16,7 @@ import { ballOf, drawBall, THROWN } from './balls';
 import { drawBanner } from './banner';
 import { think, WITS } from './brain';
 import { BALL, finish, FLOOR, fly, HAND, move, TABLE, tumble, type Flight, type Spot, type Throw } from './flight';
-import { createGrab, touched } from './grab';
+import { climbOf, createGrab, touched } from './grab';
 import { ARM, asideFor, helped, learned, thrown } from './hand';
 import { CUPS, cupOf, drawCup, drawSmall, MIDDLE, see, sizeAt, turnedBy } from './looks';
 import { GROUNDS, SCENE } from './places';
@@ -40,6 +40,8 @@ const FLAME: Icon = { rows: ['....r....', '...rr.r..', '..rrr.rr.', '.rrorrrr.',
 
 export const createCups = (host: Host, random: () => number = Math.random, now = touched): Program => {
   const { disk, held, play, finger } = host, kept = disk.cups;
+  /** How much of its climb the ball has still to go (grab.ts) */
+  let climb: ReturnType<typeof climbOf> = () => 0;
   let game: Game | undefined, flight: Flight | undefined, clock = 0, wait = 0, pan = 0, turned = 0;
   /** Of the last throw: what was wrong with it */
   let note = { text: '', time: 0 };
@@ -94,6 +96,8 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
   const say = (text: string) => { note = { text, time: 0 }; };
   const toss = (by: Throw) => {
     flight = fly(by);
+    const ahead = { ...flight }, whose = game?.turn ?? 0;
+    climb = climbOf(ahead, () => spotAt(ahead, ahead.h, whose).y, () => move(ahead, [], 1 / 60));
     tail = [];
     mark = undefined;
     play('toss');
@@ -135,7 +139,7 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
     const more = took && took.took.length > 1 ? `${took.bounced ? 'Off the table' : 'On fire'}: ${took.took.length} cups` : undefined;
     sitting.hush();
     if (has('fire')) {
-      sitting.tell(`${name} ${two() || by ? 'is' : 'are'} on fire!`, 'Each one in takes another with it', FLAME);
+      sitting.tell(`${name} ${two() || by ? 'is' : 'are'} on fire!`, 'The next one in takes two', FLAME);
       play('blaze');
     } else if (has('back')) {
       sitting.tell('Both in! Balls back', `${name} throw${s} two more`);
@@ -181,7 +185,7 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
     // It goes when nobody looks any more, and what is under the table is not seen as that turns
     if ((time > STRAY - 0.5 && Math.floor(time * 14) % 2) || (round && f.h < 0)) return;
     const p = spotAt(f, f.h, by), on = Math.abs(f.x) < TABLE.half && f.u < TABLE.long && f.u > 0 && f.h >= 0, under = spotAt(f, on ? 0 : FLOOR, by), mine = f === flight;
-    const moved = mine && (two() || !by) ? grab.beside(f.time) : { x: 0, y: 0, late: 0 }, { late } = moved, wide = BALL * 2 * p.s * (1 + 0.25 * late), fire = mine && game && onFire(game), trail = fire ? (['orange', 'yellow', 'red'] as const) : mine ? ball().trail : undefined;
+    const moved = mine && (two() || !by) ? grab.beside(climb(f.time, p.y)) : { x: 0, y: 0, late: 0 }, { late } = moved, wide = BALL * 2 * p.s * (1 + 0.25 * late), fire = mine && game && onFire(game), trail = fire ? (['orange', 'yellow', 'red'] as const) : mine ? ball().trail : undefined;
     const draw = (pen: Pen, off = 0) => {
       if (f.h > (on ? 0 : FLOOR)) for (const [dy, part] of [[0, 1], [1, 0.6]]) pen.rect(Math.round(under.x - off - BALL * part * p.s), Math.round(under.y) + dy, Math.round(BALL * 2 * part * p.s), 1, on && top().ink === 'black' ? 'slate' : 'black');
       if (trail) tail.forEach((t, i) => disc(pen, t.x - off, t.y, 1 + (i / tail.length) * wide * 0.45, trail[i % trail.length]));
@@ -284,7 +288,7 @@ export const createCups = (host: Host, random: () => number = Math.random, now =
       drawCup(pen, cup, drink, x + 5, y, 0.8, 0.45);
     });
     row(92, 'Both balls in', 'And you throw two more', (x, y) => { for (const dx of [-7, 5]) drawBall(pen, ball(), x + dx, y - 5, 9); });
-    row(116, 'Three in a row', 'On fire: each takes one more, till you miss', (x, y) => pen.sprite(FLAME.rows, x - 5, y - 10, FLAME.key));
+    row(116, 'Three in a row', 'The next ball is on fire, and takes two', (x, y) => pen.sprite(FLAME.rows, x - 5, y - 10, FLAME.key));
     row(140, 'Six left, and three, and one', 'They are put together again', (x, y) => { for (const [dx, dy] of [[-6, 0], [6, 0], [0, 4]]) drawCup(pen, cup, drink, x + dx, y + dy, 0.55, 0.45); });
     pen.text(`Here it is ${called} in them.`, 9, 167, 'black');
   };
