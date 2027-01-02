@@ -5,8 +5,8 @@ import { greyed, LOCK } from '../levels';
 import type { Pen } from '../pen';
 import type { Disk, PointerKind } from '../program';
 import type { SoundName } from '../sounds';
-import { CARD, cardDots, CHIPS, chipOf, DECKS, deckOf, DOTS, drawChip, isWon, SURPRISES } from './looks';
-import { POWERS, WILD } from './rules';
+import { CARD, cardDots, CHIPS, chipOf, DECKS, deckOf, DOTS, drawChip, broughtOf, isWon, KNACKS, SURPRISES } from './looks';
+import { POWERS, SPECIALS, WILD } from './rules';
 
 const inside = (b: { x: number; y: number; w: number; h: number }, x: number, y: number) => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
 
@@ -64,14 +64,15 @@ export const createRules = (w: number, h: number) => {
   };
 };
 
-const DECK = { x: 6, y: 29, w: 39, h: 36, gap: 41 }, CHIP = { x: 6, w: 33, h: 22, gap: 35, rows: [79, 115] };
+const DECK = { x: 6, y: 29, w: 39, h: 36, gap: 41 }, CHIP = { x: 6, w: 33, h: 22, gap: 35, rows: [79, 115] }, KNACK = { x: 6, y: 152, w: 20, h: 20, gap: 23 };
 export const createLooks = (disk: Disk, w: number, h: number) => {
   const done = createDone('Done', { x: 6, y: h - 24, w: 62, h: 18 }), kept = disk.chain;
   /** Said at the foot of something that isn't theirs yet */
   let locked: number | undefined;
   const deckBox = (i: number) => ({ x: DECK.x + i * DECK.gap, y: DECK.y, w: DECK.w, h: DECK.h });
   const chipBox = (row: number, i: number) => ({ x: CHIP.x + i * CHIP.gap, y: CHIP.rows[row], w: CHIP.w, h: CHIP.h });
-  const cases = [...DECKS.map((deck, i) => ({ box: deckBox(i), is: deck, use: () => { kept.deck = deck.id; } })),
+  const knackBox = (i: number) => ({ x: KNACK.x + i * KNACK.gap, y: KNACK.y, w: KNACK.w, h: KNACK.h });
+  const cases = [...SPECIALS.map((id, i) => ({ box: knackBox(i), is: { from: i + 1 }, use: () => { kept.knack = id; } })), ...DECKS.map((deck, i) => ({ box: deckBox(i), is: deck, use: () => { kept.deck = deck.id; } })),
     ...[0, 1].flatMap(row => CHIPS.map((chip, i) => ({ box: chipBox(row, i), is: chip, use: () => {
       // One the other player has changes hands
       if (kept.chips[1 - row] === chip.id) kept.chips.reverse();
@@ -93,7 +94,7 @@ export const createLooks = (disk: Disk, w: number, h: number) => {
       if (locked) play('nope');
       else {
         on.use();
-        play('name' in on.is && 'suits' in on.is ? 'card' : 'set');
+        play('suits' in on.is ? 'card' : 'set');
       }
       return false;
     },
@@ -110,7 +111,7 @@ export const createLooks = (disk: Disk, w: number, h: number) => {
         pen.frame(box.x + 1, box.y + 1, box.w - 2, box.h - 2, 'purple');
       };
       pen.rect(0, 0, w, h, 'mist');
-      pen.middle('Cards and chips', w / 2, 5, 'black', true);
+      pen.middle('Cards, chips and moves', w / 2, 5, 'black', true);
       pen.text(`Cards: ${deckOf(kept.deck).name}`, 7, 18, 'black');
       DECKS.forEach((deck, i) => {
         const box = deckBox(i);
@@ -130,12 +131,15 @@ export const createLooks = (disk: Disk, w: number, h: number) => {
           tile(box, isWon(disk, chip), kept.chips[row] === chip.id, pen => drawChip(pen, chip, box.x + 16, box.y + 11));
         });
       });
+      const knack = broughtOf(disk);
+      pen.text(knack ? `Move: ${KNACKS[knack].name}. ${KNACKS[knack].says}` : 'Move: beat somebody, and theirs is yours', 7, KNACK.y - 11, 'black');
+      SPECIALS.forEach((id, i) => {
+        const box = knackBox(i);
+        tile(box, isWon(disk, { from: i + 1 }), knack === id, pen => pen.sprite(KNACKS[id].rows, box.x + 5, box.y + 5, DOTS));
+      });
       // A few of them as they look in the hand
-      [11, 14, 32, 50, WILD].forEach((card, i) => pen.picture(cardDots(deckOf(kept.deck), card), CARD.w, CARD.h, w - 142 + i * 28, h - 37, true));
-      if (locked) {
-        pen.text('Beat the', 7, h - 52, 'red');
-        pen.text(`${CASTS.chain[locked - 1].name}`, 7, h - 41, 'red', true);
-      }
+      [14, 32, 50, WILD].forEach((card, i) => pen.picture(cardDots(deckOf(kept.deck), card), CARD.w, CARD.h, w - 114 + i * 28, h - 36, true));
+      if (locked) pen.text(`Beat the ${CASTS.chain[locked - 1].name}`, 74, h - 19, 'red');
       done.draw(pen);
     }
   };

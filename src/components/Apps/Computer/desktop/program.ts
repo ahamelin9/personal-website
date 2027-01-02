@@ -178,8 +178,8 @@ export interface Disk {
   cooking: { earned: number; bought: string[]; trophies: string[]; marks: Record<string, number>; best: number[]; look: { style: string; wall: string; counter: string } };
   /** Tunnel Hopper: the furthest anyone got, in feet, all the coins ever found, what was bought with them, who hops and what they wear (tunnel/people.ts) */
   tunnel: { far: number; earned: number; bought: string[]; who: string; wears: string };
-  /** Chain Reaction (chain/looks.ts): the deck, the chip of each player, and a game left part way, as the number it was dealt from and its moves */
-  chain: { deck: string; chips: [string, string]; left?: KeptBoard & { seed: number } };
+  /** Chain Reaction (chain/looks.ts): the deck, the chip of each player, which of the opponents' knacks is brought, and a game left part way, as the number it was dealt from, its moves, and the knack each has in it */
+  chain: { deck: string; chips: [string, string]; knack?: string; left?: KeptBoard & { seed: number; brings?: (string | null)[] } };
   /** What Pool and Cups are played for (hall/purse.ts): all that was won, all that was bet, and what it bought */
   purse: { won: number; lost: number; bought: string[] };
   /** Pool: what it is played with (pool/looks.ts), the last table, and a game left part way, with how many of their own they have sunk */

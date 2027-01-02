@@ -163,11 +163,15 @@ After the last arrangement the levels go round again.
   - **Two players** share a screen, so the hand turns face down after each move until **Show my cards**.
   - **A move is made at once and shown after** (`rules.ts` says what `happened`, `chain.ts` plays it out as `acts`). A kept game is
     its seed and its moves. Nothing that explains a surprise may stay up once it is somebody's turn: it covered the spots.
-  - **Luck has a say**, so the climb is gentle: someone new to it wins about 87, 79, 67, 52 and 38 in 100 against the five, and someone good
-    92 to 47 (`computer-bots.mjs chain`). Alex had almost no chance in three games while the bots said 83 (2027-01-02): those bots chose as the
-    opponents do, and saw every line there was. **Measure with a bot that overlooks lines as a person does**, never with the opponents' own brain.
-    Having them play games out in their heads made them hardly better and cost a phone half a second a turn.
-  - **Look out!** shows where they need only one more (`threats`). It doesn't change who wins, but a loss no longer comes from nowhere.
+  - **Each opponent can do one thing once a game** (`SPECIALS`, `KNACKS`; "moves" to the player): new cards, a copy of your last, a chip taken, a chip turned, a chip
+    anywhere. Beating them brings it for your own games (`broughtOf`), one at a time, and two players each get the one picked. It is said before the cards,
+    never by a hint. Taking a card out of a hand was tried for the Raccoon: even a jack was worth nothing.
+  - **Surprises nobody found turn up at the end** (`missed`).
+  - **Luck has a say**, so the climb is gentle: someone new to it wins about 88, 74, 62, 52 and 40 in 100 against the five, and someone good
+    90 to 51, each with what they can do (`computer-bots.mjs chain`). Alex had almost no chance in three games while the bots said 83
+    (2027-01-02): those bots chose as the opponents do, and saw every line there was. **Measure with a bot that overlooks lines as a person
+    does**, never with the opponents' own brain. Having them play games out in their heads made them hardly better and cost a phone half a second a turn.
+  - **Look out!** shows where the first one needs only one more (`threats`). Only the first: after that Alex wants people to know what to look for.
     The real board winds round like ours, in whole suits of twelve.
   - Its name is ours: the board game's is a brand, so it isn't in the code.
 - **Cooking Alex** has a file of its own: [`computer-cooking.md`](computer-cooking.md). So has **Tunnel Hopper**, the one with no levels: [`computer-tunnel.md`](computer-tunnel.md).

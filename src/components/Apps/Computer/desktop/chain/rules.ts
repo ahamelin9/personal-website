@@ -59,6 +59,16 @@ export type Power = (typeof POWERS)[number];
 /** Two of each. About four of them are found in a game; with six, when nobody knew where they were, some games had none */
 export const SURPRISED = POWERS.length * 2;
 
+/**
+ * What each opponent can do once a game, in their order, and you too with the one you bring once its owner has been beaten (Alex, 2027-01-02).
+ * `cheeks`: new cards for all but the jacks. `copycat`: a chip on the twin of the spot they last put one on. `pocket`: a chip of theirs
+ * off (a card out of their hand, even a jack, was worth nothing). Those three come on top of a turn. `bite`, one of their chips turned
+ * over, and `wish`, a chip on any free spot, are the turn.
+ */
+export const SPECIALS = ['cheeks', 'copycat', 'pocket', 'bite', 'wish'] as const;
+export type Special = (typeof SPECIALS)[number];
+export type Brings = readonly [Special | undefined, Special | undefined];
+
 /** 0 is the one who begins */
 export type Player = 0 | 1;
 export interface Table {
@@ -69,6 +79,10 @@ export interface Table {
   /** Where the surprises are, each as its place in POWERS and one more; 0 for none. It is gone once somebody lands there */
   hidden: Uint8Array;
   hands: [number[], number[]];
+  /** What each can still do once */
+  specials: [Special | undefined, Special | undefined];
+  /** Where each last put a chip with a card, or -1 */
+  lately: [number, number];
   pack: number[];
   spent: number[];
   turn: Player;
@@ -84,7 +98,9 @@ export type Move =
   /** A card with both its spots covered, for another one. It isn't a turn */
   | { is: 'swap'; card: number }
   | { is: 'flip'; at: number }
-  | { is: 'pass' };
+  | { is: 'pass' }
+  /** `at`: the chip of theirs it is done to, or where one goes */
+  | { is: 'special'; at?: number };
 
 /** What came of a move, one thing after another, to show */
 export type Happening =
@@ -96,6 +112,7 @@ export type Happening =
   | { is: 'blast'; by: Player; at: number; off: number[] }
   | { is: 'flipped'; by: Player; at: number }
   | { is: 'chain'; by: Player; line: readonly number[] }
+  | { is: 'special'; by: Player; special: Special }
   | { is: 'drew'; by: Player; card: number; slot: number; wild?: boolean };
 
 /** Mixed-up numbers from 0 to 1, the same ones for the same seed */
@@ -120,9 +137,9 @@ const hide = (chance: () => number) => {
   }
   return hidden;
 };
-export const deal = (seed: number): Table => {
+export const deal = (seed: number, brings: Brings = [undefined, undefined]): Table => {
   const chance = dice(seed), pack = shuffled(Array.from({ length: 104 }, (_, i) => i % 52), chance), hands: [number[], number[]] = [pack.splice(0, HAND), pack.splice(0, HAND)];
-  return { chips: new Int8Array(SPOTS), chained: new Int8Array(SPOTS), hidden: hide(chance), hands, pack, spent: [], turn: 0, flipping: false, chains: [[], []], seed };
+  return { chips: new Int8Array(SPOTS), chained: new Int8Array(SPOTS), hidden: hide(chance), hands, specials: [...brings], lately: [-1, -1], pack, spent: [], turn: 0, flipping: false, chains: [[], []], seed };
 };
 
 export const signOf = (player: Player) => (player ? -1 : 1);
@@ -146,6 +163,18 @@ export const ended = (table: Table): Ended | undefined => {
   return table.chips.every((chip, at) => chip || isCorner(at)) ? { why: 'The board is full' } : undefined;
 };
 
+/** Every way to do what they can do once */
+const specialsOf = (table: Table): Move[] => {
+  const { turn, specials, lately } = table, all = (spots: readonly number[]) => spots.map((at): Move => ({ is: 'special', at })), other = lately[turn ? 0 : 1];
+  switch (specials[turn]) {
+    case 'cheeks': return [{ is: 'special' }];
+    case 'copycat': return other >= 0 && isFree(table, twinOf(other)) ? all([twinOf(other)]) : [];
+    case 'pocket':
+    case 'bite': return all(looseOf(table));
+    case 'wish': return all(targetsOf(table, WILD));
+    default: return [];
+  }
+};
 export const movesOf = (table: Table): Move[] => {
   if (ended(table)) return [];
   if (table.flipping) return looseOf(table).map(at => ({ is: 'flip', at }));
@@ -153,7 +182,7 @@ export const movesOf = (table: Table): Move[] => {
     const at = targetsOf(table, card);
     return isDead(table, card) ? [{ is: 'swap', card }] : at.map(at => ({ is: isTake(card) ? 'take' : 'put', card, at }));
   });
-  return moves.length ? moves : [{ is: 'pass' }];
+  return [...(moves.length ? moves : [{ is: 'pass' } as const]), ...specialsOf(table)];
 };
 
 /** Where one more chip would give the one whose turn it isn't a chain */
@@ -183,6 +212,7 @@ export const play = (before: Table, move: Move): { table: Table; happened: Happe
   const by = before.turn, sign = signOf(by), happened: Happening[] = [];
   const table: Table = {
     ...before, chips: before.chips.slice(), chained: before.chained.slice(), hidden: before.hidden.slice(), hands: [[...before.hands[0]], [...before.hands[1]]],
+    specials: [...before.specials], lately: [...before.lately],
     pack: [...before.pack], spent: [...before.spent], chains: [[...before.chains[0]], [...before.chains[1]]]
   };
   const hand = table.hands[by];
@@ -224,6 +254,24 @@ export const play = (before: Table, move: Move): { table: Table; happened: Happe
     if (!over()) pass();
     return { table, happened };
   }
+  if (move.is === 'special') {
+    const special = table.specials[by]!, { at } = move;
+    table.specials[by] = undefined;
+    happened.push({ is: 'special', by, special });
+    if (special === 'cheeks') hand.forEach((card, slot) => {
+      if (isJack(card)) return;
+      table.spent.push(card);
+      draw(slot);
+    });
+    else if (special === 'pocket') {
+      table.chips[at!] = 0;
+      happened.push({ is: 'off', by, at: at! });
+    } else if (special === 'copycat') put(at!, table.lately[by ? 0 : 1]);
+    else if (special === 'bite') flip(at!);
+    else put(at!);
+    if ((special === 'bite' || special === 'wish') && !over()) pass();
+    return { table, happened };
+  }
   const { card } = move, slot = hand.indexOf(card), at = move.is === 'swap' ? undefined : move.at;
   table.spent.push(card);
   happened.push({ is: 'played', by, card, slot, at });
@@ -238,6 +286,7 @@ export const play = (before: Table, move: Move): { table: Table; happened: Happe
   } else {
     const power = table.hidden[at] ? POWERS[table.hidden[at] - 1] : undefined;
     table.hidden[at] = 0;
+    table.lately[by] = at;
     put(at);
     if (power && !over()) {
       const near = TOUCHING[at].filter(i => isLoose(table, i, by)), loose = looseOf(table), twin = twinOf(at);
@@ -260,12 +309,12 @@ export const play = (before: Table, move: Move): { table: Table; happened: Happe
   return { table, happened };
 };
 
-const KINDS = ['put', 'take', 'swap', 'flip', 'pass'] as const;
+const KINDS = ['put', 'take', 'swap', 'flip', 'pass', 'special'] as const;
 /** A move as a number, to keep it */
-export const codeOf = (move: Move) => KINDS.indexOf(move.is) * 10000 + ('card' in move ? move.card * 100 : 0) + ('at' in move ? move.at : 0);
+export const codeOf = (move: Move) => KINDS.indexOf(move.is) * 10000 + ('card' in move ? move.card * 100 : 0) + (('at' in move && move.at) || 0);
 /** Plays the moves of a kept game again. Undefined if any of them couldn't be made */
-export const replay = (seed: number, codes: readonly number[]) => {
-  let table = deal(seed);
+export const replay = (seed: number, codes: readonly number[], brings?: Brings) => {
+  let table = deal(seed, brings);
   for (const code of codes) {
     const move = movesOf(table).find(m => codeOf(m) === code);
     if (!move) return undefined;

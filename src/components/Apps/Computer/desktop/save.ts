@@ -3,6 +3,7 @@
 // Solitaire and on a board left part way, and whether the sound is off. Pure; scene.ts
 // stores it. What is read back may be old or damaged, so nothing is trusted.
 import { CHIPS, DECKS, isWon } from './chain/looks';
+import { SPECIALS } from './chain/rules';
 import { DISHES, hasPaint, hasStyle, PAINTS, STYLES, WARES as FOR_COOKING } from './cooking/menu';
 import { HOLES, NINE } from './courses';
 import { LEVELS } from './crossings';
@@ -70,13 +71,14 @@ const readTunnel = (v: unknown): Disk['tunnel'] => {
 };
 
 const readChain = (v: unknown, disk: Disk): Disk['chain'] => {
-  const { deck, chips, left } = record(v), { chain } = disk, board = readBoard(left), seed = record(left).seed, [mine, theirs] = Array.isArray(chips) ? chips : [];
+  const { deck, chips, knack, left } = record(v), { chain } = disk, { brings } = record(left), isKnack = (id: unknown) => SPECIALS.some(s => s === id), board = readBoard(left), seed = record(left).seed, [mine, theirs] = Array.isArray(chips) ? chips : [];
   const chipOf = (id: unknown) => CHIPS.find(c => c.id === id && isWon(disk, c))?.id;
   chain.deck = DECKS.find(d => d.id === deck && isWon(disk, d))?.id ?? chain.deck;
   // Two alike couldn't be told apart
   const [one, two] = [chipOf(mine) ?? chain.chips[0], chipOf(theirs) ?? chain.chips[1]];
   if (one !== two) chain.chips = [one, two];
-  if (board && whole(seed) === seed) chain.left = { ...board, seed: seed as number };
+  if (isKnack(knack) && isWon(disk, { from: SPECIALS.findIndex(s => s === knack) + 1 })) chain.knack = knack as string;
+  if (board && whole(seed) === seed) chain.left = { ...board, seed: seed as number, ...(Array.isArray(brings) ? { brings: [0, 1].map(i => (isKnack(brings[i]) ? brings[i] as string : null)) } : {}) };
   return chain;
 };
 

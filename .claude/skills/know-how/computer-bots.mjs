@@ -630,10 +630,12 @@ const cooking = async only => {
 
 /** Chain Reaction: each opponent against the next one up, then three people against all five, going first as they do. Luck has a say, so nobody wins them all */
 const chain = async () => {
-  const [{ deal, dice, ended, isCorner, movesOf, play, signOf, THROUGH }, { choose, WITS }] = await Promise.all(['chain/rules', 'chain/brain'].map(load)), games = 250;
+  const [{ deal, dice, ended, isCorner, movesOf, play, signOf, SPECIALS, THROUGH }, { choose, special, WITS }] = await Promise.all(['chain/rules', 'chain/brain'].map(load)), games = 250;
   // A person doesn't see every line there is, so `choose`, who does, was far too good at being one
   const person = (table, { own, stop, wild }, chance) => {
-    const moves = movesOf(table), sign = signOf(table.turn);
+    const now = special(table, 0.35, chance);
+    if (now) return now;
+    const moves = movesOf(table).filter(m => m.is !== 'special'), sign = signOf(table.turn);
     let best = moves[Math.floor(chance() * moves.length)], most = 0;
     for (const move of moves) {
       if (move.is === 'swap') return move;
@@ -649,11 +651,12 @@ const chain = async () => {
     }
     return best;
   };
-  const match = (one, two) => {
+  // What each can do once: the one at level `n` has theirs, and a person who got there brings the one from before
+  const match = (one, two, brings = []) => {
     let won = 0, turns = 0, tied = 0;
     for (let n = 1; n <= games; n++) {
       const chance = dice(n * 7919), first = one.begins ? 0 : n % 2, wits = first ? [two, one] : [one, two];
-      let table = deal(n), made = 0;
+      let table = deal(n, first ? [brings[1], brings[0]] : [brings[0], brings[1]]), made = 0;
       for (; !ended(table) && made < 900; made++) ({ table } = play(table, wits[table.turn].own ? person(table, wits[table.turn], chance) : choose(table, wits[table.turn], chance)));
       const { winner } = ended(table) ?? {};
       if (winner === undefined) tied++;
@@ -662,10 +665,12 @@ const chain = async () => {
     }
     return `${Math.round((won / games) * 100)}%${tied ? ` (${tied} tied)` : ''} in ${Math.round(turns / games)} turns`;
   };
-  console.log(`Chain Reaction, each against the one before: ${WITS.slice(1).map((wits, i) => `${i + 2} beats ${i + 1} ${match(wits, WITS[i])}`).join(', ')}`);
+  console.log(`Chain Reaction, each against the one before: ${WITS.slice(1).map((wits, i) => `${i + 2} beats ${i + 1} ${match(wits, WITS[i], [SPECIALS[i + 1], SPECIALS[i]])}`).join(', ')}`);
   // `own`: how often they see what a spot does for one of their lines. `stop`: the same for one of the other's, from three in it
   const people = { newcomer: { own: 0.45, stop: 0.25, wild: 12 }, learning: { own: 0.65, stop: 0.5, wild: 8 }, good: { own: 0.9, stop: 0.85, wild: 4 } };
-  for (const [name, who] of Object.entries(people)) console.log(`Chain Reaction, a ${name} player wins against each of the five: ${WITS.map(wits => match({ ...who, begins: true }, wits)).join(', ')}`);
+  for (const [name, who] of Object.entries(people)) console.log(`Chain Reaction, a ${name} player wins against each of the five: ${WITS.map((wits, i) => match({ ...who, begins: true }, wits, [SPECIALS[i - 1], SPECIALS[i]])).join(', ')}`);
+  // With each of them brought along, and with nothing, against the one in the middle who has nothing
+  console.log(`Chain Reaction, a newcomer against the third, bringing ${[undefined, ...SPECIALS].map(one => `${one ?? 'nothing'}: ${match({ ...people.newcomer, begins: true }, WITS[2], [one])}`).join(', ')}`);
 };
 
 /** Three people against all five at Pool, or at its other game, `nine`: how often they win, how many shots it takes, and how long the balls are rolling. One of them by name is quicker (`pool:better`), and GAMES=80 surer */

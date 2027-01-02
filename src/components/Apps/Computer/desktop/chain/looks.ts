@@ -6,7 +6,7 @@ import { glyph, textWidth } from '../font';
 import { INKS, type Ink, type Pen } from '../pen';
 import type { Disk } from '../program';
 import { chords, disc } from '../shapes';
-import { CARD_ON, isJack, isWild, SIDE, SPOTS, type Power } from './rules';
+import { CARD_ON, isJack, isWild, SIDE, SPECIALS, SPOTS, type Power, type Special } from './rules';
 
 /** One set of letters for every picture here */
 export const DOTS: Record<string, Ink> = {
@@ -200,6 +200,22 @@ export const drawChip = (pen: Pen, chip: Chip, x: number, y: number, wide = 1, l
   for (const [dx, dy] of RIM) pen.rect(Math.round(x + dx) - 1, Math.round(y + dy) - 1, 2, 2, chip.rim);
   disc(pen, x, y, 4.5, chip.middle);
   if (chip.mark) pen.sprite(chip.mark, x - 4, y - 4, DOTS);
+};
+
+// ---- What each of them can do once a game
+export const KNACKS: Record<Special, { name: string; says: string; does: string; rows: Rows }> = {
+  cheeks: { name: 'Full cheeks', says: 'A new hand, keeping the jacks', does: 'Tap again', rows: ['..ooooo..', '.ooooooo.', 'ookoookoo', 'ooooooooo', 'yyyokoyyy', 'yyyyoyyyy', 'yyyowoyyy', '.yyowoyy.', '...ooo...'] },
+  copycat: { name: 'Copycat', says: 'Plays the other one\'s last card too', does: 'Tap its twin', rows: ['.kkkkk...', '.krrrk...', '.krrrkkkk', '.krrrkgk.', '.krrrkgk.', '.kkkkkgk.', '...kgggk.', '...kkkkk.', '.........'] },
+  pocket: { name: 'Pickpocket', says: 'Takes one chip off the board', does: 'Tap a chip', rows: ['.........', 'kkk...kkk', 'kkkkkkkkk', 'kwwkkkwwk', 'kwkkkkwkk', 'kkkk.kkkk', '.kk...kk.', '.........', '.........'] },
+  bite: { name: 'Bite', says: 'Flips a chip, instead of a card', does: 'Tap a chip', rows: ['.........', '.rrrrrrr.', 'rkkkkkkkr', 'rkwwkwwkr', 'rkwwkwwkr', 'rkkwkwkkr', 'rkkkkkkkr', '.rrrrrrr.', '.........'] },
+  wish: { name: 'Wish', says: 'Any free spot, instead of a card', does: 'Any spot', rows: ['....o....', '...oyo...', '..ooyoo..', 'oooyyyooo', 'oyyywyyyo', '.ooyyyoo.', '.oyyyyyo.', 'oyyoooyyo', 'ooo...ooo'] }
+};
+/** Whose it is, by level */
+export const knackOf = (level: number): Special => SPECIALS[Math.min(RUNGS, level) - 1];
+/** What you bring: the one picked, or that of the best one beaten, if anybody has been */
+export const broughtOf = (disk: Pick<Disk, 'bests' | 'chain'>): Special | undefined => {
+  const own = SPECIALS.filter((_, i) => isWon(disk, { from: i + 1 }));
+  return own.find(id => id === disk.chain.knack) ?? own.at(-1);
 };
 
 // ---- What a spot can hide

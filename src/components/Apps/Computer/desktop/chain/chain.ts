@@ -4,32 +4,34 @@
 // it, its rules and its looks, in pages.ts. This is the table: the hand, whose turn it is,
 // and everything that moves. A move is made at once, and then shown one thing after another.
 import { CASTS, RUNGS } from '../cast';
-import { createLevels, TICK } from '../levels';
+import { createLevels, greyed, TICK } from '../levels';
 import { createOpening, createTalker, drawCharacter, drawNext, drawParade, marches, opponentAt, opponentLevels, PARADE, type Choice } from '../opponents';
 import type { Pen } from '../pen';
 import type { Host, Program } from '../program';
 import { line as stroke, disc } from '../shapes';
 import { discSound, linkSound } from '../sounds';
 import { choose, SHARP, WITS } from './brain';
-import { BOARD, boardDots, broughtBy, CARD, cardDots, chipOf, deckOf, DOTS, drawChip, isWon, SPOT, spotDots, SURPRISES, theirChip } from './looks';
+import { BOARD, boardDots, broughtBy, broughtOf, CARD, cardDots, chipOf, deckOf, DOTS, drawChip, isWon, KNACKS, knackOf, SPOT, spotDots, SURPRISES, theirChip } from './looks';
 import { createLooks, createRules } from './pages';
-import { CARD_ON, codeOf, deal, ended, GOAL, HAND, isCorner, isDead, isTake, isWild, LONG, movesOf, play as makeMove, replay, SIDE, signOf, targetsOf, threats, type Ended, type Happening, type Move, type Player, type Power, type Table } from './rules';
+import { CARD_ON, codeOf, deal, ended, GOAL, HAND, isCorner, isDead, isTake, isWild, LONG, movesOf, play as makeMove, POWERS, replay, SIDE, signOf, targetsOf, threats, type Brings, type Ended, type Happening, type Move, type Player, type Power, type Special, type Table } from './rules';
 
 const EDGE = 2, W = BOARD.w + EDGE * 2, PANEL = 64, TOP = BOARD.h + EDGE * 2, H = TOP + 38, side = W + 3, wide = PANEL - 6;
-const HAND_AT = { x: 4, y: H - CARD.h - 2, gap: 27 }, PACK_AT = { x: W + PANEL / 2 - 12, y: 112 };
+const HAND_AT = { x: 4, y: H - CARD.h - 2, gap: 27 }, PACK_AT = { x: W + PANEL / 2 - 12, y: 112 }, KNACK_AT = { x: side + 31, y: 113, w: 27, h: 32 };
 const BOX_TOP = 46;
 
 /** Seconds each thing takes to show */
-const LONGS: Record<Happening['is'], number> = { played: 0.3, chip: 0.34, off: 0.5, power: 1.8, blast: 0.65, flipped: 0.5, chain: 1.25, drew: 0.22 };
+const LONGS: Record<Happening['is'], number> = { played: 0.3, chip: 0.34, off: 0.5, power: 1.8, blast: 0.65, flipped: 0.5, chain: 1.25, drew: 0.22, special: 1.9 };
+/** Who can do what once, before the cards are dealt */
+const MEET = 3.2;
 const SPARK = 0.45, LINK = 0.14;
 /** How long they seem to think, and from a win to what it says */
-const PAUSE = 0.6, PARTY = 1.9;
+const PAUSE = 0.6, PARTY = 1.9, REVEAL = 0.9;
 /** How far beside a spot a press still means it, in dots: with two to choose from, and with many */
 const NEAR = { finger: [20, 11], mouse: [5, 0] } as const;
 
-interface Going { two: boolean; level: number; seed: number; made: number[]; table: Table }
-/** Something on its way: what happened, or a spark that goes before a chip */
-interface Act { of: Happening | { is: 'spark'; from: number; at: number }; time: number; long: number }
+interface Going { two: boolean; level: number; seed: number; made: number[]; table: Table; brings: Brings }
+/** Something on its way: what happened, a spark that goes before a chip, or what is said before the first card */
+interface Act { of: Happening | { is: 'spark'; from: number; at: number } | { is: 'meet' }; time: number; long: number }
 
 const spotAt = (x: number, y: number) => {
   const i = Math.floor((x - EDGE) / SPOT.w), j = Math.floor((y - EDGE) / SPOT.h);
@@ -44,7 +46,8 @@ const fall = (part: number) => (part < 0.7 ? 1 - (part / 0.7) ** 2 : 0.1 * Math.
 export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   const kept = disk.chain;
   // One that can't be played again, as the board has changed since, can't be gone on with
-  if (kept.left && !replay(kept.left.seed, kept.left.moves)) delete kept.left;
+  const keptBrings = (): Brings => { const [a, b] = kept.left?.brings ?? []; return [(a ?? undefined) as Special | undefined, (b ?? undefined) as Special | undefined]; };
+  if (kept.left && !replay(kept.left.seed, kept.left.moves, keptBrings())) delete kept.left;
   const levels = createLevels(disk, 'chain', W / 2, BOX_TOP + 67, pick);
   const opening = createOpening('Chain Reaction', levels, W / 2, BOX_TOP, () => !!kept.left);
   const talker = createTalker('chain', play);
@@ -63,6 +66,8 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   let picked: number | undefined, aim: number | undefined, hinted: number | undefined;
   /** A card held, or a press on the board */
   let hold: { kind: 'card'; x: number; y: number; moved: boolean; again: boolean } | { kind: 'board' } | undefined;
+  /** What they can do once, picked up to be done */
+  let armed = false;
   let pushed: string | undefined, shut = false, sinceMove = 0, sinceEnd = 0;
   /** What beating them brought, the first time */
   let brought: ReturnType<typeof broughtBy> | undefined;
@@ -76,11 +81,18 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   const targets = () => {
     if (!mine()) return [];
     if (going!.table.flipping) return movesOf(going!.table).flatMap(m => (m.is === 'flip' ? [m.at] : []));
+    if (armed) return movesOf(going!.table).flatMap(m => (m.is === 'special' && m.at !== undefined ? [m.at] : []));
     const card = held();
     return card === undefined ? [] : targetsOf(going!.table, card);
   };
 
-  const warned = () => (mine() && !going!.two ? threats(going!.table) : []);
+  /** Against the first one only: after that they know what to look for (Alex) */
+  const warned = () => (mine() && !going!.two && going!.level === 1 ? threats(going!.table) : []);
+  /** Surprises nobody found, turned up once it is over */
+  const missed = () => [...going!.table.hidden].flatMap((is, at) => (is && !going!.table.chips[at] ? [at] : []));
+  /** What the one at the foot can still do, now */
+  const knack = () => (going ? going.table.specials[viewer] : undefined);
+  const able = () => mine() && !going!.table.flipping && movesOf(going!.table).some(m => m.is === 'special');
 
   const settle = () => {
     const { table, two } = going!;
@@ -95,11 +107,11 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   const clear = () => {
     acts = [];
     last = banner = over = picked = aim = hinted = hold = brought = undefined;
-    shut = false;
+    shut = armed = false;
     sinceEnd = 0;
   };
   const store = () => {
-    if (going?.made.length && !ended(going.table)) kept.left = { two: going.two, level: going.level, seed: going.seed, moves: going.made };
+    if (going?.made.length && !ended(going.table)) kept.left = { two: going.two, level: going.level, seed: going.seed, moves: going.made, ...(going.brings.some(Boolean) ? { brings: going.brings.map(id => id ?? null) } : {}) };
     else delete kept.left;
   };
   const sit = (now: Going) => {
@@ -112,15 +124,15 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     else talker.say(now.level);
   };
   const begin = (two: boolean, level: number) => {
-    const seed = Math.floor(Math.random() * 1e9);
-    sit({ two, level, seed, made: [], table: deal(seed) });
+    const seed = Math.floor(Math.random() * 1e9), yours = broughtOf(disk), brings: Brings = [yours, two ? yours : knackOf(level)];
+    sit({ two, level, seed, made: [], table: deal(seed, brings), brings });
     // Dealt one after another
     hand = Array<undefined>(HAND).fill(undefined);
-    acts = going!.table.hands[viewer].map((card, slot) => ({ of: { is: 'drew', by: viewer, card, slot }, time: 0, long: 0.1 }));
+    acts = [...(brings[1] ? [{ of: { is: 'meet' as const }, time: 0, long: MEET }] : []), ...going!.table.hands[viewer].map((card, slot): Act => ({ of: { is: 'drew', by: viewer, card, slot }, time: 0, long: 0.1 }))];
     store();
   };
   const goOn = () => {
-    const left = kept.left, table = left && replay(left.seed, left.moves);
+    const left = kept.left, brings = keptBrings(), table = left && replay(left.seed, left.moves, brings);
     if (!table || ended(table)) {
       delete kept.left;
       return;
@@ -129,7 +141,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     // Beating the one it was begun against is what counts
     levels.startAt(level);
     levels.begin();
-    sit({ two: left.two, level, seed: left.seed, made: [...left.moves], table });
+    sit({ two: left.two, level, seed: left.seed, made: [...left.moves], table, brings });
   };
   const start = (choice: Choice | undefined) => {
     if (!choice) return;
@@ -161,6 +173,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     going!.table = table;
     going!.made.push(codeOf(move));
     picked = aim = hinted = hold = undefined;
+    armed = false;
     store();
     acts = happened.flatMap((of): Act[] => [...(of.is === 'chip' && of.from !== undefined ? [{ of: { is: 'spark' as const, from: of.from, at: of.at }, time: 0, long: SPARK }] : []), { of, time: 0, long: LONGS[of.is] }]);
     if (!acts.length) finish();
@@ -180,7 +193,10 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     if (going!.two) won[over.winner]++;
     else if (!over.winner) {
       const { level } = going!;
-      if (!isWon(disk, { from: level })) brought = broughtBy(level);
+      if (!isWon(disk, { from: level })) {
+        brought = broughtBy(level);
+        kept.knack = knackOf(level);
+      }
       levels.won();
       levels.reach(Math.min(RUNGS, level + 1));
     }
@@ -190,6 +206,11 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
       if (of.by === viewer) hand[of.slot] = undefined;
       last = undefined;
       play('card');
+    } else if (of.is === 'drew') {
+      if (of.by === viewer) hand[of.slot] = undefined;
+    } else if (of.is === 'special') {
+      play('surprise');
+      if (of.by && !going!.two) talker.say(going!.level);
     } else if (of.is === 'off') {
       chips[of.at] = 0;
       last = of.at;
@@ -219,14 +240,15 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
 
   // ---- Where things are
   type Spot = { id: string; label: string; x: number; y: number; w: number; h: number };
-  const firstButtons = (): Spot[] => [{ id: 'looks', label: 'Cards and chips', x: W / 2 - 58, y: BOX_TOP + 93, w: 116, h: 18 }, { id: 'rules', label: 'How to play', x: W / 2 - 58, y: BOX_TOP + 113, w: 116, h: 18 }];
+  const firstButtons = (): Spot[] => [{ id: 'looks', label: 'Cards, chips, moves', x: W / 2 - 58, y: BOX_TOP + 93, w: 116, h: 18 }, { id: 'rules', label: 'How to play', x: W / 2 - 58, y: BOX_TOP + 113, w: 116, h: 18 }];
   const buttons = (): Spot[] => [
     ...(going?.two ? [{ id: 'rules', label: 'Rules', x: side, y: H - 42, w: wide, h: 18 }] : [{ id: 'hint', label: 'Hint', x: side, y: H - 42, w: 38, h: 18 }, { id: 'rules', label: '?', x: side + 40, y: H - 42, w: wide - 40, h: 18 }]),
     { id: 'new', label: 'New', x: side, y: H - 21, w: wide, h: 18 }
   ];
+  const packAt = () => ({ x: going?.brings[viewer] ? side + 1 : PACK_AT.x, y: PACK_AT.y });
   const showButton: Spot = { id: 'show', label: 'Show my cards', x: W / 2 - 50, y: TOP + 15, w: 100, h: 18 };
   const endBox = () => {
-    const h = 75 + (brought ? 48 : 0);
+    const h = 75 + (brought ? 62 : 0);
     return { x: W / 2 - 66, y: Math.round((TOP - h) / 2), w: 132, h };
   };
   const endButtons = (): Spot[] => {
@@ -235,7 +257,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     return named.map(([id, label], i) => ({ id, label, x: x + 10, y: y + h - 2 - (named.length - i) * 20, w: w - 20, h: 18 }));
   };
   const boxed = () => !!over && !shut && sinceEnd >= (over.winner === undefined ? 0 : PARTY);
-  const pressable = (): Spot[] => (!going ? firstButtons() : [...(boxed() ? endButtons() : []), ...(covered && !acts.length ? [showButton] : []), ...buttons()]);
+  const pressable = (): Spot[] => (!going ? firstButtons() : [...(able() ? [{ id: 'knack', label: '', ...KNACK_AT }] : []), ...(boxed() ? endButtons() : []), ...(covered && !acts.length ? [showButton] : []), ...buttons()]);
   const on = (x: number, y: number) => pressable().find(b => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h)?.id;
   /** The spot a press means, of those a chip could go on */
   const meant = (x: number, y: number) => {
@@ -251,12 +273,14 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   const playAt = (at: number) => {
     const { table } = going!, card = held();
     if (table.flipping) make({ is: 'flip', at });
+    else if (armed) make({ is: 'special', at });
     else if (card !== undefined) make({ is: isTake(card) ? 'take' : 'put', card, at });
   };
   const take = (slot: number) => {
     const card = hand[slot];
     if (card === undefined || going!.table.flipping) return false;
     hinted = undefined;
+    armed = false;
     // Both its spots are covered: another one, and it is still their turn
     if (isDead(going!.table, card)) {
       make({ is: 'swap', card });
@@ -268,9 +292,10 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   };
   const suggest = () => {
     if (!mine()) return;
+    armed = false;
     const move = choose(going!.table, SHARP);
     if (move.is === 'flip') hinted = move.at;
-    else if (move.is !== 'pass') {
+    else if (move.is !== 'pass' && move.is !== 'special') {
       const slot = hand.indexOf(move.card);
       if (move.is === 'swap') take(slot);
       else {
@@ -279,7 +304,21 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
       }
     }
   };
+  /** Once to pick it up and once more to put it back, or, when there is nothing to choose, to do it */
+  const arm = () => {
+    if (!able()) return;
+    if (armed && knack() === 'cheeks') make({ is: 'special' });
+    else {
+      armed = !armed;
+      picked = aim = hinted = undefined;
+      play(armed ? 'lift' : 'click');
+    }
+  };
   const act = (id: string) => {
+    if (id === 'knack') {
+      arm();
+      return;
+    }
     if (id !== 'again') play(id === 'rules' || id === 'looks' ? 'page' : 'click');
     if (id === 'rules' || id === 'looks') page = id;
     else if (id === 'hint') suggest();
@@ -302,7 +341,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   };
 
   // ---- Drawing
-  const big = (pen: Pen, rows: readonly string[], x: number, y: number) => rows.forEach((row, j) => [...row].forEach((c, i) => { if (DOTS[c]) pen.rect(x + i * 2, y + j * 2, 2, 2, DOTS[c]); }));
+  const big = (pen: Pen, rows: readonly string[], x: number, y: number, by = 2) => rows.forEach((row, j) => [...row].forEach((c, i) => { if (DOTS[c]) pen.rect(x + i * by, y + j * by, by, by, DOTS[c]); }));
   const ring = (pen: Pen, at: number, ink: Parameters<Pen['rect']>[4]) => {
     const { x, y } = seat(at);
     pen.frame(x - 1, y - 1, SPOT.w + 1, SPOT.h + 1, ink);
@@ -335,6 +374,12 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     });
     if (last !== undefined && !acts.length && !over && (going!.two || !going!.table.turn)) ring(pen, last, 'yellow');
     if (wave === undefined) for (const { line } of links) joined(pen, line);
+    if (over) missed().slice(0, Math.max(0, Math.floor((sinceEnd - REVEAL) / 0.07))).forEach(at => {
+      const { x, y } = seat(at);
+      pen.rect(x, y, SPOT.w - 1, SPOT.h - 1, 'black');
+      ring(pen, at, 'yellow');
+      pen.sprite(SURPRISES[POWERS[going!.table.hidden[at] - 1]].rows, x + 5, y + 3, DOTS);
+    });
     // One more and they have a chain: it came from nowhere when nobody said so
     for (const at of warned()) ring(pen, at, 'red');
     if (chosen.length) {
@@ -349,7 +394,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
       if (hinted !== undefined) ring(pen, hinted, 'orange');
       if (aim !== undefined) {
         const { x, y } = middleOf(aim), card = held();
-        if (!chips[aim] && card !== undefined) drawChip(pen, chipFor(going!.table.turn), x, y);
+        if (!chips[aim] && (card !== undefined || armed)) drawChip(pen, chipFor(going!.table.turn), x, y);
         ring(pen, aim, chips[aim] ? 'red' : 'purple');
         if (finger) loupe(pen, aim);
       }
@@ -367,7 +412,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   const handSpot = (by: Player, slot: number) => (by === viewer ? { x: slotX(slot) + 12, y: HAND_AT.y + 14 } : { x: side + wide / 2, y: 14 });
   /** A card on its way, over everything: from a hand to the board, or from the pack to a hand */
   const drawMoving = (pen: Pen) => {
-    const { of, time, long } = acts[0], part = Math.min(1, time / long), pack = { x: PACK_AT.x + 12, y: PACK_AT.y + 16 };
+    const { of, time, long } = acts[0], part = Math.min(1, time / long), pack = { x: packAt().x + 12, y: PACK_AT.y + 16 };
     if (of.is !== 'played' && of.is !== 'drew') return;
     const played = of.is === 'played', spot = handSpot(of.by, of.slot), from = played ? spot : pack, to = !played ? spot : of.at === undefined ? pack : middleOf(of.at);
     const at = 1 - (1 - part) ** 2, shown = played || (of.by === viewer && !covered && part > 0.5);
@@ -434,6 +479,26 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     drawChip(pen, chipFor(by ? 0 : 1), Math.round(from.x + dx * part * 90), Math.round(from.y + dy * part * 70 - Math.sin(part * Math.PI) * 26), Math.abs(Math.cos(part * 9)));
   };
 
+  /** A knack or two, with whose it is */
+  const drawKnacks = (pen: Pen, y: number, all: { id: Special; whose: string }[]) => {
+    const w = 186, x = Math.round((W - w) / 2), h = 6 + all.length * 30;
+    pen.box(x, y, w, h, 'white');
+    pen.frame(x, y, w, h, 'black');
+    pen.frame(x + 1, y + 1, w - 2, h - 2, 'purple');
+    all.forEach(({ id, whose }, i) => {
+      const top = y + 3 + i * 30, { name, says, rows } = KNACKS[id];
+      big(pen, rows, x + 6, top + 6);
+      pen.text(`${whose}: ${name}`, x + 29, top + 5, 'black', true);
+      pen.text(says, x + 29, top + 17, 'slate');
+    });
+  };
+  const whose = (by: Player) => (going!.two ? chipFor(by).name : by ? opponentAt('chain', going!.level).name : 'You');
+  const drawMeet = (pen: Pen) => {
+    const [yours, theirs] = going!.brings, all = [...(theirs ? [{ id: theirs, whose: going!.two ? 'Each' : whose(1) }] : []), ...(yours && !going!.two ? [{ id: yours, whose: 'You' }] : [])];
+    drawKnacks(pen, 52, all);
+    pen.rect(W / 2 - 40, 40, 80, 12, 'black');
+    pen.middle('Once a game', W / 2, 42, 'yellow');
+  };
   const drawBanner = (pen: Pen) => {
     if (!banner) return;
     const { name, says, rows } = SURPRISES[banner.power], w = 184, x = Math.round((W - w) / 2), y = banner.low ? TOP - 44 : 8;
@@ -465,7 +530,8 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
   };
   /** What to do now, in two lines */
   const says = (): [string, string] => {
-    if (over) return ['Game over', ''];
+    if (over) return ['Game over', shut && missed().length ? `${missed().length} missed` : ''];
+    if (armed) return [KNACKS[knack()!].name.split(' ').at(-1)!.replace(/^./, c => c.toUpperCase()), KNACKS[knack()!].does];
     const { two, table } = going!, name = chipFor(table.turn).name, card = held();
     if (two && covered) return [name, 'to play'];
     if (!two && table.turn) return ['Thinking', '. . .'];
@@ -486,6 +552,9 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
       const who = opponentAt('chain', level);
       drawCharacter(pen, who, middle - 8, 4 - talker.up());
       pen.middle(who.name, middle, 22, 'black', true);
+      const id = going!.brings[1];
+      // Grey once it is done
+      if (id) big(going!.table.specials[1] ? pen : greyed(pen), KNACKS[id].rows, side + wide - 11, 5, 1);
     }
     const [first, second] = says();
     pen.box(side, 36, wide, 30, over ? 'mist' : 'white', true);
@@ -500,8 +569,17 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
         if (i < has) pen.sprite(TICK, side + 26 + i * 17, y - 3, { x: 'green' });
       }
     });
-    pen.picture(cardDots(deck(), 'back'), CARD.w, CARD.h, PACK_AT.x + 2, PACK_AT.y + 2, true);
-    pen.picture(cardDots(deck(), 'back'), CARD.w, CARD.h, PACK_AT.x, PACK_AT.y, true);
+    const pack = packAt(), id = going!.brings[viewer];
+    pen.picture(cardDots(deck(), 'back'), CARD.w, CARD.h, pack.x + 2, pack.y + 2, true);
+    pen.picture(cardDots(deck(), 'back'), CARD.w, CARD.h, pack.x, pack.y, true);
+    if (id && !covered) {
+      const { x, y, w, h } = KNACK_AT, left = !!knack(), down = armed || pushed === 'knack';
+      pen.box(x, y, w, h, left ? 'white' : 'mist', down || !left);
+      if (armed) pen.frame(x, y, w, h, 'purple');
+      if (armed) pen.frame(x + 1, y + 1, w - 2, h - 2, 'purple');
+      big(left ? pen : greyed(pen), KNACKS[id].rows, x + 5, y + 4);
+      pen.middle(left ? 'Once' : 'Used', x + w / 2 + 1, y + 23, left ? 'black' : 'slate');
+    }
     for (const b of buttons()) pen.button(b.label, b.x, b.y, b.w, b.h, pushed === b.id);
   };
   const drawEnd = (pen: Pen) => {
@@ -513,6 +591,9 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
     if (brought) {
       pen.middle(`New: ${brought.deck.name} cards`, W / 2, box.y + 33, 'purple');
       drawChip(pen, brought.chip, W / 2 - 44, box.y + 50);
+      const { name, rows } = KNACKS[knackOf(level)];
+      pen.sprite(rows, W / 2 - 52, box.y + 61, DOTS);
+      pen.text(`Move: ${name}`, W / 2 - 38, box.y + 62, 'purple');
       brought.deck.suits.forEach(({ rows }, i) => {
         pen.box(W / 2 - 30 + i * 15, box.y + 45, 13, 11, brought!.deck.paper);
         pen.sprite(rows, W / 2 - 27 + i * 15, box.y + 47, DOTS);
@@ -547,6 +628,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
       }
       if (plain === 'n') leave();
       else if (plain === 'h') suggest();
+      else if (plain === 'm') arm();
       else if (over) {
         if (enter && boxed()) again();
       } else if (covered) {
@@ -591,7 +673,7 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
       if (kind === 'down') {
         hold = undefined;
         // Read already
-        if (acts[0]?.of.is === 'power') acts[0].time = Math.max(acts[0].time, acts[0].long - 0.05);
+        if (/^(power|meet|special)$/.test(acts[0]?.of.is ?? '')) acts[0].time = Math.max(acts[0].time, acts[0].long - 0.05);
         if (!mine()) return;
         const slot = Math.floor((x - HAND_AT.x + 1) / HAND_AT.gap);
         if (y >= TOP - 1 && x < W) {
@@ -676,6 +758,9 @@ export const createChain = ({ disk, play, finger, pick }: Host): Program => {
       const card = held();
       if (hold?.kind === 'card' && hold.moved && card !== undefined) pen.picture(cardDots(deck(), card), CARD.w, CARD.h, Math.round(hold.x) - 12, Math.round(hold.y) - (finger ? 44 : 16), true);
       if (!over) drawBanner(pen);
+      const now = acts[0]?.of;
+      if (now?.is === 'meet') drawMeet(pen);
+      else if (now?.is === 'special') drawKnacks(pen, 8, [{ id: now.special, whose: whose(now.by) }]);
       if (over && over.winner === undefined && sinceEnd < PARADE) pen.within(0, TOP, W, H - TOP, pen => {
         pen.box(0, 0, W, H - TOP, 'mist');
         drawParade(pen, CASTS.chain, sinceEnd, W, 16);
